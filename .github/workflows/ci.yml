@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      # ADR-0005: development and tests run against Postgres 18 — the same
+      # major version as the in-repo cluster, so migrations behave identically.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: healthflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d healthflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      # Fresh, disposable database per run — never the local dev cluster.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/healthflow
+      # Deterministic offline providers: no vendor keys in CI, and no LLM or
+      # speech traffic from the test suite.
+      LLM_PROVIDER: fake
+      SPEECH_PROVIDER: fake
+      # http://127.0.0.1:3055 is plain HTTP, so the session cookie must not be
+      # Secure or the browser would drop it and every sign-in would fail.
+      COOKIE_SECURE: "0"
+      APP_ORIGIN: http://127.0.0.1:3055
+      # Skip the husky prepare hook — there are no hooks to install in CI.
+      HUSKY: "0"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate throwaway secrets
+        # Every run starts with a fresh database, so nothing has to persist
+        # between runs: PHONE_ENCRYPTION_KEY must be 32+ characters or the
+        # seed throws, and SESSION_SECRET signs the cookies minted in CI.
+        run: |
+          echo "PHONE_ENCRYPTION_KEY=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+          echo "SESSION_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+
+      - name: Create schema and demo data
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Typecheck, boundary lint and unit tests
+        run: npm run check
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run e2e
+
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
