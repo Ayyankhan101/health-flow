@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #f7f6f1;
+    color: #12241f;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  [lang="ur"],
+  [lang="ps"] {
+    font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Segoe UI", serif;
+    line-height: 2.15;
+  }
+
+  [dir="rtl"] {
+    text-align: right;
+  }
+
+  ::selection {
+    background: #0f766e;
+    color: #fff;
+  }
+}
+
+@layer components {
+  .hf-card {
+    border-radius: 1.75rem;
+    border: 1px solid rgb(231 229 228 / 0.9);
+    background: #fff;
+    box-shadow:
+      0 1px 2px rgb(18 36 31 / 0.04),
+      0 18px 40px -28px rgb(18 36 31 / 0.28);
+  }
+
+  .hf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    padding: 0.8rem 1.4rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .hf-btn:active {
+    transform: translateY(1px);
+  }
+
+  .hf-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .hf-btn-primary {
+    background: #115e59;
+    color: #fff;
+  }
+
+  .hf-btn-primary:hover:not(:disabled) {
+    background: #134e4a;
+  }
+
+  .hf-btn-ghost {
+    border: 1px solid #d6d3d1;
+    background: #fff;
+    color: #44403c;
+  }
+
+  .hf-btn-ghost:hover:not(:disabled) {
+    background: #fafaf9;
+  }
+
+  .hf-field {
+    width: 100%;
+    border-radius: 1rem;
+    border: 1px solid #d6d3d1;
+    background: #fff;
+    padding: 0.85rem 1rem;
+    font-size: 1rem;
+    outline: none;
+  }
+
+  .hf-field:focus {
+    border-color: #0f766e;
+    box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12);
+  }
+
+  .hf-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #78716c;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Landing page (NexHealth-inspired) design tokens.
+   Deliberately unlayered so state overrides (e.g. .lp-faq[open]) win
+   over Tailwind utilities declared in @layer utilities.
+   ------------------------------------------------------------------ */
+
+.lp {
+  font-family:
+    "Plus Jakarta Sans",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.lp-hero {
+  background: #004349;
+}
+
+.lp-stripes {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    transparent 0 22px,
+    rgb(255 255 255 / 0.08) 22px 44px
+  );
+}
+
+.lp-stripes-on-accent {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    transparent 0 22px,
+    rgb(4 34 15 / 0.08) 22px 44px
+  );
+}
+
+.lp-btn-accent {
+  background: #0cff81;
+  color: #04220f;
+}
+
+.lp-btn-accent:hover:not(:disabled) {
+  background: #46ffa6;
+}
+
+.lp-btn-glass {
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+.lp-btn-glass:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.16);
+}
+
+/* Soft lens-shaped band: top edge arcs up, bottom edge arcs down. */
+.lp-arc {
+  border-radius: 50% / 4rem;
+}
+
+/* Full-bleed footer: curved top edge only. */
+.lp-arc-top {
+  border-radius: 50% 50% 0 0 / 4rem 4rem 0 0;
+}
+
+.lp-faq {
+  border: 1px solid #e4eae6;
+  background: #fff;
+}
+
+.lp-faq summary {
+  list-style: none;
+}
+
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-faq summary::after {
+  content: "+";
+  font-size: 1.6rem;
+  line-height: 1;
+  color: #7b8781;
+}
+
+.lp-faq[open] {
+  border-color: #004349;
+  background: #004349;
+}
+
+.lp-faq[open] summary {
+  color: #fff;
+}
+
+.lp-faq[open] summary::after {
+  content: "\2212";
+  color: #0cff81;
+}
+
+.lp-faq[open] p {
+  border-color: rgb(255 255 255 / 0.15);
+  color: #b7cfc6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

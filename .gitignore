@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# next
+.next/
+out/
+next-env.d.ts
+
+# local database
+.pgdata/
+*.sqlite
+*.db
+
+# env
+.env
+.env.local
+.env.*.local
+
+# tests & reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# misc
+.DS_Store
+*.pem
+.vercel
+tsconfig.tsbuildinfo
+
+# local agent/tool state
+.opencode/
+.freebuff/

@@ -1,0 +1,61 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  scryptSync,
+} from "node:crypto";
+
+const VERSION = "v1";
+
+function keyFrom(secret: string): Buffer {
+  // Fixed salt: the key must be derivable on every process start.
+  return scryptSync(secret, "healthflow-phone-v1", 32);
+}
+
+function secret(): string {
+  const value = process.env.PHONE_ENCRYPTION_KEY;
+  if (!value || value.length < 32) {
+    throw new Error("PHONE_ENCRYPTION_KEY must be set to at least 32 characters");
+  }
+  return value;
+}
+
+export function encryptString(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", keyFrom(secret()), iv);
+  const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [VERSION, iv.toString("base64url"), tag.toString("base64url"), ciphertext.toString("base64url")].join(
+    ":",
+  );
+}
+
+export function decryptString(payload: string): string {
+  const [version, ivPart, tagPart, cipherPart] = payload.split(":");
+  if (version !== VERSION || !ivPart || !tagPart || !cipherPart) {
+    throw new Error("Unsupported encrypted payload");
+  }
+
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    keyFrom(secret()),
+    Buffer.from(ivPart, "base64url"),
+  );
+  decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(cipherPart, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
+/** IPs are only ever stored as a keyed hash, for abuse investigation. */
+export function hashWithSessionSecret(value: string): string {
+  const key = process.env.SESSION_SECRET ?? "dev-only";
+  return createHmac("sha256", key).update(value, "utf8").digest("hex");
+}
+
+export function fingerprint(value: string): string {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}

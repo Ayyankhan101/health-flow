@@ -1,0 +1,63 @@
+import { AnthropicLlmProvider } from "./lib/anthropic";
+import { FallbackLlmProvider } from "./lib/chain";
+import { FakeLlmProvider } from "./lib/fake";
+import { GroqLlmProvider } from "./lib/groq";
+import type { LlmProvider } from "./lib/types";
+
+export type {
+  AnthropicConfig,
+  ExtractionRequest,
+  GroqConfig,
+  LlmProvider,
+  SlotSpec,
+} from "./lib/types";
+export { FakeLlmProvider } from "./lib/fake";
+export { AnthropicLlmProvider } from "./lib/anthropic";
+export { GroqLlmProvider } from "./lib/groq";
+export { FallbackLlmProvider } from "./lib/chain";
+export { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./lib/prompts";
+
+function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
+  if (name === "anthropic") {
+    if (!env.ANTHROPIC_API_KEY) {
+      throw new Error("LLM_PROVIDER=anthropic requires ANTHROPIC_API_KEY");
+    }
+    return new AnthropicLlmProvider({
+      apiKey: env.ANTHROPIC_API_KEY,
+      model: env.ANTHROPIC_MODEL ?? "claude-haiku-4-5",
+    });
+  }
+
+  if (name === "groq") {
+    if (!env.GROQ_API_KEY) {
+      throw new Error("LLM_PROVIDER=groq requires GROQ_API_KEY");
+    }
+    return new GroqLlmProvider({
+      apiKey: env.GROQ_API_KEY,
+      model: env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+    });
+  }
+
+  return new FakeLlmProvider();
+}
+
+/**
+ * `LLM_PROVIDER` accepts one provider (`fake`, `anthropic`, `groq`) or a
+ * comma-separated failover list in order of preference, e.g.
+ * `anthropic,groq`: each real provider is tried before the next, and the
+ * caller's deterministic fallback still applies if the whole chain fails.
+ */
+export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProvider {
+  const names = (env.LLM_PROVIDER ?? "fake")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+  const providers = (names.length > 0 ? names : ["fake"]).map((name) =>
+    buildProvider(name, env),
+  );
+
+  if (providers.length > 1) {
+    return new FallbackLlmProvider(providers);
+  }
+  return providers[0];
+}
