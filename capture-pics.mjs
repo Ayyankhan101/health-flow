@@ -90,10 +90,15 @@ try {
   await tour.waitFor({ state: "hidden" });
   await shot(page, "08-dashboard");
 
+  // The page the last tour step just pointed at.
+  await page.goto(`${BASE}/clinic/metrics`, { waitUntil: "load" });
+  await page.getByRole("heading", { name: "Pilot metrics" }).waitFor();
+  await shot(page, "09-pilot-metrics");
+
   // ── Create an appointment the way a clinic would ────────────────────────
   await page.goto(`${BASE}/clinic/appointments/new`, { waitUntil: "load" });
   await page.getByLabel("Patient first name").waitFor();
-  await shot(page, "09-new-appointment");
+  await shot(page, "10-new-appointment");
 
   const stamp = Date.now();
   const patientName = `Pic Capture ${stamp}`;
@@ -102,7 +107,16 @@ try {
   await page.getByRole("button", { name: "Create appointment and link" }).click();
   await page.getByText("Interview link ready").waitFor();
   const inviteUrl = (await page.locator("p.font-mono").first().innerText()).trim();
-  await shot(page, "10-invite-link");
+  await shot(page, "11-invite-link");
+
+  // The appointment page behind every dashboard row: status, reissue, data
+  // handling. This one is still open, so the patient-link section shows.
+  await page.goto(`${BASE}/clinic`, { waitUntil: "load" });
+  const createdRow = page.locator("li", { hasText: patientName });
+  await createdRow.getByRole("link", { name: "Appointment" }).click();
+  await page.waitForURL(/\/clinic\/appointments\//);
+  await page.getByRole("heading", { name: patientName }).waitFor();
+  await shot(page, "12-appointment-detail");
 
   const second = await clinic.request.post(`${BASE}/api/clinic/appointments`, {
     data: {
@@ -120,49 +134,53 @@ try {
   const inviteA = new URL(inviteUrl).pathname;
   const inviteB = new URL(secondBody.inviteUrl).pathname;
 
-  // ── Patient side: intro, consent, interview, completion, status ─────────
+  // ── Patient side: entry, intro, consent, interview, completion, status ──
   const patient = await browser.newContext({ viewport });
   const p = await patient.newPage();
+
+  await p.goto(`${BASE}/i`, { waitUntil: "load" });
+  await p.getByRole("heading", { name: "Open your interview" }).waitFor();
+  await shot(p, "13-patient-entry");
 
   await p.goto(`${BASE}${inviteA}`, { waitUntil: "load" });
   const intro = p.getByRole("dialog");
   await intro.waitFor();
   await p.getByText("Answer in your own words").waitFor();
-  await shot(p, "11-patient-intro-step1");
+  await shot(p, "14-patient-intro-step1");
 
   await intro.getByRole("button", { name: "Next" }).click();
   await p.getByText("Only your doctor sees this").waitFor();
-  await shot(p, "12-patient-intro-step2");
+  await shot(p, "15-patient-intro-step2");
 
   await intro.getByRole("button", { name: "Next" }).click();
   await p.getByText("You are in control").waitFor();
-  await shot(p, "13-patient-intro-step3");
+  await shot(p, "16-patient-intro-step3");
 
   await intro.getByRole("button", { name: "Got it" }).click();
   await intro.waitFor({ state: "hidden" });
 
   await p.getByRole("heading", { name: "Before we start" }).waitFor();
-  await shot(p, "14-consent-gate");
+  await shot(p, "17-consent-gate");
 
   await p.getByRole("checkbox").check();
   await p.getByRole("button", { name: "Start the interview" }).click();
   await p.getByText(/^Question 1 of \d+$/).waitFor();
-  await shot(p, "15-interview-question1");
+  await shot(p, "18-interview-question1");
 
   await p.getByLabel("Type instead").fill("Four days of fever and a sore throat");
   await p.getByRole("button", { name: "Send answer" }).click();
   await poll(async () => /^Question 2 of/.test((await counterText(p)) ?? ""), {
     label: "question 2",
   });
-  await shot(p, "16-interview-question2");
+  await shot(p, "19-interview-question2");
 
   await skipToCompletion(p);
   await p.getByRole("heading", { name: "Thank you — your report is ready" }).waitFor();
-  await shot(p, "17-interview-complete");
+  await shot(p, "20-interview-complete");
 
   await p.reload({ waitUntil: "load" });
   await p.getByRole("heading", { name: "Your interview is finished" }).waitFor();
-  await shot(p, "18-interview-status");
+  await shot(p, "21-interview-status");
 
   // ── The red-flag path, from a second invitation ─────────────────────────
   await p.goto(`${BASE}${inviteB}`, { waitUntil: "load" });
@@ -173,19 +191,42 @@ try {
   await p.getByLabel("Type instead").fill("I have severe chest pain and I cannot breathe");
   await p.getByRole("button", { name: "Send answer" }).click();
   await p.getByText("If this is an emergency, call now:").waitFor();
-  await shot(p, "19-emergency-red-flag");
+  await shot(p, "22-emergency-red-flag");
 
-  // ── Back to the clinic: rows, statuses and a finished report ────────────
+  // ── Back to the clinic: rows, statuses, the finished report ─────────────
   await page.goto(`${BASE}/clinic`, { waitUntil: "load" });
   const row = page.locator("li", { hasText: patientName });
   await row.getByText("Report ready").waitFor();
   await row.scrollIntoViewIfNeeded();
-  await shot(page, "20-dashboard-reports-ready");
+  await shot(page, "23-dashboard-reports-ready");
 
   await row.getByRole("link", { name: "Open report" }).click();
   await page.waitForURL(/\/clinic\/reports\//);
   await page.getByText("Four days of fever and a sore throat").first().waitFor();
-  await shot(page, "21-report", true);
+  await shot(page, "24-report", true);
+
+  // ── How a doctor corrects an item and closes the report ─────────────────
+  await page.getByRole("button", { name: "correct" }).first().click();
+  await page.getByLabel("Corrected value").waitFor();
+  await page
+    .getByLabel("Corrected value")
+    .fill("Four days of fever, sore throat and chills");
+  await page.getByLabel("Reason for the correction").fill("Patient called to clarify");
+  await shot(page, "25-report-correction");
+
+  await page.getByRole("button", { name: "Save correction" }).click();
+  await page.locator("li", { hasText: "Corrected to" }).waitFor();
+  await page.getByRole("button", { name: "Mark as reviewed" }).click();
+  await page.getByText("Reviewed", { exact: true }).waitFor();
+  await shot(page, "26-report-reviewed", true);
+
+  // ── What the clinic sees when a red flag fired ──────────────────────────
+  await page.goto(`${BASE}/clinic`, { waitUntil: "load" });
+  const redRow = page.locator("li", { hasText: redName });
+  await redRow.getByRole("link", { name: "Open report" }).click();
+  await page.waitForURL(/\/clinic\/reports\//);
+  await page.getByText("Red flag:").first().waitFor();
+  await shot(page, "27-report-red-flag", true);
 
   console.log("all screenshots captured");
 } finally {
