@@ -1,5 +1,80 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SEED_EMAIL, SEED_PASSWORD, resetDoctorTour, signInViaApi } from "./helpers";
+
+/**
+ * The tour card and its dimming backdrop are `position: fixed`, so an ancestor
+ * with a `backdrop-filter` (the clinic header has one) silently becomes their
+ * containing block and traps them inside a 68px-tall box. Neither failure is
+ * a hidden element, so `toBeVisible` misses both; this checks the geometry
+ * that actually reaches the patient's eye.
+ */
+async function expectFullyOnScreen(page: Page, overlay: Locator) {
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("the test needs a viewport");
+
+  const box = await overlay.boundingBox();
+  expect(box, "the overlay must be laid out").not.toBeNull();
+  if (!box) return;
+
+  expect(box.x, "left edge on screen").toBeGreaterThanOrEqual(0);
+  expect(box.y, "top edge on screen").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "right edge on screen").toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.y + box.height, "bottom edge on screen").toBeLessThanOrEqual(viewport.height + 1);
+}
+
+/**
+ * The tour dims the page two different ways: a full-viewport veil when a step
+ * has no target, and a spotlight ring whose huge box-shadow floods everything
+ * else when it does. Assert on whichever is actually doing the dimming, since
+ * a portal or a stray containing block breaks only one of the two.
+ */
+async function expectBackdropCoversViewport(page: Page) {
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("the test needs a viewport");
+
+  const dim = await page.evaluate(() => {
+    const veil = [...document.querySelectorAll(".fixed.inset-0")].filter(
+      (el) => !el.getAttribute("role"),
+    );
+    // Chromium resolves `100vmax` to px in computed style, so match on the
+    // flood itself: a shadow spread far wider than any box it belongs to.
+    const rings = [...document.querySelectorAll(".fixed")].filter((el) => {
+      const spread = /([\d.]+)px\)?$/.exec(getComputedStyle(el).boxShadow);
+      return spread ? Number(spread[1]) > 1000 : false;
+    });
+
+    if (veil.length > 0) {
+      const rects = veil.map((el) => el.getBoundingClientRect());
+      return {
+        kind: "veil",
+        top: Math.min(...rects.map((r) => r.top)),
+        left: Math.min(...rects.map((r) => r.left)),
+        bottom: Math.max(...rects.map((r) => r.bottom)),
+        right: Math.max(...rects.map((r) => r.right)),
+      };
+    }
+    if (rings.length > 0) {
+      // The flood is drawn from the ring's own box, so that box must be laid
+      // out on screen for the shadow to reach the far corners.
+      const box = rings[0].getBoundingClientRect();
+      return {
+        kind: "ring",
+        top: box.top,
+        left: box.left,
+        bottom: box.bottom,
+        right: box.right,
+      };
+    }
+    return null;
+  });
+
+  expect(dim, "a dimming layer must be present").not.toBeNull();
+  if (!dim) return;
+  expect(dim.top, `${dim.kind} starts on screen`).toBeGreaterThanOrEqual(0);
+  expect(dim.left, `${dim.kind} starts on screen`).toBeGreaterThanOrEqual(0);
+  expect(dim.bottom, `${dim.kind} reaches the bottom`).toBeLessThanOrEqual(viewport.height + 1);
+  expect(dim.right, `${dim.kind} reaches the right`).toBeLessThanOrEqual(viewport.width + 1);
+}
 
 test("rejects a wrong password, then signs the clinic in", async ({ page }) => {
   await page.goto("/clinic/login");
@@ -63,16 +138,23 @@ test("tours a new doctor once, then remembers it and allows a replay", async ({
   const tour = page.getByRole("dialog");
   await expect(tour).toBeVisible();
   await expect(tour.getByText("Welcome to Healthflow")).toBeVisible();
+  await expectFullyOnScreen(page, tour);
+  await expectBackdropCoversViewport(page);
 
   // Walking the steps must actually reach the dashboard parts they describe.
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour.getByText("Reports ready")).toBeVisible();
+  await expectFullyOnScreen(page, tour);
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour.getByText("Your appointment list")).toBeVisible();
+  await expectFullyOnScreen(page, tour);
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour.getByText("Create an appointment")).toBeVisible();
+  await expectFullyOnScreen(page, tour);
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour.getByText("Pilot metrics")).toBeVisible();
+  await expectFullyOnScreen(page, tour);
+  await expectBackdropCoversViewport(page);
 
   // Finishing records the tour on the server; wait for it, or the reload
   // below can race the write and reopen step one.
@@ -90,6 +172,7 @@ test("tours a new doctor once, then remembers it and allows a replay", async ({
   // A doctor can still replay it from the header, and skipping sticks too.
   await page.getByRole("button", { name: "Take the tour" }).click();
   await expect(tour).toBeVisible();
+  await expectFullyOnScreen(page, tour);
   const skipped = page.waitForResponse(
     (response) => response.url().includes("/api/clinic/tour") && response.ok(),
   );

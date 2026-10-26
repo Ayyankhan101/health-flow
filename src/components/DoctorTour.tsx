@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 
 export interface TourStep {
   /** Element to spotlight; a step without one is shown over a plain backdrop. */
@@ -58,6 +59,12 @@ interface Box {
  * A dependency-free coach-mark tour: the spotlight is a ring whose huge
  * box-shadow darkens everything except the element being explained, and the
  * card parks below it (or above, when the viewport bottom would clip it).
+ *
+ * The overlay is portalled to `document.body`. The clinic header wears a
+ * `backdrop-blur`, and any ancestor with a `backdrop-filter` (like a
+ * `transform` or `filter`) becomes the containing block for its `fixed`
+ * descendants — which would shrink this whole tour to the header's 68px and
+ * resolve `bottom` against the wrong edge.
  */
 export default function DoctorTour({
   open,
@@ -156,7 +163,7 @@ export default function DoctorTour({
 
   if (!open || !step) return null;
 
-  return (
+  const overlay = (
     <>
       {target ? (
         <div
@@ -221,4 +228,6 @@ export default function DoctorTour({
       </div>
     </>
   );
+
+  return createPortal(overlay, document.body);
 }
