@@ -18,7 +18,7 @@ export const CONTENT_REVIEW: {
   reviewedBy: "Dr. Ayesha Khan",
   reviewedAt: "2026-10-24",
   reviewedLocales: ["en", "ur", "roman_ur"],
-  note: "English, Roman Urdu and Urdu signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review before the Pashto voice flag is enabled. Unreviewed additions (marked UNREVIEWED on the sheet): the voice-gate, stop-interview and patient status strings added 2026-10-25 — they carry no sign-off until the reviewer approves them.",
+  note: "English, Roman Urdu and Urdu signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review before the Pashto voice flag is enabled. Unreviewed additions (marked UNREVIEWED on the sheet): the voice-gate, stop-interview and patient status strings added 2026-10-25, and the patient first-run intro strings (introSteps, introNext, introSkip, introDone, introOpen) added the same day — they carry no sign-off until the reviewer approves them.",
 };
 
 export function isLocaleReviewed(locale: Locale): boolean {

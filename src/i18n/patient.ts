@@ -47,6 +47,11 @@ export interface PatientCopy {
   progress: string;
   voiceUnavailable: string;
   demoNote: string;
+  introSteps: { title: string; body: string }[];
+  introNext: string;
+  introSkip: string;
+  introDone: string;
+  introOpen: string;
 }
 
 const en: PatientCopy = {
@@ -107,6 +112,24 @@ const en: PatientCopy = {
   progress: "{answered} of {total} answered",
   voiceUnavailable: "Voice is unavailable. You can type your answer.",
   demoNote: "Pilot mode: voice transcription runs offline in this environment.",
+  introSteps: [
+    {
+      title: "Answer in your own words",
+      body: "Healthflow asks one question at a time. Speak your answer or type it — there are no wrong answers, and you can skip anything.",
+    },
+    {
+      title: "Only your doctor sees this",
+      body: "Your answers become a report for the doctor you are seeing at this clinic. Your name and phone number are not sent to the AI services.",
+    },
+    {
+      title: "You are in control",
+      body: "You can stop at any time. If your answers suggest an emergency, the interview stops and you are asked to seek care immediately.",
+    },
+  ],
+  introNext: "Next",
+  introSkip: "Skip",
+  introDone: "Got it",
+  introOpen: "How this works",
 };
 
 const romanUr: PatientCopy = {
@@ -167,6 +190,24 @@ const romanUr: PatientCopy = {
   progress: "{total} mein se {answered} jawab mil gaye",
   voiceUnavailable: "Awaz available nahi. Aap likh kar jawab de sakte hain.",
   demoNote: "Pilot mode: is environment mein awaz offline chalti hai.",
+  introSteps: [
+    {
+      title: "Apne alfaz mein jawab dein",
+      body: "Healthflow ek waqt mein ek sawal poochta hai. Jawab bol kar dein ya likh kar — koi jawab ghalat nahi, aur aap kuch bhi skip kar sakte hain.",
+    },
+    {
+      title: "Sirf aap ka doctor dekh sakta hai",
+      body: "Aap ke jawabat us clinic ke doctor ke liye report banate hain jahan aap ja rahe hain. Aap ka naam aur phone number AI services ko nahi bheja jata.",
+    },
+    {
+      title: "Faisla aap ka hai",
+      body: "Aap kabhi bhi rok sakte hain. Agar jawabat se emergency ka andesha ho to interview ruk jata hai aur aap ko foran care lene ko kaha jata hai.",
+    },
+  ],
+  introNext: "Agla",
+  introSkip: "Skip karein",
+  introDone: "Samajh gaya",
+  introOpen: "Ye kaise chalta hai",
 };
 
 const ur: PatientCopy = {
@@ -227,6 +268,24 @@ const ur: PatientCopy = {
   progress: "{total} میں سے {answered} جواب مل گئے",
   voiceUnavailable: "آواز دستیاب نہیں۔ آپ لکھ کر جواب دے سکتے ہیں۔",
   demoNote: "پائلٹ موڈ: اس ماحول میں آواز آف لائن چلتی ہے۔",
+  introSteps: [
+    {
+      title: "اپنے الفاظ میں جواب دیں",
+      body: "Healthflow ایک وقت میں ایک سوال پوچھتا ہے۔ جواب بول کر دیں یا لکھ کر — کوئی جواب غلط نہیں، اور آپ کچھ بھی چھوڑ سکتے ہیں۔",
+    },
+    {
+      title: "صرف آپ کا ڈاکٹر دیکھ سکتا ہے",
+      body: "آپ کے جوابات اسی کلینک کے ڈاکٹر کے لیے رپورٹ بناتے ہیں جہاں آپ جا رہے ہیں۔ آپ کا نام اور فون نمبر AI خدمات کو نہیں بھیجا جاتا۔",
+    },
+    {
+      title: "فیصلہ آپ کا ہے",
+      body: "آپ کسی بھی وقت روک سکتے ہیں۔ اگر جوابات سے ایمرجنسی کا اندیشہ ہو تو انٹرویو رک جاتا ہے اور آپ کو فوراً دیکھ بھال لینے کو کہا جاتا ہے۔",
+    },
+  ],
+  introNext: "اگلا",
+  introSkip: "چھوڑ دیں",
+  introDone: "سمجھ گیا",
+  introOpen: "یہ کیسے کام کرتا ہے",
 };
 
 const ps: PatientCopy = {
@@ -287,6 +346,24 @@ const ps: PatientCopy = {
   progress: "{answered} له {total} ځوابونه",
   voiceUnavailable: "غږ نشته. تاسو کولای شئ ولیکئ.",
   demoNote: "پایلټ حالت: په دې چاپېریال کې غږ آفلاین دی.",
+  introSteps: [
+    {
+      title: "په خپلو الفاظو ورکړئ",
+      body: "Healthflow په یو وخت یوې پوښتنه پوښتاي. ځواب په وینا ورکړئ یا لیکلو — هیچ ځواب ناسمه نه دی، او تاسو هر څه کولای شئ پرېږدئ.",
+    },
+    {
+      title: "یوازې ستاسو ډاکټر ولیدای شي",
+      body: "ستاسو ځوابونه همدې کلینیک ډاکټر لپاره راپور جوړوي چې تاسو ته ځئ. ستاسو نوم او د تلیفون شمېره AI خدماتو ته نه لیږل کیږي.",
+    },
+    {
+      title: "بیاړ ستاسو دی",
+      body: "تاسو هر وخت کولای شئ ودروئ. که ستاسو ځوابونوڅخه بیړنۍ حالت وښیي، مرکه درېږي او تاسو ته سمدلاسه پاملرنه ترلاسه کړئ ویل کیږي.",
+    },
+  ],
+  introNext: "بل",
+  introSkip: "پرېږدئ",
+  introDone: "پوه شوم",
+  introOpen: "دا څنګه کار کوي",
 };
 
 export const PATIENT_COPY: Record<Locale, PatientCopy> = {

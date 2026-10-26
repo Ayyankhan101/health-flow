@@ -5,6 +5,7 @@ import { LOCALES, isRtl, type Locale } from "@/packages/clinical-protocol";
 import type { EscalationPayload, InterviewViewData, QuestionPayload } from "@/lib/interview-types";
 import { initialInterviewPhase, type InterviewPhase } from "@/lib/interview-phase";
 import { interpolate, patientCopy } from "@/i18n/patient";
+import PatientIntro from "./PatientIntro";
 
 interface Props {
   token: string;
@@ -405,6 +406,8 @@ export default function PatientInterview({ token, view }: Props) {
             >
               {busy ? "…" : copy.start}
             </button>
+
+            <PatientIntro copy={copy} />
           </section>
         ) : null}
 

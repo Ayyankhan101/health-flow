@@ -1,3 +1,5 @@
+import "dotenv/config";
+import { Client } from "pg";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Credentials produced by `npm run db:seed`. */
@@ -34,12 +36,39 @@ export async function createInvite(
   return new URL(body.inviteUrl).pathname;
 }
 
+/**
+ * Clears the first-run state that lives outside the app's own storage, so a
+ * suite is repeatable on a database that survives between runs.
+ */
+export async function resetDoctorTour(): Promise<void> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL is not set for e2e");
+
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await client.query("update doctor set tour_completed_at = null where email = $1", [
+      SEED_EMAIL,
+    ]);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Closes the first-visit patient intro if this browser has not seen it. */
+async function dismissPatientIntro(page: Page): Promise<void> {
+  const skip = page.getByRole("button", { name: "Skip" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
 /** Opens an invitation and gets through the consent gate to question one. */
 export async function startInterview(page: Page, invitePath: string): Promise<void> {
   await page.goto(invitePath);
   await expect(
     page.getByRole("heading", { name: "Before we start" }),
   ).toBeVisible();
+  await dismissPatientIntro(page);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Start the interview" }).click();
   await expect(page.getByText(/^Question 1 of \d+$/)).toBeVisible();

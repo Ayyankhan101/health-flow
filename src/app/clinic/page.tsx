@@ -41,19 +41,19 @@ export default async function ClinicDashboardPage() {
             Pre-consultation reports for {doctor.displayName}.
           </p>
         </div>
-        <Link href="/clinic/appointments/new" className="hf-btn hf-btn-primary">
+        <Link href="/clinic/appointments/new" data-tour="new-appointment" className="hf-btn hf-btn-primary">
           New appointment
         </Link>
       </div>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div data-tour="stats" className="mt-6 grid gap-3 sm:grid-cols-3">
         <Stat label="Reports ready" value={ready} hint="Available to review" />
         <Stat label="Interviews open" value={waiting} hint="Invited or in progress" />
         <Stat label="Escalated" value={escalated} hint="Red flag fired" />
       </div>
 
       {rows.length === 0 ? (
-        <div className="hf-card mt-6 p-10 text-center">
+        <div data-tour="appointments" className="hf-card mt-6 p-10 text-center">
           <p className="text-lg font-medium text-stone-900">No appointments yet</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">
             Create an appointment to generate a single-use interview link for the patient.
@@ -63,7 +63,7 @@ export default async function ClinicDashboardPage() {
           </Link>
         </div>
       ) : (
-        <ul className="mt-6 space-y-2">
+        <ul data-tour="appointments" className="mt-6 space-y-2">
           {rows.map((row) => {
             const meta = statusMeta(row.status, row.redFlagRuleId);
             return (

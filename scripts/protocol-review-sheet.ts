@@ -250,10 +250,24 @@ const consentPointsBlocks = LOCALES.map((locale) => {
   return `**${LOCALE_NAMES[locale]}**\n  ${points}`;
 }).join("\n\n");
 
+/** The first-run intro (steps plus its button labels) is new and carries no
+ * sign-off, so it is rendered with the same ⚠️ marker as unreviewed rules. */
+const introBlocks = LOCALES.map((locale) => {
+  const steps = PATIENT_COPY[locale].introSteps
+    .map((entry, index) => `${index + 1}. **${md(entry.title)}** — ${md(entry.body)}`)
+    .join("\n  ");
+  return `**${LOCALE_NAMES[locale]}**\n  ${steps}`;
+}).join("\n\n");
+
+const introLabels = LOCALES.map(
+  (locale) =>
+    `- **${LOCALE_NAMES[locale]}**: next = ${md(PATIENT_COPY[locale].introNext)} / skip = ${md(PATIENT_COPY[locale].introSkip)} / done = ${md(PATIENT_COPY[locale].introDone)} / reopen = ${md(PATIENT_COPY[locale].introOpen)}`,
+).join("\n");
+
 parts.push(
   section(
     "Patient consent copy (shown before any recording)",
-    `Consent points per locale:\n\n${consentPointsBlocks}\n\nOther consent-screen strings:\n\n${uiBlocks}`,
+    `Consent points per locale:\n\n${consentPointsBlocks}\n\nOther consent-screen strings:\n\n${uiBlocks}\n\nFirst-run intro — ⚠️ NOT reviewed (added 2026-10-25)\n\n${introBlocks}\n\n${introLabels}`,
   ),
 );
 

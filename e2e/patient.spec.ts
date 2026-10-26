@@ -144,3 +144,37 @@ test("lets the patient stop the interview and records a completion", async ({
   await row.getByRole("link", { name: "Open report" }).click();
   await expect(page.getByText("Two days of stomach pain").first()).toBeVisible();
 });
+
+test("walks a first-time patient through the intro once, and lets them reopen it", async ({
+  page,
+}) => {
+  const patientName = `E2E Intro ${Date.now()}`;
+  await signInViaApi(page.request);
+  const invitePath = await createInvite(page.request, patientName);
+
+  await page.goto(invitePath);
+  const intro = page.getByRole("dialog");
+  await expect(intro).toBeVisible();
+  await expect(intro.getByText("Answer in your own words")).toBeVisible();
+
+  await intro.getByRole("button", { name: "Next" }).click();
+  await expect(intro.getByText("Only your doctor sees this")).toBeVisible();
+  await intro.getByRole("button", { name: "Next" }).click();
+  await expect(intro.getByText("You are in control")).toBeVisible();
+  await intro.getByRole("button", { name: "Got it" }).click();
+  await expect(intro).toBeHidden();
+
+  // The consent gate is now free to use.
+  await expect(page.getByRole("heading", { name: "Before we start" })).toBeVisible();
+
+  // The same browser does not see the intro again, but can reopen it —
+  // from the first step, so the patient can read it in their own language.
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByRole("button", { name: "How this works" }).click();
+  await expect(intro).toBeVisible();
+  await expect(intro.getByText("Answer in your own words")).toBeVisible();
+  await intro.getByRole("button", { name: "Skip" }).click();
+  await expect(intro).toBeHidden();
+  await expect(page.getByRole("button", { name: "How this works" })).toBeVisible();
+});

@@ -36,6 +36,8 @@ export const doctor = pgTable(
     displayName: text("display_name").notNull(),
     role: text("role").notNull().default("doctor"),
     active: boolean("active").notNull().default(true),
+    // First-run dashboard tour: null means not seen yet (migration 0004).
+    tourCompletedAt: timestamp("tour_completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("doctor_email_unique").on(table.email)],

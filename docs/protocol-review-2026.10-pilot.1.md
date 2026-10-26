@@ -3,7 +3,7 @@
 **Question bank version:** 2026.10-pilot.1
 **Consent version:** pilot-2026-10-23
 **Current review state:** reviewed by `Dr. Ayesha Khan` at 2026-10-24, locales signed off: en, ur, roman_ur
-**Review note:** English, Roman Urdu and Urdu signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review before the Pashto voice flag is enabled. Unreviewed additions (marked UNREVIEWED on the sheet): the voice-gate, stop-interview and patient status strings added 2026-10-25 — they carry no sign-off until the reviewer approves them.
+**Review note:** English, Roman Urdu and Urdu signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review before the Pashto voice flag is enabled. Unreviewed additions (marked UNREVIEWED on the sheet): the voice-gate, stop-interview and patient status strings added 2026-10-25, and the patient first-run intro strings (introSteps, introNext, introSkip, introDone, introOpen) added the same day — they carry no sign-off until the reviewer approves them.
 
 > Sign-off rule (from the bank's own documentation): nothing in this sheet is cleared for live patient use until a named clinician reviews it. Fill the sign-off block at the end, then record the reviewer name, date and reviewed locales in `src/packages/clinical-protocol/lib/bank-meta.ts`.
 
@@ -576,6 +576,33 @@ Other consent-screen strings:
 - **اردو (Urdu)**: Guiding Patients. Supporting Doctors.
 - **Roman Urdu**: Guiding Patients. Supporting Doctors.
 - **پښتو (Pashto)**: Guiding Patients. Supporting Doctors.
+
+First-run intro — ⚠️ NOT reviewed (added 2026-10-25)
+
+**English**
+  1. **Answer in your own words** — Healthflow asks one question at a time. Speak your answer or type it — there are no wrong answers, and you can skip anything.
+  2. **Only your doctor sees this** — Your answers become a report for the doctor you are seeing at this clinic. Your name and phone number are not sent to the AI services.
+  3. **You are in control** — You can stop at any time. If your answers suggest an emergency, the interview stops and you are asked to seek care immediately.
+
+**اردو (Urdu)**
+  1. **اپنے الفاظ میں جواب دیں** — Healthflow ایک وقت میں ایک سوال پوچھتا ہے۔ جواب بول کر دیں یا لکھ کر — کوئی جواب غلط نہیں، اور آپ کچھ بھی چھوڑ سکتے ہیں۔
+  2. **صرف آپ کا ڈاکٹر دیکھ سکتا ہے** — آپ کے جوابات اسی کلینک کے ڈاکٹر کے لیے رپورٹ بناتے ہیں جہاں آپ جا رہے ہیں۔ آپ کا نام اور فون نمبر AI خدمات کو نہیں بھیجا جاتا۔
+  3. **فیصلہ آپ کا ہے** — آپ کسی بھی وقت روک سکتے ہیں۔ اگر جوابات سے ایمرجنسی کا اندیشہ ہو تو انٹرویو رک جاتا ہے اور آپ کو فوراً دیکھ بھال لینے کو کہا جاتا ہے۔
+
+**Roman Urdu**
+  1. **Apne alfaz mein jawab dein** — Healthflow ek waqt mein ek sawal poochta hai. Jawab bol kar dein ya likh kar — koi jawab ghalat nahi, aur aap kuch bhi skip kar sakte hain.
+  2. **Sirf aap ka doctor dekh sakta hai** — Aap ke jawabat us clinic ke doctor ke liye report banate hain jahan aap ja rahe hain. Aap ka naam aur phone number AI services ko nahi bheja jata.
+  3. **Faisla aap ka hai** — Aap kabhi bhi rok sakte hain. Agar jawabat se emergency ka andesha ho to interview ruk jata hai aur aap ko foran care lene ko kaha jata hai.
+
+**پښتو (Pashto)**
+  1. **په خپلو الفاظو ورکړئ** — Healthflow په یو وخت یوې پوښتنه پوښتاي. ځواب په وینا ورکړئ یا لیکلو — هیچ ځواب ناسمه نه دی، او تاسو هر څه کولای شئ پرېږدئ.
+  2. **یوازې ستاسو ډاکټر ولیدای شي** — ستاسو ځوابونه همدې کلینیک ډاکټر لپاره راپور جوړوي چې تاسو ته ځئ. ستاسو نوم او د تلیفون شمېره AI خدماتو ته نه لیږل کیږي.
+  3. **بیاړ ستاسو دی** — تاسو هر وخت کولای شئ ودروئ. که ستاسو ځوابونوڅخه بیړنۍ حالت وښیي، مرکه درېږي او تاسو ته سمدلاسه پاملرنه ترلاسه کړئ ویل کیږي.
+
+- **English**: next = Next / skip = Skip / done = Got it / reopen = How this works
+- **اردو (Urdu)**: next = اگلا / skip = چھوڑ دیں / done = سمجھ گیا / reopen = یہ کیسے کام کرتا ہے
+- **Roman Urdu**: next = Agla / skip = Skip karein / done = Samajh gaya / reopen = Ye kaise chalta hai
+- **پښتو (Pashto)**: next = بل / skip = پرېږدئ / done = پوه شوم / reopen = دا څنګه کار کوي
 
 ## Sign-off
 

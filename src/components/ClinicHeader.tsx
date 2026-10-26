@@ -2,20 +2,37 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import DoctorTour from "./DoctorTour";
 
 const LINKS = [
   { href: "/clinic", label: "Appointments" },
   { href: "/clinic/appointments/new", label: "New appointment" },
-  { href: "/clinic/metrics", label: "Pilot metrics" },
+  { href: "/clinic/metrics", label: "Pilot metrics", tourTarget: true },
 ];
 
-export default function ClinicHeader({ doctorName }: { doctorName: string }) {
+export default function ClinicHeader({
+  doctorName,
+  tourCompleted,
+}: {
+  doctorName: string;
+  tourCompleted: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
+  // First run opens itself; afterwards only the header button replays it.
+  const [tourOpen, setTourOpen] = useState(!tourCompleted);
 
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.replace("/clinic/login");
+    router.refresh();
+  }
+
+  /** Finishing or skipping both count as seen: do not ambush them again. */
+  async function closeTour() {
+    setTourOpen(false);
+    await fetch("/api/clinic/tour", { method: "POST" }).catch(() => undefined);
     router.refresh();
   }
 
@@ -42,6 +59,7 @@ export default function ClinicHeader({ doctorName }: { doctorName: string }) {
               <Link
                 key={link.href}
                 href={link.href}
+                data-tour={link.tourTarget ? "nav-metrics" : undefined}
                 className={[
                   "rounded-full px-3 py-2 text-sm transition",
                   active
@@ -56,12 +74,21 @@ export default function ClinicHeader({ doctorName }: { doctorName: string }) {
         </nav>
 
         <div className="ms-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="text-sm text-stone-500 hover:text-stone-900"
+          >
+            Take the tour
+          </button>
           <span className="hidden text-sm text-stone-500 sm:inline">{doctorName}</span>
           <button type="button" onClick={signOut} className="text-sm text-stone-500 hover:text-stone-900">
             Sign out
           </button>
         </div>
       </div>
+
+      <DoctorTour open={tourOpen} onDismiss={() => void closeTour()} />
     </header>
   );
 }
