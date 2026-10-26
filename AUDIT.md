@@ -144,3 +144,22 @@ rotation).
   files; `npm run e2e` green — 5 tests. New patient-UI strings (voice gate,
   stop, status) are marked ⚠️ NOT reviewed on the regenerated sign-off sheet;
   `CONTENT_REVIEW.note` names them as outside the existing sign-off.
+
+**Update 2026-10-26:**
+
+- **First-run tours — ADDED, then hardened.** A one-time dashboard tour for
+  new doctors and a three-step patient intro, both remembered per doctor /
+  browser. The tour veil initially inherited its container's `backdrop-blur`
+  and never covered the page; it now portals to `document.body`, and the e2e
+  suite dismisses it before interacting (`dismissDoctorTour` in
+  `e2e/helpers.ts`). Pinned by the tour and intro tests in `clinic.spec.ts` /
+  `patient.spec.ts`.
+- **UI screenshot walkthrough — ADDED.** `pics/` carries 27 shots covering
+  every window end to end — landing, login, tour steps, pilot metrics,
+  appointment creation + detail, patient entry/intro/consent/interview,
+  completion/status, emergency escalation, report + correction + reviewed
+  state, and the clinic's red-flag report. `capture-pics.mjs` regenerates the
+  whole set in one pass (it assumes a first-run doctor, so the tour flag is
+  cleared in the database before each capture).
+- Suite now: `npm run check` green — **147 unit tests** across 22 files;
+  `npm run e2e` green — **7 tests**.

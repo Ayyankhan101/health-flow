@@ -53,6 +53,7 @@ it with:
 | `npm run e2e` | Playwright suites (clinic sign-in, link issuance, patient interview, red-flag loop) |
 | `npm run db:migrate` / `db:seed` / `db:reset` | schema and demo data |
 | `npm run review:sheet` | printable clinician sign-off sheet covering all red-flag rules, questions and locales — output in `docs/` |
+| `node capture-pics.mjs` | regenerates the 27-shot UI walkthrough in [pics/](./pics) against the running dev server |
 | `npm run lint:boundaries` | enforces the package rules in [src/packages/README.md](./src/packages/README.md) |
 
 ## Before you change behaviour
