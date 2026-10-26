@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { SEED_EMAIL, SEED_PASSWORD, resetDoctorTour, signInViaApi } from "./helpers";
+import { SEED_EMAIL, SEED_PASSWORD, dismissDoctorTour, resetDoctorTour, signInViaApi } from "./helpers";
 
 /**
  * The tour card and its dimming backdrop are `position: fixed`, so an ancestor
@@ -101,6 +101,7 @@ test("creates an appointment and issues a single-use interview link", async ({
 
   await signInViaApi(page.request);
   await page.goto("/clinic/appointments/new");
+  await dismissDoctorTour(page);
 
   await page.getByLabel("Patient first name").fill(patientName);
   await page

@@ -62,6 +62,29 @@ async function dismissPatientIntro(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
+/**
+ * Closes the first-run dashboard tour when this database has not seen it.
+ * `tourOpen` starts open from the SSR'd flag, but DoctorTour returns null
+ * until a client effect measures the DOM to place its card, so there is no
+ * dialog in the server HTML to inspect. Give it a beat to mount, then close
+ * it if it did; when the flag is already set nothing ever appears.
+ *
+ * Every clinic test that does more than look needs this: the tour's veil
+ * covers the whole viewport, so it swallows clicks on the page behind it.
+ */
+export async function dismissDoctorTour(page: Page): Promise<void> {
+  const tour = page.getByRole("dialog");
+  const appeared = await tour
+    .waitFor({ state: "visible", timeout: 3_000 })
+    .then(() => true)
+    .catch(() => false);
+
+  if (appeared) {
+    await tour.getByRole("button", { name: "Skip tour" }).click();
+  }
+  await expect(tour).toBeHidden();
+}
+
 /** Opens an invitation and gets through the consent gate to question one. */
 export async function startInterview(page: Page, invitePath: string): Promise<void> {
   await page.goto(invitePath);
