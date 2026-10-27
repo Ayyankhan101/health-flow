@@ -1,5 +1,16 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { SEED_EMAIL, SEED_PASSWORD, dismissDoctorTour, resetDoctorTour, signInViaApi } from "./helpers";
+import {
+  COMPLETED_TITLE,
+  SEED_EMAIL,
+  SEED_PASSWORD,
+  createInvite,
+  dismissDoctorTour,
+  questionCounter,
+  resetDoctorTour,
+  signInViaApi,
+  skipToCompletion,
+  startInterview,
+} from "./helpers";
 
 /**
  * The tour card and its dimming backdrop are `position: fixed`, so an ancestor
@@ -182,4 +193,80 @@ test("tours a new doctor once, then remembers it and allows a replay", async ({
   await expect(tour).toBeHidden();
   await page.reload();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("corrects a report item and marks the report as reviewed", async ({ page }) => {
+  const patientName = `E2E Correction ${Date.now()}`;
+  const complaint = "Four days of fever and a sore throat";
+  const corrected = "Started on Thursday, still sore tonight";
+  const reason = "Patient rang back to add the onset";
+
+  await signInViaApi(page.request);
+  const invitePath = await createInvite(page.request, patientName);
+
+  // Answer question one for real and skip the rest, so the report holds one
+  // item quoted from the patient and everything else explicitly unanswered.
+  await startInterview(page, invitePath);
+  await page.getByLabel("Type instead").fill(complaint);
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(questionCounter(page)).toHaveText(/^Question 2 of \d+$/);
+  await skipToCompletion(page);
+  await expect(page.getByRole("heading", { name: COMPLETED_TITLE })).toBeVisible();
+
+  // Open the freshly assembled report from the dashboard.
+  await page.goto("/clinic");
+  await dismissDoctorTour(page);
+  const row = page.locator("li", { hasText: patientName });
+  await expect(row.getByText("Report ready")).toBeVisible();
+  await row.getByRole("link", { name: "Open report" }).click();
+  await expect(page).toHaveURL(/\/clinic\/reports\//);
+
+  await expect(page.getByText("Awaiting review", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark as reviewed" })).toBeVisible();
+
+  // The answered complaint is quoted from the patient's own words, and the
+  // question that was never asked is labelled rather than filled in.
+  const complaintRow = page.locator("div.border-b", { hasText: "Main complaint" });
+  await expect(complaintRow.getByText(`“${complaint}”`)).toBeVisible();
+  const onsetRow = page.locator("div.border-b", { hasText: "When it started" });
+  await expect(onsetRow.getByText("Not provided", { exact: true })).toBeVisible();
+  await expect(onsetRow.getByText("not provided", { exact: true })).toBeVisible();
+
+  const chipValue = async (label: string) => {
+    const text = await page.getByText(new RegExp(`^\\d+ ${label}$`)).innerText();
+    return Number.parseInt(text, 10);
+  };
+  const verifiedBefore = await chipValue("verified");
+  const missingBefore = await chipValue("not provided");
+
+  // Correct the unanswered item with what the patient said in clinic.
+  await onsetRow.getByRole("button", { name: "correct" }).click();
+  await expect(page.getByLabel("Corrected value")).toHaveValue("Not provided");
+  await page.getByLabel("Corrected value").fill(corrected);
+  await page.getByLabel("Reason for the correction").fill(reason);
+  await page.getByRole("button", { name: "Save correction" }).click();
+
+  // The row carries the doctor's value, the reason and a verified badge...
+  await expect(onsetRow.getByText(corrected, { exact: true })).toBeVisible();
+  await expect(onsetRow).toContainText(`Corrected to “${corrected}” — ${reason}`);
+  await expect(onsetRow.getByText("verified", { exact: true })).toBeVisible();
+
+  // ...and the quality snapshot counts it, not just the row itself.
+  await expect.poll(() => chipValue("verified")).toBe(verifiedBefore + 1);
+  await expect.poll(() => chipValue("not provided")).toBe(missingBefore - 1);
+
+  // Correcting one answer must not disturb another patient's own words.
+  await expect(complaintRow.getByText(`“${complaint}”`)).toBeVisible();
+  await expect(complaintRow.getByText(corrected, { exact: true })).toHaveCount(0);
+
+  // Close the report out.
+  await page.getByRole("button", { name: "Mark as reviewed" }).click();
+  await expect(page.getByText("Reviewed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark as reviewed" })).toHaveCount(0);
+
+  // Both writes live in the database, not in the view: a reload keeps them.
+  await page.reload();
+  await expect(page.getByText("Reviewed", { exact: true })).toBeVisible();
+  await expect(onsetRow).toContainText(`Corrected to “${corrected}” — ${reason}`);
+  await expect(complaintRow.getByText(`“${complaint}”`)).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   COMPLETED_TITLE,
   STATUS_TITLE,
@@ -6,36 +6,9 @@ import {
   createInvite,
   questionCounter,
   signInViaApi,
+  skipToCompletion,
   startInterview,
 } from "./helpers";
-
-/**
- * Skips every remaining question until the interview closes itself.
- * Waits after each click so the run cannot outrun the server.
- */
-async function skipToCompletion(page: Page): Promise<void> {
-  const completed = page.getByRole("heading", { name: COMPLETED_TITLE });
-
-  for (let step = 0; step < 30; step += 1) {
-    if (await completed.isVisible()) return;
-
-    const before = await questionCounter(page).innerText();
-    await page.getByRole("button", { name: "Skip this question" }).click();
-
-    await expect
-      .poll(
-        async () => {
-          if (await completed.isVisible()) return true;
-          const counter = questionCounter(page);
-          return (await counter.count()) > 0 && (await counter.innerText()) !== before;
-        },
-        { timeout: 10_000 },
-      )
-      .toBe(true);
-  }
-
-  throw new Error("interview never reached the completed screen");
-}
 
 test("consent-gates, records an answer and completes the interview", async ({
   page,

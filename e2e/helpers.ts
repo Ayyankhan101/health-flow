@@ -101,3 +101,31 @@ export async function startInterview(page: Page, invitePath: string): Promise<vo
 export function questionCounter(page: Page) {
   return page.locator("p").filter({ hasText: /^Question \d+ of \d+$/ });
 }
+
+/**
+ * Skips every remaining question until the interview closes itself.
+ * Waits after each click so the run cannot outrun the server.
+ */
+export async function skipToCompletion(page: Page): Promise<void> {
+  const completed = page.getByRole("heading", { name: COMPLETED_TITLE });
+
+  for (let step = 0; step < 30; step += 1) {
+    if (await completed.isVisible()) return;
+
+    const before = await questionCounter(page).innerText();
+    await page.getByRole("button", { name: "Skip this question" }).click();
+
+    await expect
+      .poll(
+        async () => {
+          if (await completed.isVisible()) return true;
+          const counter = questionCounter(page);
+          return (await counter.count()) > 0 && (await counter.innerText()) !== before;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+  }
+
+  throw new Error("interview never reached the completed screen");
+}
