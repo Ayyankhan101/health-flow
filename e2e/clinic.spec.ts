@@ -147,6 +147,16 @@ test("tours a new doctor once, then remembers it and allows a replay", async ({
   await signInViaApi(page.request);
 
   await page.goto("/clinic");
+  // The spotlight ring glides to each new target over 200ms
+  // (`transition-all` in DoctorTour) and the steps below are clicked through
+  // faster than that, so the geometry assertions read it mid-flight — the
+  // ring's bottom came back 810/850 on a 721px viewport, changing run to
+  // run, and only on machines fast enough to outrun the glide. Freeze
+  // transitions so every read is the settled position; a ring that is
+  // trapped by a containing block or placed off-screen still fails.
+  await page.addStyleTag({
+    content: "* { transition: none !important; animation: none !important; }",
+  });
   const tour = page.getByRole("dialog");
   await expect(tour).toBeVisible();
   await expect(tour.getByText("Welcome to Healthflow")).toBeVisible();
