@@ -21,14 +21,23 @@ See [ADR-0007](./adr/0007-single-server-production.md) for the decision record.
 
 - **App**: `healthflow.service` → `npm run start -- -p 3055`, runs as user
   `ayyan` from `/srv/healthflow`, `After=postgresql.service`,
-  `Restart=on-failure`. Deploy is an rsync from the dev machine followed by
-  `npm run build`, `npm run db:migrate` and `systemctl restart healthflow`.
+  `Restart=on-failure`. Deploy with `scripts/deploy.sh` (rsync with excludes —
+  `node_modules`, `.env`, `.next`, test output, `pics/`, `screenshots/`,
+  `tsconfig.tsbuildinfo` — then `npm ci`, build, migrate, restart, health
+  check). The restart uses a scoped sudoers rule so it needs no password:
+  `ayyan ALL=(root) NOPASSWD: /usr/bin/systemctl restart healthflow.service,
+  /usr/bin/systemctl status healthflow.service` in `/etc/sudoers.d/healthflow`.
 - **Database**: PostgreSQL 18 on the same box (`/var/lib/postgres/data`),
-  reachable on loopback only; role/database `healthflow`.
+  `listen_addresses` loopback only; socket auth is `peer`, loopback TCP is
+  `scram-sha-256` (hardened from initdb's default `trust`; password stored
+  as a scram hash).
 - **Timers**: `healthflow-retention.timer` (daily 03:45) and
   `healthflow-backup.timer` (daily 03:15, `pg_dump -Fc` to
-  `/var/backups/healthflow`, rotated after 14 days). Backups are on the same
-  disk — copying them off-box is still open.
+  `/var/backups/healthflow`, rotated after 14 days).
+- **Off-box copy**: this Mac pulls the dumps daily at 06:00 via the launchd
+  agent `com.healthflow.backup-pull` running `scripts/pull-backups.sh` into
+  `~/HealthflowBackups/` (14-day rotation). The server drops its copies
+  after 14 days, so a window exists only if the Mac is off for that long.
 - **Secrets**: generated on the server into `/srv/healthflow/.env` (mode 600);
   the retention bearer also lives in `/etc/healthflow/retention.env` (root
   only). Nothing secret is committed.
