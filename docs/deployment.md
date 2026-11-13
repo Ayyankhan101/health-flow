@@ -3,7 +3,7 @@
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `APP_ORIGIN` | Yes in production | Absolute origin of the deployed app (`https://clinic.example`). Invite links are built from it, and mutating routes refuse cross-origin requests against it. Unset in production, mutation requests from any origin are **refused** (fails closed); development stays permissive for local testing on loopback. The old `http://127.0.0.1:3000` fallback would mint dead invite links if it ever shipped unset, so never rely on it. |
-| `COOKIE_SECURE` | No | Forces the `Secure` attribute on the session cookie. By default the cookie is `Secure` in production and plain in development; set `COOKIE_SECURE=0` to opt a production environment out (e.g. when terminating TLS in front of the app and re-serving over HTTP internally). |
+| `COOKIE_SECURE` | No | Forces the `Secure` attribute on the session cookie. By default the cookie is `Secure` in production and plain in development; set `COOKIE_SECURE=0` to opt a production environment out (e.g. serving over plain HTTP before TLS exists). The `__Host-` cookie prefix follows the same flag (`sessionCookieName()` ⇔ `sessionCookieSecure()`), because browsers reject a `__Host-` cookie that is not `Secure` — so an HTTP production gets a plain `hf_session` name and still signs in. |
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Drizzle. |
 | `CRON_SECRET` | Yes in production | Bearer secret for `GET /api/cron/retention`. The route returns 503 without it (fails closed), 401 on a wrong token. |
 
@@ -22,6 +22,38 @@
    `CRON_SECRET`, 401 on a wrong/missing bearer, 200 + `retention_run` row +
    `retention.run` audit event with the correct one). Something still has to
    call it daily:
+
+   - **Linux server with systemd** (the current production shape): a oneshot
+     service plus a daily timer — secrets live in an `EnvironmentFile` under
+     `/etc/healthflow/`, never in a committed file:
+
+     ```ini
+     # /etc/systemd/system/healthflow-retention.service
+     [Unit]
+     Description=Healthflow retention sweep
+
+     [Service]
+     Type=oneshot
+     EnvironmentFile=/etc/healthflow/retention.env
+     ExecStart=/usr/bin/curl -fsS -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3055/api/cron/retention
+     ```
+
+     ```ini
+     # /etc/systemd/system/healthflow-retention.timer
+     [Unit]
+     Description=Daily Healthflow retention sweep
+
+     [Timer]
+     OnCalendar=*-*-* 03:45:00
+     Persistent=true
+
+     [Install]
+     WantedBy=timers.target
+     ```
+
+     ```sh
+     systemctl enable --now healthflow-retention.timer
+     ```
 
    - **Any host with cron** (Linux server, macOS pilot laptop):
 
@@ -74,8 +106,10 @@
 ## Session cookie hardening checklist
 
 - `httpOnly` + `SameSite=Lax` always on; `Secure` default-on in production (see above).
-- `__Host-hf_session` in production (`sessionCookieName()`): the prefix enforces
-  `Secure`, `path=/` and no `Domain`. Development keeps the plain name.
+- `__Host-hf_session` whenever the cookie is `Secure` (`sessionCookieName()` ⇔
+  `sessionCookieSecure()`): the prefix enforces `Secure`, `path=/` and no
+  `Domain`. Development and `COOKIE_SECURE=0` HTTP production keep the plain
+  name — the prefix never ships on a cookie browsers would reject.
 - **Session rotation**: `requireDoctorApi` re-issues the session token once it
   is past half its 12-hour lifetime (`rotateSessionIfDue`) and appends an
   `auth.session_rotated` audit event; the superseded token stops working

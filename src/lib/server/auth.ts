@@ -17,13 +17,23 @@ export const SESSION_COOKIE = "hf_session";
 
 /**
  * `__Host-` requires Secure, path=/ and no Domain — exactly what cookieOptions
- * sets in production. Development keeps the plain name because local cookies
- * are not Secure.
+ * sets whenever this returns true. Development and plain-HTTP production
+ * (`COOKIE_SECURE=0`) keep the plain name because local cookies are not Secure.
  */
+export function sessionCookieSecure(
+  env: { NODE_ENV?: string; COOKIE_SECURE?: string } = process.env,
+): boolean {
+  return (
+    env.COOKIE_SECURE === "1" ||
+    (env.NODE_ENV === "production" && env.COOKIE_SECURE !== "0")
+  );
+}
+
 export function sessionCookieName(
-  env: { NODE_ENV?: string } = process.env,
+  env: { NODE_ENV?: string; COOKIE_SECURE?: string } = process.env,
 ): string {
-  return env.NODE_ENV === "production" ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
+  // The prefix is only legal when the cookie is Secure, so the two move together.
+  return sessionCookieSecure(env) ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
 }
 
 /**
@@ -47,9 +57,7 @@ function cookieOptions(expiresAt: Date) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure:
-      process.env.COOKIE_SECURE === "1" ||
-      (process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "0"),
+    secure: sessionCookieSecure(),
     path: "/",
     expires: expiresAt,
   };

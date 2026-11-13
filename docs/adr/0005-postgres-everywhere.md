@@ -1,6 +1,6 @@
 # One Postgres driver everywhere: a project-local cluster in development, Neon in production
 
-Status: accepted
+Status: accepted — the production clause (Neon) is superseded by [ADR-0007](./0007-single-server-production.md); the driver/migration argument below still holds
 
 Development and tests run against a Postgres 18 cluster started inside the repository on port 5433 (`.pgdata/`, gitignored), and production runs against Neon; both use the same `pg` driver, the same SQL migrations and the same schema, so no behaviour is exercised only in a local surrogate. Docker is not available on this machine and an embedded WASM Postgres would have introduced a second dialect and a second driver.
 
