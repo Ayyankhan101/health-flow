@@ -2,10 +2,10 @@
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `APP_ORIGIN` | Yes in production | Absolute origin of the deployed app (`https://clinic.example`). Invite links are built from it, and mutating routes refuse cross-origin requests against it. Unset in production, mutation requests from any origin are **refused** (fails closed); development stays permissive for local testing on loopback. The old `http://127.0.0.1:3000` fallback would mint dead invite links if it ever shipped unset, so never rely on it. |
+| `APP_ORIGIN` | Yes in production | Absolute origin of the deployed app (`https://clinic.example`). Invite links are built from it, and mutating routes refuse cross-origin requests against it. Unset in production, mutation requests from any origin are **refused** (fails closed); development stays permissive for local testing on loopback. The old `http://127.0.0.1:3000` fallback would mint dead invite links if it ever shipped unset, so never rely on it. The address must match what a browser actually types — production is `http://100.94.197.13:3055`. |
 | `COOKIE_SECURE` | No | Forces the `Secure` attribute on the session cookie. By default the cookie is `Secure` in production and plain in development; set `COOKIE_SECURE=0` to opt a production environment out (e.g. serving over plain HTTP before TLS exists). The `__Host-` cookie prefix follows the same flag (`sessionCookieName()` ⇔ `sessionCookieSecure()`), because browsers reject a `__Host-` cookie that is not `Secure` — so an HTTP production gets a plain `hf_session` name and still signs in. |
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Drizzle. |
-| `CRON_SECRET` | Yes in production | Bearer secret for `GET /api/cron/retention`. The route returns 503 without it (fails closed), 401 on a wrong token. |
+| `CRON_SECRET` | Yes in production | Bearer secret for `GET /api/cron/retention`. The route returns 503 without it in the environment (fails closed), 401 on a wrong/missing bearer. |
 
 ## Provider selection
 
@@ -15,93 +15,112 @@
 | `SPEECH_PROVIDER` | `fake` (default) \| `elevenlabs` | Realtime stt/tts; needs `ELEVENLABS_API_KEY` and `ELEVENLABS_TTS_VOICE_ID`. |
 | `GROQ_MODEL`, `ANTHROPIC_MODEL`, `ELEVENLABS_TTS_MODEL` | — | Model overrides; defaults are pinned in `.env.example`. |
 
-## Remaining bring-up tasks
+## Current production shape (Arch server)
 
-1. **Retention scheduler** — `runRetention` runs, and the route guarding it is
-   tested (`src/lib/server/tests/retention.test.ts`: 503 without
-   `CRON_SECRET`, 401 on a wrong/missing bearer, 200 + `retention_run` row +
-   `retention.run` audit event with the correct one). Something still has to
-   call it daily:
+See [ADR-0007](./adr/0007-single-server-production.md) for the decision record.
 
-   - **Linux server with systemd** (the current production shape): a oneshot
-     service plus a daily timer — secrets live in an `EnvironmentFile` under
-     `/etc/healthflow/`, never in a committed file:
+- **App**: `healthflow.service` → `npm run start -- -p 3055`, runs as user
+  `ayyan` from `/srv/healthflow`, `After=postgresql.service`,
+  `Restart=on-failure`. Deploy is an rsync from the dev machine followed by
+  `npm run build`, `npm run db:migrate` and `systemctl restart healthflow`.
+- **Database**: PostgreSQL 18 on the same box (`/var/lib/postgres/data`),
+  reachable on loopback only; role/database `healthflow`.
+- **Timers**: `healthflow-retention.timer` (daily 03:45) and
+  `healthflow-backup.timer` (daily 03:15, `pg_dump -Fc` to
+  `/var/backups/healthflow`, rotated after 14 days). Backups are on the same
+  disk — copying them off-box is still open.
+- **Secrets**: generated on the server into `/srv/healthflow/.env` (mode 600);
+  the retention bearer also lives in `/etc/healthflow/retention.env` (root
+  only). Nothing secret is committed.
 
-     ```ini
-     # /etc/systemd/system/healthflow-retention.service
-     [Unit]
-     Description=Healthflow retention sweep
+## Retention scheduler (installed in production)
 
-     [Service]
-     Type=oneshot
-     EnvironmentFile=/etc/healthflow/retention.env
-     ExecStart=/usr/bin/curl -fsS -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3055/api/cron/retention
-     ```
+`runRetention` runs, and the route guarding it is tested
+(`src/lib/server/tests/retention.test.ts`: 503 when `CRON_SECRET` is missing
+from the environment, 401 on a wrong/missing bearer, 200 + `retention_run`
+row + `retention.run` audit event with the correct one). Something has to call
+it daily. **Production (the Arch server) uses the systemd timer below —
+installed and verified live** (`systemctl start healthflow-retention.service`
+→ 200 with the retention counters in the JSON body). The guard chain against
+the running server: no authorization header → 401, wrong bearer → 401,
+correct bearer → 200. The other options below remain for other hosts.
 
-     ```ini
-     # /etc/systemd/system/healthflow-retention.timer
-     [Unit]
-     Description=Daily Healthflow retention sweep
+- **Linux server with systemd** (the current production shape): a oneshot
+  service plus a daily timer — secrets live in an `EnvironmentFile` under
+  `/etc/healthflow/`, never in a committed file:
 
-     [Timer]
-     OnCalendar=*-*-* 03:45:00
-     Persistent=true
+  ```ini
+  # /etc/systemd/system/healthflow-retention.service
+  [Unit]
+  Description=Healthflow retention sweep
 
-     [Install]
-     WantedBy=timers.target
-     ```
+  [Service]
+  Type=oneshot
+  EnvironmentFile=/etc/healthflow/retention.env
+  ExecStart=/usr/bin/curl -fsS -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:3055/api/cron/retention
+  ```
 
-     ```sh
-     systemctl enable --now healthflow-retention.timer
-     ```
+  ```ini
+  # /etc/systemd/system/healthflow-retention.timer
+  [Unit]
+  Description=Daily Healthflow retention sweep
 
-   - **Any host with cron** (Linux server, macOS pilot laptop):
+  [Timer]
+  OnCalendar=*-*-* 03:45:00
+  Persistent=true
 
-     ```cron
-     45 3 * * *  curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://clinic.example/api/cron/retention
-     ```
+  [Install]
+  WantedBy=timers.target
+  ```
 
-   - **macOS launchd user agent** — save as
-     `~/Library/LaunchAgents/com.healthflow.retention.plist` (fill in the two
-     placeholders; `CRON_SECRET` can be read from a `EnvironmentVariables`
-     entry or a wrapper script, never from a committed file):
+  ```sh
+  systemctl enable --now healthflow-retention.timer
+  ```
 
-     ```xml
-     <?xml version="1.0" encoding="UTF-8"?>
-     <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-     <plist version="1.0">
-     <dict>
-       <key>Label</key><string>com.healthflow.retention</string>
-       <key>ProgramArguments</key>
-       <array>
-         <string>/usr/bin/curl</string><string>-fsS</string>
-         <string>-H</string><string>Authorization: Bearer YOUR_CRON_SECRET</string>
-         <string>https://clinic.example/api/cron/retention</string>
-       </array>
-       <key>StartCalendarInterval</key>
-       <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>45</integer></dict>
-       <key>StandardErrorPath</key><string>/tmp/healthflow-retention.log</string>
-     </dict>
-     </plist>
-     ```
+- **Any host with cron** (Linux server, macOS pilot laptop):
 
-     ```sh
-     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.healthflow.retention.plist
-     ```
+  ```cron
+  45 3 * * *  curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://clinic.example/api/cron/retention
+  ```
 
-   - **CI scheduler** (no host to manage): a scheduled GitHub Actions job
-     (`cron: '45 3 * * *'`) whose step curls the URL with `CRON_SECRET` from
-     the repository secrets. The repo currently has no workflows directory;
-     add one when the app is deployed.
+- **macOS launchd user agent** — save as
+  `~/Library/LaunchAgents/com.healthflow.retention.plist` (fill in the two
+  placeholders; `CRON_SECRET` can be read from a `EnvironmentVariables`
+  entry or a wrapper script, never from a committed file):
 
-   The guard chain is also proven live against a running server: no
-   authorization header → 401, wrong bearer → 401, correct bearer → 200 with
-   the retention counters in the JSON body.
+  ```xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  <plist version="1.0">
+  <dict>
+    <key>Label</key><string>com.healthflow.retention</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/usr/bin/curl</string><string>-fsS</string>
+      <string>-H</string><string>Authorization: Bearer YOUR_CRON_SECRET</string>
+      <string>https://clinic.example/api/cron/retention</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>45</integer></dict>
+    <key>StandardErrorPath</key><string>/tmp/healthflow-retention.log</string>
+  </dict>
+  </plist>
+  ```
 
-2. **Real-device voice verification** — the speech client is tested against
-   mocks; before the pilot, verify ElevenLabs realtime stt/tts on real phones
-   for `en`, `ur` and `roman_ur` (Pashto is additionally gated on its content
-   review — see `bank-meta.ts`).
+  ```sh
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.healthflow.retention.plist
+  ```
+
+- **CI scheduler** (no host to manage): a scheduled GitHub Actions job
+  (`cron: '45 3 * * *'`) added to the existing CI workflow, whose step curls
+  the URL with `CRON_SECRET` from the repository secrets.
+
+## Real-device voice verification (pending)
+
+The speech client is tested against mocks; before the pilot, verify
+ElevenLabs realtime stt/tts on real phones for `en`, `ur` and `roman_ur`
+(Pashto is additionally gated on its content review — see `bank-meta.ts`).
+Production currently runs `SPEECH_PROVIDER=fake`.
 
 ## Session cookie hardening checklist
 
@@ -115,4 +134,6 @@
   `auth.session_rotated` audit event; the superseded token stops working
   immediately.
 - Sessions are hashed (`hashToken`) before storage and revoked on sign-out.
-- Production deployments should run behind TLS and keep `Secure` enabled.
+- Production currently runs behind Tailscale over plain HTTP with `Secure`
+  off; moving to TLS means putting a reverse proxy in front, setting
+  `APP_ORIGIN=https://…` and flipping `COOKIE_SECURE` back on.
