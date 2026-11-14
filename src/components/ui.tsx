@@ -19,7 +19,7 @@ export function Wordmark({ tone = "dark" }: { tone?: "dark" | "light" }) {
       <span
         className={cx(
           "text-lg font-semibold tracking-tight",
-          tone === "dark" ? "text-stone-900" : "text-white",
+          tone === "dark" ? "text-stone-900 dark:text-stone-100" : "text-white",
         )}
       >
         Healthflow
@@ -29,11 +29,11 @@ export function Wordmark({ tone = "dark" }: { tone?: "dark" | "light" }) {
 }
 
 const TONES: Record<string, string> = {
-  neutral: "bg-stone-100 text-stone-600",
-  teal: "bg-teal-50 text-teal-800",
-  amber: "bg-amber-50 text-amber-800",
-  red: "bg-red-50 text-red-700",
-  slate: "bg-slate-100 text-slate-600",
+  neutral: "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400",
+  teal: "bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-300",
+  amber: "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300",
+  red: "bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400",
+  slate: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
 };
 
 export function Badge({
@@ -67,8 +67,8 @@ export function Stat({
   return (
     <div className="hf-card p-5">
       <p className="hf-label">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-stone-500">{hint}</p> : null}
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{hint}</p> : null}
     </div>
   );
 }

@@ -46,16 +46,16 @@ export default function PatientIntro({ copy }: { copy: PatientCopy }) {
             <p className="hf-label">
               {step + 1} / {steps.length}
             </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-stone-900">
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               {current.title}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-stone-600">{current.body}</p>
+            <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">{current.body}</p>
 
             <div className="mt-5 flex items-center gap-2">
               <button
                 type="button"
                 onClick={dismiss}
-                className="rounded-full px-3 py-2 text-sm text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+                className="rounded-full px-3 py-2 text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100"
               >
                 {copy.introSkip}
               </button>
@@ -78,7 +78,7 @@ export default function PatientIntro({ copy }: { copy: PatientCopy }) {
             setStep(0);
             setOpen(true);
           }}
-          className="mt-6 text-sm text-teal-800 underline underline-offset-4 hover:text-teal-900"
+          className="mt-6 text-sm text-teal-800 dark:text-teal-300 underline underline-offset-4 hover:text-teal-900 dark:hover:text-teal-200"
         >
           {copy.introOpen}
         </button>

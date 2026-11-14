@@ -30,17 +30,17 @@ export default async function AppointmentPage({
 
   return (
     <div className="max-w-3xl">
-      <Link href="/clinic" className="text-sm text-stone-500 hover:text-stone-800">
+      <Link href="/clinic" className="text-sm text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200">
         ← Appointments
       </Link>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="hf-label">Appointment</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-stone-900">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
             {detail.patientName}
           </h1>
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             {formatDateTime(detail.scheduledFor)} · {detail.doctorName} ·{" "}
             {detail.templateId.replace(/_/g, " ")}
           </p>
@@ -50,8 +50,8 @@ export default async function AppointmentPage({
 
       <div className="mt-6 grid gap-4">
         <section className="hf-card p-6">
-          <h2 className="text-lg font-semibold text-stone-900">Interview status</h2>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Interview status</h2>
+          <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
             {detail.status === "invited"
               ? "The patient has not opened the link yet."
               : detail.status === "in_progress"
@@ -79,8 +79,8 @@ export default async function AppointmentPage({
 
         {!closed ? (
           <section className="hf-card p-6">
-            <h2 className="text-lg font-semibold text-stone-900">Patient link</h2>
-            <p className="mt-2 text-sm text-stone-600">
+            <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Patient link</h2>
+            <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
               For security, the link is shown only once when it is created. Create a new link if the
               patient did not receive the previous one — the old link stops working.
             </p>
@@ -91,8 +91,8 @@ export default async function AppointmentPage({
         ) : null}
 
         <section className="hf-card p-6">
-          <h2 className="text-lg font-semibold text-stone-900">Data handling</h2>
-          <ul className="mt-2 space-y-1 text-sm text-stone-600">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Data handling</h2>
+          <ul className="mt-2 space-y-1 text-sm text-stone-600 dark:text-stone-400">
             <li>Consent version: pilot-2026-10-23</li>
             <li>Language: {detail.locale}</li>
             <li>The report is visible only to this clinic.</li>

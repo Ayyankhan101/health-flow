@@ -46,15 +46,15 @@ export default function InviteLink({ appointmentId }: { appointmentId: string })
       </button>
 
       {error ? (
-        <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       ) : null}
 
       {url ? (
-        <div className="mt-4 rounded-2xl border border-stone-200 bg-stone-50 p-4">
+        <div className="mt-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-4">
           <p className="hf-label">Single-use patient link · valid 72 hours</p>
-          <p className="mt-2 break-all font-mono text-xs text-stone-700">{url}</p>
+          <p className="mt-2 break-all font-mono text-xs text-stone-700 dark:text-stone-300">{url}</p>
           <div className="mt-3 flex gap-2">
             <button type="button" onClick={copy} className="hf-btn hf-btn-ghost px-4 py-2 text-sm">
               {copied ? "Copied" : "Copy link"}

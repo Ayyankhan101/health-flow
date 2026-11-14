@@ -36,8 +36,8 @@ export default async function ClinicDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="hf-label">Clinic</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-stone-900">Appointments</h1>
-          <p className="mt-1 text-sm text-stone-500">
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">Appointments</h1>
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             Pre-consultation reports for {doctor.displayName}.
           </p>
         </div>
@@ -54,8 +54,8 @@ export default async function ClinicDashboardPage() {
 
       {rows.length === 0 ? (
         <div data-tour="appointments" className="hf-card mt-6 p-10 text-center">
-          <p className="text-lg font-medium text-stone-900">No appointments yet</p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">
+          <p className="text-lg font-medium text-stone-900 dark:text-stone-100">No appointments yet</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-stone-500 dark:text-stone-400">
             Create an appointment to generate a single-use interview link for the patient.
           </p>
           <Link href="/clinic/appointments/new" className="hf-btn hf-btn-primary mt-5">
@@ -69,15 +69,15 @@ export default async function ClinicDashboardPage() {
             return (
               <li key={row.appointmentId} className="hf-card flex flex-wrap items-center gap-4 p-4 sm:p-5">
                 <div className="min-w-32">
-                  <p className="text-sm font-medium text-stone-900">
+                  <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
                     {formatDateTime(row.scheduledFor)}
                   </p>
                   <p className="text-xs text-stone-400">{row.templateId?.replace(/_/g, " ")}</p>
                 </div>
 
                 <div className="min-w-40 flex-1">
-                  <p className="text-base font-medium text-stone-900">{row.patientName}</p>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-base font-medium text-stone-900 dark:text-stone-100">{row.patientName}</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
                     {row.quality
                       ? `${row.quality.verified}/${row.quality.total} items verified · ${row.quality.notProvided} not provided`
                       : "Report not ready"}

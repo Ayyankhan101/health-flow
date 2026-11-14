@@ -162,7 +162,7 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
             {error}
           </p>
         ) : null}
@@ -173,12 +173,12 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
       </form>
 
       {created ? (
-        <div className="hf-card mt-4 border-teal-200 p-6">
-          <p className="hf-label text-teal-800">Interview link ready</p>
-          <p className="mt-2 text-sm text-stone-600">
+        <div className="hf-card mt-4 border-teal-200 dark:border-teal-900 p-6">
+          <p className="hf-label text-teal-800 dark:text-teal-300">Interview link ready</p>
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
             Send this single-use link to the patient. It expires in 72 hours.
           </p>
-          <p className="mt-3 break-all rounded-xl bg-stone-50 p-3 font-mono text-xs text-stone-700">
+          <p className="mt-3 break-all rounded-xl bg-stone-50 dark:bg-stone-900 p-3 font-mono text-xs text-stone-700 dark:text-stone-300">
             {created.inviteUrl}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">

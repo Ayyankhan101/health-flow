@@ -280,3 +280,45 @@ test("corrects a report item and marks the report as reviewed", async ({ page })
   await expect(onsetRow).toContainText(`Corrected to “${corrected}” — ${reason}`);
   await expect(complaintRow.getByText(`“${complaint}”`)).toBeVisible();
 });
+
+test("toggles the theme, keeps it across reloads, and honors the OS default", async ({
+  page,
+}) => {
+  await signInViaApi(page.request);
+  await page.goto("/clinic");
+  await dismissDoctorTour(page);
+
+  const html = page.locator("html");
+  const toggle = page.getByRole("button", { name: /theme/ });
+
+  // First visit with no stored choice follows the OS (Playwright defaults to
+  // a light color scheme), so the page must start without the dark class.
+  await expect(html).not.toHaveClass(/dark/);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+  // One click flips <html> to dark and is announced to screen readers.
+  await toggle.click();
+  await expect(html).toHaveClass(/dark/);
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle).toHaveAttribute("aria-label", "Switch to light theme");
+
+  // The choice survives a reload (localStorage, not session state)...
+  await page.reload();
+  await expect(html).toHaveClass(/dark/);
+
+  // ...and toggling back persists just the same.
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(html).not.toHaveClass(/dark/);
+  await page.reload();
+  await expect(html).not.toHaveClass(/dark/);
+});
+
+test.describe("OS dark preference", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("follows prefers-color-scheme on the first visit", async ({ page }) => {
+    await signInViaApi(page.request);
+    await page.goto("/clinic");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+  });
+});

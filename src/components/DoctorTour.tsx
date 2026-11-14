@@ -187,22 +187,22 @@ export default function DoctorTour({
         aria-modal="true"
         aria-label={step.title}
         tabIndex={-1}
-        className="pointer-events-auto fixed z-[60] rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl outline-none"
+        className="pointer-events-auto fixed z-[60] rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 p-5 shadow-2xl outline-none"
         style={cardStyle ?? { width: 384, top: "50%", left: "50%" }}
       >
-        <p className="text-xs font-medium text-teal-800">
+        <p className="text-xs font-medium text-teal-800 dark:text-teal-300">
           Step {index + 1} of {steps.length}
         </p>
-        <h2 className="mt-1 text-lg font-semibold tracking-tight text-stone-900">
+        <h2 className="mt-1 text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {step.title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-stone-600">{step.body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">{step.body}</p>
 
         <div className="mt-4 flex items-center gap-2">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-full px-3 py-2 text-sm text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+            className="rounded-full px-3 py-2 text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100"
           >
             Skip tour
           </button>

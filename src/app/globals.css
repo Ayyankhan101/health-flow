@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* dark: follows the .dark class on <html> (set by the first-paint script in
+   layout.tsx and the theme toggles), not the OS preference directly. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -10,6 +14,11 @@
     background-color: #f7f6f1;
     color: #12241f;
     font-feature-settings: "cv11", "ss01";
+  }
+
+  .dark body {
+    background-color: #141715;
+    color: #e8e6e1;
   }
 
   [lang="ur"],
@@ -104,6 +113,55 @@
     text-transform: uppercase;
     color: #78716c;
   }
+
+  /* --- dark theme ---------------------------------------------------
+     Same shapes and teal brand; surfaces and text flip. Specificity of
+     `.dark .hf-*` (0,2,0) beats the light rules (0,1,0) regardless of order. */
+  .dark .hf-card {
+    border-color: rgb(63 63 66 / 0.9);
+    background: #1c201e;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.3),
+      0 18px 40px -28px rgb(0 0 0 / 0.6);
+  }
+
+  .dark .hf-btn-primary {
+    background: #14b8a6;
+    color: #06241f;
+  }
+
+  .dark .hf-btn-primary:hover:not(:disabled) {
+    background: #2dd4bf;
+  }
+
+  .dark .hf-btn-ghost {
+    border-color: #57534e;
+    background: #1f2321;
+    color: #d6d3d1;
+  }
+
+  .dark .hf-btn-ghost:hover:not(:disabled) {
+    background: #2a2f2c;
+  }
+
+  .dark .hf-field {
+    border-color: #57534e;
+    background: #1c201e;
+    color: #e8e6e1;
+  }
+
+  .dark .hf-field::placeholder {
+    color: #a8a29e;
+  }
+
+  .dark .hf-field:focus {
+    border-color: #2dd4bf;
+    box-shadow: 0 0 0 3px rgb(45 212 191 / 0.16);
+  }
+
+  .dark .hf-label {
+    color: #a8a29e;
+  }
 }
 
 /* ------------------------------------------------------------------
@@ -174,6 +232,11 @@
 .lp-faq {
   border: 1px solid #e4eae6;
   background: #fff;
+}
+
+.dark .lp-faq {
+  border-color: #2a3330;
+  background: #141b19;
 }
 
 .lp-faq summary {

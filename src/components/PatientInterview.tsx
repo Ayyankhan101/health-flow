@@ -6,6 +6,7 @@ import type { EscalationPayload, InterviewViewData, QuestionPayload } from "@/li
 import { initialInterviewPhase, type InterviewPhase } from "@/lib/interview-phase";
 import { interpolate, patientCopy } from "@/i18n/patient";
 import PatientIntro from "./PatientIntro";
+import ThemeToggle from "./ThemeToggle";
 
 interface Props {
   token: string;
@@ -304,9 +305,9 @@ export default function PatientInterview({ token, view }: Props) {
         >
           H
         </span>
-        <span className="text-lg font-semibold tracking-tight text-stone-900">Healthflow</span>
+        <span className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">Healthflow</span>
       </span>
-      <span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1 text-xs text-stone-500">
+      <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
         {view.clinicName}
       </span>
     </header>
@@ -320,10 +321,10 @@ export default function PatientInterview({ token, view }: Props) {
         {phase === "consent" ? (
           <section className="hf-card p-6 sm:p-8" aria-labelledby="consent-title">
             <p className="hf-label">{view.templateName}</p>
-            <h1 id="consent-title" className="mt-2 text-3xl font-semibold tracking-tight text-stone-900">
+            <h1 id="consent-title" className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               {copy.consentTitle}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-stone-600">{copy.consentIntro}</p>
+            <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{copy.consentIntro}</p>
 
             <div className="mt-6">
               <p className="hf-label">{copy.chooseLanguage}</p>
@@ -339,8 +340,8 @@ export default function PatientInterview({ token, view }: Props) {
                       className={[
                         "hf-btn justify-between border px-4 py-2 text-sm",
                         locale === entry
-                          ? "border-teal-700 bg-teal-50 text-teal-900"
-                          : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50",
+                          ? "border-teal-700 dark:border-teal-600 bg-teal-50 dark:bg-teal-950 text-teal-900 dark:text-teal-200"
+                          : "border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-900",
                       ].join(" ")}
                       lang={entryCopy.htmlLang}
                     >
@@ -354,32 +355,32 @@ export default function PatientInterview({ token, view }: Props) {
 
             <ul className="mt-6 space-y-3">
               {copy.consentPoints.map((point) => (
-                <li key={point} className="flex gap-3 text-sm leading-relaxed text-stone-700">
+                <li key={point} className="flex gap-3 text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                   <span aria-hidden className="mt-1 size-1.5 shrink-0 rounded-full bg-teal-700" />
                   {point}
                 </li>
               ))}
             </ul>
 
-            <p className="mt-6 rounded-2xl bg-stone-50 p-4 text-xs leading-relaxed text-stone-500">
+            <p className="mt-6 rounded-2xl bg-stone-50 dark:bg-stone-900 p-4 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
               {interpolate(copy.consentPrivacy, {
                 audioDays: retention.audioDays,
                 transcriptDays: retention.transcriptDays,
               })}
             </p>
 
-            <label className="mt-6 flex cursor-pointer items-start gap-3 text-sm text-stone-700">
+            <label className="mt-6 flex cursor-pointer items-start gap-3 text-sm text-stone-700 dark:text-stone-300">
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(event) => setAgreed(event.target.checked)}
-                className="mt-1 size-4 rounded border-stone-300 text-teal-700 focus:ring-teal-700"
+                className="mt-1 size-4 rounded border-stone-300 dark:border-stone-600 text-teal-700 dark:text-teal-300 focus:ring-teal-700"
               />
               <span>{copy.consentCheckbox}</span>
             </label>
 
             {error ? (
-              <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p role="alert" className="mt-4 rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
                 {error}
               </p>
             ) : null}
@@ -414,7 +415,7 @@ export default function PatientInterview({ token, view }: Props) {
         {phase === "interview" && question ? (
           <section className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-stone-500">
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
                 {interpolate(copy.questionOf, {
                   current: Math.min(progress.answered + 1, progress.total),
                   total: progress.total,
@@ -427,7 +428,7 @@ export default function PatientInterview({ token, view }: Props) {
                     setReadAloud((previous) => !previous);
                     spokenForRef.current = null;
                   }}
-                  className="rounded-full border border-stone-200 bg-white px-3 py-1 text-xs text-stone-500 hover:bg-stone-50"
+                  className="rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1 text-xs text-stone-500 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-900"
                   aria-pressed={readAloud}
                 >
                   {readAloud ? `🔊 ${copy.readAloud}` : `🔇 ${copy.mute}`}
@@ -435,7 +436,7 @@ export default function PatientInterview({ token, view }: Props) {
               </div>
             </div>
 
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-200">
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700">
               <div
                 className="h-full rounded-full bg-teal-700 transition-all"
                 style={{
@@ -445,11 +446,11 @@ export default function PatientInterview({ token, view }: Props) {
             </div>
 
             <div className="hf-card mt-6 p-6 sm:p-8">
-              <h1 className="text-2xl leading-snug font-semibold tracking-tight text-stone-900 sm:text-3xl">
+              <h1 className="text-2xl leading-snug font-semibold tracking-tight text-stone-900 dark:text-stone-100 sm:text-3xl">
                 {question.text}
               </h1>
               {question.helper ? (
-                <p className="mt-3 text-sm leading-relaxed text-stone-500">{question.helper}</p>
+                <p className="mt-3 text-sm leading-relaxed text-stone-500 dark:text-stone-400">{question.helper}</p>
               ) : null}
 
               <div className="mt-6">
@@ -478,7 +479,11 @@ export default function PatientInterview({ token, view }: Props) {
                           type="button"
                           disabled={busy}
                           onClick={() => void postTurn({ text: String(value) })}
-                          className="rounded-xl border border-stone-200 bg-white py-3 text-sm font-medium text-stone-700 hover:border-teal-700 hover:bg-teal-50 disabled:opacity-50"
+                          className={[
+                            "rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 py-3 text-sm font-medium text-stone-700 dark:text-stone-300",
+                            "hover:border-teal-700 dark:hover:border-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950 hover:text-teal-900 dark:hover:text-teal-200",
+                            "disabled:opacity-50",
+                          ].join(" ")}
                         >
                           {value}
                         </button>
@@ -501,8 +506,8 @@ export default function PatientInterview({ token, view }: Props) {
                       className={[
                         "mb-3 w-full rounded-2xl border px-4 py-6 text-base font-medium",
                         listening
-                          ? "border-red-200 bg-red-50 text-red-700"
-                          : "border-teal-700 bg-teal-50 text-teal-900 hover:bg-teal-100",
+                          ? "border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400"
+                          : "border-teal-700 dark:border-teal-600 bg-teal-50 dark:bg-teal-950 text-teal-900 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900",
                       ].join(" ")}
                     >
                       {listening ? `● ${copy.listening}` : `🎙 ${copy.tapToAnswer}`}
@@ -528,7 +533,7 @@ export default function PatientInterview({ token, view }: Props) {
                 </div>
 
                 {error ? (
-                  <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <p role="alert" className="mt-3 rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
                     {error}
                   </p>
                 ) : null}
@@ -550,7 +555,7 @@ export default function PatientInterview({ token, view }: Props) {
                       className={[
                         "hf-btn",
                         listening
-                          ? "border border-red-200 bg-red-50 text-red-700"
+                          ? "border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400"
                           : "hf-btn-ghost",
                       ].join(" ")}
                       aria-pressed={listening}
@@ -563,7 +568,7 @@ export default function PatientInterview({ token, view }: Props) {
                     type="button"
                     onClick={() => void postTurn({ text: "", intent: "skip" })}
                     disabled={busy}
-                    className="ms-auto text-sm text-stone-500 underline decoration-stone-300 underline-offset-4 hover:text-stone-700"
+                    className="ms-auto text-sm text-stone-500 dark:text-stone-400 underline decoration-stone-300 underline-offset-4 hover:text-stone-700 dark:hover:text-stone-300"
                   >
                     {copy.skip}
                   </button>
@@ -573,12 +578,12 @@ export default function PatientInterview({ token, view }: Props) {
                   <p className="mt-3 text-xs text-stone-400">{copy.voiceUnavailable}</p>
                 ) : null}
 
-                <div className="mt-6 border-t border-stone-100 pt-4 text-center">
+                <div className="mt-6 border-t border-stone-100 dark:border-stone-800 pt-4 text-center">
                   <button
                     type="button"
                     onClick={stopInterview}
                     disabled={busy}
-                    className="text-sm text-stone-400 underline decoration-stone-300 underline-offset-4 hover:text-stone-700"
+                    className="text-sm text-stone-400 underline decoration-stone-300 underline-offset-4 hover:text-stone-700 dark:hover:text-stone-300"
                   >
                     {copy.stop}
                   </button>
@@ -589,22 +594,22 @@ export default function PatientInterview({ token, view }: Props) {
         ) : null}
 
         {phase === "escalation" && escalation ? (
-          <section className="hf-card border-red-200 p-6 sm:p-8" role="alert">
-            <p className="hf-label text-red-600">
+          <section className="hf-card border-red-200 dark:border-red-900 p-6 sm:p-8" role="alert">
+            <p className="hf-label text-red-600 dark:text-red-400">
               {escalation.severity === "emergency" ? "Emergency" : "Urgent"}
             </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-red-800">
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-red-800 dark:text-red-400">
               {escalation.title}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-stone-700">{escalation.body}</p>
+            <p className="mt-3 text-base leading-relaxed text-stone-700 dark:text-stone-300">{escalation.body}</p>
             {escalation.instruction ? (
-              <p className="mt-3 text-base font-medium text-stone-900">{escalation.instruction}</p>
+              <p className="mt-3 text-base font-medium text-stone-900 dark:text-stone-100">{escalation.instruction}</p>
             ) : null}
 
             {escalation.numbers ? (
-              <div className="mt-5 rounded-2xl bg-red-50 p-5">
-                <p className="text-sm font-medium text-red-800">{copy.emergencyCall}</p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900">
+              <div className="mt-5 rounded-2xl bg-red-50 dark:bg-red-950 p-5">
+                <p className="text-sm font-medium text-red-800 dark:text-red-400">{copy.emergencyCall}</p>
+                <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900 dark:text-red-300">
                   {escalation.numbers}
                 </p>
               </div>
@@ -614,35 +619,38 @@ export default function PatientInterview({ token, view }: Props) {
 
         {phase === "completed" ? (
           <section className="hf-card p-6 sm:p-8">
-            <div className="grid size-12 place-items-center rounded-2xl bg-teal-50 text-2xl text-teal-800">
+            <div className="grid size-12 place-items-center rounded-2xl bg-teal-50 dark:bg-teal-950 text-2xl text-teal-800 dark:text-teal-300">
               ✓
             </div>
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               {copy.completedTitle}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-stone-600">
+            <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
               {interpolate(copy.completedBody, {
                 doctor: view.doctorName,
                 clinic: view.clinicName,
               })}
             </p>
-            <p className="mt-6 text-sm text-stone-500">{copy.privacyNote}</p>
+            <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">{copy.privacyNote}</p>
           </section>
         ) : null}
 
         {phase === "closed" ? (
           <section className="hf-card p-6 sm:p-8">
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               {copy.closedTitle}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-stone-600">{copy.closedBody}</p>
+            <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{copy.closedBody}</p>
           </section>
         ) : null}
 
-        <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-400">
+        <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-400 dark:text-stone-500">
+          <div className="mb-3 flex justify-center">
+            <ThemeToggle />
+          </div>
           <p>{copy.footer}</p>
           <p className="mt-1">{copy.privacyNote}</p>
-          {!view.voiceEnabled ? <p className="mt-2 text-stone-300">{copy.demoNote}</p> : null}
+          {!view.voiceEnabled ? <p className="mt-2 text-stone-300 dark:text-stone-600">{copy.demoNote}</p> : null}
         </footer>
       </main>
     </div>

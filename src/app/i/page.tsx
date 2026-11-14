@@ -10,10 +10,10 @@ export default function PatientEntryPage() {
         ← Healthflow
       </Link>
       <div className="hf-card p-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           Open your interview
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-stone-600">
+        <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
           Your clinic sent you a single-use link. Paste the code from that link — or the
           whole link — to start or continue your interview. There is no account and no
           password.

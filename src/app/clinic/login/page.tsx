@@ -17,8 +17,8 @@ export default async function LoginPage() {
         >
           H
         </span>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-stone-900">Clinic sign in</h1>
-        <p className="mt-2 text-sm text-stone-500">
+        <h1 className="mt-5 text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">Clinic sign in</h1>
+        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
           Reports are visible only to the clinic that owns the appointment.
         </p>
       </div>

@@ -442,7 +442,7 @@ export default function HomePage() {
       </div>
 
       {/* --------------------------------------------------------- features */}
-      <section className="bg-white px-6 py-20 sm:py-24">
+      <section className="bg-white dark:bg-stone-800 px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
             lead="Preparation,"
@@ -454,7 +454,7 @@ export default function HomePage() {
               const Icon = feature.icon;
               return (
                 <article key={feature.title} className="rounded-3xl bg-[#ecf5f0] p-7">
-                  <span className="grid size-11 place-items-center rounded-2xl bg-white text-[#0a5c2a] shadow-sm">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-white dark:bg-stone-800 text-[#0a5c2a] shadow-sm">
                     <Icon className="size-5" />
                   </span>
                   <h3 className="mt-5 text-lg font-bold text-[#07310b]">
@@ -483,7 +483,7 @@ export default function HomePage() {
           <div className="mt-14 grid items-center gap-6 lg:grid-cols-[1fr_20rem_1fr]">
             <div className="order-2 grid gap-4 lg:order-none">
               {FLOW_LEFT.map((step) => (
-                <article key={step.title} className="rounded-2xl bg-white p-5 shadow-sm">
+                <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
                   <h3 className="text-base font-bold text-[#07310b]">{step.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#57635d]">
                     {step.body}
@@ -510,7 +510,7 @@ export default function HomePage() {
 
             <div className="order-3 grid gap-4">
               {FLOW_RIGHT.map((step) => (
-                <article key={step.title} className="rounded-2xl bg-white p-5 shadow-sm">
+                <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
                   <h3 className="text-base font-bold text-[#07310b]">{step.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#57635d]">
                     {step.body}
@@ -523,7 +523,7 @@ export default function HomePage() {
       </section>
 
       {/* -------------------------------------------------------- templates */}
-      <section className="bg-white px-6 py-20 sm:py-24">
+      <section className="bg-white dark:bg-stone-800 px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
             eyebrow="Interview templates"
@@ -536,7 +536,7 @@ export default function HomePage() {
             {TEMPLATES.map((template) => (
               <article
                 key={template.name}
-                className="flex flex-col rounded-3xl border border-[#e4eae6] bg-white p-5 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.5)]"
+                className="flex flex-col rounded-3xl border border-[#e4eae6] bg-white dark:bg-stone-800 p-5 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.5)]"
               >
                 <div
                   className={`rounded-2xl p-4 ${template.accent ? "bg-[#004349]" : "bg-[#ecf5f0]"}`}
@@ -576,7 +576,7 @@ export default function HomePage() {
       </section>
 
       {/* --------------------------------------------------------- CTA band */}
-      <section className="bg-white px-4 pb-6 sm:px-6">
+      <section className="bg-white dark:bg-stone-800 px-4 pb-6 sm:px-6">
         <div className="lp-arc relative mx-auto max-w-6xl overflow-hidden bg-[#004349] px-6 py-16 text-center sm:py-20">
           <div
             aria-hidden
@@ -649,7 +649,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <article className="rounded-3xl bg-white p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
+            <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
               <p className="text-sm font-medium text-[#57635d]">Source-linked</p>
               <p className="mt-2 text-4xl font-extrabold text-[#07310b]">100%</p>
               <p className="mt-2 text-sm leading-relaxed text-[#57635d]">
@@ -657,7 +657,7 @@ export default function HomePage() {
               </p>
             </article>
 
-            <article className="rounded-3xl bg-white p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
+            <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
               <p className="text-sm font-medium text-[#57635d]">Unanswered</p>
               <p className="mt-2 text-4xl font-extrabold text-[#07310b]">0 filled</p>
               <p className="mt-2 text-sm leading-relaxed text-[#57635d]">
@@ -699,7 +699,7 @@ export default function HomePage() {
       </section>
 
       {/* -------------------------------------------------------- guardrails */}
-      <section id="guardrails" className="bg-white px-6 py-20 sm:py-24">
+      <section id="guardrails" className="bg-white dark:bg-stone-800 px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
             eyebrow="Boundaries"

@@ -19,8 +19,8 @@ function ProblemScreen({ reason }: { reason: "invalid" | "expired" | "completed"
         <span aria-hidden className="text-2xl">
           {reason === "expired" ? "⌛" : reason === "completed" ? "✓" : "!"}
         </span>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900">{title}</h1>
-        <p className="mt-3 text-base leading-relaxed text-stone-600">{body}</p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{title}</h1>
+        <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{body}</p>
         <p className="mt-6 text-xs text-stone-400">{copy.footer}</p>
       </div>
     </div>
@@ -56,31 +56,31 @@ function StatusScreen({ view }: { view: InterviewViewData }) {
           >
             H
           </span>
-          <span className="text-lg font-semibold tracking-tight text-stone-900">Healthflow</span>
+          <span className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">Healthflow</span>
         </span>
-        <span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1 text-xs text-stone-500">
+        <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
           {view.clinicName}
         </span>
       </header>
 
       <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-8 sm:px-8">
         <section className="hf-card p-6 sm:p-8">
-          <div className="grid size-12 place-items-center rounded-2xl bg-teal-50 text-2xl text-teal-800" aria-hidden>
+          <div className="grid size-12 place-items-center rounded-2xl bg-teal-50 dark:bg-teal-950 text-2xl text-teal-800 dark:text-teal-300" aria-hidden>
             {view.escalation ? "!" : "✓"}
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900">{title}</h1>
-          <p className="mt-3 text-base leading-relaxed text-stone-600">{body}</p>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{title}</h1>
+          <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{body}</p>
 
           {view.escalation?.numbers ? (
-            <div className="mt-5 rounded-2xl bg-red-50 p-5">
-              <p className="text-sm font-medium text-red-800">{copy.emergencyCall}</p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900">
+            <div className="mt-5 rounded-2xl bg-red-50 dark:bg-red-950 p-5">
+              <p className="text-sm font-medium text-red-800 dark:text-red-400">{copy.emergencyCall}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900 dark:text-red-300">
                 {view.escalation.numbers}
               </p>
             </div>
           ) : null}
 
-          <p className="mt-6 text-sm text-stone-500">{copy.privacyNote}</p>
+          <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">{copy.privacyNote}</p>
         </section>
 
         <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-400">

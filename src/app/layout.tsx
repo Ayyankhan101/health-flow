@@ -24,6 +24,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
+        {/* Set the theme class before first paint to avoid a light flash.
+           Mirrors resolveTheme() in src/lib/theme.ts — this runs inline in the
+           head, so it cannot import modules (kept in sync by design). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){try{var t=null;try{t=localStorage.getItem("healthflow-theme")}catch(e){}if(t!=="light"&&t!=="dark"){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="dark"){document.documentElement.classList.add("dark")}}catch(e){}})();',
+          }}
+        />
       </head>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
