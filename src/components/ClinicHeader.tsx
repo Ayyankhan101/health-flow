@@ -38,7 +38,7 @@ export default function ClinicHeader({
   }
 
   return (
-    <header className="border-b border-stone-200 dark:border-stone-700/80 bg-white/70 backdrop-blur">
+    <header className="border-b border-stone-200 dark:border-stone-700/80 bg-white/70 dark:bg-stone-900/70 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-4">
         <Link href="/clinic" className="inline-flex items-center gap-2">
           <span

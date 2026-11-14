@@ -307,7 +307,7 @@ export default function PatientInterview({ token, view }: Props) {
         </span>
         <span className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">Healthflow</span>
       </span>
-      <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
+      <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-800/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
         {view.clinicName}
       </span>
     </header>

@@ -328,16 +328,16 @@ function SectionHeading({
   return (
     <div className="mx-auto max-w-3xl text-center">
       {eyebrow ? (
-        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-[#12813b]">
-          <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a]" />
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-[#12813b] dark:text-[#46ffa6]">
+          <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]" />
           {eyebrow}
         </p>
       ) : null}
-      <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] sm:text-5xl">
-        {lead} {accent ? <span className="text-[#12813b]">{accent}</span> : null}
+      <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] dark:text-[#e6efe9] sm:text-5xl">
+        {lead} {accent ? <span className="text-[#12813b] dark:text-[#46ffa6]">{accent}</span> : null}
         {trailing ? <span> {trailing}</span> : null}
       </h2>
-      {sub ? <p className="mt-5 text-lg leading-relaxed text-[#57635d]">{sub}</p> : null}
+      {sub ? <p className="mt-5 text-lg leading-relaxed text-[#57635d] dark:text-[#a9b5af]">{sub}</p> : null}
     </div>
   );
 }
@@ -453,14 +453,14 @@ export default function HomePage() {
             {FEATURES.map((feature) => {
               const Icon = feature.icon;
               return (
-                <article key={feature.title} className="rounded-3xl bg-[#ecf5f0] p-7">
-                  <span className="grid size-11 place-items-center rounded-2xl bg-white dark:bg-stone-800 text-[#0a5c2a] shadow-sm">
+                <article key={feature.title} className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-7">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-white dark:bg-stone-800 text-[#0a5c2a] dark:text-[#46ffa6] shadow-sm">
                     <Icon className="size-5" />
                   </span>
-                  <h3 className="mt-5 text-lg font-bold text-[#07310b]">
+                  <h3 className="mt-5 text-lg font-bold text-[#07310b] dark:text-[#e6efe9]">
                     {feature.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#57635d]">
+                  <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                     {feature.body}
                   </p>
                 </article>
@@ -471,7 +471,7 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------ how it works */}
-      <section id="how" className="bg-[#ecf5f0] px-6 py-20 sm:py-24">
+      <section id="how" className="bg-[#ecf5f0] dark:bg-[#141b19] px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
             eyebrow="How it works"
@@ -484,8 +484,8 @@ export default function HomePage() {
             <div className="order-2 grid gap-4 lg:order-none">
               {FLOW_LEFT.map((step) => (
                 <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
-                  <h3 className="text-base font-bold text-[#07310b]">{step.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#57635d]">
+                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                     {step.body}
                   </p>
                 </article>
@@ -495,11 +495,11 @@ export default function HomePage() {
             <div className="relative order-1 lg:order-none">
               <span
                 aria-hidden
-                className="absolute top-1/2 -left-6 hidden h-px w-[calc(50%_-_3.75rem)] border-t border-dashed border-[#9dc3ad] lg:block"
+                className="absolute top-1/2 -left-6 hidden h-px w-[calc(50%_-_3.75rem)] border-t border-dashed border-[#9dc3ad] dark:border-[#3a4f45] lg:block"
               />
               <span
                 aria-hidden
-                className="absolute top-1/2 -right-6 hidden h-px w-[calc(50%_-_3.75rem)] border-t border-dashed border-[#9dc3ad] lg:block"
+                className="absolute top-1/2 -right-6 hidden h-px w-[calc(50%_-_3.75rem)] border-t border-dashed border-[#9dc3ad] dark:border-[#3a4f45] lg:block"
               />
               <span className="mx-auto grid size-36 place-items-center rounded-full bg-[#004349] shadow-[0_24px_60px_-30px_rgb(0_67_73_/_0.9)]">
                 <span className="grid size-14 place-items-center rounded-2xl bg-[#0cff81] text-2xl font-extrabold text-[#04220f]">
@@ -511,8 +511,8 @@ export default function HomePage() {
             <div className="order-3 grid gap-4">
               {FLOW_RIGHT.map((step) => (
                 <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
-                  <h3 className="text-base font-bold text-[#07310b]">{step.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#57635d]">
+                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">{step.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                     {step.body}
                   </p>
                 </article>
@@ -536,31 +536,31 @@ export default function HomePage() {
             {TEMPLATES.map((template) => (
               <article
                 key={template.name}
-                className="flex flex-col rounded-3xl border border-[#e4eae6] bg-white dark:bg-stone-800 p-5 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.5)]"
+                className="flex flex-col rounded-3xl border border-[#e4eae6] dark:border-[#3a403d] bg-white dark:bg-stone-800 p-5 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.5)]"
               >
                 <div
-                  className={`rounded-2xl p-4 ${template.accent ? "bg-[#004349]" : "bg-[#ecf5f0]"}`}
+                  className={`rounded-2xl p-4 ${template.accent ? "bg-[#004349]" : "bg-[#ecf5f0] dark:bg-[#141b19]"}`}
                 >
                   <div className="space-y-2">
                     {[0, 1, 2].map((row) => (
                       <div
                         key={row}
-                        className={`h-2.5 rounded-full ${template.accent ? "bg-white/25" : "bg-[#c9ded2]"}`}
+                        className={`h-2.5 rounded-full ${template.accent ? "bg-white/25" : "bg-[#c9ded2] dark:bg-[#2a3a33]"}`}
                         style={{ width: `${88 - row * 22}%` }}
                       />
                     ))}
                   </div>
                   <p
-                    className={`mt-4 text-xs font-semibold ${template.accent ? "text-[#0cff81]" : "text-[#0a5c2a]"}`}
+                    className={`mt-4 text-xs font-semibold ${template.accent ? "text-[#0cff81]" : "text-[#0a5c2a] dark:text-[#46ffa6]"}`}
                   >
                     {template.questions}
                   </p>
                 </div>
 
-                <h3 className="mt-4 text-base font-bold text-[#07310b]">
+                <h3 className="mt-4 text-base font-bold text-[#07310b] dark:text-[#e6efe9]">
                   {template.name}
                 </h3>
-                <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#57635d]">
+                <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                   {template.detail}
                 </p>
                 <Link
@@ -619,27 +619,27 @@ export default function HomePage() {
       </section>
 
       {/* ------------------------------------------------------ report value */}
-      <section id="report" className="bg-[#ecf5f0] px-6 py-20 sm:py-24">
+      <section id="report" className="bg-[#ecf5f0] dark:bg-[#141b19] px-6 py-20 sm:py-24">
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-2 lg:items-start">
           <div>
-            <p className="flex items-center gap-2 text-sm font-semibold text-[#12813b]">
-              <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a]" />
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#12813b] dark:text-[#46ffa6]">
+              <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]" />
               Report quality
             </p>
-            <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] sm:text-5xl">
+            <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] dark:text-[#e6efe9] sm:text-5xl">
               Every line links back to the{" "}
-              <span className="text-[#12813b]">patient&apos;s own words</span>
+              <span className="text-[#12813b] dark:text-[#46ffa6]">patient&apos;s own words</span>
             </h2>
-            <p className="mt-5 text-lg leading-relaxed text-[#57635d]">
+            <p className="mt-5 text-lg leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
               The report never guesses. Items are checked against the transcript, and
               anything the patient did not answer is shown as not provided — never filled
               in.
             </p>
 
-            <ul className="mt-8 divide-y divide-[#d5e4db] border-y border-[#d5e4db]">
+            <ul className="mt-8 divide-y divide-[#d5e4db] dark:divide-[#2a3330] border-y border-[#d5e4db] dark:border-[#2a3330]">
               {QUALITY_ROWS.map((row) => (
                 <li key={row} className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-base font-medium text-[#12241f]">{row}</span>
+                  <span className="text-base font-medium text-[#12241f] dark:text-[#e6efe9]">{row}</span>
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#0cff81] text-[#04220f]">
                     <IconCheck className="size-4" />
                   </span>
@@ -650,17 +650,17 @@ export default function HomePage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
-              <p className="text-sm font-medium text-[#57635d]">Source-linked</p>
-              <p className="mt-2 text-4xl font-extrabold text-[#07310b]">100%</p>
-              <p className="mt-2 text-sm leading-relaxed text-[#57635d]">
+              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">Source-linked</p>
+              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">100%</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                 of verified items quote the utterance that supports them.
               </p>
             </article>
 
             <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
-              <p className="text-sm font-medium text-[#57635d]">Unanswered</p>
-              <p className="mt-2 text-4xl font-extrabold text-[#07310b]">0 filled</p>
-              <p className="mt-2 text-sm leading-relaxed text-[#57635d]">
+              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">Unanswered</p>
+              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">0 filled</p>
+              <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                 skipped questions are listed as not provided, never inferred.
               </p>
             </article>
@@ -710,17 +710,17 @@ export default function HomePage() {
 
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {GUARDRAILS.map((item) => (
-              <article key={item.title} className="rounded-3xl bg-[#ecf5f0] p-6">
+              <article key={item.title} className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-6">
                 <span className="grid size-10 place-items-center rounded-full bg-[#0cff81] text-[#04220f]">
                   <IconCheck className="size-5" />
                 </span>
-                <h3 className="mt-4 text-lg font-bold text-[#07310b]">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#57635d]">{item.body}</p>
+                <h3 className="mt-4 text-lg font-bold text-[#07310b] dark:text-[#e6efe9]">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">{item.body}</p>
               </article>
             ))}
           </div>
 
-          <p className="mx-auto mt-10 max-w-3xl text-center text-xs leading-relaxed text-[#7b8781]">
+          <p className="mx-auto mt-10 max-w-3xl text-center text-xs leading-relaxed text-[#7b8781] dark:text-[#9aa7a1]">
             Patients reach an interview only through a single-use link from their clinic.
             Reports are visible only inside that clinic, every correction is recorded, and
             audio is deleted on the clinic&apos;s retention schedule.
@@ -729,7 +729,7 @@ export default function HomePage() {
       </section>
 
       {/* --------------------------------------------------------------- FAQ */}
-      <section id="faq" className="bg-[#ecf5f0] px-6 py-20 sm:py-24">
+      <section id="faq" className="bg-[#ecf5f0] dark:bg-[#141b19] px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-4xl">
           <SectionHeading
             lead="Frequently"
@@ -744,7 +744,7 @@ export default function HomePage() {
                 className="lp-faq rounded-3xl px-6 py-5"
                 open={index === 0}
               >
-                <summary className="flex cursor-pointer items-center justify-between gap-6 text-base font-bold text-[#07310b]">
+                <summary className="flex cursor-pointer items-center justify-between gap-6 text-base font-bold text-[#07310b] dark:text-[#e6efe9]">
                   {item.q}
                 </summary>
                 <p className="mt-4 border-t pt-4 text-sm leading-relaxed">{item.a}</p>
