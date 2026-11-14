@@ -33,3 +33,4 @@ tsconfig.tsbuildinfo
 # local agent/tool state
 .opencode/
 .freebuff/
+.impeccable/live/

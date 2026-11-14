@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T00:00:00.000Z",
+  "title": "Design System: Healthflow",
+  "extensions": {
+    "colorMeta": {
+      "pine-teal": {
+        "role": "primary",
+        "displayName": "Pine Teal",
+        "canonical": "#115e59",
+        "tonalRamp": ["#0c413d", "#15726c", "#1ea49b", "#27d5ca", "#55e0d7", "#87e9e3", "#b8f2ee", "#e9fbfa"]
+      },
+      "pine-teal-hover": { "role": "primary", "displayName": "Pine Teal Hover", "canonical": "#134e4a" },
+      "focus-teal": {
+        "role": "primary",
+        "displayName": "Focus Teal",
+        "canonical": "#0f766e",
+        "tonalRamp": ["#09443f", "#0f776f", "#16aba0", "#1cdfd0", "#4de8dc", "#81efe6", "#b5f6f1", "#e8fcfb"]
+      },
+      "bright-teal": {
+        "role": "primary",
+        "displayName": "Bright Teal",
+        "canonical": "#14b8a6",
+        "tonalRamp": ["#07453e", "#0d796e", "#13ae9d", "#19e3cd", "#4aebda", "#7ff1e4", "#b4f7ef", "#e8fcfa"]
+      },
+      "bright-teal-hover": { "role": "primary", "displayName": "Bright Teal Hover", "canonical": "#2dd4bf" },
+      "petrol-teal": {
+        "role": "primary",
+        "displayName": "Petrol Teal",
+        "canonical": "#004349",
+        "tonalRamp": ["#00464d", "#007c87", "#00b1c1", "#00e7fb", "#37efff", "#71f3ff", "#abf8ff", "#e5fdff"]
+      },
+      "signal-green": {
+        "role": "secondary",
+        "displayName": "Signal Green",
+        "canonical": "#0cff81",
+        "tonalRamp": ["#004d25", "#008741", "#00c15d", "#00fb79", "#37ff97", "#71ffb5", "#abffd4", "#e5fff2"]
+      },
+      "signal-green-hover": { "role": "secondary", "displayName": "Signal Green Hover", "canonical": "#46ffa6" },
+      "signal-green-ink": { "role": "secondary", "displayName": "Signal Green Ink", "canonical": "#04220f" },
+      "forest-tile": {
+        "role": "tertiary",
+        "displayName": "Forest Tile",
+        "canonical": "#062b12",
+        "tonalRamp": ["#09431c", "#107631", "#18aa47", "#1fdd5c", "#4fe680", "#82eea5", "#b6f5ca", "#e9fcef"]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#f7f6f1",
+        "tonalRamp": ["#312d1c", "#565031", "#7b7246", "#a0955b", "#b6ad7f", "#cbc5a4", "#e1ddca", "#f6f5ef"]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#141715",
+        "tonalRamp": ["#242925", "#3f4842", "#5a675e", "#75867b", "#94a298", "#b3bdb6", "#d2d8d4", "#f1f3f2"]
+      },
+      "card": { "role": "neutral", "displayName": "Card White", "canonical": "#ffffff" },
+      "card-night": { "role": "neutral", "displayName": "Card Night", "canonical": "#1c201e" },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#12241f",
+        "tonalRamp": ["#19332c", "#2d5a4d", "#40816f", "#54a890", "#79bcaa", "#a0d0c2", "#c7e3db", "#eef6f4"]
+      },
+      "ink-inverse": { "role": "neutral", "displayName": "Ink Inverse", "canonical": "#e8e6e1" },
+      "stone-line": {
+        "role": "neutral",
+        "displayName": "Stone Line",
+        "canonical": "#d6d3d1",
+        "tonalRamp": ["#282624", "#47433f", "#66605b", "#857c76", "#a19a95", "#bcb7b4", "#d8d5d3", "#f3f2f2"]
+      },
+      "stone-line-night": { "role": "neutral", "displayName": "Stone Line Night", "canonical": "#57534e" },
+      "stone-muted": { "role": "neutral", "displayName": "Stone Muted", "canonical": "#78716c" },
+      "stone-muted-night": { "role": "neutral", "displayName": "Stone Muted Night", "canonical": "#a8a29e" },
+      "mint": {
+        "role": "neutral",
+        "displayName": "Mint",
+        "canonical": "#ecf5f0",
+        "tonalRamp": ["#1a3225", "#2e5841", "#437f5d", "#57a579", "#7cba97", "#a2ceb5", "#c8e2d4", "#eef6f2"]
+      },
+      "night-mint": {
+        "role": "neutral",
+        "displayName": "Night Mint",
+        "canonical": "#141b19",
+        "tonalRamp": ["#212c29", "#394d48", "#526f67", "#6b9086", "#8caaa1", "#adc2bc", "#cfdbd8", "#f0f4f3"]
+      },
+      "mint-line": {
+        "role": "neutral",
+        "displayName": "Mint Line",
+        "canonical": "#e4eae6",
+        "tonalRamp": ["#212b25", "#3b4c41", "#556d5d", "#6e8d78", "#8ea797", "#afc1b5", "#d0dad3", "#f1f4f2"]
+      },
+      "mint-line-night": { "role": "neutral", "displayName": "Mint Line Night", "canonical": "#3a403d" },
+      "sage-muted": {
+        "role": "neutral",
+        "displayName": "Sage Muted",
+        "canonical": "#a9b5af",
+        "tonalRamp": ["#232926", "#3e4843", "#596861", "#74877e", "#93a29b", "#b3bdb8", "#d2d8d5", "#f1f3f2"]
+      },
+      "sage-inverse": { "role": "neutral", "displayName": "Sage Inverse", "canonical": "#b7cfc6" },
+      "alert-surface": {
+        "role": "semantic",
+        "displayName": "Alert Surface",
+        "canonical": "oklch(97.1% 0.013 17.38)",
+        "tonalRamp": [
+          "oklch(25.8% 0.092 26.042)",
+          "oklch(39.6% 0.141 25.723)",
+          "oklch(44.4% 0.177 26.899)",
+          "oklch(50.5% 0.213 27.518)",
+          "oklch(57.7% 0.245 27.325)",
+          "oklch(63.7% 0.237 25.331)",
+          "oklch(70.4% 0.191 22.216)",
+          "oklch(80.8% 0.114 19.571)"
+        ]
+      },
+      "alert-surface-night": { "role": "semantic", "displayName": "Alert Surface Night", "canonical": "oklch(25.8% 0.092 26.042)" },
+      "alert-ink": { "role": "semantic", "displayName": "Alert Ink", "canonical": "oklch(50.5% 0.213 27.518)" },
+      "alert-ink-night": { "role": "semantic", "displayName": "Alert Ink Night", "canonical": "oklch(70.4% 0.191 22.216)" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Landing hero headline only — extrabold, grows to 4.5rem at sm." },
+      "headline": { "displayName": "Headline", "purpose": "Landing section headings." },
+      "title": { "displayName": "Title", "purpose": "App page headings (h1), semibold, never above 1.875rem." },
+      "body": { "displayName": "Body", "purpose": "Default reading size; app UI copy predominantly runs one step down at 0.875rem." },
+      "label": { "displayName": "Label", "purpose": "Micro-caps (hf-label) above fields and stats." },
+      "urdu": { "displayName": "Nastaliq RTL", "purpose": "Replaces the whole stack for Urdu and Pashto with an airy 2.15 line-height." }
+    },
+    "shadows": [
+      { "name": "card-contact-lift", "value": "0 1px 2px rgb(18 36 31 / 0.04), 0 18px 40px -28px rgb(18 36 31 / 0.28)", "purpose": "Every hf-card in light theme — contact shadow plus ink-tinted diffuse lift." },
+      { "name": "card-contact-lift-dark", "value": "0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -28px rgb(0 0 0 / 0.6)", "purpose": "Dark partner — deeper so cards separate from Card Night." },
+      { "name": "landing-card", "value": "0 18px 40px -32px rgb(7 49 11 / 0.4)", "purpose": "White cards on Mint landing bands, tinted with Forest." },
+      { "name": "hero-disc", "value": "0 24px 60px -30px rgb(0 67 73 / 0.9)", "purpose": "The single stage light — under the petrol demo disc on the landing hero." },
+      { "name": "focus-ring", "value": "0 0 0 3px rgb(15 118 110 / 0.12)", "purpose": "3px halo around focused inputs/buttons; dark theme uses rgb(45 212 191 / 0.16)." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "150ms ease", "purpose": "Default transition on buttons, nav links, fields and the FAQ — background, color, border, transform." },
+      { "name": "active-press", "value": "transform 150ms ease", "purpose": "Buttons depress 1px (translateY(1px)) on :active." },
+      { "name": "reduced-motion", "value": "prefers-reduced-motion: reduce → animation/transition durations forced to 0.01ms", "purpose": "Global override — the system ships no essential motion." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The app's action pill — Pine Teal with white text in light, Bright Teal with deep ink in dark.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Start interview</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: none; border-radius: 9999px; padding: 0.8rem 1.4rem; background: #115e59; color: #ffffff; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.95rem; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 150ms ease; } .ds-btn-primary:hover:not(:disabled) { background: #134e4a; } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary action — white pill with a 1px Stone Line border.",
+      "html": "<button class=\"ds-btn-ghost\" type=\"button\">View report</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: 1px solid #d6d3d1; border-radius: 9999px; padding: 0.8rem 1.4rem; background: #ffffff; color: #44403c; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.95rem; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease; } .ds-btn-ghost:hover:not(:disabled) { background: #fafaf9; } .ds-btn-ghost:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12); } .ds-btn-ghost:active { transform: translateY(1px); } .ds-btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Landing-only CTA — Signal Green with Signal Green Ink; sits on petrol or Forest surfaces only.",
+      "html": "<button class=\"ds-btn-accent\" type=\"button\">Open my interview</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: none; border-radius: 9999px; padding: 0.625rem 1.25rem; background: #0cff81; color: #04220f; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; } .ds-btn-accent:hover:not(:disabled) { background: #46ffa6; } .ds-btn-accent:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(12 255 129 / 0.35); } .ds-btn-accent:active { transform: translateY(1px); } .ds-btn-accent:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "The app's input — 1rem radius, Stone Line border, Focus Teal ring on focus.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Doctor's name\" aria-label=\"Doctor's name\">",
+      "css": ".ds-input { width: 100%; box-sizing: border-box; border: 1px solid #d6d3d1; border-radius: 1rem; background: #ffffff; color: #12241f; padding: 0.85rem 1rem; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 1rem; outline: none; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input:focus { border-color: #0f766e; box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12); } .ds-input::placeholder { color: #a8a29e; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The workhorse surface — 1.75rem radius, 1px border, two-layer contact-lift shadow.",
+      "html": "<div class=\"ds-card\"><span class=\"ds-microlabel\">Reports ready</span><p class=\"ds-card-value\">12</p><p class=\"ds-card-hint\">Awaiting review this week</p></div>",
+      "css": ".ds-card { border: 1px solid rgb(231 229 228 / 0.9); border-radius: 1.75rem; background: #ffffff; box-shadow: 0 1px 2px rgb(18 36 31 / 0.04), 0 18px 40px -28px rgb(18 36 31 / 0.28); padding: 20px; font-family: ui-sans-serif, system-ui, sans-serif; } .ds-card-value { margin-top: 8px; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.025em; color: #12241f; } .ds-card-hint { margin-top: 4px; font-size: 0.75rem; color: #78716c; }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Status tone chip — fully rounded, tinted background with deep same-hue text (neutral tone shown).",
+      "html": "<span class=\"ds-badge\">Reviewed</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 9999px; padding: 4px 10px; background: oklch(97% 0.001 106.424); color: oklch(44.4% 0.011 73.639); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 500; }"
+    },
+    {
+      "name": "Micro Label",
+      "kind": "custom",
+      "refersTo": "label",
+      "description": "hf-label — uppercase micro-caps above stats and fields.",
+      "html": "<span class=\"ds-microlabel\">Reports ready</span>",
+      "css": ".ds-microlabel { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #78716c; }"
+    },
+    {
+      "name": "Clinic Header",
+      "kind": "nav",
+      "refersTo": "nav",
+      "description": "Frosted clinic navigation — white at 70% with backdrop blur, pill links, teal tint for the active route.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-nav-brand\"><span class=\"ds-nav-mark\">H</span>Healthflow</span><nav class=\"ds-nav-links\"><a class=\"ds-nav-link is-active\" href=\"#\">Appointments</a><a class=\"ds-nav-link\" href=\"#\">New appointment</a><a class=\"ds-nav-link\" href=\"#\">Pilot metrics</a></nav><span class=\"ds-nav-actions\">Sign out</span></header>",
+      "css": ".ds-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 16px 24px; background: rgb(255 255 255 / 0.7); backdrop-filter: blur(8px); border-bottom: 1px solid #e7e5e4; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; } .ds-nav-brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; letter-spacing: -0.025em; color: #12241f; } .ds-nav-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0.75rem; background: #115e59; color: #ffffff; font-size: 0.875rem; font-weight: 600; } .ds-nav-links { display: flex; gap: 0.25rem; } .ds-nav-link { border-radius: 9999px; padding: 0.5rem 0.75rem; color: oklch(44.4% 0.011 73.639); text-decoration: none; transition: background-color 150ms ease, color 150ms ease; } .ds-nav-link:hover { background: oklch(97% 0.001 106.424); color: #12241f; } .ds-nav-link.is-active { background: oklch(98.4% 0.014 180.72); color: oklch(38.6% 0.063 188.416); } .ds-nav-link:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(15 118 110 / 0.12); } .ds-nav-actions { margin-inline-start: auto; color: #78716c; }"
+    },
+    {
+      "name": "FAQ Accordion",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Signature landing component — white card that flips entirely to Petrol Teal with a Signal Green minus glyph when open.",
+      "html": "<details class=\"ds-faq\" open><summary>Can Healthflow diagnose a condition?</summary><p>No. The interview only organises what the patient reported; every report item links back to the utterance that supports it.</p></details>",
+      "css": ".ds-faq { border: 1px solid #e4eae6; border-radius: 1.5rem; background: #ffffff; padding: 20px 24px; font-family: ui-sans-serif, system-ui, sans-serif; transition: background-color 150ms ease, border-color 150ms ease; } .ds-faq summary { display: flex; justify-content: space-between; gap: 1rem; cursor: pointer; list-style: none; font-size: 1rem; font-weight: 600; color: #12241f; } .ds-faq summary::-webkit-details-marker { display: none; } .ds-faq summary::after { content: \"+\"; font-size: 1.6rem; line-height: 1; color: #7b8781; } .ds-faq[open] { border-color: #004349; background: #004349; } .ds-faq[open] summary { color: #ffffff; } .ds-faq[open] summary::after { content: \"\\2212\"; color: #0cff81; } .ds-faq[open] p { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgb(255 255 255 / 0.15); color: #b7cfc6; font-size: 0.95rem; line-height: 1.625; }"
+    },
+    {
+      "name": "Wordmark",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Brand lockup — teal rounded tile carrying an H, beside the semibold name.",
+      "html": "<span class=\"ds-wordmark\"><span class=\"ds-wordmark-mark\">H</span>Healthflow</span>",
+      "css": ".ds-wordmark { display: inline-flex; align-items: center; gap: 0.5rem; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.025em; color: #12241f; } .ds-wordmark-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 1rem; background: #115e59; color: #ffffff; font-size: 1rem; font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Clear Channel",
+    "overview": "Every word travels from the patient to the doctor unaltered. The interface is a channel, not a personality: it organises, surfaces and links — it never interprets, never alarms, never overclaims. The mood is calm clinical clarity: restrained, warm, legible, and behaving like a careful clerk rather than a salesman. The visual system exists to make reported history easy to give (patient side) and easy to trust (doctor side).\n\nTwo surfaces share one brand. The working app — clinic dashboard and patient interview — sits on warm paper (#f7f6f1) with stone neutrals and deep teal actions; it is dense, quiet and utilitarian, speaking in text-sm at semibold weights. The public landing is the brand at full volume: Plus Jakarta Sans extrabold headlines on petrol-teal bands (#004349), electric signal-green accents (#0cff81), diagonal stripe motifs and lens-arc band edges. Light and dark themes are both first-class — a class-based .dark variant applied at first paint, with every token carrying a declared dark partner.\n\nConfirmed visual rejections: SaaS dashboard gradients, alarmist medical red, and anything that reads as diagnostic theatre. Red exists only inside role=\"alert\" surfaces. The system earns trust through provenance and restraint, not through decoration.",
+    "keyCharacteristics": [
+      "Warm paper and stone neutrals — never clinical blue-white",
+      "One deep teal family as the sole action color; signal green reserved for petrol-dark surfaces",
+      "Pill geometry for every action; generous card radius (1.75rem)",
+      "Flat surfaces separated by 1px borders; a single two-layer contact-lift shadow on cards",
+      "Two type registers: extrabold Jakarta display on the landing, semibold system sans at text-sm density in the app",
+      "Light/dark parity everywhere — no surface exists in only one theme",
+      "RTL-native: Nastaliq typography and mirrored spacing for Urdu and Pashto"
+    ],
+    "rules": [
+      {
+        "name": "The Signal Green Rule",
+        "body": "Signal green may be text only on petrol-teal surfaces; on light surfaces it appears only as a fill carrying Signal Green Ink (#04220f). A green link on warm paper breaks the channel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired-Neutrals Rule",
+        "body": "Every light token has a declared dark partner — no surface, border or text color exists in only one theme. Dark mode is a complete theme, not an inversion.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Register Rule",
+        "body": "Extrabold display type (≥2.25rem, weight 800) belongs to the landing only. App headings stay semibold and ≤1.875rem; app body speaks in text-sm. Loud type in the working app is a bug, not a flourish.",
+        "section": "typography"
+      },
+      {
+        "name": "The Contact-Lift Rule",
+        "body": "Surfaces are flat at rest; the only ambient shadow is the card's two-layer lift. If a non-card element needs a shadow, it is a mistake — use a border or a tonal step instead.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every actionable control fully rounded (9999px) and every surface between 0.75rem and 1.75rem radius.",
+      "Do give every light token its declared dark partner when adding a color, border or text style — .dark rules ship in the same change.",
+      "Do separate flat surfaces with 1px Stone Line / Mint Line borders; reserve the two-layer shadow for cards.",
+      "Do run app UI copy in the text-sm register with hf-label micro-caps for labels; use extrabold display sizes only on the landing.",
+      "Do use signal green as text only on petrol surfaces; on light surfaces use it only as a fill with Signal Green Ink.",
+      "Do confine red to role=\"alert\" surfaces and red-flag cards; keep the system's shapes (rounded-xl boxes, card borders) even in escalation states.",
+      "Do mirror spacing with logical properties (ms-/me-, ps-/pe-) and let [dir=\"rtl\"] flip alignment rather than hard-coding sides."
+    ],
+    "donts": [
+      "Don't add gradients — flat fills and the 8% diagonal stripe are the whole surface vocabulary.",
+      "Don't introduce clinical blue-white or pure black; stay on Warm Paper/Night Paper and the green-cast inks.",
+      "Don't shadow anything that isn't a card (the hero disc excepted — one stage light, used once).",
+      "Don't put alarmist full-bleed red anywhere, or use red as a general accent; amber marks warnings in badges only.",
+      "Don't set app headings above 1.875rem or in weights above 600; display type lives on the landing.",
+      "Don't use signal-green text on light backgrounds, or Pine Teal as a large background fill — teal is an action color, petrol is the stage."
+    ]
+  }
+}
