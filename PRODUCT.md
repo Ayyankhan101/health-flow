@@ -10,7 +10,7 @@ web
 
 Two primary users, confirmed equally primary — the product fails if either side fails:
 
-- **Patients**: the person an appointment is for. No accounts; they reach exactly one interview through a single-use invitation link. They answer in English, Urdu, Roman Urdu or Pashto (UI and question bank in all four, RTL for Urdu/Pashto), by voice or typing. Often low-tech-context: the link must just work.
+- **Patients**: the person an appointment is for. They sign in with their own e-mail-verified account for the dashboard, and reach an interview through a single-use invitation link that needs no login. They answer in English, Urdu, Roman Urdu or Pashto (UI and question bank in all four, RTL for Urdu/Pashto), by voice or typing. Often low-tech-context: the link must just work.
 - **Doctors and clinic admins**: clinicians with dashboard access to their clinic's reports. The doctor is the only person who makes clinical decisions. They read a structured, source-linked report before the consultation and may correct items (every correction recorded).
 
 ## Product Purpose
@@ -37,6 +37,7 @@ Access is invitation-only: no utterance exists without a consent record (ADR-000
 ## Capabilities and Constraints
 
 - Interview flow: consent gate → structured questions from the clinician-reviewed question bank only → completion, skip/stop any time, emergency red-flag escalation that stops the interview.
+- Patient dashboard: e-mail-verified account sign-in, a doctor directory (name + speciality) spanning clinics, and booking — the signed-in patient books a future appointment with a doctor, which claims (or creates) their clinic-scoped patient row and lists their upcoming appointments. AI draft, payment and meeting land next.
 - Report: assembled pre-appointment, source-linked items, verified/unverified/not-provided states, doctor corrections with reason, mark-as-reviewed.
 - Four locales complete at all times — `en`, `ur`, `roman_ur`, `ps`. A missing key fails the test suite; patient-facing content not yet clinician-reviewed is flagged in `bank-meta.ts`.
 - Vendor calls (LLM, speech) only through `src/packages/llm` and `src/packages/speech` — never from components or route handlers.

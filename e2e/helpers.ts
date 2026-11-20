@@ -5,6 +5,8 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 /** Credentials produced by `npm run db:seed`. */
 export const SEED_EMAIL = process.env.SEED_EMAIL ?? "admin@bashir.clinic";
 export const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "Healthflow-Pilot-2026";
+/** The seeded, already-verified patient account (sign-in e2e skips the OTP). */
+export const SEED_PATIENT_EMAIL = "patient@bashir.clinic";
 
 export const COMPLETED_TITLE = "Thank you — your report is ready";
 export const STATUS_TITLE = "Your interview is finished";
@@ -17,6 +19,16 @@ export async function signInViaApi(request: APIRequestContext): Promise<void> {
   });
   if (!response.ok()) {
     throw new Error(`login failed: ${response.status()} ${await response.text()}`);
+  }
+}
+
+/** Signs the seeded (already verified) patient in; cookies land in the context. */
+export async function signInPatientViaApi(request: APIRequestContext): Promise<void> {
+  const response = await request.post("/api/patient/login", {
+    data: { email: SEED_PATIENT_EMAIL, password: SEED_PASSWORD },
+  });
+  if (!response.ok()) {
+    throw new Error(`patient login failed: ${response.status()} ${await response.text()}`);
   }
 }
 
@@ -50,6 +62,24 @@ export async function resetDoctorTour(): Promise<void> {
     await client.query("update doctor set tour_completed_at = null where email = $1", [
       SEED_EMAIL,
     ]);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Empties the fixed-window counters. Patient OTP windows last ten minutes, so
+ * without this a handful of back-to-back runs would eventually trip the limit
+ * from previous runs' attempts rather than the current one's.
+ */
+export async function clearRateLimits(): Promise<void> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL is not set for e2e");
+
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await client.query("truncate rate_limit restart identity");
   } finally {
     await client.end();
   }

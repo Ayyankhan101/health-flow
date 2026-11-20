@@ -11,6 +11,15 @@ export interface RateLimitResult {
 export const LOGIN_IP_LIMIT = 10;
 export const LOGIN_EMAIL_LIMIT = 20;
 
+// Patient auth (login and e-mail verification codes) gets its own buckets:
+// filling the doctor login counters must never lock patients out, or vice
+// versa — they are different actors hammering different endpoints.
+export const PATIENT_LOGIN_IP_LIMIT = 10;
+export const PATIENT_LOGIN_EMAIL_LIMIT = 20;
+export const PATIENT_OTP_IP_LIMIT = 6;
+export const PATIENT_OTP_EMAIL_LIMIT = 6;
+export const PATIENT_OTP_WINDOW_SECONDS = 600;
+
 /** Fixed-window counter keyed by IP hash or invitation hash. */
 export async function consumeRateLimit(
   key: string,
@@ -49,6 +58,54 @@ export async function consumeLoginRateLimits(
     `login-email:${hashToken(normalizeEmail(email))}`,
     LOGIN_EMAIL_LIMIT,
     60,
+  );
+  if (!byEmail.allowed) return { allowed: false, remaining: byEmail.remaining };
+
+  return { allowed: true, remaining: Math.min(byIp.remaining, byEmail.remaining) };
+}
+
+/**
+ * Patient sign-in, capped per IP and per e-mail on `patient-login:` scopes so
+ * the counters never mix with the doctor login buckets above.
+ */
+export async function consumePatientLoginRateLimits(
+  ipHash: string,
+  email: string,
+): Promise<RateLimitResult> {
+  const byIp = await consumeRateLimit(`patient-login:${ipHash}`, PATIENT_LOGIN_IP_LIMIT, 60);
+  if (!byIp.allowed) return { allowed: false, remaining: byIp.remaining };
+
+  const byEmail = await consumeRateLimit(
+    `patient-login-email:${hashToken(normalizeEmail(email))}`,
+    PATIENT_LOGIN_EMAIL_LIMIT,
+    60,
+  );
+  if (!byEmail.allowed) return { allowed: false, remaining: byEmail.remaining };
+
+  return { allowed: true, remaining: Math.min(byIp.remaining, byEmail.remaining) };
+}
+
+/**
+ * E-mail verification codes (signup, verify, resend) are brute-force targets,
+ * so they get a longer window and their own `patient-otp:` scopes. The code
+ * itself also carries an attempt cap in the database; this only bounds the
+ * rate at which codes can be requested or guessed from one place.
+ */
+export async function consumePatientOtpRateLimits(
+  ipHash: string,
+  email: string,
+): Promise<RateLimitResult> {
+  const byIp = await consumeRateLimit(
+    `patient-otp:${ipHash}`,
+    PATIENT_OTP_IP_LIMIT,
+    PATIENT_OTP_WINDOW_SECONDS,
+  );
+  if (!byIp.allowed) return { allowed: false, remaining: byIp.remaining };
+
+  const byEmail = await consumeRateLimit(
+    `patient-otp-email:${hashToken(normalizeEmail(email))}`,
+    PATIENT_OTP_EMAIL_LIMIT,
+    PATIENT_OTP_WINDOW_SECONDS,
   );
   if (!byEmail.allowed) return { allowed: false, remaining: byEmail.remaining };
 

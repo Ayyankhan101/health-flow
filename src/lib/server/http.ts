@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { CurrentDoctor } from "./auth";
 import { getCurrentDoctor, rotateSessionIfDue } from "./auth";
+import type { CurrentPatient } from "./patient-auth";
+import { getCurrentPatient, rotatePatientSessionIfDue } from "./patient-auth";
 
 export const NO_STORE = {
   "cache-control": "no-store, max-age=0",
@@ -33,6 +35,22 @@ export async function requireDoctorApi(): Promise<
   // session is past half-life.
   await rotateSessionIfDue();
   return { ok: true, doctor };
+}
+
+/**
+ * Patient-session counterpart of requireDoctorApi: the two sessions use
+ * different cookies, so a patient endpoint must never accept a doctor cookie
+ * (nor the reverse).
+ */
+export async function requirePatientApi(): Promise<
+  { ok: true; patient: CurrentPatient } | { ok: false; response: NextResponse }
+> {
+  const patient = await getCurrentPatient();
+  if (!patient) {
+    return { ok: false, response: json({ error: "Not signed in" }, 401) };
+  }
+  await rotatePatientSessionIfDue();
+  return { ok: true, patient };
 }
 
 export async function readJson<T>(request: Request): Promise<T | null> {

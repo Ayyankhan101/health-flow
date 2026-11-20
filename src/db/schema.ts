@@ -34,6 +34,8 @@ export const doctor = pgTable(
     email: text("email").notNull(),
     passwordHash: text("password_hash").notNull(),
     displayName: text("display_name").notNull(),
+    // Shown in the patient directory (Phase 2); null = name listed alone.
+    speciality: text("speciality"),
     role: text("role").notNull().default("doctor"),
     active: boolean("active").notNull().default(true),
     // First-run dashboard tour: null means not seen yet (migration 0004).
@@ -61,11 +63,63 @@ export const doctorSession = pgTable(
   ],
 );
 
+export const patientAccount = pgTable(
+  "patient_account",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Stored normalised (trim + lowercase); the unique index enforces it.
+    email: text("email").notNull(),
+    displayName: text("display_name").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("patient_account_email_unique").on(table.email)],
+);
+
+export const patientSession = pgTable(
+  "patient_session",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => patientAccount.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("patient_session_token_unique").on(table.tokenHash),
+    index("patient_session_account_idx").on(table.accountId),
+  ],
+);
+
+export const verificationCode = pgTable(
+  "verification_code",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => patientAccount.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("verification_code_account_idx").on(table.accountId)],
+);
+
 export const patient = pgTable("patient", {
   id: uuid("id").primaryKey().defaultRandom(),
   clinicId: uuid("clinic_id")
     .notNull()
     .references(() => clinic.id, { onDelete: "cascade" }),
+  // Login identity (ADR-0008). Nullable: signup creates no patient row, and a
+  // clinic-created row stays unlinked until an account claims it. Not unique —
+  // one account may own patient rows at several clinics.
+  accountId: uuid("account_id").references(() => patientAccount.id, { onDelete: "set null" }),
   firstName: text("first_name").notNull(),
   phoneCipher: text("phone_cipher"),
   sex: text("sex"),

@@ -32,7 +32,8 @@ async function main() {
   await client.query(`
     truncate rate_limit, retention_run, audit_event, report_revision, report_item, report,
       red_flag_event, slot_value, utterance, invitation, consent_record, interview_session,
-      appointment, patient, doctor_session, doctor, clinic restart identity cascade
+      appointment, verification_code, patient_session, patient_account, patient, doctor_session,
+      doctor, clinic restart identity cascade
   `);
 
   const [clinic] = await db
@@ -50,6 +51,7 @@ async function main() {
         email: "admin@bashir.clinic",
         passwordHash,
         displayName: "Dr. Ayesha Khan",
+        speciality: "General practice",
         role: "admin",
       },
       {
@@ -57,6 +59,7 @@ async function main() {
         email: "dr.bashir@bashir.clinic",
         passwordHash,
         displayName: "Dr. Bashir Ahmed",
+        speciality: "General practice",
         role: "doctor",
       },
     ])
@@ -64,11 +67,25 @@ async function main() {
 
   void admin;
 
+  // A verified patient account for sign-in e2e (ADR-0008): signup itself is
+  // covered separately, so the e2e login path never needs an OTP round-trip.
+  const [patientAccount] = await db
+    .insert(schema.patientAccount)
+    .values({
+      email: "patient@bashir.clinic",
+      displayName: "Ahmed Raza",
+      passwordHash,
+      emailVerifiedAt: new Date(),
+    })
+    .returning();
+
   const [ahmed, sana, bilal] = await db
     .insert(schema.patient)
     .values([
       {
         clinicId: clinic.id,
+        // Linked to the seeded account: one row may belong to a login identity.
+        accountId: patientAccount.id,
         firstName: "Ahmed",
         phoneCipher: encryptString("+92 300 1234567"),
         sex: "male",
@@ -307,6 +324,7 @@ async function main() {
   console.log(`Clinic:   ${clinic.name}`);
   console.log(`Admin:    admin@bashir.clinic / ${PASSWORD}`);
   console.log(`Doctor:   dr.bashir@bashir.clinic / ${PASSWORD}`);
+  console.log(`Patient:  patient@bashir.clinic / ${PASSWORD} (verified)`);
   console.log(`Report:   ${origin}/clinic/reports/${report.id}`);
   console.log(`Live invitation (Ahmed, mental health, Roman Urdu):`);
   console.log(`          ${origin}/i/${openToken}`);

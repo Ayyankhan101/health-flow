@@ -52,6 +52,43 @@ export interface PatientCopy {
   introSkip: string;
   introDone: string;
   introOpen: string;
+  authLoginTitle: string;
+  authSignupTitle: string;
+  authVerifyTitle: string;
+  authNameLabel: string;
+  authEmailLabel: string;
+  authPasswordLabel: string;
+  authPasswordHint: string;
+  authSignInLabel: string;
+  authSignUpLabel: string;
+  authVerifyLabel: string;
+  authResendLabel: string;
+  authResendSent: string;
+  authHaveAccount: string;
+  authNeedAccount: string;
+  authCodeSent: string;
+  authVerified: string;
+  errNameRequired: string;
+  errWeakPassword: string;
+  errEmailTaken: string;
+  errInvalidCredentials: string;
+  errNotVerified: string;
+  errInvalidCode: string;
+  errNetwork: string;
+  dashTitle: string;
+  dashSubtitle: string;
+  dashSignOut: string;
+  dirTitle: string;
+  dirEmpty: string;
+  bookTitle: string;
+  bookDoctorLabel: string;
+  bookTimeLabel: string;
+  bookSubmitLabel: string;
+  bookSuccess: string;
+  apptsTitle: string;
+  apptsEmpty: string;
+  errDoctorUnavailable: string;
+  errInvalidTime: string;
 }
 
 const en: PatientCopy = {
@@ -130,6 +167,43 @@ const en: PatientCopy = {
   introSkip: "Skip",
   introDone: "Got it",
   introOpen: "How this works",
+  authLoginTitle: "Sign in to your account",
+  authSignupTitle: "Create your account",
+  authVerifyTitle: "Check your e-mail",
+  authNameLabel: "Your name",
+  authEmailLabel: "E-mail",
+  authPasswordLabel: "Password",
+  authPasswordHint: "At least 12 characters.",
+  authSignInLabel: "Sign in",
+  authSignUpLabel: "Create account",
+  authVerifyLabel: "Verify e-mail",
+  authResendLabel: "Send a new code",
+  authResendSent: "A new code is on its way.",
+  authHaveAccount: "Already have an account? Sign in",
+  authNeedAccount: "No account yet? Create one",
+  authCodeSent: "We sent a six-digit code to {email}. Enter it below to continue.",
+  authVerified: "Your e-mail is verified. Sign in to continue.",
+  errNameRequired: "Please enter your name.",
+  errWeakPassword: "Password must be at least 12 characters.",
+  errEmailTaken: "An account with that e-mail already exists. Sign in instead.",
+  errInvalidCredentials: "Those details do not match an account.",
+  errNotVerified: "Verify your e-mail address first. Check your inbox for the code.",
+  errInvalidCode: "That code is not valid or has expired.",
+  errNetwork: "Could not reach the server. Try again.",
+  dashTitle: "Welcome, {name}",
+  dashSubtitle: "Your appointments and reports will appear here.",
+  dashSignOut: "Sign out",
+  dirTitle: "Doctors",
+  dirEmpty: "No doctors are available right now.",
+  bookTitle: "Book an appointment",
+  bookDoctorLabel: "Doctor",
+  bookTimeLabel: "Date and time",
+  bookSubmitLabel: "Book",
+  bookSuccess: "Your appointment with {doctor} is booked for {time}.",
+  apptsTitle: "Your appointments",
+  apptsEmpty: "You have no appointments yet.",
+  errDoctorUnavailable: "That doctor is not available. Pick one from the list.",
+  errInvalidTime: "Choose a date and time in the future.",
 };
 
 const romanUr: PatientCopy = {
@@ -208,6 +282,43 @@ const romanUr: PatientCopy = {
   introSkip: "Skip karein",
   introDone: "Samajh gaya",
   introOpen: "Ye kaise chalta hai",
+  authLoginTitle: "Apne account mein sign in karein",
+  authSignupTitle: "Apna account banayein",
+  authVerifyTitle: "Apna e-mail check karein",
+  authNameLabel: "Aap ka naam",
+  authEmailLabel: "E-mail",
+  authPasswordLabel: "Password",
+  authPasswordHint: "Kam az kam 12 characters.",
+  authSignInLabel: "Sign in",
+  authSignUpLabel: "Account banayein",
+  authVerifyLabel: "E-mail verify karein",
+  authResendLabel: "Naya code bhejein",
+  authResendSent: "Naya code bheja ja raha hai.",
+  authHaveAccount: "Pehle se account hai? Sign in karein",
+  authNeedAccount: "Abhi account nahi? Banayein",
+  authCodeSent: "Hum ne {email} par chhe digit ka code bheja hai. Aage barhne ke liye neeche likhein.",
+  authVerified: "Aap ka e-mail verify ho gaya hai. Aage barhne ke liye sign in karein.",
+  errNameRequired: "Baraye meharbani apna naam likhein.",
+  errWeakPassword: "Password kam az kam 12 characters ka hona chahiye.",
+  errEmailTaken: "Is e-mail ka account pehle se maujood hai. Sign in karein.",
+  errInvalidCredentials: "Ye detail kisi account se match nahi karti.",
+  errNotVerified: "Pehle apna e-mail verify karein. Code ke liye apna inbox check karein.",
+  errInvalidCode: "Ye code durust nahi hai ya us ki muddat khatam ho chuki hai.",
+  errNetwork: "Server se rabta nahi ho saka. Dobara koshish karein.",
+  dashTitle: "Khush amdeed, {name}",
+  dashSubtitle: "Aap ki appointments aur reports yahan nazar aayengi.",
+  dashSignOut: "Sign out karein",
+  dirTitle: "Doctors",
+  dirEmpty: "Filhaal koi doctor dastiyab nahi hai.",
+  bookTitle: "Appointment book karein",
+  bookDoctorLabel: "Doctor",
+  bookTimeLabel: "Tareekh aur waqt",
+  bookSubmitLabel: "Book karein",
+  bookSuccess: "Aap ki {doctor} ke sath {time} par appointment book ho gayi hai.",
+  apptsTitle: "Aap ki appointments",
+  apptsEmpty: "Abhi tak aap ki koi appointment nahi hai.",
+  errDoctorUnavailable: "Wo doctor dastiyab nahi. List se koi chunein.",
+  errInvalidTime: "Aage ka tareekh aur waqt chunein.",
 };
 
 const ur: PatientCopy = {
@@ -286,6 +397,43 @@ const ur: PatientCopy = {
   introSkip: "چھوڑ دیں",
   introDone: "سمجھ گیا",
   introOpen: "یہ کیسے کام کرتا ہے",
+  authLoginTitle: "اپنے اکاؤنٹ میں سائن ان کریں",
+  authSignupTitle: "اپنا اکاؤنٹ بنائیں",
+  authVerifyTitle: "اپنا ای میل چیک کریں",
+  authNameLabel: "آپ کا نام",
+  authEmailLabel: "ای میل",
+  authPasswordLabel: "پاس ورڈ",
+  authPasswordHint: "کم از کم 12 حروف۔",
+  authSignInLabel: "سائن ان کریں",
+  authSignUpLabel: "اکاؤنٹ بنائیں",
+  authVerifyLabel: "ای میل تصدیق کریں",
+  authResendLabel: "نیا کوڈ بھیجیں",
+  authResendSent: "نیا کوڈ بھیجا جا رہا ہے۔",
+  authHaveAccount: "پہلے سے اکاؤنٹ ہے؟ سائن ان کریں",
+  authNeedAccount: "ابھی اکاؤنٹ نہیں؟ بنائیں",
+  authCodeSent: "ہم نے {email} پر چھ ہندسوں کا کوڈ بھیجا ہے۔ آگے بڑھنے کے لیے نیچے لکھیں۔",
+  authVerified: "آپ کا ای میل تصدیق ہو گیا ہے۔ آگے بڑھنے کے لیے سائن ان کریں۔",
+  errNameRequired: "براہِ کرم اپنا نام لکھیں۔",
+  errWeakPassword: "پاس ورڈ کم از کم 12 حروف کا ہونا چاہیے۔",
+  errEmailTaken: "اس ای میل کا اکاؤنٹ پہلے سے موجود ہے۔ سائن ان کریں۔",
+  errInvalidCredentials: "یہ تفصیلات کسی اکاؤنٹ سے مماثل نہیں ہیں۔",
+  errNotVerified: "پہلے اپنا ای میل تصدیق کریں۔ کوڈ کے لیے اپنا ان باکس چیک کریں۔",
+  errInvalidCode: "یہ کوڈ درست نہیں ہے یا اس کی مدت ختم ہو چکی ہے۔",
+  errNetwork: "سرور سے رابطہ نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+  dashTitle: "خوش آمدید، {name}",
+  dashSubtitle: "آپ کی اپائنٹمنٹس اور رپورٹس یہاں نظر آئیں گی۔",
+  dashSignOut: "سائن آؤٹ کریں",
+  dirTitle: "ڈاکٹر",
+  dirEmpty: "فی الحال کوئی ڈاکٹر دستیاب نہیں ہے۔",
+  bookTitle: "اپائنٹمنٹ بک کریں",
+  bookDoctorLabel: "ڈاکٹر",
+  bookTimeLabel: "تاریخ اور وقت",
+  bookSubmitLabel: "بک کریں",
+  bookSuccess: "آپ کی {doctor} کے ساتھ {time} پر اپائنٹمنٹ بک ہو گئی ہے۔",
+  apptsTitle: "آپ کی اپائنٹمنٹس",
+  apptsEmpty: "ابھی تک آپ کی کوئی اپائنٹمنٹ نہیں ہے۔",
+  errDoctorUnavailable: "وہ ڈاکٹر دستیاب نہیں۔ فہرست سے کوئی منتخب کریں۔",
+  errInvalidTime: "آگے کی تاریخ اور وقت منتخب کریں۔",
 };
 
 const ps: PatientCopy = {
@@ -364,6 +512,43 @@ const ps: PatientCopy = {
   introSkip: "پرېږدئ",
   introDone: "پوه شوم",
   introOpen: "دا څنګه کار کوي",
+  authLoginTitle: "پخپلې اکاؤنٹ کې سائن ان وکړئ",
+  authSignupTitle: "خپل اکاؤنٹ جوړ کړئ",
+  authVerifyTitle: "خپله بریښنالیک وڅیک کړئ",
+  authNameLabel: "ستاسو نوم",
+  authEmailLabel: "بریښنالیک",
+  authPasswordLabel: "پاس ورډ",
+  authPasswordHint: "لږ تر لږه 12 حروف.",
+  authSignInLabel: "سائن ان",
+  authSignUpLabel: "اکاؤنٹ جوړ کړئ",
+  authVerifyLabel: "بریښنالیک تایید کړئ",
+  authResendLabel: "نوی کوډ واستوئ",
+  authResendSent: "نوی کوډ واستول کیږي.",
+  authHaveAccount: "مخکې نه شته اکاؤنٹ دی؟ سائن ان وکړئ",
+  authNeedAccount: "لا اکاؤنٹ نشته؟ جوړ کړئ",
+  authCodeSent: "موږ {email} ته شپږ شمېرو کوډ واستولی دي. د دوام لپاره لاندې ولیکئ.",
+  authVerified: "ستاسو بریښنالیک تایید شو. د دوام لپاره سائن ان وکړئ.",
+  errNameRequired: "مهرباني وکړئ خپل نوم ولیکئ.",
+  errWeakPassword: "پاس ورډ باید لږ تر لږه 12 حروف وي.",
+  errEmailTaken: "د دې بریښنالیک اکاؤنٹ مخکې شته دی. سائن ان وکړئ.",
+  errInvalidCredentials: "دا تفصیلات له هیڅ اکاؤنټ سره نه مطابقت لري.",
+  errNotVerified: "لومړی خپله بریښنالیک تایید کړئ. د کوډ لپاره خپله صندوق وڅیک کړئ.",
+  errInvalidCode: "دا کوډ سم نه دی یا د هغې موده پای ته رسیدلې ده.",
+  errNetwork: "له سرور سره اړیکه نه شوه. بیا هڅه وکړئ.",
+  dashTitle: "ښه راغلاست، {name}",
+  dashSubtitle: "ستاسو کتنې او راپورونه دلته لیدل کیږي.",
+  dashSignOut: "سائن آؤٹ وکړئ",
+  dirTitle: "ډاکټران",
+  dirEmpty: "اوسه هیڅ ډاکټر شتون نلري.",
+  bookTitle: "اپائنٹمنٹ ورکول",
+  bookDoctorLabel: "ډاکټر",
+  bookTimeLabel: "نېټه او وخت",
+  bookSubmitLabel: "ورکول",
+  bookSuccess: "ستاسو په {doctor} سره {time} کې اپائنٹمنٹ ورکړل شوه.",
+  apptsTitle: "ستاسو اپائنټمنټونه",
+  apptsEmpty: "لا تر اوسه ستاسو هیڅ اپائنټمنټ نشته.",
+  errDoctorUnavailable: "هغه ډاکټر شتون نلري. له لیست څخه یوټاکئ.",
+  errInvalidTime: "راتلونکې نېټه او وخت وټاکئ.",
 };
 
 export const PATIENT_COPY: Record<Locale, PatientCopy> = {
@@ -381,4 +566,69 @@ export function interpolate(template: string, values: Record<string, string | nu
   return template.replace(/\{(\w+)\}/g, (_, key: string) =>
     Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : `{${key}}`,
   );
+}
+
+/**
+ * Server auth errors arrive as stable codes (see PatientAuthError) because the
+ * sentence itself must be chosen per locale. `rate_limited` and `cross_origin`
+ * come from the route layer; `network` is raised client-side. An unknown code
+ * falls back to the generic string rather than showing a raw code to a patient.
+ */
+export type PatientAuthErrorCode =
+  | "name_required"
+  | "weak_password"
+  | "email_taken"
+  | "invalid_credentials"
+  | "not_verified"
+  | "invalid_code"
+  | "rate_limited"
+  | "cross_origin"
+  | "network";
+
+/** Only keys whose value is a plain sentence — never consentPoints/introSteps. */
+type SentenceKey = {
+  [K in keyof PatientCopy]: PatientCopy[K] extends string ? K : never;
+}[keyof PatientCopy];
+
+const AUTH_ERROR_KEYS: Record<PatientAuthErrorCode, SentenceKey> = {
+  name_required: "errNameRequired",
+  weak_password: "errWeakPassword",
+  email_taken: "errEmailTaken",
+  invalid_credentials: "errInvalidCredentials",
+  not_verified: "errNotVerified",
+  invalid_code: "errInvalidCode",
+  rate_limited: "errorRate",
+  cross_origin: "errorGeneric",
+  network: "errNetwork",
+};
+
+export function authErrorCopy(locale: Locale, code: string): string {
+  const copy = patientCopy(locale);
+  const key = AUTH_ERROR_KEYS[code as PatientAuthErrorCode];
+  return key ? copy[key] : copy.errorGeneric;
+}
+
+/**
+ * Booking errors follow the auth rule: stable codes from the server, the
+ * sentence chosen per locale here. `cross_origin` comes from the route layer
+ * and `network` is raised client-side; an unknown code (a future phase adding
+ * a code this map has not caught up with) falls back to the generic sentence.
+ */
+export type BookingErrorCode =
+  | "doctor_unavailable"
+  | "invalid_time"
+  | "cross_origin"
+  | "network";
+
+const BOOKING_ERROR_KEYS: Record<BookingErrorCode, SentenceKey> = {
+  doctor_unavailable: "errDoctorUnavailable",
+  invalid_time: "errInvalidTime",
+  cross_origin: "errorGeneric",
+  network: "errNetwork",
+};
+
+export function bookingErrorCopy(locale: Locale, code: string): string {
+  const copy = patientCopy(locale);
+  const key = BOOKING_ERROR_KEYS[code as BookingErrorCode];
+  return key ? copy[key] : copy.errorGeneric;
 }

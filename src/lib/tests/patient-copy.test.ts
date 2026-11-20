@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "@/packages/clinical-protocol";
-import { PATIENT_COPY, interpolate, patientCopy } from "@/i18n/patient";
+import {
+  PATIENT_COPY,
+  authErrorCopy,
+  bookingErrorCopy,
+  interpolate,
+  patientCopy,
+} from "@/i18n/patient";
 
 /**
  * AGENTS.md: every patient-facing string must exist in all four locales.
@@ -48,5 +54,76 @@ describe("interpolate", () => {
       "Report for Dr A at Bashir",
     );
     expect(interpolate("Report for {doctor}", {})).toBe("Report for {doctor}");
+  });
+});
+
+describe("authErrorCopy", () => {
+  it("maps every server error code to a non-empty sentence in every locale", () => {
+    const codes = [
+      "name_required",
+      "weak_password",
+      "email_taken",
+      "invalid_credentials",
+      "not_verified",
+      "invalid_code",
+      "rate_limited",
+      "cross_origin",
+      "network",
+    ];
+    for (const locale of LOCALES) {
+      for (const code of codes) {
+        const sentence = authErrorCopy(locale, code);
+        expect(sentence.trim().length, `${locale} ${code}`).toBeGreaterThan(0);
+        // The raw code must never reach a patient's screen.
+        expect(sentence, `${locale} ${code}`).not.toBe(code);
+      }
+    }
+  });
+
+  it("falls back to the generic sentence for an unknown code", () => {
+    for (const locale of LOCALES) {
+      expect(authErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+    }
+  });
+
+  it("actually differs between locales (not an English fallback)", () => {
+    expect(authErrorCopy("en", "invalid_credentials")).not.toBe(
+      authErrorCopy("ur", "invalid_credentials"),
+    );
+    expect(authErrorCopy("en", "invalid_credentials")).not.toBe(
+      authErrorCopy("ps", "invalid_credentials"),
+    );
+  });
+});
+
+/**
+ * Booking (Phase 3) follows the same rule as auth: the server returns stable
+ * codes and the client picks the sentence per locale.
+ */
+describe("bookingErrorCopy", () => {
+  it("maps every server error code to a non-empty sentence in every locale", () => {
+    const codes = ["doctor_unavailable", "invalid_time", "cross_origin", "network"];
+    for (const locale of LOCALES) {
+      for (const code of codes) {
+        const sentence = bookingErrorCopy(locale, code);
+        expect(sentence.trim().length, `${locale} ${code}`).toBeGreaterThan(0);
+        expect(sentence, `${locale} ${code}`).not.toBe(code);
+      }
+    }
+  });
+
+  it("falls back to the generic sentence for an unknown code", () => {
+    for (const locale of LOCALES) {
+      expect(bookingErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+    }
+  });
+
+  it("actually differs between locales (not an English fallback)", () => {
+    expect(bookingErrorCopy("en", "doctor_unavailable")).not.toBe(
+      bookingErrorCopy("ur", "doctor_unavailable"),
+    );
+    expect(bookingErrorCopy("en", "invalid_time")).not.toBe(
+      bookingErrorCopy("ps", "invalid_time"),
+    );
   });
 });

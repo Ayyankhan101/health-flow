@@ -74,7 +74,11 @@ export function Stat({
 }
 
 export function formatDateTime(value: string, locale = "en-GB"): string {
-  return new Date(value).toLocaleString(locale, {
+  // `roman_ur` is a product locale, not a BCP-47 tag: Intl cannot parse it, so
+  // it renders in English date style rather than throwing or falling back
+  // silently to something odd.
+  const tag = locale === "roman_ur" ? "en-GB" : locale;
+  return new Date(value).toLocaleString(tag, {
     weekday: "short",
     day: "numeric",
     month: "short",

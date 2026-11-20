@@ -13,7 +13,7 @@ A clinician with dashboard access to the reports of their clinic's appointments.
 _Avoid_: Provider, user, clinician-account
 
 **Patient**:
-The person an appointment is for. Patients do not have accounts; they reach one interview through an invitation.
+The person an appointment is for. Patients sign in with their own account (ADR-0008) for the dashboard; an interview is still reached through an invitation.
 _Avoid_: User, client, case
 
 **Appointment**:
@@ -21,7 +21,7 @@ A scheduled consultation between one patient and one doctor.
 _Avoid_: Booking, visit, session
 
 **Invitation**:
-A single-use, expiring link that grants one patient access to one interview. It is the patient's only credential.
+A single-use, expiring link that grants one patient access to one interview without signing in. It is not a login and does not create an account.
 _Avoid_: Login, magic link, access code
 
 **Interview**:

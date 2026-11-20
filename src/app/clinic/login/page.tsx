@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
 import { getCurrentDoctor } from "@/lib/server/auth";
@@ -28,8 +29,12 @@ export default async function LoginPage() {
       </div>
 
       <p className="mt-6 text-xs leading-relaxed text-stone-400">
-        Pilot accounts are created by the clinic administrator. There is no patient login: patients
-        reach one interview through a single-use link.
+        Pilot accounts are created by the clinic administrator. Patients sign in separately with
+        their own account at{" "}
+        <Link href="/patient/login" className="font-semibold underline">
+          patient sign in
+        </Link>
+        , or reach one interview through a single-use link.
       </p>
     </div>
   );

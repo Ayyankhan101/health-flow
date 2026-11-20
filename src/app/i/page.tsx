@@ -15,8 +15,8 @@ export default function PatientEntryPage() {
         </h1>
         <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
           Your clinic sent you a single-use link. Paste the code from that link — or the
-          whole link — to start or continue your interview. There is no account and no
-          password.
+          whole link — to start or continue your interview. No account or password is
+          needed for the interview itself.
         </p>
         <div className="mt-6">
           <PatientEntryForm />
