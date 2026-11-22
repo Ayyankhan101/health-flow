@@ -1,4 +1,5 @@
 import {
+  bigint,
   bigserial,
   boolean,
   index,
@@ -142,9 +143,34 @@ export const appointment = pgTable(
       .references(() => patient.id, { onDelete: "cascade" }),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
     status: text("status").notNull().default("scheduled"),
+    // The clinic's external meeting room (never hosted here); the patient
+    // only sees it once the appointment is paid.
+    meetingUrl: text("meeting_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("appointment_clinic_time_idx").on(table.clinicId, table.scheduledFor)],
+);
+
+export const payment = pgTable(
+  "payment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointment.id, { onDelete: "cascade" }),
+    // Minor units (paisa): money is never stored as a float.
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: text("currency").notNull(),
+    status: text("status").notNull().default("pending"),
+    provider: text("provider").notNull(),
+    providerReference: text("provider_reference").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("payment_appointment_unique").on(table.appointmentId),
+    uniqueIndex("payment_provider_reference_unique").on(table.providerReference),
+  ],
 );
 
 export const interviewSession = pgTable(

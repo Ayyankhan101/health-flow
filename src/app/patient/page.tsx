@@ -1,5 +1,8 @@
+import Link from "next/link";
 import PatientBookingForm from "@/components/PatientBookingForm";
+import PatientDraftActions from "@/components/PatientDraftActions";
 import PatientLangSwitch from "@/components/PatientLangSwitch";
+import PatientPaymentAction from "@/components/PatientPaymentAction";
 import PatientSignOut from "@/components/PatientSignOut";
 import { formatDateTime } from "@/components/ui";
 import { requirePatientPage } from "@/lib/server/page-auth";
@@ -7,14 +10,15 @@ import { listUpcomingAppointments } from "@/lib/server/booking";
 import { listDirectory } from "@/lib/server/directory";
 import { interpolate, patientCopy } from "@/i18n/patient";
 import { resolveLocale } from "@/i18n/locale";
-import { isRtl } from "@/packages/clinical-protocol";
+import { allTemplates, isRtl } from "@/packages/clinical-protocol";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Patient dashboard shell (Phase 1: accounts, Phase 2: doctor directory,
- * Phase 3: booking). AI draft, payment and meeting steps land on top of this
- * in later phases.
+ * Phase 3: booking, Phase 4: AI draft, Phase 5: payment, Phase 6: meeting,
+ * Phase 7: cross-links — every row links on to the next step: report,
+ * checkout, meeting).
  */
 export default async function PatientDashboardPage({
   searchParams,
@@ -28,6 +32,10 @@ export default async function PatientDashboardPage({
   const patient = await requirePatientPage();
   const doctors = await listDirectory();
   const appointments = await listUpcomingAppointments(patient);
+  const templates = allTemplates().map((template) => ({
+    id: template.id,
+    name: template.name[locale],
+  }));
 
   return (
     <div
@@ -62,14 +70,63 @@ export default async function PatientDashboardPage({
             {appointments.map((row) => (
               <li
                 key={row.appointmentId}
-                className="flex items-baseline justify-between gap-3 border-b border-stone-100 pb-3 last:border-b-0 last:pb-0 dark:border-stone-700"
+                className="border-b border-stone-100 pb-3 last:border-b-0 last:pb-0 dark:border-stone-700"
               >
-                <span className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                  {row.doctorName}
-                </span>
-                <span className="text-xs text-stone-500 dark:text-stone-400">
-                  {formatDateTime(row.scheduledFor, locale)}
-                </span>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-medium text-stone-900 dark:text-stone-100">
+                    {row.doctorName}
+                  </span>
+                  <span className="text-xs text-stone-500 dark:text-stone-400">
+                    {formatDateTime(row.scheduledFor, locale)}
+                  </span>
+                </div>
+                <PatientDraftActions
+                  locale={locale}
+                  appointmentId={row.appointmentId}
+                  status={row.draftStatus}
+                  templates={templates}
+                />
+                {row.draftStatus === "ready" ? (
+                  <PatientPaymentAction
+                    locale={locale}
+                    appointmentId={row.appointmentId}
+                    status={row.paymentStatus}
+                  />
+                ) : null}
+                {/* Phase 7: the dashboard promises "appointments and
+                    reports" — a ready draft links to the patient's own
+                    read-only report (ownership-gated server-side). */}
+                {row.draftStatus === "ready" && row.reportId ? (
+                  <p className="mt-3">
+                    <Link
+                      href={`/patient/reports/${row.reportId}?lang=${locale}`}
+                      className="hf-btn hf-btn-ghost px-4 py-2 text-sm"
+                    >
+                      {copy.repViewLabel}
+                    </Link>
+                  </p>
+                ) : null}
+                {/* Phase 6: paid unlocks the meeting. The link itself only
+                    reaches the client for a paid appointment (the server
+                    gates it); without one yet, the honest state is a note. */}
+                {row.draftStatus === "ready" && row.paymentStatus === "succeeded" ? (
+                  row.meetingUrl ? (
+                    <p className="mt-3">
+                      <a
+                        href={row.meetingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hf-btn hf-btn-primary px-4 py-2 text-sm"
+                      >
+                        {copy.meetJoinLabel}
+                      </a>
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                      {copy.meetPendingNote}
+                    </p>
+                  )
+                ) : null}
               </li>
             ))}
           </ul>

@@ -1,5 +1,6 @@
 import PatientInterview from "@/components/PatientInterview";
 import { getInterviewView } from "@/lib/server/interviews";
+import { getCurrentPatient } from "@/lib/server/patient-auth";
 import { interpolate, patientCopy } from "@/i18n/patient";
 import { isRtl } from "@/packages/clinical-protocol";
 import type { InterviewViewData } from "@/lib/interview-types";
@@ -34,7 +35,13 @@ function ProblemScreen({ reason }: { reason: "invalid" | "expired" | "completed"
  * report was delivered (to whom), or the interview was stopped, with the
  * emergency numbers repeated when a red flag fired.
  */
-function StatusScreen({ view }: { view: InterviewViewData }) {
+function StatusScreen({
+  view,
+  dashboardPath,
+}: {
+  view: InterviewViewData;
+  dashboardPath?: string;
+}) {
   const copy = patientCopy(view.locale);
   const stopped = view.status === "abandoned";
 
@@ -81,6 +88,17 @@ function StatusScreen({ view }: { view: InterviewViewData }) {
           ) : null}
 
           <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">{copy.privacyNote}</p>
+
+          {dashboardPath ? (
+            <p className="mt-6 text-center">
+              <a
+                href={dashboardPath}
+                className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
+              >
+                {copy.backToDashboard}
+              </a>
+            </p>
+          ) : null}
         </section>
 
         <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-400">
@@ -98,14 +116,19 @@ export default async function InterviewPage({
 }) {
   const { token } = await params;
   const view = await getInterviewView(token);
+  // The interview is reached through its invitation either way; a signed-in
+  // patient gets a way back to the dashboard, an invited stranger does not
+  // (their way back is the clinic that sent the link).
+  const patient = await getCurrentPatient();
+  const dashboardPath = patient ? "/patient" : undefined;
 
   if (!view.ok) {
     return <ProblemScreen reason={view.reason} />;
   }
 
   if (view.completed || view.status === "escalated" || view.status === "abandoned") {
-    return <StatusScreen view={view} />;
+    return <StatusScreen view={view} dashboardPath={dashboardPath} />;
   }
 
-  return <PatientInterview token={token} view={view} />;
+  return <PatientInterview token={token} view={view} dashboardPath={dashboardPath} />;
 }

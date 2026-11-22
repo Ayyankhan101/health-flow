@@ -23,6 +23,7 @@ import { createToken, invitationExpiry } from "@/packages/tenancy";
 import { encryptString } from "@/lib/crypto";
 import { appendAudit, appendAuditTx } from "./audit";
 import type { CurrentDoctor } from "./auth";
+import type { CurrentPatient } from "./patient-auth";
 
 export interface DashboardRow {
   appointmentId: string;
@@ -88,6 +89,7 @@ export interface AppointmentDetail {
   locale: string;
   reportId: string | null;
   inviteUrl: string | null;
+  meetingUrl: string | null;
 }
 
 export async function getAppointmentDetail(
@@ -105,6 +107,7 @@ export async function getAppointmentDetail(
       templateId: interviewSession.templateId,
       locale: interviewSession.locale,
       reportId: reportTable.id,
+      meetingUrl: appointment.meetingUrl,
       clinicId: appointment.clinicId,
     })
     .from(appointment)
@@ -128,6 +131,7 @@ export async function getAppointmentDetail(
     locale: row.locale,
     reportId: row.reportId,
     inviteUrl: null,
+    meetingUrl: row.meetingUrl,
   };
 }
 
@@ -158,6 +162,19 @@ export interface ReportView {
   transcript: { id: string; seq: number; text: string; questionId: string | null }[];
 }
 
+/** The row both readers resolve before the shared assembly runs. */
+interface ReportBaseRow {
+  id: string;
+  sessionId: string;
+  status: string;
+  quality: ReportView["quality"];
+  locale: string;
+  patientName: string;
+  doctorName: string;
+  scheduledFor: Date;
+  redFlagRuleId: string | null;
+}
+
 export async function getReportView(
   doctorContext: CurrentDoctor,
   reportId: string,
@@ -185,6 +202,49 @@ export async function getReportView(
 
   if (!row || row.clinicId !== doctorContext.clinicId) return null;
 
+  return assembleReportView(row, reportId);
+}
+
+/**
+ * The same report for the patient who lived it (Phase 7): ownership walks
+ * report → session → appointment → patient → account, so another account's
+ * report id simply does not resolve. Reads are not audited — matching the
+ * doctor's view, only assembly and changes ever write an audit row.
+ */
+export async function getPatientReportView(
+  account: CurrentPatient,
+  reportId: string,
+): Promise<ReportView | null> {
+  const [row] = await db
+    .select({
+      id: reportTable.id,
+      sessionId: reportTable.interviewSessionId,
+      status: reportTable.status,
+      quality: reportTable.quality,
+      locale: interviewSession.locale,
+      patientName: patient.firstName,
+      doctorName: doctor.displayName,
+      scheduledFor: appointment.scheduledFor,
+      redFlagRuleId: interviewSession.redFlagRuleId,
+    })
+    .from(reportTable)
+    .innerJoin(interviewSession, eq(interviewSession.id, reportTable.interviewSessionId))
+    .innerJoin(appointment, eq(appointment.id, interviewSession.appointmentId))
+    .innerJoin(patient, eq(patient.id, appointment.patientId))
+    .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
+    .where(and(eq(reportTable.id, reportId), eq(patient.accountId, account.id)))
+    .limit(1);
+
+  if (!row) return null;
+
+  return assembleReportView(row, reportId);
+}
+
+/** Items, revisions, red flag and transcript — the part both readers share. */
+async function assembleReportView(
+  row: ReportBaseRow,
+  reportId: string,
+): Promise<ReportView> {
   const items = await db
     .select()
     .from(reportItemTable)

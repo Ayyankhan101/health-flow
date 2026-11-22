@@ -19,8 +19,8 @@ export async function resetDatabase(): Promise<void> {
   await getPool().query(`
     truncate rate_limit, retention_run, audit_event, report_revision, report_item, report,
       red_flag_event, slot_value, utterance, invitation, consent_record, interview_session,
-      appointment, verification_code, patient_session, patient_account, patient, doctor_session,
-      doctor, clinic
+      payment, appointment, verification_code, patient_session, patient_account, patient,
+      doctor_session, doctor, clinic
     restart identity cascade
   `);
 }

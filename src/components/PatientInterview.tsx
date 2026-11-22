@@ -11,6 +11,8 @@ import ThemeToggle from "./ThemeToggle";
 interface Props {
   token: string;
   view: InterviewViewData;
+  /** Set only when a patient session owns this interview: the way back. */
+  dashboardPath?: string;
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -22,7 +24,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export default function PatientInterview({ token, view }: Props) {
+export default function PatientInterview({ token, view, dashboardPath }: Props) {
   const retention = view.retention;
   const [locale, setLocale] = useState<Locale>(view.locale);
   const copy = patientCopy(locale);
@@ -614,6 +616,17 @@ export default function PatientInterview({ token, view }: Props) {
                 </p>
               </div>
             ) : null}
+
+            {dashboardPath ? (
+              <p className="mt-6 text-center">
+                <a
+                  href={dashboardPath}
+                  className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
+                >
+                  {copy.backToDashboard}
+                </a>
+              </p>
+            ) : null}
           </section>
         ) : null}
 
@@ -632,6 +645,16 @@ export default function PatientInterview({ token, view }: Props) {
               })}
             </p>
             <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">{copy.privacyNote}</p>
+            {dashboardPath ? (
+              <p className="mt-6 text-center">
+                <a
+                  href={dashboardPath}
+                  className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
+                >
+                  {copy.backToDashboard}
+                </a>
+              </p>
+            ) : null}
           </section>
         ) : null}
 
@@ -641,6 +664,16 @@ export default function PatientInterview({ token, view }: Props) {
               {copy.closedTitle}
             </h1>
             <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{copy.closedBody}</p>
+            {dashboardPath ? (
+              <p className="mt-6 text-center">
+                <a
+                  href={dashboardPath}
+                  className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300"
+                >
+                  {copy.backToDashboard}
+                </a>
+              </p>
+            ) : null}
           </section>
         ) : null}
 

@@ -1,7 +1,15 @@
 import { and, asc, eq, gt } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, doctor, patient } from "@/db/schema";
+import {
+  appointment,
+  doctor,
+  interviewSession,
+  patient,
+  payment as paymentTable,
+  report as reportTable,
+} from "@/db/schema";
 import { appendAuditTx } from "./audit";
+import { FINISHED_STATUSES } from "./draft";
 import type { CurrentPatient } from "./patient-auth";
 
 /**
@@ -91,13 +99,41 @@ export interface UpcomingAppointment {
   doctorName: string;
   scheduledFor: string;
   status: string;
+  /**
+   * Where the AI draft (Phase 4) stands: `pending` — nothing answered yet
+   * (no session, or a session still at the consent gate), `started` — the
+   * interview is running, `ready` — a report exists for the doctor,
+   * `closed` — the interview is over but produced no report (escalated,
+   * abandoned, or completed without assembly), so there is nothing left to
+   * open; openDraft would refuse it with already_finished.
+   */
+  draftStatus: "pending" | "started" | "ready" | "closed";
+  /**
+   * Where the checkout (Phase 5) stands: `none` — nothing owed or started
+   * (only possible alongside a ready draft, since that is the gate),
+   * `pending` — a checkout was opened, `failed` — the provider refused the
+   * last attempt, `succeeded` — paid, which unlocks the meeting step.
+   */
+  paymentStatus: "none" | "pending" | "failed" | "succeeded";
+  /**
+   * The clinic's external meeting room (Phase 6), or null. The flow gate is
+   * enforced here, not in the UI: an unpaid appointment never carries the
+   * link out of the server, whatever the doctor has already set.
+   */
+  meetingUrl: string | null;
+  /**
+   * The assembled report for this appointment, or null (Phase 7). The
+   * dashboard uses it as the cross-link into the patient's read-only report
+   * view; it is the same report row `draftStatus: "ready"` is derived from.
+   */
+  reportId: string | null;
 }
 
 /**
- * The dashboard's appointment list (Phase 3): the signed-in account's own
- * future appointments, soonest first, across every clinic it has booked at.
- * Past appointments stay out — they belong to the report history, not to
- * what the patient still has to do.
+ * The dashboard's appointment list (Phase 3/4): the signed-in account's own
+ * future appointments, soonest first, across every clinic it has booked at,
+ * with each appointment's draft status. Past appointments stay out — they
+ * belong to the report history, not to what the patient still has to do.
  */
 export async function listUpcomingAppointments(
   account: CurrentPatient,
@@ -108,10 +144,17 @@ export async function listUpcomingAppointments(
       doctorName: doctor.displayName,
       scheduledFor: appointment.scheduledFor,
       status: appointment.status,
+      sessionStatus: interviewSession.status,
+      reportId: reportTable.id,
+      paymentStatus: paymentTable.status,
+      meetingUrl: appointment.meetingUrl,
     })
     .from(appointment)
     .innerJoin(patient, eq(appointment.patientId, patient.id))
     .innerJoin(doctor, eq(appointment.doctorId, doctor.id))
+    .leftJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
+    .leftJoin(reportTable, eq(reportTable.interviewSessionId, interviewSession.id))
+    .leftJoin(paymentTable, eq(paymentTable.appointmentId, appointment.id))
     .where(and(eq(patient.accountId, account.id), gt(appointment.scheduledFor, new Date())))
     .orderBy(asc(appointment.scheduledFor))
     .limit(50);
@@ -121,5 +164,26 @@ export async function listUpcomingAppointments(
     doctorName: row.doctorName,
     scheduledFor: row.scheduledFor.toISOString(),
     status: row.status,
+    // A report beats everything: ready. Then a finished session with no
+    // report is closed, never pending — pending offers a Start button that
+    // openDraft would refuse with already_finished. An interview still
+    // running is started; anything else (no session, or at the consent
+    // gate) is pending.
+    draftStatus: row.reportId
+      ? ("ready" as const)
+      : row.sessionStatus && FINISHED_STATUSES.has(row.sessionStatus)
+        ? ("closed" as const)
+        : row.sessionStatus === "in_progress"
+          ? ("started" as const)
+          : ("pending" as const),
+    // payment.appointment_id is unique, so this join cannot duplicate a row.
+    paymentStatus:
+      row.paymentStatus === "pending" ||
+      row.paymentStatus === "failed" ||
+      row.paymentStatus === "succeeded"
+        ? row.paymentStatus
+        : ("none" as const),
+    meetingUrl: row.paymentStatus === "succeeded" ? row.meetingUrl : null,
+    reportId: row.reportId,
   }));
 }

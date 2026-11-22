@@ -4,8 +4,10 @@ import {
   PATIENT_COPY,
   authErrorCopy,
   bookingErrorCopy,
+  draftErrorCopy,
   interpolate,
   patientCopy,
+  paymentErrorCopy,
 } from "@/i18n/patient";
 
 /**
@@ -124,6 +126,84 @@ describe("bookingErrorCopy", () => {
     );
     expect(bookingErrorCopy("en", "invalid_time")).not.toBe(
       bookingErrorCopy("ps", "invalid_time"),
+    );
+  });
+});
+
+/**
+ * The AI draft (Phase 4) opens the interview from the dashboard; its errors
+ * are stable codes like every other patient endpoint.
+ */
+describe("draftErrorCopy", () => {
+  it("maps every server error code to a non-empty sentence in every locale", () => {
+    const codes = [
+      "appointment_not_found",
+      "invalid_template",
+      "already_finished",
+      "cross_origin",
+      "network",
+    ];
+    for (const locale of LOCALES) {
+      for (const code of codes) {
+        const sentence = draftErrorCopy(locale, code);
+        expect(sentence.trim().length, `${locale} ${code}`).toBeGreaterThan(0);
+        expect(sentence, `${locale} ${code}`).not.toBe(code);
+      }
+    }
+  });
+
+  it("falls back to the generic sentence for an unknown code", () => {
+    for (const locale of LOCALES) {
+      expect(draftErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+    }
+  });
+
+  it("actually differs between locales (not an English fallback)", () => {
+    expect(draftErrorCopy("en", "appointment_not_found")).not.toBe(
+      draftErrorCopy("ur", "appointment_not_found"),
+    );
+    expect(draftErrorCopy("en", "already_finished")).not.toBe(
+      draftErrorCopy("ps", "already_finished"),
+    );
+  });
+});
+
+/**
+ * Payment errors (Phase 5) follow the same rule once more: stable codes
+ * from the server, the sentence chosen per locale here.
+ */
+describe("paymentErrorCopy", () => {
+  it("maps every server error code to a non-empty sentence in every locale", () => {
+    const codes = [
+      "appointment_not_found",
+      "draft_not_ready",
+      "already_paid",
+      "payment_not_found",
+      "payment_failed",
+      "cross_origin",
+      "network",
+    ];
+    for (const locale of LOCALES) {
+      for (const code of codes) {
+        const sentence = paymentErrorCopy(locale, code);
+        expect(sentence.trim().length, `${locale} ${code}`).toBeGreaterThan(0);
+        expect(sentence, `${locale} ${code}`).not.toBe(code);
+      }
+    }
+  });
+
+  it("falls back to the generic sentence for an unknown code", () => {
+    for (const locale of LOCALES) {
+      expect(paymentErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+    }
+  });
+
+  it("actually differs between locales (not an English fallback)", () => {
+    expect(paymentErrorCopy("en", "draft_not_ready")).not.toBe(
+      paymentErrorCopy("ur", "draft_not_ready"),
+    );
+    expect(paymentErrorCopy("en", "payment_failed")).not.toBe(
+      paymentErrorCopy("ps", "payment_failed"),
     );
   });
 });

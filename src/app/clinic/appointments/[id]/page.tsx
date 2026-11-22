@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AppointmentMeetingForm from "@/components/AppointmentMeetingForm";
 import InviteLink from "@/components/InviteLink";
 import { Badge, formatDateTime } from "@/components/ui";
 import { requireDoctorPage } from "@/lib/server/page-auth";
@@ -89,6 +90,16 @@ export default async function AppointmentPage({
             </div>
           </section>
         ) : null}
+
+        <section className="hf-card p-6">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Meeting link</h2>
+          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            Healthflow does not host video: paste the clinic&apos;s room (Google Meet, Zoom, …).
+          </p>
+          <div className="mt-4">
+            <AppointmentMeetingForm appointmentId={detail.appointmentId} initial={detail.meetingUrl} />
+          </div>
+        </section>
 
         <section className="hf-card p-6">
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Data handling</h2>

@@ -89,6 +89,37 @@ export interface PatientCopy {
   apptsEmpty: string;
   errDoctorUnavailable: string;
   errInvalidTime: string;
+  draftStartLabel: string;
+  draftContinueLabel: string;
+  draftReadyLabel: string;
+  draftClosedLabel: string;
+  draftTypeLabel: string;
+  payLabel: string;
+  payContinueLabel: string;
+  paidLabel: string;
+  payCheckoutTitle: string;
+  payFeeLabel: string;
+  payDemoNote: string;
+  errAppointmentNotFound: string;
+  errDraftFinished: string;
+  backToDashboard: string;
+  errDraftNotReady: string;
+  errAlreadyPaid: string;
+  errPaymentNotFound: string;
+  errPaymentFailed: string;
+  meetJoinLabel: string;
+  meetPendingNote: string;
+  repBackLabel: string;
+  repTitle: string;
+  repViewLabel: string;
+  repItemCount: string;
+  repVerified: string;
+  repUnverified: string;
+  repNotProvided: string;
+  repMissingNote: string;
+  repTranscriptLabel: string;
+  repTranscriptEmpty: string;
+  repRedFlagNote: string;
 }
 
 const en: PatientCopy = {
@@ -204,6 +235,37 @@ const en: PatientCopy = {
   apptsEmpty: "You have no appointments yet.",
   errDoctorUnavailable: "That doctor is not available. Pick one from the list.",
   errInvalidTime: "Choose a date and time in the future.",
+  draftStartLabel: "Start the draft",
+  draftContinueLabel: "Continue the draft",
+  draftReadyLabel: "Draft ready",
+  draftClosedLabel: "Interview finished",
+  draftTypeLabel: "Interview type",
+  payLabel: "Pay",
+  payContinueLabel: "Continue payment",
+  paidLabel: "Paid",
+  payCheckoutTitle: "Confirm your payment",
+  payFeeLabel: "Consultation fee",
+  payDemoNote: "Demo payment — no real money changes hands.",
+  errAppointmentNotFound: "That appointment is no longer available.",
+  errDraftFinished: "This draft is already finished.",
+  backToDashboard: "Back to your dashboard",
+  errDraftNotReady: "Finish the interview first.",
+  errAlreadyPaid: "This appointment is already paid for.",
+  errPaymentNotFound: "That payment could not be found.",
+  errPaymentFailed: "The payment did not go through. Try again.",
+  meetJoinLabel: "Join meeting",
+  meetPendingNote: "The clinic will share the meeting link.",
+  repBackLabel: "← Appointments",
+  repTitle: "Pre-consultation report",
+  repViewLabel: "View report",
+  repItemCount: "Reported history · {count} items",
+  repVerified: "{count} verified",
+  repUnverified: "{count} unverified",
+  repNotProvided: "{count} not provided",
+  repMissingNote: "These questions were not answered. They were not inferred or filled in.",
+  repTranscriptLabel: "Transcript ({count} patient turns)",
+  repTranscriptEmpty: "No transcript retained.",
+  repRedFlagNote: "During this interview you were asked to seek emergency or urgent care.",
 };
 
 const romanUr: PatientCopy = {
@@ -319,6 +381,37 @@ const romanUr: PatientCopy = {
   apptsEmpty: "Abhi tak aap ki koi appointment nahi hai.",
   errDoctorUnavailable: "Wo doctor dastiyab nahi. List se koi chunein.",
   errInvalidTime: "Aage ka tareekh aur waqt chunein.",
+  draftStartLabel: "Draft shuru karein",
+  draftContinueLabel: "Draft jari rakhein",
+  draftReadyLabel: "Draft tayyar hai",
+  draftClosedLabel: "Interview mukammal ho gaya",
+  draftTypeLabel: "Interview ki qism",
+  payLabel: "Ada karein",
+  payContinueLabel: "Payment jari rakhein",
+  paidLabel: "Ada shuda",
+  payCheckoutTitle: "Apni payment tasdeeq karein",
+  payFeeLabel: "Consultation fee",
+  payDemoNote: "Demo payment — koi asal paise nahi badaltay.",
+  errAppointmentNotFound: "Ye appointment ab dastiyab nahi.",
+  errDraftFinished: "Ye draft mukammal ho chuka hai.",
+  backToDashboard: "Apne dashboard par wapas jayein",
+  errDraftNotReady: "Pehle interview mukammal karein.",
+  errAlreadyPaid: "Ye appointment pehle hi ada ho chuki hai.",
+  errPaymentNotFound: "Ye payment nahi mili.",
+  errPaymentFailed: "Payment nahi hui. Dobara koshish karein.",
+  meetJoinLabel: "Meeting mein shamil hon",
+  meetPendingNote: "Clinic meeting link bhejegi.",
+  repBackLabel: "← اپائنٹمنٹس",
+  repTitle: "Consultation se pehle ki report",
+  repViewLabel: "Report dekhein",
+  repItemCount: "Diye gaye jawabat · {count} tukray",
+  repVerified: "{count} tasdeeq shuda",
+  repUnverified: "{count} ghair tasdeeq shuda",
+  repNotProvided: "{count} nahi diye gaye",
+  repMissingNote: "Ye sawalat ke jawab nahi diye. Inhe khud se nahi joda gaya.",
+  repTranscriptLabel: "Transcript ({count} patient ke jawabat)",
+  repTranscriptEmpty: "Koi transcript nahi rakha gaya.",
+  repRedFlagNote: "Is interview mein aap ko emergency ya fori care lene ko kaha gaya tha.",
 };
 
 const ur: PatientCopy = {
@@ -434,6 +527,37 @@ const ur: PatientCopy = {
   apptsEmpty: "ابھی تک آپ کی کوئی اپائنٹمنٹ نہیں ہے۔",
   errDoctorUnavailable: "وہ ڈاکٹر دستیاب نہیں۔ فہرست سے کوئی منتخب کریں۔",
   errInvalidTime: "آگے کی تاریخ اور وقت منتخب کریں۔",
+  draftStartLabel: "ڈرافٹ شروع کریں",
+  draftContinueLabel: "ڈرافٹ جاری رکھیں",
+  draftReadyLabel: "ڈرافٹ تیار ہے",
+  draftClosedLabel: "انٹرویو مکمل ہو گیا",
+  draftTypeLabel: "انٹرویو کی قسم",
+  payLabel: "ادا کریں",
+  payContinueLabel: "ادائیگی جاری رکھیں",
+  paidLabel: "ادا شدہ",
+  payCheckoutTitle: "اپنی ادائیگی کی تصدیق کریں",
+  payFeeLabel: "کنسلٹن فیس",
+  payDemoNote: "ڈیمو ادائیگی — کوئی اصل پیسے نہیں بدلیں گے۔",
+  errAppointmentNotFound: "یہ اپائنٹمنٹ اب دستیاب نہیں ہے۔",
+  errDraftFinished: "یہ ڈرافٹ مکمل ہو چکا ہے۔",
+  backToDashboard: "اپنے ڈیش بورڈ پر واپس جائیں",
+  errDraftNotReady: "پہلے انٹرویو مکمل کریں۔",
+  errAlreadyPaid: "یہ اپائنٹمنٹ پہلے ہی ادا ہو چکی ہے۔",
+  errPaymentNotFound: "یہ ادائیگی نہیں ملی۔",
+  errPaymentFailed: "ادائیگی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+  meetJoinLabel: "میٹنگ میں شامل ہوں",
+  meetPendingNote: "کلینک میٹنگ لنک بھیجے گی۔",
+  repBackLabel: "← اپائنٹمنٹس",
+  repTitle: "مشاورت سے پہلے کی رپورٹ",
+  repViewLabel: "رپورٹ دیکھیں",
+  repItemCount: "دیے گئے جوابات · {count} حصے",
+  repVerified: "{count} تصدیق شدہ",
+  repUnverified: "{count} غیر تصدیق شدہ",
+  repNotProvided: "{count} نہیں دیے گئے",
+  repMissingNote: "یہ سوالات کے جواب نہیں دیے گئے۔ انہیں خود سے نہیں جوڑا گیا۔",
+  repTranscriptLabel: "ترانسکرپٹ ({count} مریض کے جوابات)",
+  repTranscriptEmpty: "کوئی ترانسکرپٹ محفوظ نہیں۔",
+  repRedFlagNote: "اس انٹرویو میں آپ سے ایمرجنسی یا فوری کیفیت طلب کرنے کا کہا گیا تھا۔",
 };
 
 const ps: PatientCopy = {
@@ -549,6 +673,37 @@ const ps: PatientCopy = {
   apptsEmpty: "لا تر اوسه ستاسو هیڅ اپائنټمنټ نشته.",
   errDoctorUnavailable: "هغه ډاکټر شتون نلري. له لیست څخه یوټاکئ.",
   errInvalidTime: "راتلونکې نېټه او وخت وټاکئ.",
+  draftStartLabel: "ډرافټ پیل کړئ",
+  draftContinueLabel: "ډرافټ دوام ورکړئ",
+  draftReadyLabel: "ډرافټ چمتو دی",
+  draftClosedLabel: "د انټرویو بشپړ شو",
+  draftTypeLabel: "د انټرویو ډول",
+  payLabel: "تادیه کړئ",
+  payContinueLabel: "تادیه دوام ورکړئ",
+  paidLabel: "تادیه شوې",
+  payCheckoutTitle: "خپله تادیه تایید کړئ",
+  payFeeLabel: "د مشورې فیس",
+  payDemoNote: "ډیمو تادیه — څه هم اصلي پیسې نه دي بدلېږي.",
+  errAppointmentNotFound: "دا اپائنټمنټ اوس شتون نلري.",
+  errDraftFinished: "دا ډرافټ بشپړ شوی دی.",
+  backToDashboard: "خپل ډیشبورډ ته بیرته ورشئ",
+  errDraftNotReady: "لومړی انټرویو بشپړ کړئ.",
+  errAlreadyPaid: "دا اپائنټمنټ مخکېیې تادیه شوې دی.",
+  errPaymentNotFound: "دا تادیه ونه موندل شو.",
+  errPaymentFailed: "تادیه نه شوه. بیا هڅه کړئ.",
+  meetJoinLabel: "د ننګره ته شرکت وکړئ",
+  meetPendingNote: "کلینک د ننګره لنک برابرېدل شي.",
+  repBackLabel: "← اپائنټمنټس",
+  repTitle: "د مشورې مخکينه راپور",
+  repViewLabel: "راپور وګورئ",
+  repItemCount: "راپور شوې معلومات · {count} برخې",
+  repVerified: "{count} تایید شوي",
+  repUnverified: "{count} ناتایید شوي",
+  repNotProvided: "{count} نه ورکړل شوي",
+  repMissingNote: "دا پوښتنې جواب ونه لرو. دوی پخپله نه ده لیدل شوې.",
+  repTranscriptLabel: "ترنسکریپټ ({count} روغتیایارېدلې)",
+  repTranscriptEmpty: "څه ترنسکریپټ نه خېځې شوی.",
+  repRedFlagNote: "دا انټرویو کې تاسو ته د ننګرې یا فوري مرستې وغوښتل شوې.",
 };
 
 export const PATIENT_COPY: Record<Locale, PatientCopy> = {
@@ -630,5 +785,61 @@ const BOOKING_ERROR_KEYS: Record<BookingErrorCode, SentenceKey> = {
 export function bookingErrorCopy(locale: Locale, code: string): string {
   const copy = patientCopy(locale);
   const key = BOOKING_ERROR_KEYS[code as BookingErrorCode];
+  return key ? copy[key] : copy.errorGeneric;
+}
+
+/**
+ * Draft errors (Phase 4) follow the same rule again: stable codes from the
+ * server, the sentence chosen per locale here. `invalid_template` is not
+ * something a patient can trigger through the UI (the select is constrained),
+ * so it falls back to the generic sentence like an unknown code would.
+ */
+export type DraftErrorCode =
+  | "appointment_not_found"
+  | "invalid_template"
+  | "already_finished"
+  | "cross_origin"
+  | "network";
+
+const DRAFT_ERROR_KEYS: Record<DraftErrorCode, SentenceKey> = {
+  appointment_not_found: "errAppointmentNotFound",
+  invalid_template: "errorGeneric",
+  already_finished: "errDraftFinished",
+  cross_origin: "errorGeneric",
+  network: "errNetwork",
+};
+
+export function draftErrorCopy(locale: Locale, code: string): string {
+  const copy = patientCopy(locale);
+  const key = DRAFT_ERROR_KEYS[code as DraftErrorCode];
+  return key ? copy[key] : copy.errorGeneric;
+}
+
+/**
+ * Payment errors (Phase 5): the same rule a third time — stable codes from
+ * the server, the sentence chosen per locale here.
+ */
+export type PaymentErrorCode =
+  | "appointment_not_found"
+  | "draft_not_ready"
+  | "already_paid"
+  | "payment_not_found"
+  | "payment_failed"
+  | "cross_origin"
+  | "network";
+
+const PAYMENT_ERROR_KEYS: Record<PaymentErrorCode, SentenceKey> = {
+  appointment_not_found: "errAppointmentNotFound",
+  draft_not_ready: "errDraftNotReady",
+  already_paid: "errAlreadyPaid",
+  payment_not_found: "errPaymentNotFound",
+  payment_failed: "errPaymentFailed",
+  cross_origin: "errorGeneric",
+  network: "errNetwork",
+};
+
+export function paymentErrorCopy(locale: Locale, code: string): string {
+  const copy = patientCopy(locale);
+  const key = PAYMENT_ERROR_KEYS[code as PaymentErrorCode];
   return key ? copy[key] : copy.errorGeneric;
 }

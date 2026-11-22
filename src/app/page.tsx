@@ -374,6 +374,9 @@ export default function HomePage() {
             <Link href="/i" className="hf-btn lp-btn-glass px-5 py-2.5 text-sm font-semibold">
               Open my interview
             </Link>
+            <Link href="/patient/login" className="hf-btn lp-btn-glass px-5 py-2.5 text-sm font-semibold">
+              Patient sign in
+            </Link>
             <Link
               href="/clinic/login"
               className="hf-btn lp-btn-accent px-5 py-2.5 text-sm font-semibold"
@@ -397,6 +400,9 @@ export default function HomePage() {
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href="/i" className="hf-btn lp-btn-accent px-7 font-semibold">
               I have an invitation
+            </Link>
+            <Link href="/patient/signup" className="hf-btn lp-btn-glass px-7">
+              Create a patient account
             </Link>
             <Link href="/clinic/login" className="hf-btn lp-btn-glass px-7">
               Open the clinic dashboard
@@ -771,6 +777,16 @@ export default function HomePage() {
               <li>
                 <Link href="/i" className="transition hover:text-[#0cff81]">
                   Open your interview
+                </Link>
+              </li>
+              <li>
+                <Link href="/patient/login" className="transition hover:text-[#0cff81]">
+                  Patient sign in
+                </Link>
+              </li>
+              <li>
+                <Link href="/patient/signup" className="transition hover:text-[#0cff81]">
+                  Create a patient account
                 </Link>
               </li>
               <li>

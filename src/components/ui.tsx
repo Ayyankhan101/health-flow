@@ -86,3 +86,14 @@ export function formatDateTime(value: string, locale = "en-GB"): string {
     minute: "2-digit",
   });
 }
+
+export function formatMoney(amountMinor: number, currency: string, locale = "en"): string {
+  const tag = locale === "roman_ur" ? "en-GB" : locale;
+  try {
+    return new Intl.NumberFormat(tag, { style: "currency", currency }).format(amountMinor / 100);
+  } catch {
+    // An unparseable locale tag or currency must never crash the checkout:
+    // show the raw money instead.
+    return `${currency} ${(amountMinor / 100).toFixed(2)}`;
+  }
+}
