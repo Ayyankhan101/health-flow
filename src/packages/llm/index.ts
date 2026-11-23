@@ -2,6 +2,7 @@ import { AnthropicLlmProvider } from "./lib/anthropic";
 import { FallbackLlmProvider } from "./lib/chain";
 import { FakeLlmProvider } from "./lib/fake";
 import { GroqLlmProvider } from "./lib/groq";
+import { OllamaLlmProvider } from "./lib/ollama";
 import type { LlmProvider } from "./lib/types";
 
 export type {
@@ -11,9 +12,11 @@ export type {
   LlmProvider,
   SlotSpec,
 } from "./lib/types";
+export type { OllamaConfig } from "./lib/ollama";
 export { FakeLlmProvider } from "./lib/fake";
 export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
+export { OllamaLlmProvider } from "./lib/ollama";
 export { FallbackLlmProvider } from "./lib/chain";
 export { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./lib/prompts";
 
@@ -35,6 +38,13 @@ function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
     return new GroqLlmProvider({
       apiKey: env.GROQ_API_KEY,
       model: env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+    });
+  }
+
+  if (name === "ollama") {
+    return new OllamaLlmProvider({
+      model: env.OLLAMA_MODEL ?? "qwen2.5:3b",
+      baseUrl: env.OLLAMA_URL,
     });
   }
 

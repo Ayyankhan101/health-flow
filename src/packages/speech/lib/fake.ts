@@ -1,6 +1,6 @@
 import type { Locale } from "@/packages/clinical-protocol";
 import { STT_LANGUAGE_CODE } from "./languages";
-import type { RealtimeSession, SpeakResult, SpeechProvider } from "./types";
+import type { RealtimeSession, SpeakResult, SpeechProvider, TranscribeResult } from "./types";
 
 /** A valid 16-bit PCM mono WAV of near-silence, so <audio> can play it. */
 export function silentWav(durationMs = 150, sampleRate = 16_000): Uint8Array {
@@ -47,5 +47,9 @@ export class FakeSpeechProvider implements SpeechProvider {
 
   async synthesize(_args?: { text: string; locale: Locale }): Promise<SpeakResult> {
     return { audio: silentWav(), contentType: "audio/wav" };
+  }
+
+  async transcribe(_args: { audio: Uint8Array; contentType: string }): Promise<TranscribeResult> {
+    return { languageCode: "eng", text: "mock transcript" };
   }
 }

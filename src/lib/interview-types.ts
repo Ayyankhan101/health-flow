@@ -38,6 +38,13 @@ export interface InterviewViewData {
   reportReady: boolean;
   escalation: EscalationPayload | null;
   voiceEnabled: boolean;
+  /**
+   * How a voice answer may be captured: `realtime` — mic streams to the
+   * vendor with interim transcripts; `clip` — a recorded clip goes to the
+   * local sidecar, which detects eng / urd / pus and transcribes it;
+   * null — voice is off, the patient types.
+   */
+  voiceInputMode: "realtime" | "clip" | null;
   retention: { audioDays: number; transcriptDays: number };
 }
 

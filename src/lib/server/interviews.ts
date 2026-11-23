@@ -234,6 +234,14 @@ async function buildView(
         )
       : null);
 
+  // Voice answer paths (multilingual voice plan): ElevenLabs streams live
+  // with interim transcripts; the local sidecar takes a recorded clip with
+  // automatic language detection. Everything else falls back to typing.
+  const speechProvider = process.env.SPEECH_PROVIDER;
+  const voiceEnabled =
+    (speechProvider === "elevenlabs" || speechProvider === "local") &&
+    (context.locale !== "ps" || context.pashtoVoiceEnabled);
+
   return {
     ok: true,
     sessionId: context.sessionId,
@@ -252,9 +260,12 @@ async function buildView(
     completed: context.status === "completed",
     reportReady: Boolean(existingReport),
     escalation,
-    voiceEnabled:
-      process.env.SPEECH_PROVIDER === "elevenlabs" &&
-      (context.locale !== "ps" || context.pashtoVoiceEnabled),
+    voiceEnabled,
+    voiceInputMode: !voiceEnabled
+      ? null
+      : speechProvider === "elevenlabs"
+        ? ("realtime" as const)
+        : ("clip" as const),
     retention: {
       audioDays: context.retentionAudioDays,
       transcriptDays: context.retentionTranscriptDays,

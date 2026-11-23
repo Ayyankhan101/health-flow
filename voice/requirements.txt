@@ -1,0 +1,9 @@
+# Healthflow voice sidecar — CPU-only transcription (no GPU required).
+# Python 3.10+; also needs ffmpeg on the PATH (apt: ffmpeg).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+torch>=2.3
+transformers>=4.44
+librosa>=0.10
+soundfile>=0.12

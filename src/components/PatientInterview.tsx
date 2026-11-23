@@ -43,8 +43,15 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   const [interim, setInterim] = useState("");
   const [voiceBlocked, setVoiceBlocked] = useState(!view.voiceEnabled);
   const [voiceMode, setVoiceMode] = useState(false);
+  // Multilingual voice plan: the local sidecar takes a recorded clip and
+  // detects eng / urd / pus itself; ElevenLabs keeps the live path.
+  const clipMode = view.voiceInputMode === "clip";
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [detected, setDetected] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
@@ -81,7 +88,19 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
     void speak(question.text, question.id);
   }, [phase, question, speak]);
 
+  useEffect(() => {
+    setDetected(null);
+  }, [question?.id]);
+
   const cleanupVoice = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.ondataavailable = null;
+      if (recorder.state === "recording") recorder.stop();
+      recorder.stream.getTracks().forEach((track) => track.stop());
+      recorderRef.current = null;
+    }
     processorRef.current?.disconnect();
     processorRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -191,6 +210,89 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
     }
   }, [cleanupVoice, copy.voiceUnavailable, token]);
 
+  const transcribeClip = useCallback(
+    async (blob: Blob) => {
+      setTranscribing(true);
+      setError(null);
+      try {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const response = await fetch(`/api/interview/${token}/transcribe`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            audio: toBase64(bytes),
+            contentType: blob.type || "audio/webm",
+          }),
+        });
+        const data = (await response.json()) as {
+          languageCode?: string;
+          text?: string;
+          error?: string;
+        };
+        if (!response.ok || typeof data.text !== "string") {
+          setError(
+            data.error === "voice_unavailable"
+              ? copy.voiceUnavailable
+              : copy.voiceTranscribeFailed,
+          );
+          return;
+        }
+        setDetected(data.languageCode ?? null);
+        setAnswer((previous) => (previous ? `${previous} ${data.text}` : data.text!));
+      } catch {
+        setError(copy.voiceTranscribeFailed);
+      } finally {
+        setTranscribing(false);
+      }
+    },
+    [token, copy.voiceUnavailable, copy.voiceTranscribeFailed],
+  );
+
+  const toggleClipRecording = useCallback(async () => {
+    if (recording) {
+      recorderRef.current?.stop();
+      return;
+    }
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+      });
+      const recorder = new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        setRecording(false);
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size > 0) void transcribeClip(blob);
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+      // The plan expects 5–30 second clips; never record past 30.
+      window.setTimeout(() => {
+        if (recorderRef.current === recorder && recorder.state === "recording") {
+          recorder.stop();
+        }
+      }, 30_000);
+    } catch {
+      setError(copy.voiceUnavailable);
+    }
+  }, [recording, transcribeClip, copy.voiceUnavailable]);
+
+  const toggleVoice = useCallback(() => {
+    if (clipMode) {
+      void toggleClipRecording();
+      return;
+    }
+    if (listening) stopListening();
+    else void startListening();
+  }, [clipMode, toggleClipRecording, listening, stopListening, startListening]);
+
   const mapError = useCallback(
     (code: string | undefined) => {
       if (code === "rate_limited") return copy.errorRate;
@@ -283,14 +385,15 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         setPhase("interview");
         // Consent is recorded first — the microphone only opens after the
         // server has the consent row (ADR 0003: never before consent).
-        if (useVoice) await startListening();
+        // The clip path waits for the patient's tap instead of streaming.
+        if (useVoice && !clipMode) await startListening();
       } catch {
         setError(copy.errorGeneric);
       } finally {
         setBusy(false);
       }
     },
-    [agreed, copy.errorGeneric, locale, mapError, startListening, token, voiceBlocked],
+    [agreed, clipMode, copy.errorGeneric, locale, mapError, startListening, token, voiceBlocked],
   );
 
   const stopInterview = useCallback(() => {
@@ -502,23 +605,48 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                   {voiceMode && !voiceBlocked ? (
                     <button
                       type="button"
-                      onClick={() => (listening ? stopListening() : void startListening())}
-                      disabled={busy}
-                      aria-pressed={listening}
+                      onClick={toggleVoice}
+                      disabled={busy || transcribing}
+                      aria-pressed={listening || recording}
                       className={[
                         "mb-3 w-full rounded-2xl border px-4 py-6 text-base font-medium",
-                        listening
+                        listening || recording
                           ? "border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400"
                           : "border-teal-700 dark:border-teal-600 bg-teal-50 dark:bg-teal-950 text-teal-900 dark:text-teal-200 hover:bg-teal-100 dark:hover:bg-teal-900",
                       ].join(" ")}
                     >
-                      {listening ? `● ${copy.listening}` : `🎙 ${copy.tapToAnswer}`}
+                      {recording
+                        ? `● ${copy.listening}`
+                        : transcribing
+                          ? copy.voiceTranscribing
+                          : listening
+                            ? `● ${copy.listening}`
+                            : `🎙 ${copy.tapToAnswer}`}
                     </button>
                   ) : null}
 
                   {interim ? (
                     <p className="mb-2 text-sm text-stone-400" aria-live="polite">
                       {interim}
+                    </p>
+                  ) : null}
+                  {transcribing ? (
+                    <p className="mb-2 text-xs text-stone-400" aria-live="polite">
+                      {copy.voiceTranscribing}
+                    </p>
+                  ) : null}
+                  {detected && !transcribing ? (
+                    <p className="mb-2 text-xs text-teal-700 dark:text-teal-300">
+                      {interpolate(copy.voiceDetected, {
+                        language:
+                          detected === "eng"
+                            ? copy.langEng
+                            : detected === "urd"
+                              ? copy.langUrd
+                              : detected === "pus"
+                                ? copy.langPus
+                                : detected,
+                      })}
                     </p>
                   ) : null}
                   <label className="hf-label" htmlFor="answer">
@@ -553,16 +681,23 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                   {!voiceBlocked ? (
                     <button
                       type="button"
-                      onClick={() => (listening ? stopListening() : void startListening())}
+                      onClick={toggleVoice}
+                      disabled={transcribing}
                       className={[
                         "hf-btn",
-                        listening
+                        listening || recording
                           ? "border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400"
                           : "hf-btn-ghost",
                       ].join(" ")}
-                      aria-pressed={listening}
+                      aria-pressed={listening || recording}
                     >
-                      {listening ? `● ${copy.listening}` : `🎙 ${copy.speak}`}
+                      {recording
+                        ? `● ${copy.listening}`
+                        : transcribing
+                          ? copy.voiceTranscribing
+                          : listening
+                            ? `● ${copy.listening}`
+                            : `🎙 ${copy.speak}`}
                     </button>
                   ) : null}
 

@@ -46,6 +46,12 @@ export interface PatientCopy {
   privacyNote: string;
   progress: string;
   voiceUnavailable: string;
+  voiceTranscribing: string;
+  voiceTranscribeFailed: string;
+  voiceDetected: string;
+  langEng: string;
+  langUrd: string;
+  langPus: string;
   demoNote: string;
   introSteps: { title: string; body: string }[];
   introNext: string;
@@ -179,6 +185,12 @@ const en: PatientCopy = {
   privacyNote: "Your answers are private to your clinic.",
   progress: "{answered} of {total} answered",
   voiceUnavailable: "Voice is unavailable. You can type your answer.",
+  voiceTranscribing: "Transcribing your recording…",
+  voiceTranscribeFailed: "Could not transcribe your recording. Try again, or type your answer.",
+  voiceDetected: "Detected: {language}",
+  langEng: "English",
+  langUrd: "Urdu",
+  langPus: "Pashto",
   demoNote: "Pilot mode: voice transcription runs offline in this environment.",
   introSteps: [
     {
@@ -325,6 +337,13 @@ const romanUr: PatientCopy = {
   privacyNote: "Aap ke jawabat sirf aap ke clinic ke liye hain.",
   progress: "{total} mein se {answered} jawab mil gaye",
   voiceUnavailable: "Awaz available nahi. Aap likh kar jawab de sakte hain.",
+  voiceTranscribing: "Aap ki recording transcribe ho rahi hai…",
+  voiceTranscribeFailed:
+    "Recording transcribe nahi ho saki. Dobara koshish karein, ya likh kar jawab dein.",
+  voiceDetected: "Pehchana gaya: {language}",
+  langEng: "English",
+  langUrd: "Urdu",
+  langPus: "Pashto",
   demoNote: "Pilot mode: is environment mein awaz offline chalti hai.",
   introSteps: [
     {
@@ -471,6 +490,12 @@ const ur: PatientCopy = {
   privacyNote: "آپ کے جوابات صرف آپ کے کلینک کے لیے ہیں۔",
   progress: "{total} میں سے {answered} جواب مل گئے",
   voiceUnavailable: "آواز دستیاب نہیں۔ آپ لکھ کر جواب دے سکتے ہیں۔",
+  voiceTranscribing: "آپ کی ریکارڈنگ ترجمہ ہو رہی ہے…",
+  voiceTranscribeFailed: "ریکارڈنگ ترجمہ نہیں ہو سکی۔ دوبارہ کوشش کریں، یا لکھ کر جواب دیں۔",
+  voiceDetected: "پہچانا گیا: {language}",
+  langEng: "انگریزی",
+  langUrd: "اردو",
+  langPus: "پشتو",
   demoNote: "پائلٹ موڈ: اس ماحول میں آواز آف لائن چلتی ہے۔",
   introSteps: [
     {
@@ -617,6 +642,12 @@ const ps: PatientCopy = {
   privacyNote: "ستاسو ځوابونه یوازې ستاسو کلینیک ته دي.",
   progress: "{answered} له {total} ځوابونه",
   voiceUnavailable: "غږ نشته. تاسو کولای شئ ولیکئ.",
+  voiceTranscribing: "ستاسو ریکورډ ترجمهېږي…",
+  voiceTranscribeFailed: "ریکورډ نه شوه ترجمه. بیا هڅه کړئ، یا ولیکئ جواب ورکړئ.",
+  voiceDetected: "پېژندل شوی: {language}",
+  langEng: "انګلیسي",
+  langUrd: "اردو",
+  langPus: "پښتو",
   demoNote: "پایلټ حالت: په دې چاپېریال کې غږ آفلاین دی.",
   introSteps: [
     {
