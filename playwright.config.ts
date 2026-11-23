@@ -6,8 +6,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
+  // E2E_BASE_URL points the suite at a deployed instance (e.g. the Arch
+  // server over Tailscale); without it the suite runs against local dev.
   use: {
-    baseURL: "http://127.0.0.1:3055",
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3055",
     trace: "retain-on-failure",
   },
   projects: [
@@ -24,10 +26,13 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://127.0.0.1:3055",
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  // Against a deployed URL there is no local server to start or reuse.
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: "http://127.0.0.1:3055",
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
 });
