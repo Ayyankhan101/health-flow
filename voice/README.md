@@ -31,25 +31,60 @@ POST /transcribe
 
 ## Run it on the 8 GB server
 
+Lessons from bringing this up on the production box (Arch, 4 cores / 7.5 GB
+RAM, no root) — follow these to avoid the traps we hit:
+
 ```bash
-sudo apt update && sudo apt install -y ffmpeg python3-venv git curl
-curl -fsSL https://ollama.com/install.sh | sh        # local text brain (optional)
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r voice/requirements.txt
-# First run downloads the two MMS models (~1.5 GB total).
-uvicorn voice.pipeline:app --host 127.0.0.1 --port 8090
+# 1. CPU-only torch. The default index pulls the full CUDA stack (~2.5 GB of
+#    nvidia wheels) and blows a small /tmp: pip extracts wheels into TMPDIR,
+#    and /tmp there is a 3.8 GB tmpfs. Point TMPDIR at home and skip CUDA.
+python3 -m venv .venv-voice
+mkdir -p ~/.pip-tmp
+TMPDIR=$HOME/.pip-tmp .venv-voice/bin/pip install torch \
+  --index-url https://download.pytorch.org/whl/cpu
+TMPDIR=$HOME/.pip-tmp .venv-voice/bin/pip install -r voice/requirements.txt
+
+# 2. ffmpeg must be on the sidecar's PATH. Without it every /transcribe
+#    returns 400 invalid_audio (the error looks like a bad clip, not a
+#    missing binary). No root? Drop a static build in ~/.local/bin.
+curl -fsSL <static-ffmpeg-url> -o ~/.local/bin/ffmpeg && chmod +x ~/.local/bin/ffmpeg
+
+# 3. Launch with that PATH, as a plain user (no systemd without root):
+#    linger is off, so nohup is the only option.
+cd /srv/healthflow && PATH="$HOME/.local/bin:$PATH" \
+  nohup .venv-voice/bin/uvicorn voice.pipeline:app \
+  --host 127.0.0.1 --port 8090 > ~/voice-sidecar.log 2>&1 &
 ```
+
+First boot downloads the two MMS models (~5 GB in `~/.cache/huggingface` —
+bigger than the plan's estimate; MMS ships per-language adapter weights) and
+takes a few minutes; `GET /health` returning
+`{"ok":true,"models_loaded":true}` means it is ready. Subsequent starts load
+from cache in under a minute.
+
+`mms-1b-all` names Urdu **by script** (`urd-script_arabic`), not plain `urd`,
+while `mms-lid-126` reports plain ISO codes — `voice/pipeline.py` maps between
+them (`ASR_TARGET_BY_LANG`), and LID labels are stripped of script suffixes.
+Do not "simplify" that map back; the pre-cache loop crashes at startup without
+it.
 
 4 GB RAM is enough for inference; add 4 GB of swap if the box has less than
 8 GB. `TORCH_NUM_THREADS` (default 4) keeps this from fighting Ollama for
 CPU time when both run on the same machine.
+
+Ollama for plan step 3: `qwen2.5:3b` (~2 GB). The app sends
+`keep_alive: "30m"` so the weights stay resident across interview turns —
+without it a CPU box reloads for ~31 s after every idle window; warm
+extraction runs4.5–10 s (the full 13-slot prompt is heavier than a toy
+request). Warm it with one throwaway `/api/chat` call before running the
+e2e suite against production.
 
 The app's `.env` for that server:
 
 ```
 SPEECH_PROVIDER=local
 VOICE_SIDECAR_URL=http://127.0.0.1:8090
-LLM_PROVIDER=ollama            # optional: qwen2.5:3b extracts slots only
+LLM_PROVIDER=ollama,groq        # local-first, cloud fallback
 OLLAMA_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=qwen2.5:3b
 ```
