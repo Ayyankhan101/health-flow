@@ -45,6 +45,9 @@ export class OllamaLlmProvider implements LlmProvider {
           model: this.config.model,
           stream: false,
           format: "json",
+          // A CPU box reloads the weights after ~5 idle minutes; pinning the
+          // model keeps every turn after the first at inference speed.
+          keep_alive: "30m",
           messages: [
             { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
             { role: "user", content: buildExtractionUserMessage(request) },

@@ -6,6 +6,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [["list"]],
+  // Turn-advance assertions must tolerate a local CPU LLM: qwen2.5:3b on
+  // the server takes ~10 s per extraction with the full slot list in the
+  // prompt, and ~30 s when Ollama has just reloaded the weights after the
+  // keep_alive window expired. 30 s covers a warm turn with headroom.
+  expect: { timeout: 30_000 },
   // E2E_BASE_URL points the suite at a deployed instance (e.g. the Arch
   // server over Tailscale); without it the suite runs against local dev.
   use: {

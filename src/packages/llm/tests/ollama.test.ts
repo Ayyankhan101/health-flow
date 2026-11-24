@@ -95,6 +95,20 @@ describe("Ollama provider", () => {
     const provider = new OllamaLlmProvider(config);
     await expect(provider.extract(request())).rejects.toThrow(/no text/i);
   });
+
+  it("pins the model in memory so the next turn is not a cold load", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      chatResponse('{"intent":"answer","updates":[]}'),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const provider = new OllamaLlmProvider(config);
+    await provider.extract(request());
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as { keep_alive: string };
+    expect(body.keep_alive).toBe("30m");
+  });
 });
 
 describe("createLlmProvider with LLM_PROVIDER=ollama", () => {

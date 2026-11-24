@@ -79,7 +79,14 @@ export function nextQuestion(state: EngineState): QuestionDefinition | null {
 
 function groundedQuote(quote: string | undefined, utterance: string): boolean {
   if (!quote || quote.trim().length === 0) return false;
-  return normalizeText(utterance).includes(normalizeText(quote));
+  // Compare without terminal punctuation: models hand back the quote as a
+  // finished sentence ("stomach pain.") while the patient typed it bare.
+  // The wording still has to be the patient's own — only the decoration is
+  // ignored, so a fabricated value stays rejected.
+  const strip = (text: string) => normalizeText(text).replace(/[.,;:!?،۔…"'“”‘’]+$/g, "");
+  const normalizedQuote = strip(quote);
+  if (normalizedQuote.length === 0) return false;
+  return strip(utterance).includes(normalizedQuote);
 }
 
 function normalizeValue(

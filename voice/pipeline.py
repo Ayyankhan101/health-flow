@@ -27,6 +27,11 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 SUPPORTED_LANGS = ("eng", "urd", "pus")
+# The ASR tokenizer's vocab names Urdu by script (mms-1b-all lists
+# urd-script_arabic / urd-script_devanagari / urd-script_latin), while the
+# LID model reports plain ISO 639-3 codes. Map once, here; spoken Urdu in
+# the interview is the Arabic-script standard.
+ASR_TARGET_BY_LANG = {"eng": "eng", "pus": "pus", "urd": "urd-script_arabic"}
 MAX_AUDIO_SECONDS = 30
 
 LID_MODEL_ID = os.environ.get("MMS_LID_MODEL", "facebook/mms-lid-126")
@@ -80,8 +85,9 @@ def load_models() -> None:
 
     # Pre-cache adapters at boot so Hugging Face never downloads mid-request.
     for lang in SUPPORTED_LANGS:
-        asr_processor.tokenizer.set_target_lang(lang)
-        asr_model.load_adapter(lang)
+        target = ASR_TARGET_BY_LANG.get(lang, lang)
+        asr_processor.tokenizer.set_target_lang(target)
+        asr_model.load_adapter(target)
 
     _models.update(
         lid_processor=lid_processor,
@@ -144,7 +150,9 @@ def detect_language(audio) -> str:
     best_lang = "eng"
     best_score = float("-inf")
     for index, score in enumerate(logits[0]):
-        lang_code = id2label[index]
+        # LID labels may carry a script suffix (urd-script_arabic); the
+        # interview only cares about the base language.
+        lang_code = id2label[index].split("-")[0]
         if lang_code in SUPPORTED_LANGS and score.item() > best_score:
             best_score = score.item()
             best_lang = lang_code
@@ -154,7 +162,9 @@ def detect_language(audio) -> str:
 def transcribe(audio, lang: str) -> str:
     processor = _models["asr_processor"]
     model = _models["asr_model"]
-    processor.tokenizer.set_target_lang(lang)
+    target = ASR_TARGET_BY_LANG.get(lang, lang)
+    model.load_adapter(target)
+    processor.tokenizer.set_target_lang(target)
     inputs = processor(audio, sampling_rate=16000, return_tensors="pt")
     with torch.no_grad():
         logits = model(**inputs).logits

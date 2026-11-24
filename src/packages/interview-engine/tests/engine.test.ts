@@ -53,6 +53,23 @@ describe("interview engine", () => {
     expect(state.answers.chief_complaint?.value).toBe("a bad headache");
   });
 
+  it("grounds a quote that only differs from the utterance by punctuation", () => {
+    // Models routinely return the quote as a finished sentence ("Two days of
+    // stomach pain.") while the patient typed it without the full stop. The
+    // wording is still the patient's own, so dropping it stalled the interview
+    // on the same question forever (production e2e against local qwen).
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "Two days of stomach pain", [
+      {
+        slot: "chief_complaint",
+        value: "Two days of stomach pain",
+        quote: "Two days of stomach pain.",
+      },
+    ]);
+    expect(state.answers.chief_complaint?.value).toBe("Two days of stomach pain");
+    expect(nextQuestion(state)?.id).toBe("general.onset");
+  });
+
   it("skips the pain location branch when the patient reports no pain", () => {
     let state = initialState("general", "en");
     state = turn(state, "general.chief_complaint", "headache", [
