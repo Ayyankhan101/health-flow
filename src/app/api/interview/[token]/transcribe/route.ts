@@ -3,7 +3,7 @@ import { json, readJson } from "@/lib/server/http";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
 import { getInterviewView } from "@/lib/server/interviews";
 import { hashToken } from "@/packages/tenancy";
-import { createSpeechProvider } from "@/packages/speech";
+import { STT_LANGUAGE_CODE, createSpeechProvider } from "@/packages/speech";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +71,9 @@ export async function POST(
     const result = await createSpeechProvider().transcribe({
       audio: new Uint8Array(bytes),
       contentType,
+      // The patient already chose their language on the consent screen; passing
+      // it lets the sidecar skip its language-detection model.
+      language: STT_LANGUAGE_CODE[view.locale],
     });
     return json({ languageCode: result.languageCode, text: result.text });
   } catch {

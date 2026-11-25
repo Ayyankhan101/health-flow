@@ -30,7 +30,7 @@ export default function ReviewButton({
   }
 
   return (
-    <button type="button" onClick={review} disabled={busy} className="hf-btn hf-btn-primary px-4 py-2 text-sm">
+    <button type="button" onClick={review} disabled={busy} aria-busy={busy} className="hf-btn hf-btn-sm hf-btn-primary">
       {busy ? "Saving…" : "Mark as reviewed"}
     </button>
   );

@@ -1,0 +1,22 @@
+[Unit]
+Description=Healthflow voice sidecar (speech to text)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ayyan
+Group=ayyan
+WorkingDirectory=/srv/healthflow
+# Models are cached in ~/.cache/huggingface; never reach for the network.
+Environment=HF_HUB_OFFLINE=1
+# ffmpeg lives in ~/.local/bin (static build, no root needed).
+Environment=PATH=/home/ayyan/.local/bin:/usr/local/bin:/usr/bin
+ExecStart=/srv/healthflow/.venv-voice/bin/uvicorn voice.pipeline:app --host 127.0.0.1 --port 8090
+Restart=on-failure
+RestartSec=10
+# Loading the ~1B-parameter model takes about 100 s on this 4-core box.
+TimeoutStartSec=400
+
+[Install]
+WantedBy=multi-user.target

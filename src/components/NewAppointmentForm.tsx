@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui";
 
 interface TemplateOption {
   id: string;
@@ -162,12 +163,12 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+          <Alert>
             {error}
-          </p>
+          </Alert>
         ) : null}
 
-        <button type="submit" disabled={busy} className="hf-btn hf-btn-primary">
+        <button type="submit" disabled={busy} aria-busy={busy} className="hf-btn hf-btn-primary">
           {busy ? "Creating…" : "Create appointment and link"}
         </button>
       </form>
@@ -182,12 +183,12 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
             {created.inviteUrl}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={copy} className="hf-btn hf-btn-primary px-4 py-2 text-sm">
+            <button type="button" onClick={copy} className="hf-btn hf-btn-sm hf-btn-primary">
               {copied ? "Copied" : "Copy link"}
             </button>
             <a
               href={`/clinic/appointments/${created.appointmentId}`}
-              className="hf-btn hf-btn-ghost px-4 py-2 text-sm"
+              className="hf-btn hf-btn-sm hf-btn-ghost"
             >
               Open appointment
             </a>

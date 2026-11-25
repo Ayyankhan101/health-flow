@@ -16,6 +16,7 @@ import {
   loadPatientSession,
   patientSessionCookieName,
   revokePatientSession,
+  signUpPatient,
   verifyPatientCode,
 } from "../patient-auth";
 import {
@@ -361,5 +362,56 @@ describe("resetDatabase", () => {
     expect(await db.select().from(patientAccount)).toHaveLength(0);
     expect(await db.select().from(patientSession)).toHaveLength(0);
     expect(await db.select().from(verificationCode)).toHaveLength(0);
+  });
+});
+
+describe("signUpPatient and the demo verification switch", () => {
+  const input = {
+    email: "demo@example.test",
+    password: "correct-horse-battery",
+    displayName: "Demo Patient",
+  };
+
+  it("by default issues a code and leaves the account unverified", async () => {
+    const result = await signUpPatient(input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.verified).toBe(false);
+
+    const [row] = await db.select().from(patientAccount).where(eq(patientAccount.id, result.accountId));
+    expect(row.emailVerifiedAt).toBeNull();
+    const codes = await db.select().from(verificationCode).where(eq(verificationCode.accountId, result.accountId));
+    expect(codes).toHaveLength(1);
+  });
+
+  it("with PATIENT_EMAIL_VERIFICATION=off verifies at once, sends no code, and allows sign-in", async () => {
+    vi.stubEnv("PATIENT_EMAIL_VERIFICATION", "off");
+    const result = await signUpPatient(input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.verified).toBe(true);
+
+    const [row] = await db.select().from(patientAccount).where(eq(patientAccount.id, result.accountId));
+    expect(row.emailVerifiedAt).not.toBeNull();
+    const codes = await db.select().from(verificationCode).where(eq(verificationCode.accountId, result.accountId));
+    expect(codes).toHaveLength(0);
+
+    const signedIn = await authenticatePatient(input.email, input.password);
+    expect(signedIn.ok).toBe(true);
+  });
+
+  it("records in the audit log that verification was skipped", async () => {
+    vi.stubEnv("PATIENT_EMAIL_VERIFICATION", "off");
+    const result = await signUpPatient(input);
+    if (!result.ok) throw new Error("signup failed");
+    const events = await db.select().from(auditEvent).where(eq(auditEvent.subjectId, result.accountId));
+    expect(events.map((event) => event.action)).toContain("patient.email_verification_skipped");
+  });
+
+  it("treats any value other than exactly 'off' as required", async () => {
+    vi.stubEnv("PATIENT_EMAIL_VERIFICATION", "false");
+    const result = await signUpPatient(input);
+    if (!result.ok) throw new Error("signup failed");
+    expect(result.verified).toBe(false);
   });
 });

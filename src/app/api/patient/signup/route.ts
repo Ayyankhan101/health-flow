@@ -1,5 +1,5 @@
 import { isSameOrigin } from "@/lib/server/auth";
-import { signUpPatient } from "@/lib/server/patient-auth";
+import { signInPatient, signUpPatient } from "@/lib/server/patient-auth";
 import { clientIp, json, readJson } from "@/lib/server/http";
 import { consumePatientOtpRateLimits } from "@/lib/server/rate-limit";
 import { hashWithSessionSecret } from "@/lib/crypto";
@@ -16,7 +16,9 @@ export async function POST(request: Request) {
     return json({ error: "cross_origin" }, 403);
   }
 
-  const body = await readJson<{ name?: string; email?: string; password?: string }>(request);
+  const body = await readJson<{ name?: string; email?: string; password?: string }>(
+    request,
+  );
   if (!body?.email || !body?.password || !body?.name) {
     return json({ error: "name_required" }, 400);
   }
@@ -40,5 +42,16 @@ export async function POST(request: Request) {
     return json({ error: result.error }, result.error === "email_taken" ? 409 : 400);
   }
 
-  return json({ ok: true });
+  // Verification skipped (PATIENT_EMAIL_VERIFICATION=off): the account is
+  // already verified, so sign the patient in rather than ask for a code that
+  // was never sent.
+  if (result.verified) {
+    const signedIn = await signInPatient(body.email, body.password);
+    if (!signedIn.ok) {
+      return json({ error: signedIn.error }, 400);
+    }
+    return json({ ok: true, verified: true });
+  }
+
+  return json({ ok: true, verified: false });
 }

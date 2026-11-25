@@ -37,7 +37,7 @@ Access is invitation-only: no utterance exists without a consent record (ADR-000
 ## Capabilities and Constraints
 
 - Interview flow: consent gate → structured questions from the clinician-reviewed question bank only → completion, skip/stop any time, emergency red-flag escalation that stops the interview.
-- Patient dashboard: e-mail-verified account sign-in, a doctor directory (name + speciality) spanning clinics, and booking — the signed-in patient books a future appointment with a doctor, which claims (or creates) their clinic-scoped patient row and lists their upcoming appointments. AI draft, payment and meeting land next.
+- Patient dashboard: e-mail-verified account sign-in, a doctor directory (name + speciality) spanning clinics, and scheduling — the signed-in patient schedules a future appointment with a doctor, which claims (or creates) their clinic-scoped patient row and lists their upcoming appointments. Each scheduled appointment then carries an AI draft interview, a payment checkout and the doctor's meeting link, in that order.
 - Report: assembled pre-appointment, source-linked items, verified/unverified/not-provided states, doctor corrections with reason, mark-as-reviewed.
 - Four locales complete at all times — `en`, `ur`, `roman_ur`, `ps`. A missing key fails the test suite; patient-facing content not yet clinician-reviewed is flagged in `bank-meta.ts`.
 - Vendor calls (LLM, speech) only through `src/packages/llm` and `src/packages/speech` — never from components or route handlers.
@@ -49,14 +49,14 @@ Access is invitation-only: no utterance exists without a consent record (ADR-000
 - Name: **Healthflow**. Tagline in use: "Guiding patients, supporting doctors".
 - Terminology in `CONTEXT.md` is binding (clinic, doctor, patient, appointment, invitation, interview, utterance, reported history, report, slot, …) with explicit avoid-lists; keep it consistent in code, UI copy and docs.
 - Voice: plain, honest, non-diagnostic, respectful of the patient's own words; never alarmist, never overclaiming. Errors name the problem and the recovery.
-- Visual identity exists in code (teal brand, light/dark themes) and is the incumbent authority; no separate design system document yet.
+- Visual identity exists in code (teal brand, light/dark themes) and is the incumbent authority, documented in `DESIGN.md`.
 
 ## Evidence on Hand
 
 - `docs/healthflow-workflow-guide.md` + `.pdf` (cover, TOC, four Mermaid diagrams, logins, links).
-- `CONTEXT.md` (language contract), `docs/adr/0001…0007` (architecture decisions).
+- `CONTEXT.md` (language contract), `docs/adr/0001…0008` (architecture decisions).
 - Seeded demo clinic with demo reports (`npm run db:seed`).
-- Test suite as executable evidence: 157 unit tests, 10 Playwright e2e flows.
+- Test suite as executable evidence: 267 unit tests, 44 Playwright e2e tests (as of 2026-11-25).
 - Absences future work must not fabricate: no real patient data, no real clinic testimonials, no case studies, no press, no published benchmark.
 
 ## Product Principles

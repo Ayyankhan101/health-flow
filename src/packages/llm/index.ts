@@ -1,5 +1,6 @@
 import { AnthropicLlmProvider } from "./lib/anthropic";
 import { FallbackLlmProvider } from "./lib/chain";
+import { ExactAnswerLlmProvider } from "./lib/exact";
 import { FakeLlmProvider } from "./lib/fake";
 import { GroqLlmProvider } from "./lib/groq";
 import { OllamaLlmProvider } from "./lib/ollama";
@@ -14,6 +15,7 @@ export type {
 } from "./lib/types";
 export type { OllamaConfig } from "./lib/ollama";
 export { FakeLlmProvider } from "./lib/fake";
+export { ExactAnswerLlmProvider } from "./lib/exact";
 export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
 export { OllamaLlmProvider } from "./lib/ollama";
@@ -66,8 +68,7 @@ export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProv
     buildProvider(name, env),
   );
 
-  if (providers.length > 1) {
-    return new FallbackLlmProvider(providers);
-  }
-  return providers[0];
+  // Tapped choices and scale numbers never need the model; see exact.ts.
+  const base = providers.length > 1 ? new FallbackLlmProvider(providers) : providers[0];
+  return new ExactAnswerLlmProvider(base);
 }

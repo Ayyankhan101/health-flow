@@ -70,7 +70,7 @@ export default async function AppointmentPage({
             {detail.reportId ? (
               <Link
                 href={`/clinic/reports/${detail.reportId}`}
-                className="hf-btn hf-btn-primary px-4 py-2 text-sm"
+                className="hf-btn hf-btn-sm hf-btn-primary"
               >
                 Open report
               </Link>

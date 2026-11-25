@@ -26,7 +26,9 @@ test.beforeEach(async () => {
  * screen — the e2e environment never reads the e-mail, so no test here
  * verifies a code; sign-in uses the seeded, already-verified account.
  */
-test("signs up and stops at the code-sent screen", async ({ page }) => {
+test("signs up: either lands signed in (verification off) or stops at the code screen", async ({
+  page,
+}) => {
   const stamp = Date.now();
   const email = `e2e-patient-${stamp}@example.test`;
 
@@ -38,12 +40,18 @@ test("signs up and stops at the code-sent screen", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill("e2e-passphrase-123");
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // The verify screen names the address the code was sent to. That screen is
-  // the assertion: the code itself only exists in the (fake) e-mail.
-  await expect(page.getByRole("heading", { name: "Check your e-mail" })).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Verify e-mail" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send a new code" })).toBeVisible();
+  // PATIENT_EMAIL_VERIFICATION=off deployments (the demo server) sign the new
+  // patient straight in; everywhere else the code screen is the assertion,
+  // since the code only exists in the (fake) e-mail.
+  await page.waitForURL(/\/patient(\/verify)?(\?|$)/);
+  if (page.url().includes("/patient/verify")) {
+    await expect(page.getByRole("heading", { name: "Check your e-mail" })).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Verify e-mail" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send a new code" })).toBeVisible();
+  } else {
+    await expect(page.getByText(/Welcome, E2E Patient/)).toBeVisible();
+  }
 });
 
 test("refuses a duplicate sign-up with a localized message", async ({ page }) => {
@@ -66,7 +74,8 @@ test("signs the seeded patient in and out of the dashboard", async ({ page }) =>
   await page.getByLabel("Password", { exact: true }).fill(SEED_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\/patient$/);
+  // Generous: the first visit to /patient in a cold dev server compiles the page.
+  await expect(page).toHaveURL(/\/patient$/, { timeout: 120_000 });
   await expect(page.getByRole("heading", { name: "Welcome, Ahmed Raza" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -130,12 +139,12 @@ test("shows the signed-in patient the doctor directory with specialities", async
 
   await expect(page.getByRole("heading", { name: "Doctors" })).toBeVisible();
   // Scoped to the directory section: the booking form's select also offers
-  // "Dr. Bashir Ahmed" as an option, and the appointment list repeats the
+  // "Dr. Omar Siddiqui" as an option, and the appointment list repeats the
   // name in another section.
   const directory = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Doctors" }) });
-  const row = directory.locator("li").filter({ hasText: "Dr. Bashir Ahmed" });
+  const row = directory.locator("li").filter({ hasText: "Dr. Omar Siddiqui" });
   await expect(row).toHaveCount(1);
   // The seeded speciality sits next to the name in the same row.
   await expect(row).toContainText("General practice");

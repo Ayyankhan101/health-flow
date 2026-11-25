@@ -196,13 +196,15 @@ The palette is a warm neutral ground with one deep teal family and a single elec
 
 ## Layout
 
-One spatial model across both surfaces: a centered `max-w-6xl` (72rem) container with 24px gutters (`px-6`), holding full-bleed background bands. The landing bands alternate white and Mint (`#ecf5f0`), flipping to stone-800 and Night Mint in dark theme; the app keeps a single Warm Paper ground with white cards floating on it.
+One spatial model across the surfaces: a centered container with 24px gutters (`px-6`), holding full-bleed background bands. The landing and patient pages use `max-w-6xl` (72rem); the clinic shell (header and `main`) uses `max-w-7xl` (80rem) so dashboards use a wide monitor. The landing bands alternate white and Mint (`#ecf5f0`), flipping to stone-800 and Night Mint in dark theme; the app keeps a single Warm Paper ground with white cards floating on it.
 
 Density differs by intent. The app is compact — a 4-row-padded header (`py-4`), cards at 20–24px padding (`p-5`/`p-6`), tight `gap-4` grids — so a doctor scans a dashboard without scrolling. The landing is airy: 80–96px section padding (`py-20`/`sm:py-24`), a hero with 56–80px top padding, `gap-4` tile grids that expand `sm:grid-cols-2` → `lg:grid-cols-4`.
 
-Reading widths: `max-w-3xl` for long-form and report prose, `max-w-2xl` for the interview column (keeps the patient's question queue single-column and thumb-reachable), `max-w-lg`/`max-w-md` for forms and dialogs.
+Reading widths: `max-w-3xl` for long-form prose, `max-w-2xl` for the interview column (`lg:max-w-3xl`; it stays a single focused column and thumb-reachable), `max-w-lg`/`max-w-md` for forms, dialogs and the checkout card, which are deliberately small and centered on desktop too.
 
-Responsive behavior: the clinic header wraps — nav drops to a full-width third row on mobile (`order-3 w-full`) and returns inline at `sm`; hero type steps from 3rem to 4.5rem at `sm`; tile grids reflow 1 → 2 → 4 columns. RTL is native, not patched: `ms-auto`/logical spacing mirrors the header, and `[dir="rtl"]` flips text alignment.
+**The Two-Column Rule.** Content that has a natural companion goes side by side from `lg` (1024px) and stacks in the same DOM order below it: clinic dashboard (appointments | sticky stats rail), clinic and patient report (report | sticky transcript), patient dashboard (welcome + appointments | doctor directory and booking). A rail is `17rem`–`24rem` wide, `lg:sticky lg:top-6`. Do not add a second column to a form or the interview.
+
+Responsive behavior: the landing header shows its nav and sign-in buttons inline from `lg` and collapses them into one native `<details>` "Menu" below it (no client JS); the clinic header wraps — nav drops to a full-width third row on mobile (`order-3 w-full`) and returns inline at `sm`; hero type steps from 3rem to 4.5rem at `sm`; tile grids reflow 1 → 2 → 4 columns. RTL is native, not patched: `ms-auto`/logical spacing mirrors the header, and `[dir="rtl"]` flips text alignment.
 
 Breakpoints are Tailwind's defaults: `sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px (recorded in the sidecar).
 
@@ -223,7 +225,7 @@ This is a flat system with one signature lift. Depth is communicated first by 1p
 
 ## Shapes
 
-The form language is soft and generous: fully rounded pills for anything actionable, then a descending radius family — 1.75rem for app cards (`hf-card`), 1.5rem for landing tiles and the FAQ (`rounded-3xl`), 1rem for inputs and logo tiles, 0.75rem for the smallest alert boxes (`rounded-xl`). Nothing in the system has a sharp corner; the minimum radius anywhere is 0.75rem.
+The form language is soft and generous: fully rounded pills for anything actionable, then a descending radius family, defined once as theme tokens in `globals.css` — `--radius-card` 1.75rem (`hf-card`, `rounded-card`), `--radius-field` 1rem (inputs, `rounded-field`), `--radius-panel` 0.75rem (alert boxes and in-card panels, `rounded-panel`) — plus 1.5rem for landing tiles and the FAQ (`rounded-3xl`). Nothing in the system has a sharp corner; the minimum radius anywhere is 0.75rem.
 
 Two signature geometries belong to the landing: the **lens arc** — bands whose top and bottom edges curve (`border-radius: 50% / 4rem`, with a curved-top-only footer variant) — and the **diagonal stripe** — a repeating -55° stripe at 8% opacity laid over petrol or signal-green fills as the only patterned decoration in the system. Borders are always 1px and always do the separating. The wordmark is a rounded tile carrying a single "H".
 
@@ -231,10 +233,11 @@ Two signature geometries belong to the landing: the **lens arc** — bands whose
 
 ### Buttons
 Confident pills with quick, quiet state changes.
-- **Shape:** fully rounded (`9999px`), base padding 0.8rem 1.4rem, 0.95rem/500 text; compact variants `px-4 py-2 text-sm`, landing variants `px-5`–`px-7`.
+- **Shape:** fully rounded (`9999px`), base padding 0.8rem 1.4rem, 0.95rem/500 text; size modifiers `hf-btn-sm` (0.5rem 1rem, `text-sm`, min height 2.5rem; the inline action button) and `hf-btn-block` (full width); landing variants `px-5`–`px-7`. Do not hand-roll `px-4 py-2 text-sm` on a button.
 - **Primary:** Pine Teal background + white text; hover darkens to Pine Teal Hover. Dark theme flips to Bright Teal with `#06241f` ink, hovering to Bright Teal Hover.
 - **Ghost:** white background, 1px Stone Line border, `#44403c` text; hover tints to `#fafaf9`. Dark partners: Card Night background, Stone Line Night border.
 - **Accent (landing only):** Signal Green fill with Signal Green Ink text; sits on petrol or Forest surfaces only.
+- **Focus:** every link, button, summary and `[tabindex]` gets a 2px Focus Teal outline with 2px offset on `:focus-visible` (Bright Teal in dark); mouse clicks do not trigger it.
 - **States:** 150ms ease transitions on background, color, border and transform; `:active` presses down 1px (`translateY(1px)`); disabled drops to 0.5 opacity with `not-allowed` cursor.
 
 ### Inputs / Fields
@@ -254,11 +257,11 @@ The workhorse surface.
 
 ### Badges
 Tone chips for status, not decoration.
-- **Style:** fully rounded, 4px 10px padding, `text-xs`/500, tinted background + deep same-hue text — neutral (stone), teal, amber, red, slate.
+- **Style:** one chip scale, the `Badge` component (`src/components/ui.tsx`): fully rounded, `text-xs`/500, size `md` (4px 10px, headers and list rows) or `sm` (2px 8px, dense rows). Never below 12px text: no `text-[11px]`. Tones: neutral (stone), teal, amber, green, red, slate.
 - **State:** static; tones pair light tint + deep ink (teal-50/teal-800) with dark partners (teal-950/teal-300).
 
 ### Micro Labels
-- **Style:** `hf-label` — 0.7rem, 600, 0.14em letter-spacing, uppercase, Stone Muted (Stone Muted Night in dark). Sits above stats and fields.
+- **Style:** `hf-label` — 0.7rem, 600, 0.14em letter-spacing, uppercase, Stone Muted (Stone Muted Night in dark). Sits above stats and fields. In Urdu and Pashto (`lang="ur"`/`"ps"`) uppercase and tracking are dropped and the size rises to 0.85rem, because they break joined script; Roman Urdu (`ur-Latn`) keeps the Latin style.
 
 ### Navigation
 - **Style:** the clinic header is frosted — white at 70% with `backdrop-blur` over Warm Paper, 1px Stone Line bottom border (dark: stone-900/70 + stone-700 border).
@@ -272,10 +275,11 @@ Tone chips for status, not decoration.
 - **Open state:** the whole card flips to Petrol Teal — white question text, `−` glyph in Signal Green, body in Sage Inverse with a 15%-white divider. The most dramatic state change in the system, and it still uses only brand colors.
 
 ### Red-Flag Alert (signature)
-- **Style:** `role="alert"` card — 0.75rem-radius red surface (`Alert Surface` + `Alert Ink`) for inline messages; the interview's escalation card keeps `hf-card` geometry with a red-200 border so danger inherits the system's shapes instead of introducing new ones.
+- **Style:** the `Alert` component (`<p role="alert">`, the element the e2e suite selects) — a `rounded-panel` red surface (`Alert Surface` + `Alert Ink`) for every inline error; pass only spacing or width as `className`. Never hand-roll a red `<p>`.
+- **Escalation:** the interview's escalation card keeps `hf-card` geometry with a red-200 border so danger inherits the system's shapes instead of introducing new ones.
 
 ### Wordmark
-- **Style:** a rounded tile (`size-8`/`size-9`, 0.75–1rem radius) in teal-800 carrying a white "H", beside the semibold "Healthflow" in Ink. On petrol surfaces the tile becomes white at 15% — the same mark, dimmed for the dark stage.
+- **Style:** the one `Wordmark` component — a rounded tile carrying a single "H" beside "Healthflow". Sizes `sm` (`size-8`, 0.75rem), `md` (`size-9`, 1rem), `lg` (`size-10`); `iconOnly` renders the tile alone above a page heading. Tones: `dark` (teal-800 tile, Ink label; the app), `light` (white-15% tile on tinted bands) and `landing` (Signal Green tile with Signal Green Ink, white label with a green "flow", on petrol). Do not draw the tile inline.
 
 ## Do's and Don'ts
 
@@ -285,7 +289,8 @@ Tone chips for status, not decoration.
 - **Do** separate flat surfaces with 1px Stone Line / Mint Line borders; reserve the two-layer shadow for cards.
 - **Do** run app UI copy in the `text-sm` register with `hf-label` micro-caps for labels; use extrabold display sizes only on the landing.
 - **Do** use signal green as text only on petrol surfaces; on light surfaces use it only as a fill with Signal Green Ink.
-- **Do** confine red to `role="alert"` surfaces and red-flag cards; keep the system's shapes (rounded-xl boxes, card borders) even in escalation states.
+- **Do** confine red to `<Alert>` surfaces and red-flag cards; keep the system's shapes (`rounded-panel` boxes, card borders) even in escalation states.
+- **Do** reach for `Alert`, `Badge`, `Wordmark` and the `hf-btn-*` size classes before writing a new one-off style.
 - **Do** mirror spacing with logical properties (`ms-`/`me-`, `ps-`/`pe-`) and let `[dir="rtl"]` flip alignment rather than hard-coding sides.
 
 ### Don't:

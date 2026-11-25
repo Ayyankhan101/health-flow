@@ -5,14 +5,18 @@
 | `APP_ORIGIN` | Yes in production | Absolute origin of the deployed app (`https://clinic.example`). Invite links are built from it, and mutating routes refuse cross-origin requests against it. Unset in production, mutation requests from any origin are **refused** (fails closed); development stays permissive for local testing on loopback. The old `http://127.0.0.1:3000` fallback would mint dead invite links if it ever shipped unset, so never rely on it. The address must match what a browser actually types — production is `http://100.94.197.13:3055`. |
 | `COOKIE_SECURE` | No | Forces the `Secure` attribute on the session cookie. By default the cookie is `Secure` in production and plain in development; set `COOKIE_SECURE=0` to opt a production environment out (e.g. serving over plain HTTP before TLS exists). The `__Host-` cookie prefix follows the same flag (`sessionCookieName()` ⇔ `sessionCookieSecure()`), because browsers reject a `__Host-` cookie that is not `Secure` — so an HTTP production gets a plain `hf_session` name and still signs in. |
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Drizzle. |
+| `SESSION_SECRET` | Yes in production | 32+ random characters. Keys the HMAC of stored IP and user-agent hashes (`hashWithSessionSecret` in `src/lib/crypto.ts`). Unset, it falls back to the public constant `dev-only`, which makes those hashes guessable: always set it. |
+| `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters. Encrypts patient phone numbers at rest; any phone read or write throws without it. |
+| `PATIENT_EMAIL_VERIFICATION` | No | Unset = required (default): signup sends a 6-digit code through the notify package. `off` (exact value) verifies the account at signup, skips the code and signs the patient straight in; audit event `patient.email_verification_skipped`. Use it only while no real e-mail sender exists (the sender is a fake). |
 | `CRON_SECRET` | Yes in production | Bearer secret for `GET /api/cron/retention`. The route returns 503 without it in the environment (fails closed), 401 on a wrong/missing bearer. |
 
 ## Provider selection
 
 | Variable | Values | Purpose |
 | --- | --- | --- |
-| `LLM_PROVIDER` | `fake` (default) \| `anthropic` \| `groq` \| ordered list (`anthropic,groq`) | Turns transcripts into report slots. `fake` is deterministic and offline; the real providers require their `*_API_KEY`, otherwise startup throws. A comma-separated list is tried in order (`FallbackLlmProvider`) so one vendor outage does not drop a turn to the bank fallback; the bank fallback still applies when the whole chain fails. |
-| `SPEECH_PROVIDER` | `fake` (default) \| `elevenlabs` | Realtime stt/tts; needs `ELEVENLABS_API_KEY` and `ELEVENLABS_TTS_VOICE_ID`. |
+| `LLM_PROVIDER` | `fake` (default) \| `anthropic` \| `groq` \| `ollama` \| ordered list (`anthropic,groq`) | Turns transcripts into report slots. `fake` is deterministic and offline; the real providers require their `*_API_KEY`, otherwise startup throws. A comma-separated list is tried in order (`FallbackLlmProvider`) so one vendor outage does not drop a turn to the bank fallback; the bank fallback still applies when the whole chain fails. |
+| `SPEECH_PROVIDER` | `fake` (default) \| `elevenlabs` \| `local` | `elevenlabs`: realtime stt/tts; needs `ELEVENLABS_API_KEY` and `ELEVENLABS_TTS_VOICE_ID`. `local`: recorded clip sent to the `voice/` sidecar (auto-detects English, Urdu, Pashto); needs `VOICE_SIDECAR_URL` (e.g. `http://127.0.0.1:8090`), otherwise startup throws. See `voice/README.md`. |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | defaults `http://127.0.0.1:11434`, `qwen2.5:3b` | Used only when `LLM_PROVIDER` includes `ollama`: the local extraction brain. It extracts slot values; it never writes text a patient sees. |
 | `GROQ_MODEL`, `ANTHROPIC_MODEL`, `ELEVENLABS_TTS_MODEL` | — | Model overrides; defaults are pinned in `.env.example`. |
 
 ## Current production shape (Arch server)

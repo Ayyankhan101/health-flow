@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { extractInvitationToken } from "@/lib/invitation";
+import { Alert } from "@/components/ui";
 
 export default function PatientEntryForm() {
   const router = useRouter();
@@ -42,12 +43,12 @@ export default function PatientEntryForm() {
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+        <Alert>
           {error}
-        </p>
+        </Alert>
       ) : null}
 
-      <button type="submit" className="hf-btn hf-btn-primary w-full">
+      <button type="submit" className="hf-btn hf-btn-primary hf-btn-block">
         Open my interview
       </button>
     </form>

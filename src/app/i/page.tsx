@@ -21,7 +21,7 @@ export default function PatientEntryPage() {
         <div className="mt-6">
           <PatientEntryForm />
         </div>
-        <p className="mt-6 text-xs text-stone-400">Guiding Patients. Supporting Doctors.</p>
+        <p className="mt-6 text-xs text-stone-600 dark:text-stone-400">Guiding Patients. Supporting Doctors.</p>
       </div>
     </div>
   );

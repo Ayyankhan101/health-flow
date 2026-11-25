@@ -55,6 +55,44 @@ describe("local sidecar provider", () => {
     expect(result).toEqual({ languageCode: "pus", text: "زه نیمه لرسم" });
   });
 
+  it("sends the patient's chosen language as a hint so the sidecar can skip detection", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ language: "urd", text: "سر میں درد ہے" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const provider = new LocalMmsSpeechProvider({ baseUrl: "http://127.0.0.1:8090" });
+    await provider.transcribe({
+      audio: new Uint8Array([1]),
+      contentType: "audio/webm",
+      language: "urd",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ language: "urd" });
+  });
+
+  it("omits the language field when no hint is given", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ language: "eng", text: "hello" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new LocalMmsSpeechProvider({ baseUrl: "http://127.0.0.1:8090" }).transcribe({
+      audio: new Uint8Array([1]),
+      contentType: "audio/webm",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).not.toHaveProperty("language");
+  });
+
+  it("allows a cold CPU model enough time before it gives up", async () => {
+    const provider = new LocalMmsSpeechProvider({ baseUrl: "http://127.0.0.1:8090" });
+    // Cold weights on a small CPU box take close to a minute on the first clip.
+    expect((provider as unknown as { timeoutMs: number }).timeoutMs).toBeGreaterThanOrEqual(90_000);
+  });
+
   it("throws when the sidecar refuses, so the route can answer with a code", async () => {
     vi.stubGlobal(
       "fetch",

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import DoctorTour from "./DoctorTour";
-import ThemeToggle from "./ThemeToggle";
+import { Wordmark } from "@/components/ui";
 
 const LINKS = [
   { href: "/clinic", label: "Appointments" },
@@ -39,15 +39,9 @@ export default function ClinicHeader({
 
   return (
     <header className="border-b border-stone-200 dark:border-stone-700/80 bg-white/70 dark:bg-stone-900/70 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-4">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-6 py-4">
         <Link href="/clinic" className="inline-flex items-center gap-2">
-          <span
-            aria-hidden
-            className="grid size-8 place-items-center rounded-xl bg-teal-800 text-sm font-semibold text-white"
-          >
-            H
-          </span>
-          <span className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">Healthflow</span>
+          <Wordmark size="sm" />
         </Link>
 
         <nav className="order-3 flex w-full gap-1 sm:order-2 sm:w-auto">
@@ -75,7 +69,6 @@ export default function ClinicHeader({
         </nav>
 
         <div className="ms-auto flex items-center gap-3">
-          <ThemeToggle />
           <button
             type="button"
             onClick={() => setTourOpen(true)}

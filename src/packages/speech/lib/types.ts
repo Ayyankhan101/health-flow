@@ -24,8 +24,16 @@ export interface SpeechProvider {
   /** Mints a short-lived credential the browser uses to stream audio directly. */
   createRealtimeSession(args: { locale: Locale }): Promise<RealtimeSession>;
   synthesize(args: { text: string; locale: Locale }): Promise<SpeakResult>;
-  /** Turns a recorded answer clip into text; the language is detected, not assumed. */
-  transcribe(args: { audio: Uint8Array; contentType: string }): Promise<TranscribeResult>;
+  /**
+   * Turns a recorded answer clip into text. `language` (ISO 639-3: eng, urd, pus)
+   * is the patient's chosen interview language; a provider may use it to skip
+   * language detection. Without it the language is detected, not assumed.
+   */
+  transcribe(args: {
+    audio: Uint8Array;
+    contentType: string;
+    language?: string;
+  }): Promise<TranscribeResult>;
 }
 
 export interface ElevenLabsConfig {

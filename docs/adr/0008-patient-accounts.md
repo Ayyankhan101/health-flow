@@ -10,6 +10,8 @@ Sessions mirror the doctor design (ADR-0006): rows in Postgres keyed by a SHA-25
 
 The invitation flow from ADR-0003 continues to exist unchanged: an interview is still reached through a single-use token with no login, and the consent invariant (no utterance without a consent record) is untouched.
 
+Demo switch: while no real e-mail sender exists, `PATIENT_EMAIL_VERIFICATION=off` verifies an account at signup and signs the patient in, with an audit event recording the skip. The default is verification required.
+
 ## Consequences
 
 Patient-facing strings for the new screens exist in all four locales but are marked unreviewed in `bank-meta.ts` until a named reviewer signs them off. The team owns e-mail delivery when a real sender replaces the fake one. Account enumeration is deliberately accepted at signup (the "e-mail already exists" error) and rejected everywhere else: login returns one error for unknown e-mail and wrong password, and resend always reports success.

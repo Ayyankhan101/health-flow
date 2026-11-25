@@ -4,6 +4,7 @@ import { getCurrentPatient } from "@/lib/server/patient-auth";
 import { interpolate, patientCopy } from "@/i18n/patient";
 import { isRtl } from "@/packages/clinical-protocol";
 import type { InterviewViewData } from "@/lib/interview-types";
+import { Wordmark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ function ProblemScreen({ reason }: { reason: "invalid" | "expired" | "completed"
         </span>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{title}</h1>
         <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{body}</p>
-        <p className="mt-6 text-xs text-stone-400">{copy.footer}</p>
+        <p className="mt-6 text-xs text-stone-600 dark:text-stone-400">{copy.footer}</p>
       </div>
     </div>
   );
@@ -56,15 +57,7 @@ function StatusScreen({
   return (
     <div lang={copy.htmlLang} dir={isRtl(view.locale) ? "rtl" : "ltr"} className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between gap-4 px-5 pt-6 sm:px-8">
-        <span className="inline-flex items-center gap-2">
-          <span
-            aria-hidden
-            className="grid size-9 place-items-center rounded-2xl bg-teal-800 text-base font-semibold text-white"
-          >
-            H
-          </span>
-          <span className="text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">Healthflow</span>
-        </span>
+        <Wordmark />
         <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-800/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
           {view.clinicName}
         </span>
@@ -101,7 +94,7 @@ function StatusScreen({
           ) : null}
         </section>
 
-        <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-400">
+        <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-600 dark:text-stone-400">
           <p>{copy.footer}</p>
         </footer>
       </main>

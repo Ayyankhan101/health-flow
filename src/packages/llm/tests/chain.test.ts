@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ExactAnswerLlmProvider,
   FallbackLlmProvider,
   FakeLlmProvider,
   createLlmProvider,
@@ -94,7 +95,8 @@ describe("createLlmProvider with a provider list", () => {
       ANTHROPIC_API_KEY: "sk-ant-test",
       GROQ_API_KEY: "gsk-test",
     });
-    expect(provider).toBeInstanceOf(FallbackLlmProvider);
+    // Wrapped so tapped choices skip the model; the id still names the chain.
+    expect(provider).toBeInstanceOf(ExactAnswerLlmProvider);
     expect(provider.id).toBe("anthropic+groq");
   });
 

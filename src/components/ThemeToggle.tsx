@@ -10,7 +10,14 @@ import { applyTheme, nextTheme, resolveTheme, storeTheme, storedTheme, type Them
  * Initial state matches the first-paint script in layout.tsx; hydration is
  * guarded by starting `null` and resolving in an effect.
  */
-export default function ThemeToggle({ className = "" }: { className?: string }) {
+export default function ThemeToggle({
+  className = "",
+  floating = false,
+}: {
+  className?: string;
+  /** Fixed corner button mounted once in the root layout. */
+  floating?: boolean;
+}) {
   const [theme, setTheme] = useState<Theme | null>(null);
 
   // Re-read on mount so SSR markup never disagrees with the applied class.
@@ -35,7 +42,10 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
       aria-pressed={dark}
       className={[
-        "grid size-9 place-items-center rounded-full border transition",
+        "grid place-items-center rounded-full border transition",
+        floating
+          ? "fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-4 z-40 size-11 bg-white/90 shadow-lg backdrop-blur dark:bg-stone-900/90"
+          : "size-9",
         "border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300",
         "hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui";
 
 export default function InviteLink({ appointmentId }: { appointmentId: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -41,14 +42,14 @@ export default function InviteLink({ appointmentId }: { appointmentId: string })
 
   return (
     <div>
-      <button type="button" onClick={create} disabled={busy} className="hf-btn hf-btn-primary">
+      <button type="button" onClick={create} disabled={busy} aria-busy={busy} className="hf-btn hf-btn-primary">
         {busy ? "Creating…" : url ? "Create a new link" : "Create interview link"}
       </button>
 
       {error ? (
-        <p role="alert" className="mt-3 rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+        <Alert className="mt-3">
           {error}
-        </p>
+        </Alert>
       ) : null}
 
       {url ? (
@@ -56,19 +57,19 @@ export default function InviteLink({ appointmentId }: { appointmentId: string })
           <p className="hf-label">Single-use patient link · valid 72 hours</p>
           <p className="mt-2 break-all font-mono text-xs text-stone-700 dark:text-stone-300">{url}</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={copy} className="hf-btn hf-btn-ghost px-4 py-2 text-sm">
+            <button type="button" onClick={copy} className="hf-btn hf-btn-sm hf-btn-ghost">
               {copied ? "Copied" : "Copy link"}
             </button>
             <a
               href={url}
               target="_blank"
               rel="noreferrer"
-              className="hf-btn hf-btn-ghost px-4 py-2 text-sm"
+              className="hf-btn hf-btn-sm hf-btn-ghost"
             >
               Preview
             </a>
           </div>
-          <p className="mt-3 text-xs text-stone-400">
+          <p className="mt-3 text-xs text-stone-600 dark:text-stone-400">
             Send this through the clinic&apos;s usual channel. Creating a new link cancels the previous
             one.
           </p>

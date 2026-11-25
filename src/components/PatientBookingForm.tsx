@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/packages/clinical-protocol";
 import { bookingErrorCopy, interpolate, patientCopy } from "@/i18n/patient";
-import { formatDateTime } from "@/components/ui";
+import { Alert, formatDateTime } from "@/components/ui";
 
 /**
  * The dashboard's booking form (Phase 3). Errors arrive as stable codes and
@@ -76,19 +76,15 @@ export default function PatientBookingForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 border-t border-stone-100 pt-6 dark:border-stone-700">
+    <form
+      onSubmit={submit}
+      className="mt-6 border-t border-stone-100 pt-6 dark:border-stone-700"
+    >
       <h3 className="text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100">
         {copy.bookTitle}
       </h3>
 
-      {error ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-400"
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <Alert className="mt-3">{error}</Alert> : null}
       {notice ? (
         <p
           role="status"
@@ -98,7 +94,7 @@ export default function PatientBookingForm({
         </p>
       ) : null}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
         <div>
           <label htmlFor="book-doctor" className="hf-label">
             {copy.bookDoctorLabel}
@@ -132,7 +128,11 @@ export default function PatientBookingForm({
         </div>
       </div>
 
-      <button type="submit" disabled={busy} className="hf-btn hf-btn-primary mt-4 w-full">
+      <button
+        type="submit"
+        disabled={busy} aria-busy={busy}
+        className="hf-btn hf-btn-primary mt-4 hf-btn-block"
+      >
         {busy ? "…" : copy.bookSubmitLabel}
       </button>
     </form>

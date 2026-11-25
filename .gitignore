@@ -19,6 +19,8 @@ next-env.d.ts
 .env.*.local
 
 # tests & reports
+pics/before/
+pics/after/
 coverage/
 playwright-report/
 test-results/

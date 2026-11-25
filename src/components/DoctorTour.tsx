@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
 
 export interface TourStep {
@@ -95,7 +102,7 @@ export default function DoctorTour({
       setCardStyle({
         width,
         left: Math.max(16, (window.innerWidth - width) / 2),
-        bottom: 24,
+        bottom: "max(24px, env(safe-area-inset-bottom))",
       });
       return;
     }
@@ -187,8 +194,14 @@ export default function DoctorTour({
         aria-modal="true"
         aria-label={step.title}
         tabIndex={-1}
-        className="pointer-events-auto fixed z-[60] rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 p-5 shadow-2xl outline-none"
-        style={cardStyle ?? { width: 384, top: "50%", left: "50%" }}
+        className="pointer-events-auto fixed z-[60] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 p-5 shadow-2xl outline-none"
+        style={
+          cardStyle ?? {
+            width: "min(384px, calc(100vw - 2rem))",
+            top: "50%",
+            left: "50%",
+          }
+        }
       >
         <p className="text-xs font-medium text-teal-800 dark:text-teal-300">
           Step {index + 1} of {steps.length}
@@ -196,7 +209,9 @@ export default function DoctorTour({
         <h2 className="mt-1 text-lg font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {step.title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">{step.body}</p>
+        <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+          {step.body}
+        </p>
 
         <div className="mt-4 flex items-center gap-2">
           <button
@@ -210,7 +225,7 @@ export default function DoctorTour({
             <button
               type="button"
               onClick={() => setIndex((current) => current + 1)}
-              className="hf-btn hf-btn-primary ms-auto px-4 py-2 text-sm"
+              className="hf-btn hf-btn-sm hf-btn-primary ms-auto"
             >
               Next
             </button>
@@ -219,7 +234,7 @@ export default function DoctorTour({
             <button
               type="button"
               onClick={onDismiss}
-              className="hf-btn hf-btn-primary ms-auto px-4 py-2 text-sm"
+              className="hf-btn hf-btn-sm hf-btn-primary ms-auto"
             >
               Finish tour
             </button>

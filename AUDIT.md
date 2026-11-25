@@ -163,3 +163,169 @@ rotation).
   cleared in the database before each capture).
 - Suite now: `npm run check` green — **147 unit tests** across 22 files;
   `npm run e2e` green — **7 tests**.
+
+
+**Update 2026-11-25 (UI pass and code-vs-plan audit):**
+
+Baseline before any edit: `npm run check` green (267 unit tests, 35 files),
+`npm run e2e` green (21 tests, local target only). After: 267 unit tests in 36
+files, 44 e2e tests (21 existing + 23 new in `e2e/responsive.spec.ts`), boundary
+lint clean.
+
+*Verified holding (static read plus existing tests):*
+
+- **Consent invariant.** `interviews.ts` has exactly one `insert(utterance)`
+  (line ~573). It runs after the `consent_required` check (~518), in the same
+  transaction, under the per-session advisory lock.
+- **Route guards.** Every `src/app/api/**` mutating route checks `isSameOrigin`.
+  Every doctor/patient route calls `requireDoctorApi` / `requirePatientApi`.
+  Every credential, OTP and interview POST is rate limited: interview routes per
+  token, doctor and patient login per IP and per e-mail, signup/verify/resend per
+  IP and e-mail on the OTP scope. The two logout routes and the authenticated
+  patient/clinic POSTs (bookings, drafts, payments, meeting, corrections) have
+  no rate limit; they sit behind a session and same-origin check.
+- **Clinic scoping on new routes.** `setMeetingUrl` updates only rows matching the
+  doctor's `clinicId`, accepts http(s) URLs only and writes an audit event.
+
+*Fixed in this pass:*
+
+- **ADR-0004 overstated the guardrail.** `isSafePatientMessage` has no runtime
+  caller; patients only ever see bank questions and fixed copy. The ADR now says
+  it is a build-time lint (bank test), with the rule for any future model-written
+  patient text.
+- **Docs out of date with code.** `healthflow-workflow-guide.md` said patients never
+  have accounts (ADR-0008 says they do); `deployment.md` omitted
+  `SPEECH_PROVIDER=local`, `ollama`, `VOICE_SIDECAR_URL`, `OLLAMA_*`,
+  `SESSION_SECRET`, `PHONE_ENCRYPTION_KEY`; `PRODUCT.md` had stale "lands next"
+  and test counts.
+- **Dead config.** `INVITE_SECRET` was in `.env.example` but nothing reads it
+  (tokens are hashed with SHA-256, see ADR-0003): removed.
+- **Unreadable patient text.** The interview footer demo note was `stone-300`
+  (light) / `stone-600` (dark); the ~21 other light-mode `stone-400` text sites
+  moved to `stone-600`.
+
+*Open, not changed (needs a decision or server access):*
+
+1. **`SESSION_SECRET` falls back to the public constant `dev-only`**
+   (`src/lib/crypto.ts`, `hashWithSessionSecret`). ACCEPTED by the owner
+   (2026-11-25). Also checked: the server `.env` does have `SESSION_SECRET` set.
+2. **Demo password is committed in docs** (`Healthflow-Pilot-2026`). ACCEPTED:
+   the owner confirms it is demo-only.
+3. **`healthflow-workflow-guide.pdf`**: deleted and regenerated from the `.md`
+   (cover, TOC, 4 diagrams, 16 pages). DONE.
+4. **Voice sidecar's Python environment was missing from disk. FIXED 2026-11-25.**
+   An earlier `scripts/deploy.sh` `rsync --delete` had removed
+   `/srv/healthflow/.venv-voice` while the sidecar kept running from memory.
+   `deploy.sh` now excludes `.venv-voice`. The venv was rebuilt per
+   `voice/README.md` (CPU-only torch 2.15, 1.6 GB) and proven by starting a second
+   copy on port 8091: both models loaded and `/transcribe` returned 200 for a
+   generated clip. The test copy was stopped. The live sidecar on 8090 was not
+   restarted and still runs the old in-memory process; its next restart or a
+   server reboot will use the rebuilt venv (start command in `voice/README.md`;
+   it is still a manual `nohup`, so it does not come back by itself after a reboot).
+4b. **Production posture, ACCEPTED by the owner:** plain HTTP with
+   `COOKIE_SECURE=0`, no MFA, fake e-mail sender and payments, voice sidecar
+   started by hand with `nohup` (dies on reboot), clinician sign-offs and Pashto
+   review outstanding (`bank-meta.ts`). Server env at audit time:
+   `SPEECH_PROVIDER=local`, `LLM_PROVIDER=ollama,groq`.
+5. **Guardrail term list** contains bare "infection" and "ulcer", which could
+   over-block if it is ever wired in.
+6. **`docs/status-vs-plan-2026-10-25.md`** (147 tests, "guardrails" enforced in
+   prompt) predates the patient, payment, meeting and voice work. Rewrite it.
+7. **Large files:** `PatientInterview.tsx` (~830 lines, five fetches),
+   `interviews.ts` (~830), `src/app/page.tsx` (~870).
+
+*UI pass (opencode stopped after capturing baseline shots):*
+
+- Shared primitives: `Alert`, `Badge` (sizes `sm`/`md`, `green` tone), one `Wordmark`
+  (size, tone, `iconOnly`), `hf-btn-sm`, `hf-btn-block`, radius tokens,
+  `:focus-visible` rings, RTL-safe `hf-label`, safe-area insets. Class builders
+  live in `src/components/ui-styles.ts` with unit tests.
+- Adopted everywhere: 13 error banners to `<Alert>` (the e2e suite selects
+  `p[role="alert"]`, kept), ~20 buttons to the size classes, ad-hoc chips to
+  `<Badge>`, five inline wordmarks to `<Wordmark>`.
+- Mobile: landing menu (no-JS `<details>`), stacked report and appointment rows,
+  modals capped to the viewport with safe-area padding.
+- Desktop: clinic shell `max-w-7xl`; two-column layouts from `lg` for the clinic
+  dashboard, both report pages and the patient dashboard.
+- Screenshots: `scripts/screenshots.ts` now covers 390, 768, 1280 and 1536 wide,
+  light and dark (128 shots). `pics/before` / `pics/after` are git-ignored.
+
+**Deployed 2026-11-25:** `scripts/deploy.sh` to the Arch server. Build ok, no
+pending migrations, `healthflow.service` active and enabled. Checked over
+`http://100.94.197.13:3055`: `/`, `/clinic/login`, `/patient/login`,
+`/patient/signup`, `/i` and `/api/health` all 200; the new landing menu is in the
+served HTML; the responsive e2e spec (23 tests, public pages only) passes against
+the live URL; sidecar and Ollama answer 200 on the server.
+
+**Update 2026-11-25 (second pass: demo signup, UI polish, full journey on the server):**
+
+*Changes*
+
+- **Doctors renamed** (seed, e2e, docs, live DB): Dr. Ayesha Khan to Dr. Sara Malik,
+  Dr. Bashir Ahmed to Dr. Omar Siddiqui. Login emails (`*@bashir.clinic`) and the
+  clinic name are unchanged. The review sign-off name in `bank-meta.ts` followed the
+  rename (same fictional person), so that record is a demo name, not a real sign-off.
+- **Signup without an e-mailed code.** The only e-mail sender is a fake, so the code
+  never arrived. New switch `PATIENT_EMAIL_VERIFICATION=off` (exact value) verifies
+  at signup, skips the code and signs the patient in; audit event
+  `patient.email_verification_skipped`. Default stays "required". Set to `off` in the
+  server `.env`. Real mail delivery would need a provider and key: not done.
+- **Theme toggle on every page** (one floating button in the root layout, remembers
+  the choice, first visit follows the OS).
+- **UI polish:** page entrance, question glide, button spinners, loading skeletons,
+  show/hide password, progress bar semantics, Ctrl/Cmd+Enter to send, empty-state
+  call to action, desktop two-column layouts (earlier pass).
+- **Fixed a usability gap:** once a report existed, the clinic dashboard row had no
+  link to the appointment page, so the doctor could not reach the meeting-link form.
+  The row now always offers "Appointment".
+
+*Found by using it as a patient on the live server, and fixed (all test-first)*
+
+1. **Wrong value under a correct quote.** The server's small model copied an earlier
+   answer into the wrong field (Allergies = "Some dizziness" under the quote "No
+   allergies that I know of"), shown as verified. Now dropped.
+2. **Answers recorded as "Not provided".** The model called "No long-term illness and
+   no surgery" and "No, thank you" a skip. A skip the patient did not ask for is now
+   treated as an answer and their own words are recorded verbatim. A blank or empty
+   model value is also treated as no answer.
+3. **Tapped buttons depended on the model.** A plain "Yes" sometimes failed. Choice
+   buttons and scale numbers are now answered directly, without the model.
+4. **Silent re-ask.** When the engine could not record an answer it asked the same
+   question with an empty box and no explanation, and the message stayed on screen
+   while the next answer was sent. Now a clear hint appears (four languages) and
+   clears on the next send.
+
+All four guards live in `src/packages/llm/lib/exact.ts` (`ExactAnswerLlmProvider`,
+wraps whichever provider is configured).
+
+*Voice (measured on the server)*
+
+- Transcription is accurate ("i have had a headache for three days and i feel dizzy")
+  but a 3-second clip took ~100 s, and the app gave up at 30 s. Cause: memory. The
+  language-ID model and the speech model are ~1B parameters each (~7.3 GB of files)
+  on a 7.5 GB box that also runs Ollama and Postgres, so swap was ~90% full and
+  weights were paged in from disk on every call (a second call in the same process
+  took 9 s).
+- Fix in code: the app now sends the patient's chosen language as a hint and the
+  sidecar no longer loads the language-ID model unless `VOICE_AUTODETECT=1`; the
+  app's wait for a cold first clip is 120 s. Trade-off: no automatic detection when
+  a patient speaks a different language than the one they picked.
+- **Restarted and verified (owner ran `scripts/restart-voice.sh`):** swap fell from
+  ~3.3 GB to 81 MB, and spoken clips through the app on the live server now take
+  7.7 s (cold first clip) and 1.6-1.8 s warm, down from ~100 s. The text was accurate
+  except for a drug name read from a synthetic voice ("paracetamol" heard as
+  "parasetum all"); the patient reviews the transcript in the answer box before it
+  is sent, which is the designed safeguard. The sidecar was a manual `nohup`
+  process until `scripts/install-voice-service.sh` installs it as the systemd service
+  `healthflow-voice` (starts on boot, restarts on failure); `scripts/restart-voice.sh`
+  remains for a hand restart.
+- A real-device microphone check in each language is still outstanding.
+
+*Test data left on the live server by this testing:* a few `journey-<timestamp>`
+and `e2e-patient-*` accounts, "Journey…" / "AI Probe" / "Voice Probe" appointments.
+Harmless; `npm run db:reset` is NOT safe on the server without re-seeding.
+
+*New tests:* signup switch (4), LLM guards (17), language hint (3), plus
+`e2e/journey.spec.ts` (runs only with `E2E_JOURNEY=1`; writes real data) and
+`e2e/responsive.spec.ts`. Totals: 291 unit tests, 44 browser tests (+2 journey).

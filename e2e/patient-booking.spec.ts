@@ -40,12 +40,12 @@ test("books a doctor from the directory and sees the appointment appear", async 
   const list = appointmentsList(page);
   const before = await list.locator("li").count();
 
-  await page.getByLabel("Doctor").selectOption({ label: "Dr. Bashir Ahmed" });
+  await page.getByLabel("Doctor").selectOption({ label: "Dr. Omar Siddiqui" });
   await page.getByLabel("Date and time").fill(tomorrowLocal());
   await page.getByRole("button", { name: "Book", exact: true }).click();
 
   await expect(formNotice(page)).toHaveText(
-    /^Your appointment with Dr\. Bashir Ahmed is booked for /,
+    /^Your appointment with Dr\. Omar Siddiqui is booked for /,
   );
 
   // router.refresh() re-renders the server list; poll so the assertion cannot
@@ -57,7 +57,7 @@ test("refuses a past time with a localized message", async ({ page }) => {
   await signInPatientViaApi(page.request);
   await page.goto("/patient");
 
-  await page.getByLabel("Doctor").selectOption({ label: "Dr. Bashir Ahmed" });
+  await page.getByLabel("Doctor").selectOption({ label: "Dr. Omar Siddiqui" });
   await page.getByLabel("Date and time").fill("2020-01-01T10:00");
   await page.getByRole("button", { name: "Book", exact: true }).click();
 

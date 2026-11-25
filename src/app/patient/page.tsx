@@ -41,8 +41,10 @@ export default async function PatientDashboardPage({
     <div
       lang={copy.htmlLang}
       dir={isRtl(locale) ? "rtl" : "ltr"}
-      className="mx-auto flex min-h-dvh max-w-lg flex-col px-6 py-10"
+      className="mx-auto flex min-h-dvh max-w-lg flex-col px-6 py-10 lg:max-w-5xl"
     >
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-6">
+      <div>
       <div className="hf-card p-6 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {interpolate(copy.dashTitle, { name: patient.displayName })}
@@ -65,6 +67,11 @@ export default async function PatientDashboardPage({
           <p className="mt-3 text-sm leading-relaxed text-stone-500 dark:text-stone-400">
             {copy.apptsEmpty}
           </p>
+        ) : null}
+        {appointments.length === 0 ? (
+          <a href="#book" className="hf-btn hf-btn-sm hf-btn-primary mt-4">
+            {copy.bookTitle}
+          </a>
         ) : (
           <ul className="mt-3 space-y-3">
             {appointments.map((row) => (
@@ -100,7 +107,7 @@ export default async function PatientDashboardPage({
                   <p className="mt-3">
                     <Link
                       href={`/patient/reports/${row.reportId}?lang=${locale}`}
-                      className="hf-btn hf-btn-ghost px-4 py-2 text-sm"
+                      className="hf-btn hf-btn-sm hf-btn-ghost"
                     >
                       {copy.repViewLabel}
                     </Link>
@@ -116,7 +123,7 @@ export default async function PatientDashboardPage({
                         href={row.meetingUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="hf-btn hf-btn-primary px-4 py-2 text-sm"
+                        className="hf-btn hf-btn-sm hf-btn-primary"
                       >
                         {copy.meetJoinLabel}
                       </a>
@@ -132,8 +139,9 @@ export default async function PatientDashboardPage({
           </ul>
         )}
       </section>
+      </div>
 
-      <section className="hf-card mt-4 p-6 sm:p-8">
+      <section id="book" className="hf-card mt-4 scroll-mt-6 p-6 sm:p-8 lg:mt-0">
         <h2 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {copy.dirTitle}
         </h2>
@@ -166,10 +174,11 @@ export default async function PatientDashboardPage({
           </>
         )}
       </section>
+      </div>
 
       <PatientLangSwitch pathname="/patient" search="" locale={locale} />
 
-      <p className="mt-6 text-xs text-stone-400">{copy.footer}</p>
+      <p className="mt-6 text-xs text-stone-600 dark:text-stone-400">{copy.footer}</p>
     </div>
   );
 }

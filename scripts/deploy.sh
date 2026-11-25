@@ -12,6 +12,7 @@ echo "==> sync to $HOST:$REMOTE"
 rsync -az --delete \
   --exclude node_modules \
   --exclude .pgdata \
+  --exclude .venv-voice \
   --exclude .next \
   --exclude .env \
   --exclude test-results \

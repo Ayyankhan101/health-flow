@@ -27,7 +27,8 @@ POST /transcribe
 → 400 {"detail": "invalid_audio"}
 ```
 
-`GET /health` → `{"ok": true, "models_loaded": true}`.
+Optional `"language": "eng" | "urd" | "pus"` skips language detection (see the
+memory note below). `GET /health` → `{"ok": true, "models_loaded": true}`.
 
 ## Run it on the 8 GB server
 
@@ -49,7 +50,9 @@ TMPDIR=$HOME/.pip-tmp .venv-voice/bin/pip install -r voice/requirements.txt
 #    missing binary). No root? Drop a static build in ~/.local/bin.
 curl -fsSL <static-ffmpeg-url> -o ~/.local/bin/ffmpeg && chmod +x ~/.local/bin/ffmpeg
 
-# 3. Launch with that PATH, as a plain user (no systemd without root):
+# 3. PREFERRED: install it as a systemd service so it starts on boot and
+#    restarts on a crash: `bash scripts/install-voice-service.sh` (asks for the
+#    server password once). Manual launch, as a plain user:
 #    linger is off, so nohup is the only option.
 cd /srv/healthflow && PATH="$HOME/.local/bin:$PATH" \
   nohup .venv-voice/bin/uvicorn voice.pipeline:app \
@@ -67,6 +70,16 @@ while `mms-lid-126` reports plain ISO codes — `voice/pipeline.py` maps between
 them (`ASR_TARGET_BY_LANG`), and LID labels are stripped of script suffixes.
 Do not "simplify" that map back; the pre-cache loop crashes at startup without
 it.
+
+**Memory trap (measured on the production box):** `mms-lid-126` and `mms-1b-all`
+are both ~1B parameters (~4 GB each, 7.3 GB of files). Holding both on a 7.5 GB
+machine that also runs Ollama and Postgres filled the swap and a 3-second clip
+took ~100 s (first calls page weights back in from disk; the second call of the
+same process took 9 s). The app therefore sends the patient's chosen language as
+`language` in the request body and the sidecar does **not** load the LID model
+unless you start it with `VOICE_AUTODETECT=1`. With the hint, warm clips take a
+few seconds and the app's local provider waits up to 120 s for a cold first one.
+Only enable auto-detect on a box with RAM to spare.
 
 4 GB RAM is enough for inference; add 4 GB of swap if the box has less than
 8 GB. `TORCH_NUM_THREADS` (default 4) keeps this from fighting Ollama for

@@ -14,9 +14,10 @@ It is not a diagnostic system. It never diagnoses, never names a condition or me
 | Admin login | `admin@bashir.clinic` / `Healthflow-Pilot-2026` |
 | Seeded report | [demo report](http://100.94.197.13:3055/clinic/reports/e1903f34-e652-433f-b300-d554dc731354) |
 | Deployment | Arch Linux server, app + PostgreSQL 18 on one box |
-| Version | `v0.1.0`, commit `7d2e899`, CI green |
+| Patient login | `patient@bashir.clinic` / `Healthflow-Pilot-2026` (seeded demo patient) |
+| Version | `v0.1.0`, 267 unit tests and 44 browser tests passing (2026-11-25) |
 
-**Fresh patient invite:** sign in as the doctor, open **New appointment**, then open the generated `/i/...` link. The link is single-use and expiring, and it is the patient's credential. Patients never have accounts.
+**Fresh patient invite:** sign in as the doctor, open **New appointment**, then open the generated `/i/...` link. The link is single-use and expiring, and it is the patient's credential. Patients can also create an account (email verification, see [ADR-0008](./adr/0008-patient-accounts.md)) to browse doctors and schedule an appointment; an invitation link still works without one.
 
 **Reset demo data (on the server):**
 

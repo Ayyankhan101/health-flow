@@ -1,58 +1,82 @@
 import type { ReactNode } from "react";
+import {
+  alertClasses,
+  badgeClasses,
+  cx,
+  wordmarkTextClasses,
+  wordmarkTileClasses,
+  type BadgeSize,
+  type WordmarkSize,
+  type WordmarkTone,
+} from "@/components/ui-styles";
 
-export function cx(...values: Array<string | false | null | undefined>): string {
-  return values.filter(Boolean).join(" ");
-}
+export { cx };
 
-export function Wordmark({ tone = "dark" }: { tone?: "dark" | "light" }) {
+/**
+ * The one Healthflow wordmark. `dark` is for light surfaces, `light` for tinted
+ * bands, `landing` for the petrol marketing page. `iconOnly` renders just the
+ * "H" tile (used above a page heading).
+ */
+export function Wordmark({
+  tone = "dark",
+  size = "md",
+  iconOnly = false,
+}: {
+  tone?: WordmarkTone;
+  size?: WordmarkSize;
+  iconOnly?: boolean;
+}) {
+  const tile = (
+    <span aria-hidden className={wordmarkTileClasses(tone, size)}>
+      H
+    </span>
+  );
+  if (iconOnly) return tile;
   return (
     <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden
-        className={cx(
-          "grid size-9 place-items-center rounded-2xl text-base font-semibold",
-          tone === "dark" ? "bg-teal-800 text-white" : "bg-white/15 text-white",
+      {tile}
+      <span className={wordmarkTextClasses(tone, size)}>
+        {tone === "landing" ? (
+          <>
+            Health<span className="text-[#0cff81]">flow</span>
+          </>
+        ) : (
+          "Healthflow"
         )}
-      >
-        H
-      </span>
-      <span
-        className={cx(
-          "text-lg font-semibold tracking-tight",
-          tone === "dark" ? "text-stone-900 dark:text-stone-100" : "text-white",
-        )}
-      >
-        Healthflow
       </span>
     </span>
   );
 }
 
-const TONES: Record<string, string> = {
-  neutral: "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400",
-  teal: "bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-300",
-  amber: "bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300",
-  red: "bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400",
-  slate: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-};
+/**
+ * The one error banner. Renders `<p role="alert">`: the e2e suite selects that
+ * exact element, and an error must be announced to assistive tech on insert.
+ * `className` is for spacing and width only (`mt-3`, `w-full`).
+ */
+export function Alert({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p role="alert" className={alertClasses(className)}>
+      {children}
+    </p>
+  );
+}
 
 export function Badge({
   children,
   tone = "neutral",
+  size = "md",
 }: {
   children: ReactNode;
-  tone?: keyof typeof TONES | string;
+  tone?: string;
+  size?: BadgeSize;
 }) {
-  return (
-    <span
-      className={cx(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-        TONES[tone] ?? TONES.neutral,
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={badgeClasses(tone, size)}>{children}</span>;
 }
 
 export function Stat({
@@ -67,8 +91,12 @@ export function Stat({
   return (
     <div className="hf-card p-5">
       <p className="hf-label">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{hint}</p> : null}
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
+        {value}
+      </p>
+      {hint ? (
+        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{hint}</p>
+      ) : null}
     </div>
   );
 }
@@ -87,10 +115,16 @@ export function formatDateTime(value: string, locale = "en-GB"): string {
   });
 }
 
-export function formatMoney(amountMinor: number, currency: string, locale = "en"): string {
+export function formatMoney(
+  amountMinor: number,
+  currency: string,
+  locale = "en",
+): string {
   const tag = locale === "roman_ur" ? "en-GB" : locale;
   try {
-    return new Intl.NumberFormat(tag, { style: "currency", currency }).format(amountMinor / 100);
+    return new Intl.NumberFormat(tag, { style: "currency", currency }).format(
+      amountMinor / 100,
+    );
   } catch {
     // An unparseable locale tag or currency must never crash the checkout:
     // show the raw money instead.

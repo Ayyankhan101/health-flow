@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/components/ui";
 
 const ERROR_COPY: Record<string, string> = {
   invalid_url: "Enter a full link starting with http:// or https://.",
@@ -68,7 +69,7 @@ export default function AppointmentMeetingForm({
         className="hf-field mt-2"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={busy} className="hf-btn hf-btn-primary px-4 py-2 text-sm">
+        <button type="button" onClick={save} disabled={busy} aria-busy={busy} className="hf-btn hf-btn-sm hf-btn-primary">
           {busy ? "Saving…" : "Save link"}
         </button>
         {saved ? (
@@ -79,15 +80,12 @@ export default function AppointmentMeetingForm({
       </div>
 
       {error ? (
-        <p
-          role="alert"
-          className="mt-3 rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400"
-        >
+        <Alert className="mt-3">
           {error}
-        </p>
+        </Alert>
       ) : null}
 
-      <p className="mt-3 text-xs text-stone-400">
+      <p className="mt-3 text-xs text-stone-600 dark:text-stone-400">
         The patient sees this link on their dashboard once the appointment is paid.
       </p>
     </div>

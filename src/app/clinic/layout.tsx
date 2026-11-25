@@ -13,7 +13,7 @@ export default async function ClinicLayout({ children }: { children: React.React
       {doctor ? (
         <ClinicHeader doctorName={doctor.displayName} tourCompleted={tourCompleted} />
       ) : null}
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
     </div>
   );
 }

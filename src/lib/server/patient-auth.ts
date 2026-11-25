@@ -40,14 +40,17 @@ export type PatientAuthError =
   | "not_verified"
   | "invalid_code";
 
-export type PatientAuthResult<T> = { ok: true } & T | { ok: false; error: PatientAuthError };
+export type PatientAuthResult<T> =
+  ({ ok: true } & T) | { ok: false; error: PatientAuthError };
 
 export function patientSessionCookieName(
   env: { NODE_ENV?: string; COOKIE_SECURE?: string } = process.env,
 ): string {
   // The __Host- prefix is only legal on a Secure cookie, so it moves with the
   // same flag the doctor cookie uses.
-  return sessionCookieSecure(env) ? `__Host-${PATIENT_SESSION_COOKIE}` : PATIENT_SESSION_COOKIE;
+  return sessionCookieSecure(env)
+    ? `__Host-${PATIENT_SESSION_COOKIE}`
+    : PATIENT_SESSION_COOKIE;
 }
 
 export interface CurrentPatient {
@@ -80,15 +83,36 @@ export async function signUpPatient(input: {
   email: string;
   password: string;
   displayName: string;
-}): Promise<PatientAuthResult<{ accountId: string }>> {
+}): Promise<PatientAuthResult<{ accountId: string; verified: boolean }>> {
   const created = await createPatientAccount(input);
   if (!created.ok) return created;
 
   const email = normalizeEmail(input.email);
+
+  // Demo switch: no real e-mail sender exists yet, so a deployment without one
+  // can set PATIENT_EMAIL_VERIFICATION=off and accounts verify at signup.
+  // Only the exact value "off" counts; anything else keeps verification on.
+  if (process.env.PATIENT_EMAIL_VERIFICATION === "off") {
+    await db
+      .update(patientAccount)
+      .set({ emailVerifiedAt: new Date() })
+      .where(eq(patientAccount.id, created.accountId));
+    await appendAudit({
+      clinicId: null,
+      actorType: "patient",
+      actorId: created.accountId,
+      action: "patient.email_verification_skipped",
+      subjectType: "patient_account",
+      subjectId: created.accountId,
+      metadata: { email },
+    });
+    return { ok: true, accountId: created.accountId, verified: true };
+  }
+
   const code = await issueVerificationCode(created.accountId);
   await createNotifier().sendVerificationCode({ to: email, code });
 
-  return created;
+  return { ok: true, accountId: created.accountId, verified: false };
 }
 
 export async function createPatientAccount(input: {
@@ -144,7 +168,9 @@ export async function issueVerificationCode(accountId: string): Promise<string> 
   await db
     .update(verificationCode)
     .set({ consumedAt: new Date() })
-    .where(and(eq(verificationCode.accountId, accountId), isNull(verificationCode.consumedAt)));
+    .where(
+      and(eq(verificationCode.accountId, accountId), isNull(verificationCode.consumedAt)),
+    );
 
   const code = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
   await db.insert(verificationCode).values({
@@ -170,12 +196,18 @@ export async function verifyPatientCode(
   const [row] = await db
     .select()
     .from(verificationCode)
-    .where(and(eq(verificationCode.accountId, account.id), isNull(verificationCode.consumedAt)))
+    .where(
+      and(
+        eq(verificationCode.accountId, account.id),
+        isNull(verificationCode.consumedAt),
+      ),
+    )
     .limit(1);
   if (!row) return { ok: false, error: "invalid_code" };
 
   // The attempt cap locks the code before a guesser can run the space.
-  if (row.attempts >= MAX_VERIFICATION_ATTEMPTS) return { ok: false, error: "invalid_code" };
+  if (row.attempts >= MAX_VERIFICATION_ATTEMPTS)
+    return { ok: false, error: "invalid_code" };
 
   if (isExpired(row.expiresAt)) {
     await db
@@ -189,7 +221,11 @@ export async function verifyPatientCode(
     const attempts = row.attempts + 1;
     await db
       .update(verificationCode)
-      .set(attempts >= MAX_VERIFICATION_ATTEMPTS ? { attempts, consumedAt: new Date() } : { attempts })
+      .set(
+        attempts >= MAX_VERIFICATION_ATTEMPTS
+          ? { attempts, consumedAt: new Date() }
+          : { attempts },
+      )
       .where(eq(verificationCode.id, row.id));
     return { ok: false, error: "invalid_code" };
   }

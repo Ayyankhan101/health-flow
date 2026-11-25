@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/packages/clinical-protocol";
 import { paymentErrorCopy, patientCopy } from "@/i18n/patient";
+import { Alert } from "@/components/ui";
 
 /**
  * The confirm button on the checkout screen (Phase 5). The fake provider
@@ -50,16 +51,16 @@ export default function PatientPayConfirm({ locale, reference }: { locale: Local
       <button
         type="button"
         onClick={confirm}
-        disabled={busy}
-        className="hf-btn hf-btn-primary w-full px-4 py-3 text-base"
+        disabled={busy} aria-busy={busy}
+        className="hf-btn hf-btn-primary hf-btn-block px-4 py-3 text-base"
       >
         {busy ? "…" : copy.payLabel}
       </button>
 
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-400">
+        <Alert className="mt-3">
           {error}
-        </p>
+        </Alert>
       ) : null}
     </div>
   );

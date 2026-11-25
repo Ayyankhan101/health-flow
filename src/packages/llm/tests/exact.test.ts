@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vitest";
+import {
+  ExactAnswerLlmProvider,
+  type ExtractionRequest,
+  type LlmProvider,
+} from "../index";
+
+/** An inner provider that records calls and returns a marker result. */
+function spyProvider() {
+  const calls: ExtractionRequest[] = [];
+  const provider: LlmProvider = {
+    id: "spy",
+    async extract(request) {
+      calls.push(request);
+      return { intent: "answer", updates: [] };
+    },
+  };
+  return { provider, calls };
+}
+
+const choiceRequest = (utterance: string): ExtractionRequest => ({
+  utterance,
+  locale: "en",
+  templateId: "general",
+  question: {
+    id: "general.has_pain",
+    slot: "has_pain",
+    kind: "choice",
+    text: "Is there any pain?",
+    choices: [
+      { value: "yes", label: "Yes" },
+      { value: "no", label: "No" },
+    ],
+  },
+  allowedSlots: [],
+  alreadyProvided: [],
+});
+
+const scaleRequest = (utterance: string): ExtractionRequest => ({
+  utterance,
+  locale: "en",
+  templateId: "general",
+  question: {
+    id: "general.severity",
+    slot: "severity",
+    kind: "scale",
+    text: "How severe?",
+  },
+  allowedSlots: [],
+  alreadyProvided: [],
+});
+
+describe("ExactAnswerLlmProvider", () => {
+  it("answers a tapped choice label directly, without calling the model", async () => {
+    const { provider, calls } = spyProvider();
+    const result = await new ExactAnswerLlmProvider(provider).extract(
+      choiceRequest("Yes"),
+    );
+    expect(calls).toHaveLength(0);
+    expect(result).toEqual({
+      intent: "answer",
+      updates: [{ slot: "has_pain", value: "yes", quote: "Yes" }],
+    });
+  });
+
+  it("matches a choice label ignoring case and surrounding space", async () => {
+    const { provider, calls } = spyProvider();
+    const result = await new ExactAnswerLlmProvider(provider).extract(
+      choiceRequest("  no "),
+    );
+    expect(calls).toHaveLength(0);
+    expect(result.updates[0]).toMatchObject({ value: "no" });
+  });
+
+  it("answers a bare number on a scale question directly", async () => {
+    const { provider, calls } = spyProvider();
+    const result = await new ExactAnswerLlmProvider(provider).extract(scaleRequest("7"));
+    expect(calls).toHaveLength(0);
+    expect(result.updates).toEqual([{ slot: "severity", value: 7, quote: "7" }]);
+  });
+
+  it("accepts 0 and 10 and refuses a number outside the scale", async () => {
+    const { provider, calls } = spyProvider();
+    const exact = new ExactAnswerLlmProvider(provider);
+    expect((await exact.extract(scaleRequest("0"))).updates[0]).toMatchObject({
+      value: 0,
+    });
+    expect((await exact.extract(scaleRequest("10"))).updates[0]).toMatchObject({
+      value: 10,
+    });
+    await exact.extract(scaleRequest("11"));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("hands free text to the model unchanged", async () => {
+    const { provider, calls } = spyProvider();
+    const request = choiceRequest("yes, it hurts a lot when I stand");
+    await new ExactAnswerLlmProvider(provider).extract(request);
+    expect(calls).toEqual([request]);
+  });
+
+  it("hands text questions to the model even when the text looks like a choice", async () => {
+    const { provider, calls } = spyProvider();
+    const request: ExtractionRequest = {
+      ...choiceRequest("Yes"),
+      question: {
+        id: "general.chief_complaint",
+        slot: "chief_complaint",
+        kind: "text",
+        text: "Why?",
+      },
+    };
+    await new ExactAnswerLlmProvider(provider).extract(request);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("keeps the inner provider's id so logs name the real model", () => {
+    expect(new ExactAnswerLlmProvider(spyProvider().provider).id).toBe("spy");
+  });
+});
+
+describe("ExactAnswerLlmProvider output guard", () => {
+  const textRequest = (utterance: string): ExtractionRequest => ({
+    utterance,
+    locale: "en",
+    templateId: "general",
+    question: {
+      id: "general.allergies",
+      slot: "allergies",
+      kind: "text",
+      text: "Do you have any allergy to a medicine or food?",
+    },
+    allowedSlots: [],
+    alreadyProvided: [{ slot: "associated_symptoms", value: "Some dizziness" }],
+  });
+
+  const returning = (result: Awaited<ReturnType<LlmProvider["extract"]>>): LlmProvider => ({
+    id: "stub",
+    extract: async () => result,
+  });
+
+  it("drops a value copied from another slot's earlier answer and keeps the patient's own words", async () => {
+    const leaky = returning({
+      intent: "answer",
+      updates: [
+        { slot: "allergies", value: "Some dizziness", quote: "No allergies that I know of" },
+      ],
+    });
+    const result = await new ExactAnswerLlmProvider(leaky).extract(
+      textRequest("No allergies that I know of"),
+    );
+    expect(result.updates).toEqual([
+      {
+        slot: "allergies",
+        value: "No allergies that I know of",
+        quote: "No allergies that I know of",
+      },
+    ]);
+  });
+
+  it("keeps a copied-looking value when the patient really said it in this turn", async () => {
+    const ok = returning({
+      intent: "answer",
+      updates: [{ slot: "allergies", value: "Some dizziness", quote: "Some dizziness after penicillin" }],
+    });
+    const result = await new ExactAnswerLlmProvider(ok).extract(
+      textRequest("Some dizziness after penicillin"),
+    );
+    expect(result.updates[0]).toMatchObject({ value: "Some dizziness" });
+  });
+
+  it("passes a normal model answer through unchanged", async () => {
+    const good = returning({
+      intent: "answer",
+      updates: [{ slot: "allergies", value: "penicillin", quote: "I am allergic to penicillin" }],
+    });
+    const result = await new ExactAnswerLlmProvider(good).extract(
+      textRequest("I am allergic to penicillin"),
+    );
+    expect(result.updates).toEqual([
+      { slot: "allergies", value: "penicillin", quote: "I am allergic to penicillin" },
+    ]);
+  });
+
+  it("records the verbatim words when the model returns nothing for a text question", async () => {
+    const empty = returning({ intent: "answer", updates: [] });
+    const result = await new ExactAnswerLlmProvider(empty).extract(textRequest("No, thank you"));
+    expect(result.updates).toEqual([
+      { slot: "allergies", value: "No, thank you", quote: "No, thank you" },
+    ]);
+  });
+
+  it("does not invent an answer for a choice question the model could not read", async () => {
+    const empty = returning({ intent: "answer", updates: [] });
+    const result = await new ExactAnswerLlmProvider(empty).extract(
+      choiceRequest("it depends on the day"),
+    );
+    expect(result.updates).toEqual([]);
+  });
+
+  it("treats a blank value as no answer and records the patient's words instead", async () => {
+    const blank = returning({
+      intent: "answer",
+      updates: [
+        { slot: "allergies", value: "", quote: "No long-term illness and no surgery" },
+      ],
+    });
+    const result = await new ExactAnswerLlmProvider(blank).extract(
+      textRequest("No long-term illness and no surgery"),
+    );
+    expect(result.updates).toEqual([
+      {
+        slot: "allergies",
+        value: "No long-term illness and no surgery",
+        quote: "No long-term illness and no surgery",
+      },
+    ]);
+  });
+
+  it("treats an empty list as no answer too", async () => {
+    const emptyList = returning({
+      intent: "answer",
+      updates: [{ slot: "allergies", value: [], quote: "none" }],
+    });
+    const result = await new ExactAnswerLlmProvider(emptyList).extract(textRequest("none"));
+    expect(result.updates).toEqual([{ slot: "allergies", value: "none", quote: "none" }]);
+  });
+
+  it("does not let the model skip a question the patient actually answered", async () => {
+    const overEager = returning({ intent: "skip", updates: [] });
+    const result = await new ExactAnswerLlmProvider(overEager).extract(
+      textRequest("No long-term illness and no surgery"),
+    );
+    expect(result).toEqual({
+      intent: "answer",
+      updates: [
+        {
+          slot: "allergies",
+          value: "No long-term illness and no surgery",
+          quote: "No long-term illness and no surgery",
+        },
+      ],
+    });
+  });
+
+  it("keeps a skip when the patient used a skip phrase", async () => {
+    const skip = returning({ intent: "skip", updates: [] });
+    const exact = new ExactAnswerLlmProvider(skip);
+    expect(await exact.extract(textRequest("I don't know"))).toEqual({ intent: "skip", updates: [] });
+    expect(await exact.extract(textRequest("not sure"))).toEqual({ intent: "skip", updates: [] });
+  });
+
+  it("leaves skip and stop intents alone", async () => {
+    const skip = returning({ intent: "skip", updates: [] });
+    const result = await new ExactAnswerLlmProvider(skip).extract(textRequest("skip"));
+    expect(result).toEqual({ intent: "skip", updates: [] });
+  });
+});

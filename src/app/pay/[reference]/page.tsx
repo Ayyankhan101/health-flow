@@ -1,5 +1,5 @@
 import PatientPayConfirm from "@/components/PatientPayConfirm";
-import { formatMoney } from "@/components/ui";
+import { Alert, formatMoney } from "@/components/ui";
 import { resolveLocale } from "@/i18n/locale";
 import { patientCopy } from "@/i18n/patient";
 import { requirePatientPage } from "@/lib/server/page-auth";
@@ -34,7 +34,7 @@ export default async function CheckoutPage({
   const shell = (children: React.ReactNode) => (
     <div lang={copy.htmlLang} dir={isRtl(locale) ? "rtl" : "ltr"} className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-6">
       <div className="hf-card p-6 sm:p-8">{children}</div>
-      <footer className="mt-auto pb-2 pt-8 text-center text-xs text-stone-400">
+      <footer className="mt-auto pb-2 pt-8 text-center text-xs text-stone-600 dark:text-stone-400">
         <p>{copy.footer}</p>
       </footer>
     </div>
@@ -46,9 +46,9 @@ export default async function CheckoutPage({
         <h1 className="text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {copy.payCheckoutTitle}
         </h1>
-        <p role="alert" className="mt-3 text-base leading-relaxed text-red-700 dark:text-red-400">
+        <Alert className="mt-3">
           {copy.errPaymentNotFound}
-        </p>
+        </Alert>
         <p className="mt-6 text-center">
           <a href="/patient" className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300">
             {copy.backToDashboard}

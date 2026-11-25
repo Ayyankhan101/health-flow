@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/packages/clinical-protocol";
 import { patientCopy, paymentErrorCopy } from "@/i18n/patient";
+import { Alert, Badge } from "@/components/ui";
 
 export type PaymentStatus = "none" | "pending" | "failed" | "succeeded";
 
@@ -30,8 +31,8 @@ export default function PatientPaymentAction({
 
   if (status === "succeeded") {
     return (
-      <span className="mt-3 inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-        {copy.paidLabel}
+      <span className="mt-3 inline-block">
+        <Badge tone="green">{copy.paidLabel}</Badge>
       </span>
     );
   }
@@ -69,16 +70,16 @@ export default function PatientPaymentAction({
       <button
         type="button"
         onClick={open}
-        disabled={busy}
-        className="hf-btn hf-btn-primary px-4 py-2 text-sm"
+        disabled={busy} aria-busy={busy}
+        className="hf-btn hf-btn-sm hf-btn-primary"
       >
         {busy ? "…" : status === "none" ? copy.payLabel : copy.payContinueLabel}
       </button>
 
       {error ? (
-        <p role="alert" className="w-full text-sm text-red-700 dark:text-red-400">
+        <Alert className="w-full">
           {error}
-        </p>
+        </Alert>
       ) : null}
     </div>
   );

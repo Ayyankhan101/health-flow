@@ -23,7 +23,7 @@ human/field check · ❌ not started.
 | Adaptive follow-up questions | ✅ | Question bank + interview engine, 3 templates (13/12/6 questions), choices, 0–10 scales, one question at a time (`src/packages/clinical-protocol`) |
 | §4.3 Structured report, sections A–G | ✅ | Implemented with the plan's exact section letters, its "Not provided" rule and its disclaimer verbatim; missing information is never inferred (`src/packages/report`) |
 | Consent-gated sharing | ✅ | No utterance can exist without a consent record — unit-tested invariant (`src/lib/server/tests/interview-flow.test.ts`) |
-| §4.3 Dr. Bashir's clinic example | ✅ | Literally the seed data: Bashir Clinic, Dr. Bashir Ahmed, mental-health template (`npm run db:seed`) |
+| §4.3 Dr. Bashir's clinic example | ✅ | Literally the seed data: Bashir Clinic, Dr. Omar Siddiqui, mental-health template (`npm run db:seed`) |
 | §4.4 Will-do list | ✅ | Collect, organise, identify unanswered items, share only per consent (`src/lib/server/reports.ts`) |
 | §4.4 Will-not-do list | ✅ | Enforced in prompt + guardrails + copy; red flags are code, not prompt — chest-pain escalation tested end to end (`src/packages/clinical-protocol/lib/red-flags.ts`) |
 | Emergency escalation protocol | ✅ | 10 rules, urgent/emergency classes, local emergency numbers shown on screen |

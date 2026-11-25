@@ -4,10 +4,30 @@
    layout.tsx and the theme toggles), not the OS preference directly. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Radius family. `card` is the large surface, `field` the inputs, `panel` the
+   in-card sub-surfaces and banners. Utilities: rounded-card / -field / -panel. */
+@theme {
+  --radius-card: 1.75rem;
+  --radius-field: 1rem;
+  --radius-panel: 0.75rem;
+}
+
 @layer base {
+  /* Keyboard focus ring for everything interactive that has no ring of its
+     own. Mouse clicks do not trigger :focus-visible. */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+  }
+
+  .dark :where(a, button, summary, [tabindex]):focus-visible {
+    outline-color: #2dd4bf;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -19,6 +39,12 @@
   .dark body {
     background-color: #141715;
     color: #e8e6e1;
+  }
+
+  /* viewport-fit=cover draws under the notch; keep content clear of it in
+     landscape. Insets are 0 on devices without one. */
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
 
   [lang="ur"],
@@ -39,7 +65,7 @@
 
 @layer components {
   .hf-card {
-    border-radius: 1.75rem;
+    border-radius: var(--radius-card);
     border: 1px solid rgb(231 229 228 / 0.9);
     background: #fff;
     box-shadow:
@@ -61,6 +87,18 @@
       color 150ms ease,
       border-color 150ms ease,
       transform 150ms ease;
+  }
+
+  /* Size modifiers. Default is the roomy form/CTA button; `sm` is the inline
+     action button (still >= 40px tall); `block` fills its container. */
+  .hf-btn-sm {
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  .hf-btn-block {
+    width: 100%;
   }
 
   .hf-btn:active {
@@ -93,7 +131,7 @@
 
   .hf-field {
     width: 100%;
-    border-radius: 1rem;
+    border-radius: var(--radius-field);
     border: 1px solid #d6d3d1;
     background: #fff;
     padding: 0.85rem 1rem;
@@ -112,6 +150,89 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: #78716c;
+  }
+
+  /* Uppercase and wide tracking are Latin conventions: in Urdu and Pashto
+     script they break the joined letterforms. `ur-Latn` (Roman Urdu) is a
+     different lang value and keeps the Latin style. */
+  :is([lang="ur"], [lang="ps"]) .hf-label,
+  .hf-label:is([lang="ur"], [lang="ps"]) {
+    font-size: 0.85rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  /* Page and card entrance: a short fade + 8px rise. Reduced-motion users get
+     no animation (see the media query at the end of this file). */
+  .hf-rise {
+    animation: hf-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* The interview's signature moment: the next question glides in. */
+  .hf-glide {
+    animation: hf-glide 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes hf-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @keyframes hf-glide {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+
+  /* A card that is also a link or button target: lifts slightly on hover. */
+  .hf-card-hover {
+    transition:
+      transform 150ms ease,
+      box-shadow 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .hf-card-hover:hover {
+    transform: translateY(-1px);
+    border-color: rgb(15 118 110 / 0.35);
+  }
+
+  /* Busy button: spinner before the label. Set aria-busy on the button while a
+     request is in flight; the label stays, so the width does not jump. */
+  .hf-btn[aria-busy="true"]::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    border-radius: 9999px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: hf-spin 700ms linear infinite;
+  }
+
+  @keyframes hf-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Loading placeholder blocks. */
+  .hf-skeleton {
+    border-radius: var(--radius-panel);
+    background: rgb(214 211 209 / 0.55);
+    animation: hf-pulse 1.4s ease-in-out infinite;
+  }
+
+  .dark .hf-skeleton {
+    background: rgb(68 64 60 / 0.7);
+  }
+
+  @keyframes hf-pulse {
+    50% {
+      opacity: 0.5;
+    }
   }
 
   /* --- dark theme ---------------------------------------------------

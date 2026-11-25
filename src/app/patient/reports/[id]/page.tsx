@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatDateTime } from "@/components/ui";
+import { Badge, formatDateTime } from "@/components/ui";
 import { requirePatientPage } from "@/lib/server/page-auth";
 import { getPatientReportView } from "@/lib/server/reports";
 import { interpolate, patientCopy } from "@/i18n/patient";
@@ -43,7 +43,7 @@ export default async function PatientReportPage({
     <div
       lang={copy.htmlLang}
       dir={isRtl(locale) ? "rtl" : "ltr"}
-      className="mx-auto max-w-2xl px-6 py-10"
+      className="mx-auto max-w-2xl px-6 py-10 lg:max-w-6xl"
     >
       <Link
         href={`/patient?lang=${locale}`}
@@ -70,20 +70,16 @@ export default async function PatientReportPage({
             {formatDateTime(view.scheduledFor, locale)} · {view.doctorName}
           </p>
         </div>
-        <div className="flex gap-2 text-xs">
-          <span className="rounded-full bg-teal-50 dark:bg-teal-950 px-2.5 py-1 text-teal-800 dark:text-teal-300">
-            {interpolate(copy.repVerified, { count: view.quality.verified })}
-          </span>
-          <span className="rounded-full bg-amber-50 dark:bg-amber-950 px-2.5 py-1 text-amber-800 dark:text-amber-300">
-            {interpolate(copy.repUnverified, { count: view.quality.unverified })}
-          </span>
-          <span className="rounded-full bg-stone-100 dark:bg-stone-800 px-2.5 py-1 text-stone-500 dark:text-stone-400">
-            {interpolate(copy.repNotProvided, { count: view.quality.notProvided })}
-          </span>
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="teal">{interpolate(copy.repVerified, { count: view.quality.verified })}</Badge>
+          <Badge tone="amber">{interpolate(copy.repUnverified, { count: view.quality.unverified })}</Badge>
+          <Badge>{interpolate(copy.repNotProvided, { count: view.quality.notProvided })}</Badge>
         </div>
       </div>
 
-      <article className="hf-card mt-5 p-6 sm:p-8">
+      {/* Report and transcript side by side from lg. */}
+      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+      <article className="hf-card p-6 sm:p-8">
         <header className="border-b border-stone-100 dark:border-stone-800 pb-4">
           <p className="text-xs font-medium tracking-[0.18em] text-teal-800 dark:text-teal-300 uppercase">
             Healthflow · {copy.repTitle}
@@ -111,14 +107,14 @@ export default async function PatientReportPage({
                       key={item.id}
                       className="border-b border-stone-100 dark:border-stone-800 py-3 last:border-0"
                     >
-                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                        <p className="min-w-40 text-xs font-medium tracking-wide text-stone-500 dark:text-stone-400 uppercase">
+                      <div className="grid gap-1 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-4">
+                        <p className="text-xs font-medium tracking-wide text-stone-600 dark:text-stone-400 uppercase sm:min-w-40">
                           {item.label}
                         </p>
                         <p
-                          className={`flex-1 text-sm ${
+                          className={`min-w-0 flex-1 text-sm break-words ${
                             item.status === "not_provided"
-                              ? "text-stone-400"
+                              ? "text-stone-600 dark:text-stone-400"
                               : "text-stone-900 dark:text-stone-100"
                           }`}
                         >
@@ -126,7 +122,7 @@ export default async function PatientReportPage({
                         </p>
                       </div>
                       {quote ? (
-                        <p className="mt-1 border-s-2 border-stone-200 dark:border-stone-700 ps-3 text-xs leading-relaxed text-stone-400 italic">
+                        <p className="mt-1 border-s-2 border-stone-200 dark:border-stone-700 ps-3 text-xs leading-relaxed text-stone-600 dark:text-stone-400 italic">
                           &ldquo;{quote}&rdquo;
                         </p>
                       ) : null}
@@ -146,11 +142,8 @@ export default async function PatientReportPage({
             <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">{copy.repMissingNote}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {Array.from(new Set(missing.map((item) => item.label))).map((label) => (
-                <li
-                  key={label}
-                  className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] text-stone-500 dark:bg-stone-800 dark:text-stone-400"
-                >
-                  {label}
+                <li key={label}>
+                  <Badge size="sm">{label}</Badge>
                 </li>
               ))}
             </ul>
@@ -162,22 +155,23 @@ export default async function PatientReportPage({
         </p>
       </article>
 
-      <details className="hf-card mt-4 p-6">
+      <details className="hf-card p-6 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
         <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300">
           {interpolate(copy.repTranscriptLabel, { count: view.transcript.length })}
         </summary>
         <ol className="mt-4 space-y-3">
           {view.transcript.map((line) => (
             <li key={line.id} className="text-sm text-stone-600 dark:text-stone-400">
-              <span className="me-2 font-mono text-[11px] text-stone-400">{line.seq}</span>
+              <span className="me-2 font-mono text-xs text-stone-600 dark:text-stone-400">{line.seq}</span>
               {line.text}
             </li>
           ))}
           {view.transcript.length === 0 ? (
-            <li className="text-sm text-stone-400">{copy.repTranscriptEmpty}</li>
+            <li className="text-sm text-stone-600 dark:text-stone-400">{copy.repTranscriptEmpty}</li>
           ) : null}
         </ol>
       </details>
+      </div>
     </div>
   );
 }

@@ -40,6 +40,7 @@ export interface PatientCopy {
   invalidBody: string;
   emergencyCall: string;
   errorGeneric: string;
+  retryHint: string;
   errorRate: string;
   errorEmpty: string;
   footer: string;
@@ -65,6 +66,8 @@ export interface PatientCopy {
   authEmailLabel: string;
   authPasswordLabel: string;
   authPasswordHint: string;
+  authShowPassword: string;
+  authHidePassword: string;
   authSignInLabel: string;
   authSignUpLabel: string;
   authVerifyLabel: string;
@@ -179,6 +182,7 @@ const en: PatientCopy = {
   invalidBody: "Check that you used the full link from the clinic.",
   emergencyCall: "If this is an emergency, call now:",
   errorGeneric: "Something went wrong. Please try again.",
+  retryHint: "I could not record that for this question. Please say it another way, or skip it.",
   errorRate: "Too many attempts. Please wait a minute and try again.",
   errorEmpty: "Please write or say something before sending.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -217,6 +221,8 @@ const en: PatientCopy = {
   authEmailLabel: "E-mail",
   authPasswordLabel: "Password",
   authPasswordHint: "At least 12 characters.",
+  authShowPassword: "Show password",
+  authHidePassword: "Hide password",
   authSignInLabel: "Sign in",
   authSignUpLabel: "Create account",
   authVerifyLabel: "Verify e-mail",
@@ -331,6 +337,7 @@ const romanUr: PatientCopy = {
   invalidBody: "Check karein ke aap ne clinic ka poora link khola hai.",
   emergencyCall: "Agar emergency hai to abhi call karein:",
   errorGeneric: "Kuch ghalat hua. Baraye meharbani dobara koshish karein.",
+  retryHint: "Is sawal ke liye main yeh record nahi kar saka. Baraye meharbani doosre alfaaz mein batayein, ya skip karein.",
   errorRate: "Bohat zyada koshishein. Ek minute baad dobara koshish karein.",
   errorEmpty: "Bhejne se pehle kuch likhein ya bolein.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -370,6 +377,8 @@ const romanUr: PatientCopy = {
   authEmailLabel: "E-mail",
   authPasswordLabel: "Password",
   authPasswordHint: "Kam az kam 12 characters.",
+  authShowPassword: "Password dikhayein",
+  authHidePassword: "Password chupayein",
   authSignInLabel: "Sign in",
   authSignUpLabel: "Account banayein",
   authVerifyLabel: "E-mail verify karein",
@@ -484,6 +493,7 @@ const ur: PatientCopy = {
   invalidBody: "چیک کریں کہ آپ نے کلینک کا پورا لنک کھولا ہے۔",
   emergencyCall: "اگر ایمرجنسی ہے تو ابھی کال کریں:",
   errorGeneric: "کچھ غلط ہوا۔ براہِ کرم دوبارہ کوشش کریں۔",
+  retryHint: "اس سوال کے لیے میں یہ درج نہیں کر سکا۔ براہِ کرم دوسرے الفاظ میں بتائیں، یا چھوڑ دیں۔",
   errorRate: "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔",
   errorEmpty: "بھیجنے سے پہلے کچھ لکھیں یا بولیں۔",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -522,6 +532,8 @@ const ur: PatientCopy = {
   authEmailLabel: "ای میل",
   authPasswordLabel: "پاس ورڈ",
   authPasswordHint: "کم از کم 12 حروف۔",
+  authShowPassword: "پاس ورڈ دکھائیں",
+  authHidePassword: "پاس ورڈ چھپائیں",
   authSignInLabel: "سائن ان کریں",
   authSignUpLabel: "اکاؤنٹ بنائیں",
   authVerifyLabel: "ای میل تصدیق کریں",
@@ -636,6 +648,7 @@ const ps: PatientCopy = {
   invalidBody: "وګورئ چې تاسو د کلینیک بشپړ لینک پرانیستی.",
   emergencyCall: "که بیړنی حالت دی، اوس زنګ ووهئ:",
   errorGeneric: "یوه ستونزه رامنځته شوه. مهرباني وکړئ بیا هڅه وکړئ.",
+  retryHint: "د دې پوښتنې لپاره ما دا ثبت نه کړ. مهرباني وکړئ په بل ډول ووایاست، یا یې پریږدئ.",
   errorRate: "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
   errorEmpty: "د لیږلو مخکې یو څه ولیکئ یا ووایاست.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -674,6 +687,8 @@ const ps: PatientCopy = {
   authEmailLabel: "بریښنالیک",
   authPasswordLabel: "پاس ورډ",
   authPasswordHint: "لږ تر لږه 12 حروف.",
+  authShowPassword: "پټنوم ښکاره کړه",
+  authHidePassword: "پټنوم پټ کړه",
   authSignInLabel: "سائن ان",
   authSignUpLabel: "اکاؤنٹ جوړ کړئ",
   authVerifyLabel: "بریښنالیک تایید کړئ",

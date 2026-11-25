@@ -11,9 +11,15 @@ Pipeline (per the deployment plan):
             so closely related languages (Persian/Dari/Hindi) never win.
   2. STT  — facebook/mms-1b-all with the matching language adapter.
 
-Runs comfortably on a 4-core / 8 GB CPU box: models are loaded once at
-startup and adapters for all three languages are pre-cached, so a request
-never downloads anything.
+Memory: both models are ~1B parameters (~4 GB each as fp32). On the 7.5 GB
+production box that also runs Ollama and Postgres, holding both made the
+machine swap and a single clip took ~100 s. So the app now sends the language
+the patient chose (`language` in the request) and the LID model is NOT loaded
+unless VOICE_AUTODETECT=1; without a hint and without LID the clip is read as
+English. Warm clips then take a few seconds.
+
+Models are loaded once at startup and adapters for all three languages are
+pre-cached, so a request never downloads anything.
 """
 
 import base64
@@ -36,6 +42,9 @@ MAX_AUDIO_SECONDS = 30
 
 LID_MODEL_ID = os.environ.get("MMS_LID_MODEL", "facebook/mms-lid-126")
 ASR_MODEL_ID = os.environ.get("MMS_ASR_MODEL", "facebook/mms-1b-all")
+# Off by default: see the memory note above. Set VOICE_AUTODETECT=1 only on a
+# box with RAM to spare for a second 1B-parameter model.
+AUTODETECT = os.environ.get("VOICE_AUTODETECT", "0") == "1"
 
 # Match the box: 4 physical cores. Also keeps this from fighting Ollama for
 # thread time when both run on the same server.
@@ -54,6 +63,9 @@ SUFFIX_BY_TYPE = {
 class TranscribeRequest(BaseModel):
     audio_base_64: str = Field(..., description="Recorded answer clip, base64")
     content_type: str = Field(..., description="MIME type of the clip")
+    language: str | None = Field(
+        default=None, description="Patient's chosen language (eng/urd/pus); skips detection"
+    )
 
 
 class TranscribeResponse(BaseModel):
@@ -77,8 +89,10 @@ def load_models() -> None:
         Wav2Vec2ForSequenceClassification,
     )
 
-    lid_processor = AutoFeatureExtractor.from_pretrained(LID_MODEL_ID)
-    lid_model = Wav2Vec2ForSequenceClassification.from_pretrained(LID_MODEL_ID)
+    lid_processor = lid_model = None
+    if AUTODETECT:
+        lid_processor = AutoFeatureExtractor.from_pretrained(LID_MODEL_ID)
+        lid_model = Wav2Vec2ForSequenceClassification.from_pretrained(LID_MODEL_ID)
 
     asr_processor = AutoProcessor.from_pretrained(ASR_MODEL_ID)
     asr_model = Wav2Vec2ForCTC.from_pretrained(ASR_MODEL_ID)
@@ -192,6 +206,11 @@ def handle_transcribe(request: TranscribeRequest) -> TranscribeResponse:
         raise HTTPException(status_code=400, detail="invalid_audio")
 
     audio = load_audio(data, request.content_type)
-    lang = detect_language(audio)
+    if request.language in SUPPORTED_LANGS:
+        lang = request.language
+    elif _models.get("lid_model") is not None:
+        lang = detect_language(audio)
+    else:
+        lang = "eng"
     text = transcribe(audio, lang)
     return TranscribeResponse(language=lang, text=text)

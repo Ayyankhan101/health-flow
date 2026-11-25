@@ -29,7 +29,9 @@ export class LocalMmsSpeechProvider implements SpeechProvider {
   private readonly timeoutMs: number;
 
   constructor(private readonly config: LocalVoiceConfig) {
-    this.timeoutMs = config.timeoutMs ?? 30_000;
+    // A cold 1B-parameter model on a small CPU box needs close to a minute for
+    // the first clip (weights page in from disk); warm clips take a few seconds.
+    this.timeoutMs = config.timeoutMs ?? 120_000;
   }
 
   /** Live streaming is the vendor path; the local pipeline takes clips. */
@@ -51,6 +53,7 @@ export class LocalMmsSpeechProvider implements SpeechProvider {
   async transcribe(args: {
     audio: Uint8Array;
     contentType: string;
+    language?: string;
   }): Promise<TranscribeResult> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -63,6 +66,7 @@ export class LocalMmsSpeechProvider implements SpeechProvider {
         body: JSON.stringify({
           audio_base_64: Buffer.from(args.audio).toString("base64"),
           content_type: args.contentType,
+          ...(args.language ? { language: args.language } : {}),
         }),
       });
 

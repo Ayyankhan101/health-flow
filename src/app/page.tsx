@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/ui";
 
 /* ------------------------------------------------------------------ icons */
 
@@ -294,24 +295,6 @@ const FAQ = [
 
 /* -------------------------------------------------------------------- page */
 
-function Wordmark({ light = false }: { light?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="grid size-9 place-items-center rounded-xl bg-[#0cff81] text-base font-extrabold text-[#04220f]"
-      >
-        H
-      </span>
-      <span
-        className={`text-lg font-bold tracking-tight ${light ? "text-white" : "text-white"}`}
-      >
-        Health<span className="text-[#0cff81]">flow</span>
-      </span>
-    </span>
-  );
-}
-
 function SectionHeading({
   eyebrow,
   lead,
@@ -329,18 +312,41 @@ function SectionHeading({
     <div className="mx-auto max-w-3xl text-center">
       {eyebrow ? (
         <p className="flex items-center justify-center gap-2 text-sm font-semibold text-[#12813b] dark:text-[#46ffa6]">
-          <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]" />
+          <span
+            aria-hidden
+            className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]"
+          />
           {eyebrow}
         </p>
       ) : null}
       <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] dark:text-[#e6efe9] sm:text-5xl">
-        {lead} {accent ? <span className="text-[#12813b] dark:text-[#46ffa6]">{accent}</span> : null}
+        {lead}{" "}
+        {accent ? (
+          <span className="text-[#12813b] dark:text-[#46ffa6]">{accent}</span>
+        ) : null}
         {trailing ? <span> {trailing}</span> : null}
       </h2>
-      {sub ? <p className="mt-5 text-lg leading-relaxed text-[#57635d] dark:text-[#a9b5af]">{sub}</p> : null}
+      {sub ? (
+        <p className="mt-5 text-lg leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
+          {sub}
+        </p>
+      ) : null}
     </div>
   );
 }
+
+const NAV_LINKS = [
+  { href: "#how", label: "How it works" },
+  { href: "#report", label: "What the doctor gets" },
+  { href: "#guardrails", label: "Boundaries" },
+  { href: "#faq", label: "Questions" },
+];
+
+const HEADER_CTAS = [
+  { href: "/i", label: "Open my interview", className: "lp-btn-glass" },
+  { href: "/patient/login", label: "Patient sign in", className: "lp-btn-glass" },
+  { href: "/clinic/login", label: "Clinic sign in", className: "lp-btn-accent" },
+];
 
 export default function HomePage() {
   return (
@@ -354,36 +360,62 @@ export default function HomePage() {
 
         <header className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
           <Link href="/" aria-label="Healthflow home">
-            <Wordmark light />
+            <Wordmark tone="landing" />
           </Link>
-          <nav className="hidden items-center gap-8 text-sm font-medium text-[#b7cfc6] md:flex">
-            <a href="#how" className="transition hover:text-[#0cff81]">
-              How it works
-            </a>
-            <a href="#report" className="transition hover:text-[#0cff81]">
-              What the doctor gets
-            </a>
-            <a href="#guardrails" className="transition hover:text-[#0cff81]">
-              Boundaries
-            </a>
-            <a href="#faq" className="transition hover:text-[#0cff81]">
-              Questions
-            </a>
+          <nav className="hidden items-center gap-8 text-sm font-medium text-[#b7cfc6] lg:flex">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="transition hover:text-[#0cff81]"
+              >
+                {link.label}
+              </a>
+            ))}
           </nav>
-          <div className="flex items-center gap-3">
-            <Link href="/i" className="hf-btn lp-btn-glass px-5 py-2.5 text-sm font-semibold">
-              Open my interview
-            </Link>
-            <Link href="/patient/login" className="hf-btn lp-btn-glass px-5 py-2.5 text-sm font-semibold">
-              Patient sign in
-            </Link>
-            <Link
-              href="/clinic/login"
-              className="hf-btn lp-btn-accent px-5 py-2.5 text-sm font-semibold"
-            >
-              Clinic sign in
-            </Link>
+          <div className="hidden items-center gap-3 lg:flex">
+            {HEADER_CTAS.map((cta) => (
+              <Link
+                key={cta.href}
+                href={cta.href}
+                className={`hf-btn ${cta.className} px-5 py-2.5 text-sm font-semibold`}
+              >
+                {cta.label}
+              </Link>
+            ))}
           </div>
+
+          {/* Below lg the nav and sign-in buttons collapse into one disclosure.
+              Native <details>: no client JS, keyboard and screen-reader friendly. */}
+          <details className="lg:hidden">
+            <summary className="hf-btn lp-btn-glass cursor-pointer list-none px-5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              Menu
+            </summary>
+            <div className="absolute inset-x-6 top-full z-20 -mt-2 rounded-3xl border border-white/15 bg-[#00323a] p-4 shadow-2xl">
+              <nav className="grid text-sm font-medium text-[#b7cfc6]">
+                {NAV_LINKS.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    className="rounded-xl px-3 py-3 transition hover:bg-white/10 hover:text-[#0cff81]"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </nav>
+              <div className="mt-3 grid gap-2 border-t border-white/10 pt-4">
+                {HEADER_CTAS.map((cta) => (
+                  <Link
+                    key={cta.href}
+                    href={cta.href}
+                    className={`hf-btn hf-btn-block ${cta.className} py-3 text-sm font-semibold`}
+                  >
+                    {cta.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </details>
         </header>
 
         <section className="relative mx-auto max-w-5xl px-6 pt-14 pb-16 text-center sm:pt-20">
@@ -459,7 +491,10 @@ export default function HomePage() {
             {FEATURES.map((feature) => {
               const Icon = feature.icon;
               return (
-                <article key={feature.title} className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-7">
+                <article
+                  key={feature.title}
+                  className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-7"
+                >
                   <span className="grid size-11 place-items-center rounded-2xl bg-white dark:bg-stone-800 text-[#0a5c2a] dark:text-[#46ffa6] shadow-sm">
                     <Icon className="size-5" />
                   </span>
@@ -489,8 +524,13 @@ export default function HomePage() {
           <div className="mt-14 grid items-center gap-6 lg:grid-cols-[1fr_20rem_1fr]">
             <div className="order-2 grid gap-4 lg:order-none">
               {FLOW_LEFT.map((step) => (
-                <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
-                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">{step.title}</h3>
+                <article
+                  key={step.title}
+                  className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm"
+                >
+                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">
+                    {step.title}
+                  </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                     {step.body}
                   </p>
@@ -516,8 +556,13 @@ export default function HomePage() {
 
             <div className="order-3 grid gap-4">
               {FLOW_RIGHT.map((step) => (
-                <article key={step.title} className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm">
-                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">{step.title}</h3>
+                <article
+                  key={step.title}
+                  className="rounded-2xl bg-white dark:bg-stone-800 p-5 shadow-sm"
+                >
+                  <h3 className="text-base font-bold text-[#07310b] dark:text-[#e6efe9]">
+                    {step.title}
+                  </h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                     {step.body}
                   </p>
@@ -571,7 +616,7 @@ export default function HomePage() {
                 </p>
                 <Link
                   href="/clinic/login"
-                  className="hf-btn lp-btn-accent mt-4 w-full px-4 py-2.5 text-sm font-semibold"
+                  className="hf-btn lp-btn-accent mt-4 hf-btn-block px-4 py-2.5 text-sm font-semibold"
                 >
                   See it in the dashboard
                 </Link>
@@ -629,12 +674,17 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-2 lg:items-start">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-[#12813b] dark:text-[#46ffa6]">
-              <span aria-hidden className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]" />
+              <span
+                aria-hidden
+                className="size-1.5 rounded-full bg-[#0a5c2a] dark:bg-[#46ffa6]"
+              />
               Report quality
             </p>
             <h2 className="mt-4 text-4xl leading-[1.08] font-extrabold tracking-tight text-[#07310b] dark:text-[#e6efe9] sm:text-5xl">
               Every line links back to the{" "}
-              <span className="text-[#12813b] dark:text-[#46ffa6]">patient&apos;s own words</span>
+              <span className="text-[#12813b] dark:text-[#46ffa6]">
+                patient&apos;s own words
+              </span>
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
               The report never guesses. Items are checked against the transcript, and
@@ -645,7 +695,9 @@ export default function HomePage() {
             <ul className="mt-8 divide-y divide-[#d5e4db] dark:divide-[#2a3330] border-y border-[#d5e4db] dark:border-[#2a3330]">
               {QUALITY_ROWS.map((row) => (
                 <li key={row} className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-base font-medium text-[#12241f] dark:text-[#e6efe9]">{row}</span>
+                  <span className="text-base font-medium text-[#12241f] dark:text-[#e6efe9]">
+                    {row}
+                  </span>
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#0cff81] text-[#04220f]">
                     <IconCheck className="size-4" />
                   </span>
@@ -656,16 +708,24 @@ export default function HomePage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
-              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">Source-linked</p>
-              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">100%</p>
+              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">
+                Source-linked
+              </p>
+              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">
+                100%
+              </p>
               <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                 of verified items quote the utterance that supports them.
               </p>
             </article>
 
             <article className="rounded-3xl bg-white dark:bg-stone-800 p-6 shadow-[0_18px_40px_-32px_rgb(7_49_11_/_0.4)]">
-              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">Unanswered</p>
-              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">0 filled</p>
+              <p className="text-sm font-medium text-[#57635d] dark:text-[#a9b5af]">
+                Unanswered
+              </p>
+              <p className="mt-2 text-4xl font-extrabold text-[#07310b] dark:text-[#e6efe9]">
+                0 filled
+              </p>
               <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
                 skipped questions are listed as not provided, never inferred.
               </p>
@@ -716,12 +776,19 @@ export default function HomePage() {
 
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {GUARDRAILS.map((item) => (
-              <article key={item.title} className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-6">
+              <article
+                key={item.title}
+                className="rounded-3xl bg-[#ecf5f0] dark:bg-[#141b19] p-6"
+              >
                 <span className="grid size-10 place-items-center rounded-full bg-[#0cff81] text-[#04220f]">
                   <IconCheck className="size-5" />
                 </span>
-                <h3 className="mt-4 text-lg font-bold text-[#07310b] dark:text-[#e6efe9]">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">{item.body}</p>
+                <h3 className="mt-4 text-lg font-bold text-[#07310b] dark:text-[#e6efe9]">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#57635d] dark:text-[#a9b5af]">
+                  {item.body}
+                </p>
               </article>
             ))}
           </div>
@@ -764,7 +831,7 @@ export default function HomePage() {
       <footer className="lp-arc-top bg-[#004349] px-6 pt-20 pb-10 text-[#b7cfc6]">
         <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <Wordmark light />
+            <Wordmark tone="landing" />
             <p className="mt-5 max-w-56 text-sm leading-relaxed">
               Guiding Patients. Supporting Doctors. Pre-consultation reports for clinics
               in Pakistan.

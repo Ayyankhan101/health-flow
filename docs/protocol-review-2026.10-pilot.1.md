@@ -2,7 +2,7 @@
 
 **Question bank version:** 2026.10-pilot.1
 **Consent version:** pilot-2026-10-23
-**Current review state:** reviewed by `Dr. Ayesha Khan` at 2026-10-24, locales signed off: en, ur, roman_ur
+**Current review state:** reviewed by `Dr. Sara Malik` at 2026-10-24, locales signed off: en, ur, roman_ur
 **Review note:** English, Roman Urdu and Urdu signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review before the Pashto voice flag is enabled. Unreviewed additions (marked UNREVIEWED on the sheet): the voice-gate, stop-interview and patient status strings added 2026-10-25, and the patient first-run intro strings (introSteps, introNext, introSkip, introDone, introOpen) added the same day — they carry no sign-off until the reviewer approves them.
 
 > Sign-off rule (from the bank's own documentation): nothing in this sheet is cleared for live patient use until a named clinician reviews it. Fill the sign-off block at the end, then record the reviewer name, date and reviewed locales in `src/packages/clinical-protocol/lib/bank-meta.ts`.

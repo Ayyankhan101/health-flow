@@ -22,7 +22,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const reviewed = view.status === "reviewed";
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/clinic" className="text-sm text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200">
           ← Appointments
@@ -56,20 +56,17 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             {formatDateTime(view.scheduledFor)} · {view.doctorName} · language: {view.locale}
           </p>
         </div>
-        <div className="flex gap-2 text-xs">
-          <span className="rounded-full bg-teal-50 dark:bg-teal-950 px-2.5 py-1 text-teal-800 dark:text-teal-300">
-            {view.quality.verified} verified
-          </span>
-          <span className="rounded-full bg-amber-50 dark:bg-amber-950 px-2.5 py-1 text-amber-800 dark:text-amber-300">
-            {view.quality.unverified} unverified
-          </span>
-          <span className="rounded-full bg-stone-100 dark:bg-stone-800 px-2.5 py-1 text-stone-500 dark:text-stone-400">
-            {view.quality.notProvided} not provided
-          </span>
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="teal">{view.quality.verified} verified</Badge>
+          <Badge tone="amber">{view.quality.unverified} unverified</Badge>
+          <Badge>{view.quality.notProvided} not provided</Badge>
         </div>
       </div>
 
-      <article className="hf-card mt-5 p-6 sm:p-8">
+      {/* Report and transcript side by side from lg, so a quote can be checked
+          against what the patient said without scrolling away. */}
+      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+      <article className="hf-card p-6 sm:p-8">
         <header className="border-b border-stone-100 dark:border-stone-800 pb-4">
           <p className="text-xs font-medium tracking-[0.18em] text-teal-800 dark:text-teal-300 uppercase">
             Healthflow · pre-consultation report
@@ -133,22 +130,23 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </p>
       </article>
 
-      <details className="hf-card mt-4 p-6">
+      <details className="hf-card p-6 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
         <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300">
           Transcript ({view.transcript.length} patient turns)
         </summary>
         <ol className="mt-4 space-y-3">
           {view.transcript.map((line) => (
             <li key={line.id} className="text-sm text-stone-600 dark:text-stone-400">
-              <span className="me-2 font-mono text-[11px] text-stone-400">{line.seq}</span>
+              <span className="me-2 font-mono text-xs text-stone-600 dark:text-stone-400">{line.seq}</span>
               {line.text}
             </li>
           ))}
           {view.transcript.length === 0 ? (
-            <li className="text-sm text-stone-400">No transcript retained.</li>
+            <li className="text-sm text-stone-600 dark:text-stone-400">No transcript retained.</li>
           ) : null}
         </ol>
       </details>
+      </div>
     </div>
   );
 }

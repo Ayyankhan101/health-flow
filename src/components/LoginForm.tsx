@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Alert } from "@/components/ui";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -70,12 +71,12 @@ export default function LoginForm() {
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+        <Alert>
           {error}
-        </p>
+        </Alert>
       ) : null}
 
-      <button type="submit" disabled={busy} className="hf-btn hf-btn-primary w-full">
+      <button type="submit" disabled={busy} aria-busy={busy} className="hf-btn hf-btn-primary hf-btn-block">
         {busy ? "Signing in…" : "Sign in"}
       </button>
     </form>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Locale } from "@/packages/clinical-protocol";
 import { draftErrorCopy, patientCopy } from "@/i18n/patient";
+import { Alert, Badge } from "@/components/ui";
 
 interface TemplateOption {
   id: string;
@@ -38,14 +39,10 @@ export default function PatientDraftActions({
 
   if (status === "ready" || status === "closed") {
     return (
-      <span
-        className={
-          status === "ready"
-            ? "mt-3 inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-300"
-            : "mt-3 inline-block rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-400"
-        }
-      >
-        {status === "ready" ? copy.draftReadyLabel : copy.draftClosedLabel}
+      <span className="mt-3 inline-block">
+        <Badge tone={status === "ready" ? "teal" : "neutral"}>
+          {status === "ready" ? copy.draftReadyLabel : copy.draftClosedLabel}
+        </Badge>
       </span>
     );
   }
@@ -103,8 +100,8 @@ export default function PatientDraftActions({
       <button
         type="button"
         onClick={open}
-        disabled={busy}
-        className="hf-btn hf-btn-primary px-4 py-2 text-sm"
+        disabled={busy} aria-busy={busy}
+        className="hf-btn hf-btn-sm hf-btn-primary"
       >
         {busy
           ? "…"
@@ -114,9 +111,9 @@ export default function PatientDraftActions({
       </button>
 
       {error ? (
-        <p role="alert" className="w-full text-sm text-red-700 dark:text-red-400">
+        <Alert className="w-full">
           {error}
-        </p>
+        </Alert>
       ) : null}
     </div>
   );
