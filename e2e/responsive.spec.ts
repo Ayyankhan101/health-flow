@@ -63,3 +63,27 @@ test.describe("landing header", () => {
     });
   });
 });
+
+test.describe("theme toggle", () => {
+  test("is lifted off the bottom edge on a phone, and stays in the corner on desktop", async ({
+    browser,
+  }) => {
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const phonePage = await phone.newPage();
+    await phonePage.goto("/patient/login");
+    const phoneBox = await phonePage.getByRole("button", { name: /theme/ }).boundingBox();
+    expect(phoneBox).not.toBeNull();
+    // At least 56px of clear space under the button, and fully on screen.
+    expect(844 - (phoneBox!.y + phoneBox!.height)).toBeGreaterThanOrEqual(56);
+    expect(phoneBox!.x + phoneBox!.width).toBeLessThanOrEqual(390);
+    await phone.close();
+
+    const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const desktopPage = await desktop.newPage();
+    await desktopPage.goto("/patient/login");
+    const desktopBox = await desktopPage.getByRole("button", { name: /theme/ }).boundingBox();
+    expect(desktopBox).not.toBeNull();
+    expect(800 - (desktopBox!.y + desktopBox!.height)).toBeLessThan(40);
+    await desktop.close();
+  });
+});

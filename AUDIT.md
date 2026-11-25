@@ -329,3 +329,15 @@ Harmless; `npm run db:reset` is NOT safe on the server without re-seeding.
 *New tests:* signup switch (4), LLM guards (17), language hint (3), plus
 `e2e/journey.spec.ts` (runs only with `E2E_JOURNEY=1`; writes real data) and
 `e2e/responsive.spec.ts`. Totals: 291 unit tests, 44 browser tests (+2 journey).
+
+**Update 2026-11-25 (theme button on phones; stale production CSS):**
+
+- The floating theme button now sits higher on phones (about 5rem off the bottom,
+  slightly smaller; unchanged on desktop). New check in `e2e/responsive.spec.ts`.
+- **Deploy bug found while doing it:** a change that only touched Tailwind class
+  names in a component did not reach the server. The production build reused the
+  cached stylesheet (same file hash across deploys), so the new classes were in the
+  HTML but had no CSS, and on phones the button rendered below the screen. The dev
+  server hides this. `scripts/deploy.sh` now clears `.next/cache` before building.
+  If a style change ever "does nothing" on the server, compare the stylesheet hash
+  in the served page before and after the deploy.

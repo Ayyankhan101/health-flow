@@ -25,7 +25,11 @@ rsync -az --delete \
   ./ "$HOST:$REMOTE/"
 
 echo "==> install, build, migrate"
-ssh "$HOST" "cd $REMOTE && npm ci --no-audit --no-fund && npm run build && npm run db:migrate"
+# Clear Next's build cache first: with it, a change that only touches Tailwind
+# class names reuses the previous stylesheet and the new classes silently do not
+# exist on the server (found 2026-11-25). Only the cache goes; the running build
+# in .next stays up until the restart below.
+ssh "$HOST" "cd $REMOTE && rm -rf .next/cache && npm ci --no-audit --no-fund && npm run build && npm run db:migrate"
 
 echo "==> restart"
 ssh "$HOST" "sudo -n systemctl restart healthflow.service && sleep 3 && systemctl is-active healthflow.service"
