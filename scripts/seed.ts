@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import * as schema from "../src/db/schema";
 import { applyMigrations } from "../src/db/migrate";
 import {
@@ -29,17 +29,49 @@ async function main() {
 
   const db = drizzle(client, { schema });
 
-  await client.query(`
-    truncate rate_limit, retention_run, audit_event, report_revision, report_item, report,
-      red_flag_event, slot_value, utterance, invitation, consent_record, interview_session,
-      appointment, verification_code, patient_session, patient_account, patient, doctor_session,
-      doctor, clinic restart identity cascade
-  `);
+  // SEED_KEEP_AUDIT=1 is the only mode that is safe on a server: it keeps the
+  // append-only, hash-chained audit log and the clinic row (audit_event has a
+  // foreign key to clinic, so TRUNCATE ... CASCADE on clinic would wipe the log,
+  // and deleting the clinic would blank clinic_id on audit rows). Everything else
+  // is cleared and reloaded. SEED_KEEP_ACCOUNTS=a@x.com,b@y.com keeps those patient
+  // logins (password hash included) across the reset. Without SEED_KEEP_AUDIT the
+  // seed truncates every table, audit log included: local/CI only.
+  const keepAudit = process.env.SEED_KEEP_AUDIT === "1";
+  const keepEmails = (process.env.SEED_KEEP_ACCOUNTS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  let keptAccounts: Array<typeof schema.patientAccount.$inferSelect> = [];
 
-  const [clinic] = await db
-    .insert(schema.clinic)
-    .values({ name: "Bashir Clinic, Karachi" })
-    .returning();
+  if (keepAudit) {
+    if (keepEmails.length > 0) {
+      keptAccounts = await db
+        .select()
+        .from(schema.patientAccount)
+        .where(inArray(schema.patientAccount.email, keepEmails));
+    }
+    // Deleting patient and doctor cascades to appointments, interviews, answers,
+    // reports and payments; accounts cascade to their sessions and codes.
+    await client.query(`
+      delete from patient;
+      delete from doctor;
+      delete from patient_account;
+      delete from rate_limit;
+      delete from retention_run;
+    `);
+  } else {
+    await client.query(`
+      truncate rate_limit, retention_run, audit_event, report_revision, report_item, report,
+        red_flag_event, slot_value, utterance, invitation, consent_record, interview_session,
+        appointment, verification_code, patient_session, patient_account, patient, doctor_session,
+        doctor, clinic restart identity cascade
+    `);
+  }
+
+  const existingClinic = keepAudit ? (await db.select().from(schema.clinic).limit(1))[0] : undefined;
+  const clinic =
+    existingClinic ??
+    (await db.insert(schema.clinic).values({ name: "Bashir Clinic, Karachi" }).returning())[0];
 
   const passwordHash = await hashPassword(PASSWORD);
 
@@ -317,11 +349,27 @@ async function main() {
     })
     .where(eq(schema.interviewSession.id, doneSession.id));
 
+  for (const account of keptAccounts) {
+    await db
+      .insert(schema.patientAccount)
+      .values({
+        email: account.email,
+        displayName: account.displayName,
+        passwordHash: account.passwordHash,
+        emailVerifiedAt: account.emailVerifiedAt,
+        createdAt: account.createdAt,
+      })
+      .onConflictDoNothing();
+  }
+
   const origin = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
 
   console.log("\nHealthflow pilot seed");
   console.log("---------------------");
   console.log(`Clinic:   ${clinic.name}`);
+  if (keepAudit) {
+    console.log(`Mode:     KEEP_AUDIT (audit log kept; ${keptAccounts.length} patient login(s) kept)`);
+  }
   console.log(`Admin:    admin@bashir.clinic / ${PASSWORD}`);
   console.log(`Doctor:   dr.bashir@bashir.clinic / ${PASSWORD}`);
   console.log(`Patient:  patient@bashir.clinic / ${PASSWORD} (verified)`);

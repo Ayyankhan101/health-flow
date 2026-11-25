@@ -167,3 +167,11 @@ Production currently runs `SPEECH_PROVIDER=fake`.
   `pg_dump` into the server's home directory first. The audit log is never touched.
 - New demo doctor logins (same demo password): `dr.hira@`, `dr.zain@`, `dr.maryam@`,
   `dr.farah@bashir.clinic`.
+- `bash scripts/reset-server-demo.sh` resets the server to a fresh demo state: it takes
+  a `pg_dump` into the server's home first, clears patients, doctors, appointments,
+  interviews, reports, payments and logins, reloads the base and extra demo data, and
+  prints row counts. It runs the seed with `SEED_KEEP_AUDIT=1`, which **keeps the
+  append-only audit log and the clinic row** (audit_event has a foreign key to
+  clinic, so truncating or deleting the clinic would wipe or blank the log) and
+  `SEED_KEEP_ACCOUNTS` (default `ayyan9466@gmail.com`) to keep those patient logins.
+  Without `SEED_KEEP_AUDIT=1`, `scripts/seed.ts` truncates everything: local only.

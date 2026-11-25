@@ -360,3 +360,11 @@ Harmless; `npm run db:reset` is NOT safe on the server without re-seeding.
   Asia/Karachi. Pin `timeZone` in `formatDateTime` if the clinic should always see
   local time.
 - Totals: 299 unit tests, 48 browser tests locally (+2 journey).
+
+**Update 2026-11-25 (server reset):** `scripts/reset-server-demo.sh` run on the server
+(backup `pre-reset-20261125-1422.sql.gz` in the server home). Result: 1 clinic, 6
+doctors, 18 patients, 18 appointments, 10 reports, both patient logins kept, and the
+audit log untouched at 701 events (the same count as before). The keep-audit mode was
+tested locally first (136 audit rows before and after). Note for future work: a clinic
+delete would blank `audit_event.clinic_id` (ON DELETE SET NULL) and so alter a hashed
+field; do not delete the clinic row on a server with a live audit log.
