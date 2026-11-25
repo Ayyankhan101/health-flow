@@ -384,3 +384,24 @@ hold a list (`src/lib/origin.ts`, 11 unit tests; both addresses accepted, foreig
 still 403). Live check: microphone flow over HTTPS records and transcribes (200). ADR-0007's
 "plain HTTP" consequence no longer holds for the Tailscale address; cookies are still not
 marked Secure (`COOKIE_SECURE=0`) so the HTTP address keeps working.
+
+**Update 2026-11-25 (speed, meeting go-ahead and two flow gaps):**
+
+- *Typed answers:* about 5-9 s each on the 4-core server (button taps are instant). The
+  AI request now puts the unchanging slot list first so the model can reuse its work, and
+  the model is kept loaded for 24 h (`OLLAMA_KEEP_ALIVE`) so a quiet half hour no longer
+  causes a ~30 s cold answer. A smaller or faster model would trade accuracy.
+- *Meeting go-ahead (new):* the doctor saves a link, then clicks "Let the patient join".
+  The patient sees a disabled Join with a waiting note until then; the link never leaves
+  the server before the doctor opens it AND the patient has paid. Closing, or saving a
+  different link, closes it. New column `appointment.meeting_opened_at`
+  (migration 0009), audit events `appointment.meeting_opened/closed`. The doctor's
+  appointment page now shows payment status and the open state.
+- *Flow gap fixed:* the patient dashboard dropped an appointment the moment its time
+  passed, hiding Join exactly when needed. It now stays for 6 h, and while the meeting is open.
+- *Flow gap fixed:* the doctor's appointment page was "not found" for a booked
+  appointment whose interview had not started (inner join), so the meeting could not be
+  set. It now works without an interview.
+- Flow written up in `docs/system-flow.md`. The patient's dashboard re-checks every ~20 s while a
+  meeting is waiting, so Join turns on without a reload. Known: no push message when
+  the tab is closed (no real e-mail/SMS sender).

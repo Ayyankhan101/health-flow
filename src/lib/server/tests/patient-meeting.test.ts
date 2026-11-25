@@ -15,7 +15,8 @@ import { resetDatabase } from "@/db/testing";
 import { hashPassword } from "@/packages/tenancy";
 import { listUpcomingAppointments } from "../booking";
 import { confirmPayment, startPayment } from "../payment";
-import { setMeetingUrl } from "../meeting";
+import { setMeetingOpen, setMeetingUrl } from "../meeting";
+import { getAppointmentDetail } from "../reports";
 import type { CurrentDoctor } from "../auth";
 import type { CurrentPatient } from "../patient-auth";
 
@@ -149,23 +150,185 @@ describe("setMeetingUrl", () => {
 });
 
 describe("listUpcomingAppointments meeting link", () => {
-  it("shows the link only on a paid appointment (the flow gate)", async () => {
-    const clinicId = await seedClinic("Meeting Clinic");
-    const account = await seedAccount("meet@test.dev");
-    const paidId = await seedAppointment(account, clinicId);
-    const unpaidId = await seedAppointment(account, clinicId);
-    for (const id of [paidId, unpaidId]) {
-      await markDraftReady(id);
+  async function paidReadyAppointment(account: CurrentPatient, clinicId: string, withLink = true) {
+    const id = await seedAppointment(account, clinicId);
+    await markDraftReady(id);
+    if (withLink) {
       await db.update(appointment).set({ meetingUrl: ROOM }).where(eq(appointment.id, id));
     }
-    await payFor(account, paidId);
+    await payFor(account, id);
+    return id;
+  }
 
-    const rows = await listUpcomingAppointments(account);
-    expect(rows).toHaveLength(2);
-    const byId = new Map(rows.map((row) => [row.appointmentId, row.meetingUrl]));
-    expect(byId.get(paidId)).toBe(ROOM);
-    // Payment unlocks the meeting: an unpaid appointment never leaks the link,
-    // even though the doctor has already set it.
-    expect(byId.get(unpaidId)).toBeNull();
+  const stateOf = async (account: CurrentPatient, id: string) =>
+    (await listUpcomingAppointments(account)).find((row) => row.appointmentId === id)!;
+
+  it("a paid appointment waits for the doctor's go-ahead and never leaks the link before it", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const account = await seedAccount("meet@test.dev");
+    const id = await paidReadyAppointment(account, clinicId);
+
+    const row = await stateOf(account, id);
+    expect(row.meeting).toBe("waiting");
+    expect(row.meetingUrl).toBeNull();
+  });
+
+  it("becomes joinable only once the doctor has opened the meeting", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await paidReadyAppointment(account, clinicId);
+
+    // Another clinic's doctor cannot open it; the owning clinic's doctor can.
+    expect(await setMeetingOpen(treating, { appointmentId: id, open: true })).toEqual({ ok: true });
+    const open = await stateOf(account, id);
+    expect(open.meeting).toBe("open");
+    expect(open.meetingUrl).toBe(ROOM);
+
+    expect(await setMeetingOpen(treating, { appointmentId: id, open: false })).toEqual({ ok: true });
+    const closed = await stateOf(account, id);
+    expect(closed.meeting).toBe("waiting");
+    expect(closed.meetingUrl).toBeNull();
+  });
+
+  it("an unpaid appointment has no meeting at all, even if the doctor opened it", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await markDraftReady(id);
+    await db.update(appointment).set({ meetingUrl: ROOM }).where(eq(appointment.id, id));
+    await setMeetingOpen(treating, { appointmentId: id, open: true });
+
+    const row = await stateOf(account, id);
+    expect(row.meeting).toBe("none");
+    expect(row.meetingUrl).toBeNull();
+  });
+
+  it("stays on the dashboard around the scheduled time, so Join does not vanish when it matters", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const account = await seedAccount("meet@test.dev");
+    const recent = await seedAppointment(account, clinicId);
+    const stale = await seedAppointment(account, clinicId);
+    await db.update(appointment).set({ scheduledFor: new Date(Date.now() - 2 * 60 * 60 * 1000) }).where(eq(appointment.id, recent));
+    await db.update(appointment).set({ scheduledFor: new Date(Date.now() - 9 * 60 * 60 * 1000) }).where(eq(appointment.id, stale));
+
+    const ids = (await listUpcomingAppointments(account)).map((row) => row.appointmentId);
+    expect(ids).toContain(recent);
+    expect(ids).not.toContain(stale);
+  });
+
+  it("keeps an opened meeting visible even long after the scheduled time", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await paidReadyAppointment(account, clinicId);
+    await setMeetingOpen(treating, { appointmentId: id, open: true });
+    await db.update(appointment).set({ scheduledFor: new Date(Date.now() - 9 * 60 * 60 * 1000) }).where(eq(appointment.id, id));
+
+    expect((await listUpcomingAppointments(account)).map((row) => row.appointmentId)).toContain(id);
+  });
+});
+
+describe("setMeetingOpen", () => {
+  it("needs a saved link first", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+
+    expect(await setMeetingOpen(treating, { appointmentId: id, open: true })).toEqual({
+      ok: false,
+      error: "no_link",
+    });
+    const [row] = await db.select().from(appointment);
+    expect(row.meetingOpenedAt).toBeNull();
+  });
+
+  it("refuses another clinic's appointment, writing nothing", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const otherClinic = await seedClinic("Other Clinic");
+    const intruder = await seedDoctor(otherClinic);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await db.update(appointment).set({ meetingUrl: ROOM }).where(eq(appointment.id, id));
+
+    expect(await setMeetingOpen(intruder, { appointmentId: id, open: true })).toEqual({
+      ok: false,
+      error: "appointment_not_found",
+    });
+    const [row] = await db.select().from(appointment);
+    expect(row.meetingOpenedAt).toBeNull();
+    expect(await db.select().from(auditEvent)).toHaveLength(0);
+  });
+
+  it("audits opening and closing", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await db.update(appointment).set({ meetingUrl: ROOM }).where(eq(appointment.id, id));
+
+    await setMeetingOpen(treating, { appointmentId: id, open: true });
+    await setMeetingOpen(treating, { appointmentId: id, open: false });
+
+    const actions = (await db.select().from(auditEvent)).map((event) => event.action);
+    expect(actions).toEqual(["appointment.meeting_opened", "appointment.meeting_closed"]);
+  });
+
+  it("changing the link closes the meeting, so the patient is never sent to a stale room", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await setMeetingUrl(treating, { appointmentId: id, url: ROOM });
+    await setMeetingOpen(treating, { appointmentId: id, open: true });
+
+    await setMeetingUrl(treating, { appointmentId: id, url: "https://meet.google.com/new-room-xyz" });
+
+    const [row] = await db.select().from(appointment);
+    expect(row.meetingOpenedAt).toBeNull();
+    // The implicit close is audited like an explicit one.
+    const actions = (await db.select().from(auditEvent)).map((event) => event.action);
+    expect(actions).toEqual([
+      "appointment.meeting_set",
+      "appointment.meeting_opened",
+      "appointment.meeting_set",
+      "appointment.meeting_closed",
+    ]);
+  });
+
+  it("saving the same link again leaves an open meeting open", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await setMeetingUrl(treating, { appointmentId: id, url: ROOM });
+    await setMeetingOpen(treating, { appointmentId: id, open: true });
+
+    await setMeetingUrl(treating, { appointmentId: id, url: ROOM });
+
+    const [row] = await db.select().from(appointment);
+    expect(row.meetingOpenedAt).not.toBeNull();
+  });
+});
+
+describe("getAppointmentDetail before the interview starts", () => {
+  it("still opens for the doctor, with payment and meeting state", async () => {
+    const clinicId = await seedClinic("Meeting Clinic");
+    const treating = await seedDoctor(clinicId);
+    const account = await seedAccount("meet@test.dev");
+    const id = await seedAppointment(account, clinicId);
+    await setMeetingUrl(treating, { appointmentId: id, url: ROOM });
+
+    const detail = await getAppointmentDetail(treating, id);
+    expect(detail).toMatchObject({
+      appointmentId: id,
+      sessionId: null,
+      status: "no_interview",
+      meetingUrl: ROOM,
+      meetingOpen: false,
+      paymentStatus: null,
+    });
   });
 });

@@ -79,7 +79,8 @@ test("signs the seeded patient in and out of the dashboard", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Welcome, Ahmed Raza" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL(/\/patient\/login$/);
+  // Same cold-dev-server allowance: the first sign-out compiles its API route.
+  await expect(page).toHaveURL(/\/patient\/login$/, { timeout: 120_000 });
 });
 
 test("rejects a wrong password without revealing which part was wrong", async ({

@@ -222,7 +222,7 @@ test("patient signs up, books, answers the AI interview, pays and reads the repo
   });
 });
 
-test("doctor reads and reviews the report and adds a meeting link; patient then sees Join", async ({
+test("doctor reviews the report and adds a meeting link; the patient can join only after the doctor's go-ahead", async ({
   page,
   browser,
 }) => {
@@ -240,29 +240,53 @@ test("doctor reads and reviews the report and adds a meeting link; patient then 
     await expect(page.getByText("Reviewed", { exact: true }).first()).toBeVisible();
   });
 
-  await test.step("doctor attaches the meeting link from the appointment page", async () => {
+  const patientContext = await browser.newContext();
+  const patientPage = await patientContext.newPage();
+
+  await test.step("doctor saves the meeting link; the patient still sees a disabled Join", async () => {
     await page.goto("/clinic");
     const row = page.locator("li", { hasText: firstName });
     await row.getByRole("link", { name: "Appointment" }).click();
     await page.getByLabel(/meeting/i).fill(meetingUrl);
     await page.getByRole("button", { name: /save/i }).click();
     await expect(page.getByText(/saved|attached|updated/i).first()).toBeVisible();
+    // The doctor can see the patient has paid, and has not opened the meeting yet.
+    await expect(page.getByText("paid", { exact: true })).toBeVisible();
+    await expect(page.getByText("not open", { exact: true })).toBeVisible();
     await shot(page, "13-meeting-link");
-  });
 
-  await test.step("patient signs in again and sees Join meeting", async () => {
-    const context = await browser.newContext();
-    const patientPage = await context.newPage();
     const login = await patientPage.request.post("/api/patient/login", {
       data: { email: patientEmail, password: patientPassword },
     });
     expect(login.ok()).toBe(true);
     await patientPage.goto("/patient");
+    // Disabled: no link at all, and a note that the doctor will open it.
+    await expect(patientPage.getByRole("link", { name: "Join meeting" })).toHaveCount(0);
+    await expect(patientPage.getByText("Your doctor will open the meeting here")).toBeVisible();
+    await expect(patientPage.locator('[aria-disabled="true"]', { hasText: "Join meeting" })).toBeVisible();
+    await shot(patientPage, "14a-patient-waiting");
+  });
+
+  await test.step("doctor gives the go-ahead; the patient's Join becomes active", async () => {
+    await page.getByRole("button", { name: "Let the patient join" }).click();
+    await expect(page.getByText("open, the patient can join")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close the meeting" })).toBeVisible();
+
+    // No reload: the waiting dashboard re-checks on its own (about every 20 s).
     await expect(patientPage.getByRole("link", { name: "Join meeting" })).toHaveAttribute(
       "href",
       meetingUrl,
+      { timeout: 60_000 },
     );
-    await shot(patientPage, "14-patient-join");
-    await context.close();
+    await expect(patientPage.getByText("Your doctor will open the meeting here")).toHaveCount(0);
+    await shot(patientPage, "14b-patient-join");
+  });
+
+  await test.step("closing the meeting takes Join away again", async () => {
+    await page.getByRole("button", { name: "Close the meeting" }).click();
+    await expect(page.getByRole("button", { name: "Let the patient join" })).toBeVisible();
+    await patientPage.reload();
+    await expect(patientPage.getByRole("link", { name: "Join meeting" })).toHaveCount(0);
+    await patientContext.close();
   });
 });

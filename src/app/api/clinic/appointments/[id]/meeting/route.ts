@@ -1,11 +1,13 @@
 import { isSameOrigin } from "@/lib/server/auth";
 import { json, readJson, requireDoctorApi } from "@/lib/server/http";
-import { setMeetingUrl } from "@/lib/server/meeting";
+import { setMeetingOpen, setMeetingUrl } from "@/lib/server/meeting";
 
 export const dynamic = "force-dynamic";
 
 interface Body {
   url?: string;
+  /** true: give the patient the go-ahead to join; false: withdraw it. */
+  open?: boolean;
 }
 
 /**
@@ -25,7 +27,10 @@ export async function POST(
 
   const { id } = await context.params;
   const body = await readJson<Body>(request);
-  const result = await setMeetingUrl(auth.doctor, { appointmentId: id, url: body?.url ?? "" });
+  const result =
+    typeof body?.open === "boolean"
+      ? await setMeetingOpen(auth.doctor, { appointmentId: id, open: body.open })
+      : await setMeetingUrl(auth.doctor, { appointmentId: id, url: body?.url ?? "" });
   if (!result.ok) {
     return json({ error: result.error }, 400);
   }

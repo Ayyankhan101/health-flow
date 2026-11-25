@@ -146,6 +146,8 @@ export const appointment = pgTable(
     // The clinic's external meeting room (never hosted here); the patient
     // only sees it once the appointment is paid.
     meetingUrl: text("meeting_url"),
+    // The doctor's go-ahead: null until they open the meeting to the patient.
+    meetingOpenedAt: timestamp("meeting_opened_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("appointment_clinic_time_idx").on(table.clinicId, table.scheduledFor)],

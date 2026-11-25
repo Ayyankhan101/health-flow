@@ -8,6 +8,7 @@ import {
   interviewSession,
   invitation,
   patient,
+  payment as paymentTable,
   redFlagEvent,
   report as reportTable,
   reportItem as reportItemTable,
@@ -95,13 +96,19 @@ export interface AppointmentDetail {
   patientName: string;
   scheduledFor: string;
   doctorName: string;
-  sessionId: string;
+  /** Null until the patient starts their interview (booked, nothing begun yet). */
+  sessionId: string | null;
+  /** The interview status, or "no_interview". */
   status: string;
-  templateId: string;
-  locale: string;
+  templateId: string | null;
+  locale: string | null;
   reportId: string | null;
   inviteUrl: string | null;
   meetingUrl: string | null;
+  /** True once the doctor has given the go-ahead for the patient to join. */
+  meetingOpen: boolean;
+  /** The patient's payment: "succeeded" unlocks the meeting for them. */
+  paymentStatus: string | null;
 }
 
 export async function getAppointmentDetail(
@@ -120,13 +127,18 @@ export async function getAppointmentDetail(
       locale: interviewSession.locale,
       reportId: reportTable.id,
       meetingUrl: appointment.meetingUrl,
+      meetingOpenedAt: appointment.meetingOpenedAt,
+      paymentStatus: paymentTable.status,
       clinicId: appointment.clinicId,
     })
     .from(appointment)
     .innerJoin(patient, eq(patient.id, appointment.patientId))
     .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
-    .innerJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
+    // Left joins: a booked appointment has no interview until the patient starts one,
+    // and the doctor still needs this page then (the meeting link lives here).
+    .leftJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
     .leftJoin(reportTable, eq(reportTable.interviewSessionId, interviewSession.id))
+    .leftJoin(paymentTable, eq(paymentTable.appointmentId, appointment.id))
     .where(eq(appointment.id, appointmentId))
     .limit(1);
 
@@ -138,12 +150,14 @@ export async function getAppointmentDetail(
     scheduledFor: row.scheduledFor.toISOString(),
     doctorName: row.doctorName,
     sessionId: row.sessionId,
-    status: row.status,
+    status: row.status ?? "no_interview",
     templateId: row.templateId,
     locale: row.locale,
     reportId: row.reportId,
     inviteUrl: null,
     meetingUrl: row.meetingUrl,
+    meetingOpen: row.meetingOpenedAt !== null,
+    paymentStatus: row.paymentStatus ?? null,
   };
 }
 

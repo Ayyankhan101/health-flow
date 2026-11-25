@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -116,9 +116,15 @@ export interface UpcomingAppointment {
    */
   paymentStatus: "none" | "pending" | "failed" | "succeeded";
   /**
-   * The clinic's external meeting room (Phase 6), or null. The flow gate is
-   * enforced here, not in the UI: an unpaid appointment never carries the
-   * link out of the server, whatever the doctor has already set.
+   * Where the meeting stands for the patient. `none`: not paid yet, nothing to
+   * show. `waiting`: paid, but the doctor has not given the go-ahead (no link, or a
+   * link not yet opened). `open`: the doctor opened it, so Join is active.
+   */
+  meeting: "none" | "waiting" | "open";
+  /**
+   * The clinic's external meeting room, only while `meeting` is `open`. The gates
+   * are enforced here, not in the UI: an unpaid appointment, or one the doctor has
+   * not opened, never carries the link out of the server.
    */
   meetingUrl: string | null;
   /**
@@ -131,10 +137,24 @@ export interface UpcomingAppointment {
 
 /**
  * The dashboard's appointment list (Phase 3/4): the signed-in account's own
- * future appointments, soonest first, across every clinic it has booked at,
- * with each appointment's draft status. Past appointments stay out — they
- * belong to the report history, not to what the patient still has to do.
+ * upcoming appointments, soonest first, across every clinic it has booked at,
+ * with each appointment's draft status. An appointment stays for a few hours after
+ * its scheduled time, and while its meeting is open; older ones belong to the report
+ * history, not to what the patient still has to do.
  */
+/** How long after its scheduled time an appointment stays on the dashboard. */
+const RECENT_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+function meetingFor(row: {
+  paymentStatus: string | null;
+  meetingUrl: string | null;
+  meetingOpenedAt: Date | null;
+}): { meeting: "none" | "waiting" | "open"; meetingUrl: string | null } {
+  if (row.paymentStatus !== "succeeded") return { meeting: "none", meetingUrl: null };
+  if (row.meetingUrl && row.meetingOpenedAt) return { meeting: "open", meetingUrl: row.meetingUrl };
+  return { meeting: "waiting", meetingUrl: null };
+}
+
 export async function listUpcomingAppointments(
   account: CurrentPatient,
 ): Promise<UpcomingAppointment[]> {
@@ -148,6 +168,7 @@ export async function listUpcomingAppointments(
       reportId: reportTable.id,
       paymentStatus: paymentTable.status,
       meetingUrl: appointment.meetingUrl,
+      meetingOpenedAt: appointment.meetingOpenedAt,
     })
     .from(appointment)
     .innerJoin(patient, eq(appointment.patientId, patient.id))
@@ -155,7 +176,17 @@ export async function listUpcomingAppointments(
     .leftJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
     .leftJoin(reportTable, eq(reportTable.interviewSessionId, interviewSession.id))
     .leftJoin(paymentTable, eq(paymentTable.appointmentId, appointment.id))
-    .where(and(eq(patient.accountId, account.id), gt(appointment.scheduledFor, new Date())))
+    .where(
+      and(
+        eq(patient.accountId, account.id),
+        // Still listed for a few hours after the scheduled time (that is when the
+        // patient needs Join), and for as long as the doctor keeps the meeting open.
+        or(
+          gt(appointment.scheduledFor, new Date(Date.now() - RECENT_WINDOW_MS)),
+          isNotNull(appointment.meetingOpenedAt),
+        ),
+      ),
+    )
     .orderBy(asc(appointment.scheduledFor))
     .limit(50);
 
@@ -183,7 +214,7 @@ export async function listUpcomingAppointments(
       row.paymentStatus === "succeeded"
         ? row.paymentStatus
         : ("none" as const),
-    meetingUrl: row.paymentStatus === "succeeded" ? row.meetingUrl : null,
+    ...meetingFor(row),
     reportId: row.reportId,
   }));
 }

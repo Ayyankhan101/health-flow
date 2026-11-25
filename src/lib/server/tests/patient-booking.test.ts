@@ -221,7 +221,7 @@ describe("bookAppointment", () => {
 });
 
 describe("listUpcomingAppointments", () => {
-  it("returns only this account's future appointments with the doctor's name", async () => {
+  it("returns only this account's upcoming appointments with the doctor's name", async () => {
     const clinicId = await seedClinic("Booking Clinic");
     const doctorId = await seedDoctor({
       clinicId,
@@ -237,7 +237,8 @@ describe("listUpcomingAppointments", () => {
     });
     if (!booked.ok) throw new Error(booked.error);
 
-    // A past appointment of the same patient: not upcoming, so not listed.
+    // An old appointment of the same patient (older than the few-hour window an
+    // appointment stays visible after its time): not listed.
     const [claimed] = await db
       .select()
       .from(patient)
@@ -246,7 +247,7 @@ describe("listUpcomingAppointments", () => {
       clinicId,
       doctorId,
       patientId: claimed.id,
-      scheduledFor: new Date(Date.now() - 60 * 60 * 1000),
+      scheduledFor: new Date(Date.now() - 12 * 60 * 60 * 1000),
       status: "completed",
     });
 

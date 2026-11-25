@@ -1,3 +1,4 @@
+import AutoRefresh from "@/components/AutoRefresh";
 import Link from "next/link";
 import PatientBookingForm from "@/components/PatientBookingForm";
 import PatientDraftActions from "@/components/PatientDraftActions";
@@ -58,6 +59,7 @@ export default async function PatientDashboardPage({
         </div>
       </div>
 
+      {appointments.some((row) => row.meeting === "waiting") ? <AutoRefresh /> : null}
       <section className="hf-card mt-4 p-6 sm:p-8">
         <h2 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">
           {copy.apptsTitle}
@@ -116,23 +118,29 @@ export default async function PatientDashboardPage({
                 {/* Phase 6: paid unlocks the meeting. The link itself only
                     reaches the client for a paid appointment (the server
                     gates it); without one yet, the honest state is a note. */}
-                {row.draftStatus === "ready" && row.paymentStatus === "succeeded" ? (
-                  row.meetingUrl ? (
-                    <p className="mt-3">
-                      <a
-                        href={row.meetingUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hf-btn hf-btn-sm hf-btn-primary"
-                      >
-                        {copy.meetJoinLabel}
-                      </a>
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                {row.draftStatus === "ready" && row.meeting === "open" && row.meetingUrl ? (
+                  <p className="mt-3">
+                    <a
+                      href={row.meetingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hf-btn hf-btn-sm hf-btn-primary"
+                    >
+                      {copy.meetJoinLabel}
+                    </a>
+                  </p>
+                ) : row.draftStatus === "ready" && row.meeting === "waiting" ? (
+                  <div className="mt-3">
+                    <span
+                      aria-disabled="true"
+                      className="hf-btn hf-btn-sm hf-btn-ghost cursor-not-allowed opacity-50"
+                    >
+                      {copy.meetJoinLabel}
+                    </span>
+                    <p className="mt-2 text-xs text-stone-600 dark:text-stone-400">
                       {copy.meetPendingNote}
                     </p>
-                  )
+                  </div>
                 ) : null}
               </li>
             ))}

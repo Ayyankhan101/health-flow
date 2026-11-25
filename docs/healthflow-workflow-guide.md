@@ -4,6 +4,8 @@ Patient-facing medical intake. Healthflow collects a patient's **reported histor
 
 It is not a diagnostic system. It never diagnoses, never names a condition or medicine, and never states a treatment.
 
+The full step-by-step flow, including how the doctor opens the meeting to the patient, is in [system-flow.md](./system-flow.md).
+
 # 1. Access and demo logins
 
 | Item | Detail |

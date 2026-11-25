@@ -9,6 +9,7 @@ import { getAppointmentDetail } from "@/lib/server/reports";
 export const dynamic = "force-dynamic";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
+  no_interview: { label: "Not started", tone: "neutral" },
   invited: { label: "Link sent", tone: "neutral" },
   in_progress: { label: "In progress", tone: "amber" },
   completed: { label: "Report ready", tone: "teal" },
@@ -43,7 +44,7 @@ export default async function AppointmentPage({
           </h1>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             {formatDateTime(detail.scheduledFor)} · {detail.doctorName} ·{" "}
-            {detail.templateId.replace(/_/g, " ")}
+            {detail.templateId?.replace(/_/g, " ") ?? "no interview yet"}
           </p>
         </div>
         <Badge tone={status.tone}>{status.label}</Badge>
@@ -53,7 +54,9 @@ export default async function AppointmentPage({
         <section className="hf-card p-6">
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Interview status</h2>
           <p className="mt-2 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
-            {detail.status === "invited"
+            {detail.status === "no_interview"
+              ? "The patient has booked but has not started an interview yet."
+              : detail.status === "invited"
               ? "The patient has not opened the link yet."
               : detail.status === "in_progress"
                 ? "The patient has consented and is answering questions. The report appears when the interview finishes."
@@ -78,7 +81,7 @@ export default async function AppointmentPage({
           </div>
         </section>
 
-        {!closed ? (
+        {!closed && detail.sessionId ? (
           <section className="hf-card p-6">
             <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Patient link</h2>
             <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
@@ -97,7 +100,12 @@ export default async function AppointmentPage({
             Healthflow does not host video: paste the clinic&apos;s room (Google Meet, Zoom, …).
           </p>
           <div className="mt-4">
-            <AppointmentMeetingForm appointmentId={detail.appointmentId} initial={detail.meetingUrl} />
+            <AppointmentMeetingForm
+              appointmentId={detail.appointmentId}
+              initial={detail.meetingUrl}
+              initialOpen={detail.meetingOpen}
+              paymentStatus={detail.paymentStatus}
+            />
           </div>
         </section>
 
@@ -105,7 +113,7 @@ export default async function AppointmentPage({
           <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">Data handling</h2>
           <ul className="mt-2 space-y-1 text-sm text-stone-600 dark:text-stone-400">
             <li>Consent version: pilot-2026-10-23</li>
-            <li>Language: {detail.locale}</li>
+            <li>Language: {detail.locale ?? "not chosen yet"}</li>
             <li>The report is visible only to this clinic.</li>
             <li>Audio and transcripts are deleted on the clinic retention schedule.</li>
           </ul>

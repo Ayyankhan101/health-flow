@@ -8,7 +8,7 @@ import type { CurrentDoctor } from "./auth";
  * Errors are stable codes, never sentences (the rule every patient endpoint
  * follows; the doctor-side form maps them to English copy itself).
  */
-export type MeetingError = "appointment_not_found" | "invalid_url";
+export type MeetingError = "appointment_not_found" | "invalid_url" | "no_link";
 
 export type MeetingResult = { ok: true } | { ok: false; error: MeetingError };
 
@@ -39,9 +39,27 @@ export async function setMeetingUrl(
   }
 
   return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({
+        meetingUrl: appointment.meetingUrl,
+        meetingOpenedAt: appointment.meetingOpenedAt,
+      })
+      .from(appointment)
+      .where(
+        and(eq(appointment.id, input.appointmentId), eq(appointment.clinicId, doctor.clinicId)),
+      )
+      .limit(1);
+    if (!current) {
+      return { ok: false, error: "appointment_not_found" };
+    }
+
+    // A different link closes the meeting: the doctor re-confirms before the
+    // patient is sent anywhere. Saving the same link again changes nothing.
+    const closesMeeting = current.meetingOpenedAt !== null && current.meetingUrl !== url;
+
     const [updated] = await tx
       .update(appointment)
-      .set({ meetingUrl: url })
+      .set(closesMeeting ? { meetingUrl: url, meetingOpenedAt: null } : { meetingUrl: url })
       .where(
         and(eq(appointment.id, input.appointmentId), eq(appointment.clinicId, doctor.clinicId)),
       )
@@ -58,6 +76,54 @@ export async function setMeetingUrl(
       subjectType: "appointment",
       subjectId: updated.id,
       metadata: { url },
+    });
+
+    if (closesMeeting) {
+      await appendAuditTx(tx, {
+        clinicId: updated.clinicId,
+        actorType: "doctor",
+        actorId: doctor.id,
+        action: "appointment.meeting_closed",
+        subjectType: "appointment",
+        subjectId: updated.id,
+      });
+    }
+
+    return { ok: true as const };
+  });
+}
+
+/**
+ * The doctor's go-ahead (open) or withdrawal (close) of the meeting. Opening needs
+ * a saved link. The write is keyed on the doctor's own clinic, so another clinic's
+ * appointment simply does not exist for them. Even when open, the patient only
+ * ever receives the link for a paid appointment (see listUpcomingAppointments).
+ */
+export async function setMeetingOpen(
+  doctor: CurrentDoctor,
+  input: { appointmentId: string; open: boolean },
+): Promise<MeetingResult> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: appointment.id, clinicId: appointment.clinicId, meetingUrl: appointment.meetingUrl })
+      .from(appointment)
+      .where(and(eq(appointment.id, input.appointmentId), eq(appointment.clinicId, doctor.clinicId)))
+      .limit(1);
+    if (!row) return { ok: false, error: "appointment_not_found" };
+    if (input.open && !row.meetingUrl) return { ok: false, error: "no_link" };
+
+    await tx
+      .update(appointment)
+      .set({ meetingOpenedAt: input.open ? new Date() : null })
+      .where(eq(appointment.id, row.id));
+
+    await appendAuditTx(tx, {
+      clinicId: row.clinicId,
+      actorType: "doctor",
+      actorId: doctor.id,
+      action: input.open ? "appointment.meeting_opened" : "appointment.meeting_closed",
+      subjectType: "appointment",
+      subjectId: row.id,
     });
 
     return { ok: true as const };
