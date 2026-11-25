@@ -12,7 +12,7 @@
 \echo ---- patients that STAY (anything not matching the test patterns)
 select p.first_name, p.account_id is not null as has_account
   from patient p
- where p.first_name !~ '^(E2E |Journey|Probe |Turn Probe|Voice Probe|AI Probe)'
+ where p.first_name !~ '^(E2E |Journey|Probe |Turn Probe|Voice Probe|AI Probe|Mic Probe)'
  order by 1;
 
 \echo ---- accounts that STAY
@@ -23,7 +23,7 @@ select email from patient_account
 \echo ---- deleting
 with d as (
   delete from patient
-   where first_name ~ '^(E2E |Journey|Probe |Turn Probe|Voice Probe|AI Probe)'
+   where first_name ~ '^(E2E |Journey|Probe |Turn Probe|Voice Probe|AI Probe|Mic Probe)'
   returning id
 ) select count(*) as patients_deleted from d;
 

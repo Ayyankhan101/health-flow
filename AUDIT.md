@@ -405,3 +405,11 @@ marked Secure (`COOKIE_SECURE=0`) so the HTTP address keeps working.
 - Flow written up in `docs/system-flow.md`. The patient's dashboard re-checks every ~20 s while a
   meeting is waiting, so Join turns on without a reload. Known: no push message when
   the tab is closed (no real e-mail/SMS sender).
+
+**Update 2026-11-25 (AI accuracy):** the local 3B model (qwen2.5:3b) misread answers too
+often, so the server now runs `LLM_PROVIDER=groq,ollama`: Groq (`openai/gpt-oss-120b`) first,
+the local model as the backup if Groq is down or rate-limited. A live journey went from about
+2 minutes to 29 seconds and every recorded answer was correct. Trade-off, chosen by the owner:
+the patient's typed words (not their name or phone) now go to Groq. The consent text already
+says "AI services", so no copy change was needed. To go fully private again, set
+`LLM_PROVIDER=ollama,groq` or `ollama` in the server `.env` and restart.
