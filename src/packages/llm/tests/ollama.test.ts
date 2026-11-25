@@ -107,7 +107,20 @@ describe("Ollama provider", () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const body = JSON.parse(String(init.body)) as { keep_alive: string };
-    expect(body.keep_alive).toBe("30m");
+    // A quiet half hour must not unload it: the next patient would wait ~30 s.
+    expect(body.keep_alive).toBe("24h");
+  });
+
+  it("lets the keep-alive be configured", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      chatResponse('{"intent":"answer","updates":[]}'),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new OllamaLlmProvider({ ...config, keepAlive: "5m" }).extract(request());
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((JSON.parse(String(init.body)) as { keep_alive: string }).keep_alive).toBe("5m");
   });
 });
 

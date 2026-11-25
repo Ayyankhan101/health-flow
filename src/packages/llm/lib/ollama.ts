@@ -13,6 +13,8 @@ export interface OllamaConfig {
   /** Ollama base URL, defaults to http://127.0.0.1:11434 */
   baseUrl?: string;
   timeoutMs?: number;
+  /** How long Ollama keeps the model in memory after a request. Default 24h. */
+  keepAlive?: string;
 }
 
 /**
@@ -45,9 +47,9 @@ export class OllamaLlmProvider implements LlmProvider {
           model: this.config.model,
           stream: false,
           format: "json",
-          // A CPU box reloads the weights after ~5 idle minutes; pinning the
-          // model keeps every turn after the first at inference speed.
-          keep_alive: "30m",
+          // Ollama drops an idle model after ~5 minutes by default, and a cold load
+          // on this CPU box costs ~30 s for the next patient. Keep it resident.
+          keep_alive: this.config.keepAlive ?? "24h",
           messages: [
             { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
             { role: "user", content: buildExtractionUserMessage(request) },

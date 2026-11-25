@@ -47,6 +47,7 @@ function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
     return new OllamaLlmProvider({
       model: env.OLLAMA_MODEL ?? "qwen2.5:3b",
       baseUrl: env.OLLAMA_URL,
+      keepAlive: env.OLLAMA_KEEP_ALIVE,
     });
   }
 
