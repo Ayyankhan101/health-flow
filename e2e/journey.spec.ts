@@ -21,6 +21,8 @@ test.skip(!process.env.E2E_JOURNEY, "set E2E_JOURNEY=1 to run (writes real data)
 test.describe.configure({ mode: "serial" });
 // A wrong selector should fail in 30 s, not wait out the whole test timeout.
 test.use({ actionTimeout: 30_000 });
+// JOURNEY_MOBILE=1 runs the same journey on a phone-sized screen.
+if (process.env.JOURNEY_MOBILE) test.use({ viewport: { width: 390, height: 844 } });
 
 const SHOTS = process.env.JOURNEY_SHOTS;
 
@@ -192,6 +194,18 @@ test("patient signs up, books, answers the AI interview, pays and reads the repo
     await page.waitForURL(/\/patient\/reports\//);
     await expect(page.getByText(/headache/i).first()).toBeVisible();
     await expect(page.getByText(/not a diagnosis/i).first()).toBeVisible();
+
+    // Every question was answered, so nothing may read "Not provided" (the model
+    // once misread "No, thank you" as a skip).
+    await expect(page.getByText("Not provided", { exact: true })).toHaveCount(0);
+    // The value must belong to the question (the model once copied an earlier
+    // answer, "Some dizziness", into Allergies under the right quote).
+    const allergies = page
+      .getByText("Allergies", { exact: true })
+      .first()
+      .locator("xpath=following-sibling::p[1]");
+    await expect(allergies).not.toContainText(/dizz/i);
+    await expect(page.getByText("No allergies that I know of").first()).toBeVisible();
     await shot(page, "09-patient-report");
   });
 
