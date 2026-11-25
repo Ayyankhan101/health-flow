@@ -190,3 +190,21 @@ neither Tailscale nor the site could be reached until someone fixed it at the ma
   for the server password once). Logs: `journalctl -t healthflow-net-watchdog`.
 - Test the logic without touching a network: `bash scripts/test-net-watchdog.sh`.
 - Best fix: also plug a network cable into the router and `eno1`.
+
+## HTTPS and the microphone (why the site is served over Tailscale HTTPS)
+
+Browsers only allow microphone access on a *secure context*: HTTPS, or `localhost`. The
+plain `http://100.94.197.13:3055` address is not one (`window.isSecureContext` is false and
+`navigator.mediaDevices` is undefined), so tapping the microphone showed "Voice is
+unavailable" even though the voice service itself was healthy.
+
+- The server is published over HTTPS with Tailscale (one-time, needs the server password):
+  enable **HTTPS Certificates** at login.tailscale.com/admin/dns, then on the server
+  `sudo tailscale serve --bg 3055`. Address: `https://ayyan.taild74aa8.ts.net`. Turn it
+  off with `tailscale serve --https=443 off`.
+- `APP_ORIGIN` accepts a comma-separated list; the first entry is the one invite and report
+  links are built from, and any listed entry passes the same-origin check on writes. The
+  server uses `APP_ORIGIN=https://ayyan.taild74aa8.ts.net,http://100.94.197.13:3055`, so the
+  old plain-HTTP link still signs in; only the HTTPS one has a working microphone.
+- Verified in a browser with a fake microphone over HTTPS: secure context true, recording
+  starts, the clip is sent to `/transcribe` and returns 200.

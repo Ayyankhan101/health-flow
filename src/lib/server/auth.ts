@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { originAllowed } from "@/lib/origin";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { doctor, doctorSession } from "@/db/schema";
@@ -226,9 +227,5 @@ export function isSameOrigin(request: Request): boolean {
   const isProduction = process.env.NODE_ENV === "production";
   if (!expected) return !isProduction;
 
-  try {
-    return new URL(origin).origin === new URL(expected).origin;
-  } catch {
-    return false;
-  }
+  return originAllowed(origin, expected);
 }

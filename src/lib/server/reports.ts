@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { canonicalOrigin } from "@/lib/origin";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -574,7 +575,7 @@ export async function createAppointment(
       metadata: { templateId: input.templateId, sessionId: session.id },
     });
 
-    const origin = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+    const origin = canonicalOrigin(process.env.APP_ORIGIN, "http://127.0.0.1:3000");
     return {
       ok: true as const,
       appointmentId: createdAppointment.id,
@@ -691,7 +692,7 @@ export async function reissueInvitation(
       subjectId: row.sessionId,
     });
 
-    const origin = process.env.APP_ORIGIN ?? "http://127.0.0.1:3000";
+    const origin = canonicalOrigin(process.env.APP_ORIGIN, "http://127.0.0.1:3000");
     return { ok: true as const, inviteUrl: `${origin}/i/${token}` };
   });
 }

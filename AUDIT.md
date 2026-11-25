@@ -376,3 +376,11 @@ Tailscale could not connect; it recovered after hands-on work at the machine. Mi
 `scripts/healthflow-net-watchdog.*` (see docs/deployment.md), logic tested with stand-in
 commands (14 checks). Not yet confirmed on the server until the installer is run; a
 network cable remains the more reliable fix.
+
+**Update 2026-11-25 (microphone and HTTPS):** "Voice is unavailable" on the live site was
+the browser, not the voice service: plain HTTP is not a secure context, so there is no
+microphone API. Fixed by publishing the server over Tailscale HTTPS and letting `APP_ORIGIN`
+hold a list (`src/lib/origin.ts`, 11 unit tests; both addresses accepted, foreign origins
+still 403). Live check: microphone flow over HTTPS records and transcribes (200). ADR-0007's
+"plain HTTP" consequence no longer holds for the Tailscale address; cookies are still not
+marked Secure (`COOKIE_SECURE=0`) so the HTTP address keeps working.
