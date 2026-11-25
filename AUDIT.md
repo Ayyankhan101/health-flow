@@ -341,3 +341,22 @@ Harmless; `npm run db:reset` is NOT safe on the server without re-seeding.
   server hides this. `scripts/deploy.sh` now clears `.next/cache` before building.
   If a style change ever "does nothing" on the server, compare the stylesheet hash
   in the served page before and after the deploy.
+
+**Update 2026-11-25 (server cleanup, demo data, clinic dashboard):**
+
+- Server test data removed with `scripts/cleanup-test-data.sh` (backup taken first):
+  74 test patients, 15 test accounts and 8 leftover test bookings. Left: the 3
+  original seeded appointments, 2 reports, both real accounts.
+- Demo data added with `scripts/seed-demo.ts` (additive; the base seed truncates the
+  audit log and must not be run on the server): 4 doctors (paediatrics, internal
+  medicine, psychiatry, dermatology), 15 patients, 15 appointments in every state.
+  The escalated example fires the real red-flag rule (the script refuses to
+  continue if it does not).
+- Clinic dashboard redesigned for real volume: filter chips with counts, patient
+  search, Today / Upcoming / Earlier groups, avatars, a verified-items bar, an
+  escalation accent, "Show all" for long history. Rules are unit-tested
+  (`src/lib/appointment-list.ts`); `e2e/dashboard.spec.ts` covers the interaction.
+- Known: dates and the Today/Upcoming split use the server's timezone, not
+  Asia/Karachi. Pin `timeZone` in `formatDateTime` if the clinic should always see
+  local time.
+- Totals: 299 unit tests, 48 browser tests locally (+2 journey).

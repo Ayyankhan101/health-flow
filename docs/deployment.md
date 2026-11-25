@@ -150,3 +150,20 @@ Production currently runs `SPEECH_PROVIDER=fake`.
 - Production currently runs behind Tailscale over plain HTTP with `Secure`
   off; moving to TLS means putting a reverse proxy in front, setting
   `APP_ORIGIN=https://…` and flipping `COOKIE_SECURE` back on.
+
+
+## Demo data and cleanup (read before touching the server database)
+
+- **Never run `npm run db:seed` or `npm run db:reset` on the server.** `db:seed`
+  truncates every table, including the append-only audit log.
+- `npm run db:seed-demo` (`scripts/seed-demo.ts`) is the safe way to fill a demo
+  server: it only adds rows (4 more doctors, 15 patients, 15 appointments in every
+  state, with believable interviews and reports built through the real engine) and
+  skips itself when `dr.hira@bashir.clinic` already exists. On the server:
+  `cd /srv/healthflow && npx tsx scripts/seed-demo.ts`.
+- `bash scripts/cleanup-test-data.sh dry-run|apply` removes automated-test and probe
+  rows (patients named `E2E …`, `Journey…`, `Probe …`, `Voice Probe …`, their
+  `@example.test` accounts, and leftover test bookings). `apply` takes a gzip'd
+  `pg_dump` into the server's home directory first. The audit log is never touched.
+- New demo doctor logins (same demo password): `dr.hira@`, `dr.zain@`, `dr.maryam@`,
+  `dr.farah@bashir.clinic`.

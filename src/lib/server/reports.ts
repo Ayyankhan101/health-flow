@@ -34,10 +34,19 @@ export interface DashboardRow {
   status: string;
   templateId: string | null;
   redFlagRuleId: string | null;
-  quality: { verified: number; unverified: number; notProvided: number; total: number } | null;
+  /** "ready" (waiting for the doctor) or "reviewed"; null without a report. */
+  reportStatus: string | null;
+  quality: {
+    verified: number;
+    unverified: number;
+    notProvided: number;
+    total: number;
+  } | null;
 }
 
-export async function listAppointments(doctorContext: CurrentDoctor): Promise<DashboardRow[]> {
+export async function listAppointments(
+  doctorContext: CurrentDoctor,
+): Promise<DashboardRow[]> {
   const rows = await db
     .select({
       appointmentId: appointment.id,
@@ -48,6 +57,7 @@ export async function listAppointments(doctorContext: CurrentDoctor): Promise<Da
       status: interviewSession.status,
       templateId: interviewSession.templateId,
       redFlagRuleId: interviewSession.redFlagRuleId,
+      reportStatus: reportTable.status,
       quality: reportTable.quality,
     })
     .from(appointment)
@@ -74,6 +84,7 @@ export async function listAppointments(doctorContext: CurrentDoctor): Promise<Da
     status: row.status ?? "no_interview",
     templateId: row.templateId,
     redFlagRuleId: row.redFlagRuleId,
+    reportStatus: row.reportStatus ?? null,
     quality: row.quality ?? null,
   }));
 }
@@ -303,7 +314,11 @@ async function assembleReportView(
     locale: row.locale,
     status: row.status,
     quality: row.quality,
-    redFlag: flag ?? (row.redFlagRuleId ? { ruleId: row.redFlagRuleId, severity: severityForRule(row.redFlagRuleId) } : null),
+    redFlag:
+      flag ??
+      (row.redFlagRuleId
+        ? { ruleId: row.redFlagRuleId, severity: severityForRule(row.redFlagRuleId) }
+        : null),
     disclaimer: REPORT_DISCLAIMER[isLocale(row.locale) ? row.locale : "en"],
     items: items.map((item) => ({
       id: item.id,
@@ -385,7 +400,8 @@ export async function degradeItemsWithoutSource(): Promise<number> {
       group by report_id
     `);
 
-    const rows = (result as { rows?: { report_id?: string | null; n?: number }[] }).rows ?? [];
+    const rows =
+      (result as { rows?: { report_id?: string | null; n?: number }[] }).rows ?? [];
     for (const row of rows) {
       if (!row.report_id) continue;
       await recomputeReportQuality(tx, row.report_id);
@@ -416,7 +432,10 @@ export async function correctReportItem(
       })
       .from(reportItemTable)
       .innerJoin(reportTable, eq(reportTable.id, reportItemTable.reportId))
-      .innerJoin(interviewSession, eq(interviewSession.id, reportTable.interviewSessionId))
+      .innerJoin(
+        interviewSession,
+        eq(interviewSession.id, reportTable.interviewSessionId),
+      )
       .innerJoin(appointment, eq(appointment.id, interviewSession.appointmentId))
       .where(eq(reportItemTable.id, itemId))
       .limit(1);
@@ -470,7 +489,11 @@ export async function reviewReport(
 
   await db
     .update(reportTable)
-    .set({ status: "reviewed", reviewedAt: new Date(), reviewedByDoctorId: doctorContext.id })
+    .set({
+      status: "reviewed",
+      reviewedAt: new Date(),
+      reviewedByDoctorId: doctorContext.id,
+    })
     .where(eq(reportTable.id, reportId));
 
   await appendAudit({
@@ -496,7 +519,9 @@ export interface CreateAppointmentInput {
 export async function createAppointment(
   doctorContext: CurrentDoctor,
   input: CreateAppointmentInput,
-): Promise<{ ok: true; appointmentId: string; inviteUrl: string } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; appointmentId: string; inviteUrl: string } | { ok: false; error: string }
+> {
   const scheduledFor = new Date(input.scheduledFor);
   if (Number.isNaN(scheduledFor.getTime())) {
     return { ok: false, error: "Choose a valid appointment date and time." };
@@ -569,7 +594,9 @@ export interface ClinicMetrics {
   corrections: number;
 }
 
-export async function clinicMetrics(doctorContext: CurrentDoctor): Promise<ClinicMetrics> {
+export async function clinicMetrics(
+  doctorContext: CurrentDoctor,
+): Promise<ClinicMetrics> {
   const [counts] = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -647,7 +674,10 @@ export async function reissueInvitation(
       .update(invitation)
       .set({ consumedAt: new Date() })
       .where(
-        and(eq(invitation.interviewSessionId, row.sessionId), isNull(invitation.consumedAt)),
+        and(
+          eq(invitation.interviewSessionId, row.sessionId),
+          isNull(invitation.consumedAt),
+        ),
       );
 
     await createInvitation(tx, row.sessionId, token, invitationExpiry());
@@ -667,6 +697,10 @@ export async function reissueInvitation(
 }
 
 export async function clinicName(clinicId: string): Promise<string> {
-  const [row] = await db.select({ name: clinic.name }).from(clinic).where(eq(clinic.id, clinicId)).limit(1);
+  const [row] = await db
+    .select({ name: clinic.name })
+    .from(clinic)
+    .where(eq(clinic.id, clinicId))
+    .limit(1);
   return row?.name ?? "Clinic";
 }
