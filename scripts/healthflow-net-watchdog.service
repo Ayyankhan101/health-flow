@@ -1,0 +1,9 @@
+[Unit]
+Description=Healthflow network watchdog (reconnect if the internet is lost)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/healthflow-net-watchdog
+# Reconnecting Wi-Fi can take a while; never let one run pile up on the next.
+TimeoutStartSec=120

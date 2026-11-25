@@ -368,3 +368,11 @@ audit log untouched at 701 events (the same count as before). The keep-audit mod
 tested locally first (136 audit rows before and after). Note for future work: a clinic
 delete would blank `audit_event.clinic_id` (ON DELETE SET NULL) and so alter a hashed
 field; do not delete the clinic row on a server with a live audit log.
+
+**Update 2026-11-25 (reboot outage and network watchdog):** a reboot left the server off
+the network for about 40 minutes. `eno1` (cable) has no cable and the USB Wi-Fi adapter
+(`wlp0s20f0u8`, driver `rtl8xxxu` logs a probe error at boot) did not get online, so
+Tailscale could not connect; it recovered after hands-on work at the machine. Mitigation:
+`scripts/healthflow-net-watchdog.*` (see docs/deployment.md), logic tested with stand-in
+commands (14 checks). Not yet confirmed on the server until the installer is run; a
+network cable remains the more reliable fix.

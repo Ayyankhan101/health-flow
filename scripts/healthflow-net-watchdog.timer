@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Healthflow network watchdog every minute
+
+[Timer]
+# First run shortly after boot, then once a minute after each run finishes.
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

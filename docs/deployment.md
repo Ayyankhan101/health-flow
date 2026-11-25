@@ -175,3 +175,18 @@ Production currently runs `SPEECH_PROVIDER=fake`.
   clinic, so truncating or deleting the clinic would wipe or blank the log) and
   `SEED_KEEP_ACCOUNTS` (default `ayyan9466@gmail.com`) to keep those patient logins.
   Without `SEED_KEEP_AUDIT=1`, `scripts/seed.ts` truncates everything: local only.
+
+## Network watchdog (the server comes back online after a reboot)
+
+The demo server has no network cable plugged into `eno1`; it connects through a USB
+Wi-Fi adapter (`wlp0s20f0u8`). After one reboot that adapter did not get online, so
+neither Tailscale nor the site could be reached until someone fixed it at the machine.
+
+- `scripts/healthflow-net-watchdog.sh` runs every minute (and 45 s after boot) from
+  `healthflow-net-watchdog.timer`. Offline check 1 waits; check 2 turns the Wi-Fi radio
+  on and brings up each saved Wi-Fi profile and the Ethernet device; check 4 restarts
+  NetworkManager (then every 10th check). Once online it makes sure `tailscaled` runs.
+- Install: `bash scripts/install-network-watchdog.sh` from your own terminal (sudo asks
+  for the server password once). Logs: `journalctl -t healthflow-net-watchdog`.
+- Test the logic without touching a network: `bash scripts/test-net-watchdog.sh`.
+- Best fix: also plug a network cable into the router and `eno1`.
