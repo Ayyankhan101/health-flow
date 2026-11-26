@@ -2,6 +2,7 @@ import { isSameOrigin } from "@/lib/server/auth";
 import { json, readJson } from "@/lib/server/http";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
 import { getInterviewView } from "@/lib/server/interviews";
+import { createTimer } from "@/lib/server/timing";
 import { hashToken } from "@/packages/tenancy";
 import { STT_LANGUAGE_CODE, createSpeechProvider } from "@/packages/speech";
 
@@ -43,7 +44,8 @@ export async function POST(
     return json({ error: "rate_limited" }, 429);
   }
 
-  const view = await getInterviewView(token);
+  const timer = createTimer("transcribe");
+  const view = await timer.span("view", () => getInterviewView(token));
   if (!view.ok) {
     return json({ error: "interview_not_found" }, 404);
   }
@@ -68,15 +70,19 @@ export async function POST(
   }
 
   try {
-    const result = await createSpeechProvider().transcribe({
-      audio: new Uint8Array(bytes),
-      contentType,
-      // The patient already chose their language on the consent screen; passing
-      // it lets the sidecar skip its language-detection model.
-      language: STT_LANGUAGE_CODE[view.locale],
-    });
+    const result = await timer.span("stt", () =>
+      createSpeechProvider().transcribe({
+        audio: new Uint8Array(bytes),
+        contentType,
+        // The patient already chose their language on the consent screen; passing
+        // it lets the sidecar skip its language-detection model.
+        language: STT_LANGUAGE_CODE[view.locale],
+      }),
+    );
     return json({ languageCode: result.languageCode, text: result.text });
   } catch {
     return json({ error: "transcribe_failed" }, 502);
+  } finally {
+    timer.flush({ audioBytes: bytes.byteLength });
   }
 }

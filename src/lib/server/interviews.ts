@@ -36,6 +36,7 @@ import { assembleReport, type UtteranceRef } from "@/packages/report";
 import { FakeLlmProvider, createLlmProvider } from "@/packages/llm";
 import { CONSENT_VERSION, hashToken, isExpired } from "@/packages/tenancy";
 import { appendAuditTx, type Tx } from "./audit";
+import { createTimer, type Timer } from "./timing";
 
 import type {
   EscalationPayload,
@@ -212,7 +213,8 @@ async function buildView(
 
   const question =
     context.currentQuestionId && state.status === "in_progress"
-      ? template?.questions.find((entry) => entry.id === context.currentQuestionId) ?? null
+      ? (template?.questions.find((entry) => entry.id === context.currentQuestionId) ??
+        null)
       : state.status === "in_progress"
         ? nextQuestion(state)
         : null;
@@ -228,7 +230,8 @@ async function buildView(
     (context.status === "escalated" && context.redFlagRuleId
       ? escalationPayload(
           context,
-          context.redFlagRuleId === "high_fever" || context.redFlagRuleId === "persistent_vomiting"
+          context.redFlagRuleId === "high_fever" ||
+            context.redFlagRuleId === "persistent_vomiting"
             ? "urgent"
             : "emergency",
         )
@@ -285,7 +288,10 @@ export async function getInterviewView(token: string): Promise<InterviewViewResu
       .limit(1);
 
     if (context.status === "completed") {
-      const view = await buildView(tx, context, { needsConsent: false, escalation: null });
+      const view = await buildView(tx, context, {
+        needsConsent: false,
+        escalation: null,
+      });
       return { ...view, completed: true, question: null };
     }
 
@@ -382,7 +388,8 @@ async function persistAnswers(
         set: {
           value: answer.value,
           status: answer.status,
-          sourceUtteranceId: answer.status === "provided" ? answer.sourceUtteranceId : null,
+          sourceUtteranceId:
+            answer.status === "provided" ? answer.sourceUtteranceId : null,
           confidence: String(answer.confidence ?? 1),
         },
       });
@@ -477,7 +484,10 @@ async function persistReport(
 
 export type SubmitTurnResult =
   | { ok: true; view: InterviewViewData }
-  | { ok: false; reason: "invalid" | "expired" | "completed" | "consent_required" | "empty" };
+  | {
+      ok: false;
+      reason: "invalid" | "expired" | "completed" | "consent_required" | "empty";
+    };
 
 export async function submitTurn(
   token: string,
@@ -489,8 +499,23 @@ export async function submitTurn(
   if (text.length === 0) return { ok: false, reason: "empty" };
   if (text.length > 2000) return { ok: false, reason: "empty" };
 
+  const timer = createTimer("turn");
+  try {
+    return await submitTurnTransaction(timer, token, text, explicitIntent);
+  } finally {
+    timer.flush();
+  }
+}
+
+async function submitTurnTransaction(
+  timer: Timer,
+  token: string,
+  text: string,
+  explicitIntent?: "skip" | "stop",
+): Promise<SubmitTurnResult> {
   return db.transaction(async (tx) => {
     const context = await loadContext(tx, token);
+    timer.mark("loadContext");
     if (!context) return { ok: false as const, reason: "invalid" as const };
     // A stopped (abandoned) interview is over just like a completed or
     // escalated one: the invitation is consumed, so a further turn must be
@@ -598,7 +623,9 @@ export async function submitTurn(
           kind: getSlot(question.slot)?.kind ?? "text",
           text: question.text[context.locale],
         },
-        allowedSlots: [{ key: question.slot, kind: getSlot(question.slot)?.kind ?? "text" }],
+        allowedSlots: [
+          { key: question.slot, kind: getSlot(question.slot)?.kind ?? "text" },
+        ],
         alreadyProvided: [],
       });
 
@@ -657,48 +684,51 @@ export async function submitTurn(
       return { ok: true as const, view: { ...view, question: null, completed: true } };
     }
 
+    timer.mark("preLlm");
     const provider = createLlmProvider();
     let extraction;
     try {
       extraction = explicitIntent
         ? { intent: explicitIntent, updates: [] }
-        : await provider.extract({
-        utterance: text,
-        locale: context.locale,
-        templateId: context.templateId,
-        question: {
-          id: question.id,
-          slot: question.slot,
-          kind:
-            question.choices && question.choices.length > 0
-              ? "choice"
-              : question.slot === "severity"
-                ? "scale"
-                : "text",
-          text: question.text[context.locale],
-          choices: question.choices?.map((choice) => ({
-            value: choice.value,
-            label: choice.label[context.locale],
-          })),
-        },
-        allowedSlots: template.questions.map((entry) => {
-          const definition = getSlot(entry.slot);
-          return {
-            key: entry.slot,
-            kind: definition?.kind ?? ("text" as const),
-            options: definition?.options?.map((option) => ({
-              value: option.value,
-              label: option.label[context.locale],
-            })),
-          };
-        }),
-        alreadyProvided: Object.values(state.answers).map((answer) => ({
-          slot: answer.slot,
-          value: Array.isArray(answer.value)
-            ? answer.value.join(", ")
-            : String(answer.value ?? ""),
-        })),
-      });
+        : await timer.span("llm", () =>
+            provider.extract({
+              utterance: text,
+              locale: context.locale,
+              templateId: context.templateId,
+              question: {
+                id: question.id,
+                slot: question.slot,
+                kind:
+                  question.choices && question.choices.length > 0
+                    ? "choice"
+                    : question.slot === "severity"
+                      ? "scale"
+                      : "text",
+                text: question.text[context.locale],
+                choices: question.choices?.map((choice) => ({
+                  value: choice.value,
+                  label: choice.label[context.locale],
+                })),
+              },
+              allowedSlots: template.questions.map((entry) => {
+                const definition = getSlot(entry.slot);
+                return {
+                  key: entry.slot,
+                  kind: definition?.kind ?? ("text" as const),
+                  options: definition?.options?.map((option) => ({
+                    value: option.value,
+                    label: option.label[context.locale],
+                  })),
+                };
+              }),
+              alreadyProvided: Object.values(state.answers).map((answer) => ({
+                slot: answer.slot,
+                value: Array.isArray(answer.value)
+                  ? answer.value.join(", ")
+                  : String(answer.value ?? ""),
+              })),
+            }),
+          );
     } catch {
       // Deterministic fallback keeps the interview moving when the model fails.
       extraction = await new FakeLlmProvider().extract({
@@ -724,6 +754,7 @@ export async function submitTurn(
     });
 
     await persistAnswers(tx, context.sessionId, nextState);
+    timer.mark("persistAnswers");
 
     const upcoming = nextQuestion(nextState);
     const finished =
@@ -767,6 +798,7 @@ export async function submitTurn(
         accepted: extraction.updates.length,
       },
     });
+    timer.mark("audit");
 
     const updatedContext: SessionContext = {
       ...context,
@@ -789,6 +821,7 @@ export async function submitTurn(
       needsConsent: false,
       escalation: null,
     });
+    timer.mark("buildView");
 
     return {
       ok: true as const,
@@ -823,7 +856,9 @@ export async function findOpenInvitation(sessionId: string) {
       consumedAt: invitation.consumedAt,
     })
     .from(invitation)
-    .where(and(eq(invitation.interviewSessionId, sessionId), isNull(invitation.consumedAt)))
+    .where(
+      and(eq(invitation.interviewSessionId, sessionId), isNull(invitation.consumedAt)),
+    )
     .orderBy(desc(invitation.createdAt))
     .limit(1);
   return row ?? null;
