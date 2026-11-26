@@ -260,6 +260,11 @@ Tone chips for status, not decoration.
 - **Style:** one chip scale, the `Badge` component (`src/components/ui.tsx`): fully rounded, `text-xs`/500, size `md` (4px 10px, headers and list rows) or `sm` (2px 8px, dense rows). Never below 12px text: no `text-[11px]`. Tones: neutral (stone), teal, amber, green, red, slate.
 - **State:** static; tones pair light tint + deep ink (teal-50/teal-800) with dark partners (teal-950/teal-300).
 
+### Appointment Steps
+- **Style:** `AppointmentSteps` (`src/components/AppointmentSteps.tsx`) — a four-segment bar (Booked, Interview, Payment, Meeting) at the top of each patient-dashboard appointment, 6px segments with `text-xs` labels. Done is solid teal, current is half-strength teal with a bolder label, to-do is a stone track, unavailable is a pale track with a struck-through label. Screen readers get the state in words, so colour is never the only signal.
+- **Data:** the states come from `appointmentSteps` (`src/lib/appointment-steps.ts`), a pure function of the draft, payment and meeting status the dashboard already has. The meeting is never "done", and an interview that closed without a report (escalated or abandoned) shows payment and meeting as unavailable rather than pointing at checkout.
+- **Meeting panel:** below the bar, a `rounded-panel` tint. Waiting is stone with a disabled Join; open is teal with an active Join. The panel only appears once the draft is ready.
+
 ### Micro Labels
 - **Style:** `hf-label` — 0.7rem, 600, 0.14em letter-spacing, uppercase, Stone Muted (Stone Muted Night in dark). Sits above stats and fields. In Urdu and Pashto (`lang="ur"`/`"ps"`) uppercase and tracking are dropped and the size rises to 0.85rem, because they break joined script; Roman Urdu (`ur-Latn`) keeps the Latin style.
 

@@ -536,7 +536,8 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
             <button
               type="button"
               onClick={() => void startConsent("text")}
-              disabled={!agreed || busy} aria-busy={busy}
+              disabled={!agreed || busy}
+              aria-busy={busy}
               className={[
                 "hf-btn mt-3 hf-btn-block",
                 voiceBlocked ? "hf-btn-primary mt-6" : "",
@@ -552,7 +553,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         {phase === "interview" && question ? (
           <section className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+              <p className="hf-label">
                 {interpolate(copy.questionOf, {
                   current: Math.min(progress.answered + 1, progress.total),
                   total: progress.total,
@@ -607,7 +608,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                         type="button"
                         disabled={busy}
                         onClick={() => void postTurn({ text: choice.label })}
-                        className="hf-btn hf-btn-ghost justify-start"
+                        className="hf-btn hf-btn-ghost min-h-14 justify-start text-start lg:text-base"
                       >
                         {choice.label}
                       </button>

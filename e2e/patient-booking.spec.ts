@@ -38,7 +38,8 @@ test("books a doctor from the directory and sees the appointment appear", async 
 
   await expect(page.getByRole("heading", { name: "Your appointments" })).toBeVisible();
   const list = appointmentsList(page);
-  const before = await list.locator("li").count();
+  // Direct children only: each row also holds its own step-progress <li>s.
+  const before = await list.locator(":scope > ul > li").count();
 
   await page.getByLabel("Doctor").selectOption({ label: "Dr. Omar Siddiqui" });
   await page.getByLabel("Date and time").fill(tomorrowLocal());
@@ -50,7 +51,7 @@ test("books a doctor from the directory and sees the appointment appear", async 
 
   // router.refresh() re-renders the server list; poll so the assertion cannot
   // outrun it.
-  await expect.poll(() => list.locator("li").count()).toBe(before + 1);
+  await expect.poll(() => list.locator(":scope > ul > li").count()).toBe(before + 1);
 });
 
 test("refuses a past time with a localized message", async ({ page }) => {

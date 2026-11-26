@@ -118,6 +118,17 @@ export interface PatientCopy {
   errPaymentFailed: string;
   meetJoinLabel: string;
   meetPendingNote: string;
+  meetWaitTitle: string;
+  meetOpenTitle: string;
+  meetOpenNote: string;
+  stepsLabel: string;
+  stepBooked: string;
+  stepInterview: string;
+  stepPayment: string;
+  stepMeeting: string;
+  stepStateDone: string;
+  stepStateCurrent: string;
+  stepStateUnavailable: string;
   repBackLabel: string;
   repTitle: string;
   repViewLabel: string;
@@ -175,14 +186,16 @@ const en: PatientCopy = {
   completedBody:
     "Your answers have been sent to {doctor} at {clinic}. Please keep your appointment. If your symptoms get worse, seek care sooner.",
   closedTitle: "This interview is already finished",
-  closedBody: "Your report has been sent to your doctor. Contact the clinic if you need to change anything.",
+  closedBody:
+    "Your report has been sent to your doctor. Contact the clinic if you need to change anything.",
   expiredTitle: "This link has expired",
   expiredBody: "Ask the clinic to send you a new interview link.",
   invalidTitle: "This link is not valid",
   invalidBody: "Check that you used the full link from the clinic.",
   emergencyCall: "If this is an emergency, call now:",
   errorGeneric: "Something went wrong. Please try again.",
-  retryHint: "I could not record that for this question. Please say it another way, or skip it.",
+  retryHint:
+    "I could not record that for this question. Please say it another way, or skip it.",
   errorRate: "Too many attempts. Please wait a minute and try again.",
   errorEmpty: "Please write or say something before sending.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -190,7 +203,8 @@ const en: PatientCopy = {
   progress: "{answered} of {total} answered",
   voiceUnavailable: "Voice is unavailable. You can type your answer.",
   voiceTranscribing: "Transcribing your recording…",
-  voiceTranscribeFailed: "Could not transcribe your recording. Try again, or type your answer.",
+  voiceTranscribeFailed:
+    "Could not transcribe your recording. Try again, or type your answer.",
   voiceDetected: "Detected: {language}",
   langEng: "English",
   langUrd: "Urdu",
@@ -273,6 +287,17 @@ const en: PatientCopy = {
   errPaymentFailed: "The payment did not go through. Try again.",
   meetJoinLabel: "Join meeting",
   meetPendingNote: "Your doctor will open the meeting here when it is time.",
+  meetWaitTitle: "Waiting for your doctor",
+  meetOpenTitle: "Your doctor has opened the meeting",
+  meetOpenNote: "Join opens the meeting in a new tab.",
+  stepsLabel: "Appointment progress",
+  stepBooked: "Booked",
+  stepInterview: "Interview",
+  stepPayment: "Payment",
+  stepMeeting: "Meeting",
+  stepStateDone: "done",
+  stepStateCurrent: "current step",
+  stepStateUnavailable: "not available",
   repBackLabel: "← Appointments",
   repTitle: "Pre-consultation report",
   repViewLabel: "View report",
@@ -280,10 +305,12 @@ const en: PatientCopy = {
   repVerified: "{count} verified",
   repUnverified: "{count} unverified",
   repNotProvided: "{count} not provided",
-  repMissingNote: "These questions were not answered. They were not inferred or filled in.",
+  repMissingNote:
+    "These questions were not answered. They were not inferred or filled in.",
   repTranscriptLabel: "Transcript ({count} patient turns)",
   repTranscriptEmpty: "No transcript retained.",
-  repRedFlagNote: "During this interview you were asked to seek emergency or urgent care.",
+  repRedFlagNote:
+    "During this interview you were asked to seek emergency or urgent care.",
 };
 
 const romanUr: PatientCopy = {
@@ -302,7 +329,8 @@ const romanUr: PatientCopy = {
   ],
   consentPrivacy:
     "Aap ka naam aur phone number AI services ko nahi bheja jata. Recording {audioDays} din baad aur transcript {transcriptDays} din baad delete ho jate hain.",
-  consentCheckbox: "Main samajh gaya/gayi hoon, aur apni report doctor ke sath share karne par razi hoon.",
+  consentCheckbox:
+    "Main samajh gaya/gayi hoon, aur apni report doctor ke sath share karne par razi hoon.",
   start: "Interview shuru karein",
   startSpeaking: "Awaz se baat karein",
   tapToAnswer: "Jawab dene ke liye tap karein",
@@ -330,14 +358,16 @@ const romanUr: PatientCopy = {
   completedBody:
     "Aap ke jawabat {clinic} mein {doctor} ko bhej diye gaye hain. Apni appointment par zaroor aayen. Agar takleef barh jaye to jald ilaj lein.",
   closedTitle: "Ye interview mukammal ho chuka hai",
-  closedBody: "Aap ki report doctor ko bhej di gayi hai. Kuch tabdeel karna ho to clinic se rabta karein.",
+  closedBody:
+    "Aap ki report doctor ko bhej di gayi hai. Kuch tabdeel karna ho to clinic se rabta karein.",
   expiredTitle: "Ye link ki muddat khatam ho gayi hai",
   expiredBody: "Clinic se naya interview link mangwayen.",
   invalidTitle: "Ye link durust nahi hai",
   invalidBody: "Check karein ke aap ne clinic ka poora link khola hai.",
   emergencyCall: "Agar emergency hai to abhi call karein:",
   errorGeneric: "Kuch ghalat hua. Baraye meharbani dobara koshish karein.",
-  retryHint: "Is sawal ke liye main yeh record nahi kar saka. Baraye meharbani doosre alfaaz mein batayein, ya skip karein.",
+  retryHint:
+    "Is sawal ke liye main yeh record nahi kar saka. Baraye meharbani doosre alfaaz mein batayein, ya skip karein.",
   errorRate: "Bohat zyada koshishein. Ek minute baad dobara koshish karein.",
   errorEmpty: "Bhejne se pehle kuch likhein ya bolein.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -386,13 +416,15 @@ const romanUr: PatientCopy = {
   authResendSent: "Naya code bheja ja raha hai.",
   authHaveAccount: "Pehle se account hai? Sign in karein",
   authNeedAccount: "Abhi account nahi? Banayein",
-  authCodeSent: "Hum ne {email} par chhe digit ka code bheja hai. Aage barhne ke liye neeche likhein.",
+  authCodeSent:
+    "Hum ne {email} par chhe digit ka code bheja hai. Aage barhne ke liye neeche likhein.",
   authVerified: "Aap ka e-mail verify ho gaya hai. Aage barhne ke liye sign in karein.",
   errNameRequired: "Baraye meharbani apna naam likhein.",
   errWeakPassword: "Password kam az kam 12 characters ka hona chahiye.",
   errEmailTaken: "Is e-mail ka account pehle se maujood hai. Sign in karein.",
   errInvalidCredentials: "Ye detail kisi account se match nahi karti.",
-  errNotVerified: "Pehle apna e-mail verify karein. Code ke liye apna inbox check karein.",
+  errNotVerified:
+    "Pehle apna e-mail verify karein. Code ke liye apna inbox check karein.",
   errInvalidCode: "Ye code durust nahi hai ya us ki muddat khatam ho chuki hai.",
   errNetwork: "Server se rabta nahi ho saka. Dobara koshish karein.",
   dashTitle: "Khush amdeed, {name}",
@@ -429,6 +461,17 @@ const romanUr: PatientCopy = {
   errPaymentFailed: "Payment nahi hui. Dobara koshish karein.",
   meetJoinLabel: "Meeting mein shamil hon",
   meetPendingNote: "Doctor waqt aane par meeting yahan khol denge.",
+  meetWaitTitle: "Doctor ka intezar hai",
+  meetOpenTitle: "Doctor ne meeting khol di hai",
+  meetOpenNote: "Shamil hon dabane se meeting naye tab mein khulti hai.",
+  stepsLabel: "Appointment ki pesh raft",
+  stepBooked: "Book ho gayi",
+  stepInterview: "Interview",
+  stepPayment: "Adaigi",
+  stepMeeting: "Meeting",
+  stepStateDone: "mukammal",
+  stepStateCurrent: "maujooda marhala",
+  stepStateUnavailable: "dastiyab nahin",
   repBackLabel: "← اپائنٹمنٹس",
   repTitle: "Consultation se pehle ki report",
   repViewLabel: "Report dekhein",
@@ -439,7 +482,8 @@ const romanUr: PatientCopy = {
   repMissingNote: "Ye sawalat ke jawab nahi diye. Inhe khud se nahi joda gaya.",
   repTranscriptLabel: "Transcript ({count} patient ke jawabat)",
   repTranscriptEmpty: "Koi transcript nahi rakha gaya.",
-  repRedFlagNote: "Is interview mein aap ko emergency ya fori care lene ko kaha gaya tha.",
+  repRedFlagNote:
+    "Is interview mein aap ko emergency ya fori care lene ko kaha gaya tha.",
 };
 
 const ur: PatientCopy = {
@@ -458,7 +502,8 @@ const ur: PatientCopy = {
   ],
   consentPrivacy:
     "آپ کا نام اور فون نمبر AI خدمات کو نہیں بھیجا جاتا۔ ریکارڈنگ {audioDays} دن بعد اور ٹرانسکرپٹ {transcriptDays} دن بعد حذف ہو جاتے ہیں۔",
-  consentCheckbox: "میں سمجھ گیا/گئی ہوں، اور اپنی رپورٹ ڈاکٹر کے ساتھ شیئر کرنے پر راضی ہوں۔",
+  consentCheckbox:
+    "میں سمجھ گیا/گئی ہوں، اور اپنی رپورٹ ڈاکٹر کے ساتھ شیئر کرنے پر راضی ہوں۔",
   start: "انٹرویو شروع کریں",
   startSpeaking: "آواز سے بات کریں",
   tapToAnswer: "جواب دینے کے لیے ٹیپ کریں",
@@ -486,14 +531,16 @@ const ur: PatientCopy = {
   completedBody:
     "آپ کے جوابات {clinic} میں {doctor} کو بھیج دیے گئے ہیں۔ اپنی ملاقات پر ضرور آئیں۔ اگر تکلیف بڑھ جائے تو جلدی علاج لیں۔",
   closedTitle: "یہ انٹرویو مکمل ہو چکا ہے",
-  closedBody: "آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی ہے۔ کچھ تبدیل کرنا ہو تو کلینک سے رابطہ کریں۔",
+  closedBody:
+    "آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی ہے۔ کچھ تبدیل کرنا ہو تو کلینک سے رابطہ کریں۔",
   expiredTitle: "اس لنک کی مدت ختم ہو گئی ہے",
   expiredBody: "کلینک سے نیا انٹرویو لنک منگوائیں۔",
   invalidTitle: "یہ لنک درست نہیں ہے",
   invalidBody: "چیک کریں کہ آپ نے کلینک کا پورا لنک کھولا ہے۔",
   emergencyCall: "اگر ایمرجنسی ہے تو ابھی کال کریں:",
   errorGeneric: "کچھ غلط ہوا۔ براہِ کرم دوبارہ کوشش کریں۔",
-  retryHint: "اس سوال کے لیے میں یہ درج نہیں کر سکا۔ براہِ کرم دوسرے الفاظ میں بتائیں، یا چھوڑ دیں۔",
+  retryHint:
+    "اس سوال کے لیے میں یہ درج نہیں کر سکا۔ براہِ کرم دوسرے الفاظ میں بتائیں، یا چھوڑ دیں۔",
   errorRate: "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔",
   errorEmpty: "بھیجنے سے پہلے کچھ لکھیں یا بولیں۔",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -501,7 +548,8 @@ const ur: PatientCopy = {
   progress: "{total} میں سے {answered} جواب مل گئے",
   voiceUnavailable: "آواز دستیاب نہیں۔ آپ لکھ کر جواب دے سکتے ہیں۔",
   voiceTranscribing: "آپ کی ریکارڈنگ ترجمہ ہو رہی ہے…",
-  voiceTranscribeFailed: "ریکارڈنگ ترجمہ نہیں ہو سکی۔ دوبارہ کوشش کریں، یا لکھ کر جواب دیں۔",
+  voiceTranscribeFailed:
+    "ریکارڈنگ ترجمہ نہیں ہو سکی۔ دوبارہ کوشش کریں، یا لکھ کر جواب دیں۔",
   voiceDetected: "پہچانا گیا: {language}",
   langEng: "انگریزی",
   langUrd: "اردو",
@@ -541,7 +589,8 @@ const ur: PatientCopy = {
   authResendSent: "نیا کوڈ بھیجا جا رہا ہے۔",
   authHaveAccount: "پہلے سے اکاؤنٹ ہے؟ سائن ان کریں",
   authNeedAccount: "ابھی اکاؤنٹ نہیں؟ بنائیں",
-  authCodeSent: "ہم نے {email} پر چھ ہندسوں کا کوڈ بھیجا ہے۔ آگے بڑھنے کے لیے نیچے لکھیں۔",
+  authCodeSent:
+    "ہم نے {email} پر چھ ہندسوں کا کوڈ بھیجا ہے۔ آگے بڑھنے کے لیے نیچے لکھیں۔",
   authVerified: "آپ کا ای میل تصدیق ہو گیا ہے۔ آگے بڑھنے کے لیے سائن ان کریں۔",
   errNameRequired: "براہِ کرم اپنا نام لکھیں۔",
   errWeakPassword: "پاس ورڈ کم از کم 12 حروف کا ہونا چاہیے۔",
@@ -584,6 +633,17 @@ const ur: PatientCopy = {
   errPaymentFailed: "ادائیگی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
   meetJoinLabel: "میٹنگ میں شامل ہوں",
   meetPendingNote: "ڈاکٹر وقت آنے پر میٹنگ یہاں کھول دیں گے۔",
+  meetWaitTitle: "ڈاکٹر کا انتظار ہے",
+  meetOpenTitle: "ڈاکٹر نے میٹنگ کھول دی ہے",
+  meetOpenNote: "شامل ہوں دبانے سے میٹنگ نئے ٹیب میں کھلتی ہے۔",
+  stepsLabel: "اپائنٹمنٹ کی پیش رفت",
+  stepBooked: "بک ہو گئی",
+  stepInterview: "انٹرویو",
+  stepPayment: "ادائیگی",
+  stepMeeting: "میٹنگ",
+  stepStateDone: "مکمل",
+  stepStateCurrent: "موجودہ مرحلہ",
+  stepStateUnavailable: "دستیاب نہیں",
   repBackLabel: "← اپائنٹمنٹس",
   repTitle: "مشاورت سے پہلے کی رپورٹ",
   repViewLabel: "رپورٹ دیکھیں",
@@ -641,14 +701,16 @@ const ps: PatientCopy = {
   completedBody:
     "ستاسو ځوابونه {clinic} کې {doctor} ته لیږل شوي. خپلې کتنې ته راشئ. که ستاسو حالت خراب شي، ژر پاملرنه ترلاسه کړئ.",
   closedTitle: "دا مرکه بشپړه شوې ده",
-  closedBody: "ستاسو راپور ډاکټر ته لیږل شوی. که څه بدلول غواړئ، له کلینیک سره اړیکه ونیسئ.",
+  closedBody:
+    "ستاسو راپور ډاکټر ته لیږل شوی. که څه بدلول غواړئ، له کلینیک سره اړیکه ونیسئ.",
   expiredTitle: "د دې لینک موده پای ته رسیدلې ده",
   expiredBody: "له کلینیک څخه نوی لینک وغواړئ.",
   invalidTitle: "دا لینک سم نه دی",
   invalidBody: "وګورئ چې تاسو د کلینیک بشپړ لینک پرانیستی.",
   emergencyCall: "که بیړنی حالت دی، اوس زنګ ووهئ:",
   errorGeneric: "یوه ستونزه رامنځته شوه. مهرباني وکړئ بیا هڅه وکړئ.",
-  retryHint: "د دې پوښتنې لپاره ما دا ثبت نه کړ. مهرباني وکړئ په بل ډول ووایاست، یا یې پریږدئ.",
+  retryHint:
+    "د دې پوښتنې لپاره ما دا ثبت نه کړ. مهرباني وکړئ په بل ډول ووایاست، یا یې پریږدئ.",
   errorRate: "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
   errorEmpty: "د لیږلو مخکې یو څه ولیکئ یا ووایاست.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -739,6 +801,17 @@ const ps: PatientCopy = {
   errPaymentFailed: "تادیه نه شوه. بیا هڅه کړئ.",
   meetJoinLabel: "د ننګره ته شرکت وکړئ",
   meetPendingNote: "ډاکټر به د وخت په رارسېدو سره ننګره دلته پرانیزي.",
+  meetWaitTitle: "د ډاکټر انتظار دی",
+  meetOpenTitle: "ډاکټر ننګره پرانیستې ده",
+  meetOpenNote: "د شرکت تڼۍ ننګره په نوي ټب کې پرانیزي.",
+  stepsLabel: "د اپائنټمنټ پرمختګ",
+  stepBooked: "ثبت شو",
+  stepInterview: "انټرویو",
+  stepPayment: "تادیه",
+  stepMeeting: "ننګره",
+  stepStateDone: "بشپړ",
+  stepStateCurrent: "اوسنی پړاو",
+  stepStateUnavailable: "نه شته",
   repBackLabel: "← اپائنټمنټس",
   repTitle: "د مشورې مخکينه راپور",
   repViewLabel: "راپور وګورئ",
@@ -763,7 +836,10 @@ export function patientCopy(locale: Locale): PatientCopy {
   return PATIENT_COPY[locale] ?? en;
 }
 
-export function interpolate(template: string, values: Record<string, string | number>): string {
+export function interpolate(
+  template: string,
+  values: Record<string, string | number>,
+): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) =>
     Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : `{${key}}`,
   );
@@ -816,10 +892,7 @@ export function authErrorCopy(locale: Locale, code: string): string {
  * a code this map has not caught up with) falls back to the generic sentence.
  */
 export type BookingErrorCode =
-  | "doctor_unavailable"
-  | "invalid_time"
-  | "cross_origin"
-  | "network";
+  "doctor_unavailable" | "invalid_time" | "cross_origin" | "network";
 
 const BOOKING_ERROR_KEYS: Record<BookingErrorCode, SentenceKey> = {
   doctor_unavailable: "errDoctorUnavailable",
