@@ -16,6 +16,7 @@ export {
   STT_LANGUAGE_CODE,
   TTS_LANGUAGE_CODE,
 } from "./lib/languages";
+export { createSynthesisCache, synthesizeCached } from "./lib/cache";
 export { FakeSpeechProvider, silentWav } from "./lib/fake";
 export { ElevenLabsSpeechProvider } from "./lib/elevenlabs";
 export { LocalMmsSpeechProvider } from "./lib/local";

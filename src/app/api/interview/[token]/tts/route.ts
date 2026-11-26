@@ -2,8 +2,9 @@ import { getInterviewView } from "@/lib/server/interviews";
 import { isSameOrigin } from "@/lib/server/auth";
 import { json, readJson } from "@/lib/server/http";
 import { consumeRateLimit } from "@/lib/server/rate-limit";
+import { createTimer } from "@/lib/server/timing";
 import { hashToken } from "@/packages/tenancy";
-import { createSpeechProvider } from "@/packages/speech";
+import { createSpeechProvider, synthesizeCached } from "@/packages/speech";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,8 @@ export async function POST(
     return json({ error: "rate_limited" }, 429);
   }
 
-  const view = await getInterviewView(token);
+  const timer = createTimer("tts");
+  const view = await timer.span("view", () => getInterviewView(token));
   if (!view.ok || view.completed || !view.question) {
     return json({ error: "no_question" }, 409);
   }
@@ -36,10 +38,12 @@ export async function POST(
   }
 
   try {
-    const result = await createSpeechProvider().synthesize({
-      text: requested,
-      locale: view.locale,
-    });
+    const result = await timer.span("synthesize", () =>
+      synthesizeCached(createSpeechProvider(), {
+        text: requested,
+        locale: view.locale,
+      }),
+    );
     return new Response(Buffer.from(result.audio), {
       status: 200,
       headers: {
@@ -50,5 +54,7 @@ export async function POST(
     });
   } catch {
     return json({ error: "tts_unavailable" }, 503);
+  } finally {
+    timer.flush({ locale: view.locale });
   }
 }
