@@ -49,7 +49,7 @@
 
   [lang="ur"],
   [lang="ps"] {
-    font-family: var(--font-nastaliq), var(--font-naskh), "Segoe UI", serif;
+    font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Segoe UI", serif;
     line-height: 2.15;
   }
 
@@ -293,7 +293,7 @@
 
 .lp {
   font-family:
-    var(--font-jakarta),
+    "Plus Jakarta Sans",
     ui-sans-serif,
     system-ui,
     -apple-system,

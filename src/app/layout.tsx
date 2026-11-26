@@ -1,35 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Noto_Naskh_Arabic,
-  Noto_Nastaliq_Urdu,
-  Plus_Jakarta_Sans,
-} from "next/font/google";
 import "./globals.css";
 import ThemeToggle from "@/components/ThemeToggle";
-
-// Self-hosted by next/font: no render-blocking request to Google on any page.
-// The Urdu and Pashto faces are large, so they are not preloaded; the browser
-// fetches them only when a lang="ur" / lang="ps" page actually uses them.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-  variable: "--font-jakarta",
-});
-const naskh = Noto_Naskh_Arabic({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  variable: "--font-naskh",
-  preload: false,
-});
-const nastaliq = Noto_Nastaliq_Urdu({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  variable: "--font-nastaliq",
-  preload: false,
-});
 
 export const metadata: Metadata = {
   title: "Healthflow — Guiding patients, supporting doctors",
@@ -48,11 +19,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${jakarta.variable} ${naskh.variable} ${nastaliq.variable}`}
-    >
+    <html lang="en">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
         {/* Set the theme class before first paint to avoid a light flash.
            Mirrors resolveTheme() in src/lib/theme.ts — this runs inline in the
            head, so it cannot import modules (kept in sync by design). */}
