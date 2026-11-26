@@ -40,6 +40,9 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   const [escalation, setEscalation] = useState<EscalationPayload | null>(view.escalation);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
+  // The answer just sent, shown while the server works so the patient sees it
+  // landed. Never used to predict the next question: that stays server-side.
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [readAloud, setReadAloud] = useState(true);
@@ -320,10 +323,19 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   );
 
   const postTurn = useCallback(
-    async (payload: { text?: string; intent?: "skip" | "stop" }) => {
+    async (payload: { text?: string; intent?: "skip" | "stop" }, typed = false) => {
+      const sent = payload.intent ? "" : (payload.text?.trim() ?? "");
       setBusy(true);
       setError(null);
       setNotice(null);
+      if (sent) {
+        setPendingAnswer(sent);
+        // Clear the box at once; a failed turn puts the words back below.
+        if (typed) setAnswer("");
+      }
+      const restoreTyped = () => {
+        if (typed && sent) setAnswer((current) => current || sent);
+      };
       try {
         const response = await fetch(`/api/interview/${token}/turn`, {
           method: "POST",
@@ -343,6 +355,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
             setPhase("closed");
             return;
           }
+          restoreTyped();
           setError(mapError(data.error));
           return;
         }
@@ -372,8 +385,10 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         setNotice(reasked ? copy.retryHint : null);
         setQuestion(next.question);
       } catch {
+        restoreTyped();
         setError(copy.errorGeneric);
       } finally {
+        setPendingAnswer(null);
         setBusy(false);
       }
     },
@@ -713,13 +728,23 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                         answer.trim().length > 0
                       ) {
                         event.preventDefault();
-                        void postTurn({ text: answer });
+                        void postTurn({ text: answer }, true);
                       }
                     }}
                     className="hf-field mt-2 resize-none"
                   />
                 </div>
 
+                {busy && pendingAnswer ? (
+                  <div className="mt-3" role="status" aria-live="polite">
+                    <p className="rounded-panel bg-teal-50 px-4 py-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-200">
+                      {pendingAnswer}
+                    </p>
+                    <p className="mt-2 text-xs text-stone-600 dark:text-stone-400">
+                      {copy.sendingNext}
+                    </p>
+                  </div>
+                ) : null}
                 {error ? <Alert className="mt-3">{error}</Alert> : null}
                 {notice && !error ? (
                   <p
@@ -733,7 +758,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void postTurn({ text: answer })}
+                    onClick={() => void postTurn({ text: answer }, true)}
                     disabled={busy || answer.trim().length === 0}
                     aria-busy={busy}
                     className="hf-btn hf-btn-primary"

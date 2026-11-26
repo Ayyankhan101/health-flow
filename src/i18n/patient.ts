@@ -41,6 +41,7 @@ export interface PatientCopy {
   emergencyCall: string;
   errorGeneric: string;
   retryHint: string;
+  sendingNext: string;
   errorRate: string;
   errorEmpty: string;
   footer: string;
@@ -196,6 +197,7 @@ const en: PatientCopy = {
   errorGeneric: "Something went wrong. Please try again.",
   retryHint:
     "I could not record that for this question. Please say it another way, or skip it.",
+  sendingNext: "Got it. Getting your next question…",
   errorRate: "Too many attempts. Please wait a minute and try again.",
   errorEmpty: "Please write or say something before sending.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -368,6 +370,7 @@ const romanUr: PatientCopy = {
   errorGeneric: "Kuch ghalat hua. Baraye meharbani dobara koshish karein.",
   retryHint:
     "Is sawal ke liye main yeh record nahi kar saka. Baraye meharbani doosre alfaaz mein batayein, ya skip karein.",
+  sendingNext: "Theek hai. Aap ka agla sawal la raha hoon…",
   errorRate: "Bohat zyada koshishein. Ek minute baad dobara koshish karein.",
   errorEmpty: "Bhejne se pehle kuch likhein ya bolein.",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -541,6 +544,7 @@ const ur: PatientCopy = {
   errorGeneric: "کچھ غلط ہوا۔ براہِ کرم دوبارہ کوشش کریں۔",
   retryHint:
     "اس سوال کے لیے میں یہ درج نہیں کر سکا۔ براہِ کرم دوسرے الفاظ میں بتائیں، یا چھوڑ دیں۔",
+  sendingNext: "ٹھیک ہے۔ آپ کا اگلا سوال لا رہا ہوں…",
   errorRate: "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔",
   errorEmpty: "بھیجنے سے پہلے کچھ لکھیں یا بولیں۔",
   footer: "Guiding Patients. Supporting Doctors.",
@@ -711,6 +715,7 @@ const ps: PatientCopy = {
   errorGeneric: "یوه ستونزه رامنځته شوه. مهرباني وکړئ بیا هڅه وکړئ.",
   retryHint:
     "د دې پوښتنې لپاره ما دا ثبت نه کړ. مهرباني وکړئ په بل ډول ووایاست، یا یې پریږدئ.",
+  sendingNext: "ښه ده. ستاسو بله پوښتنه راوړم…",
   errorRate: "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
   errorEmpty: "د لیږلو مخکې یو څه ولیکئ یا ووایاست.",
   footer: "Guiding Patients. Supporting Doctors.",
