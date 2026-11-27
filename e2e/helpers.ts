@@ -8,7 +8,7 @@ export const SEED_PASSWORD = process.env.SEED_PASSWORD ?? "Healthflow-Pilot-2026
 /** The seeded, already-verified patient account (sign-in e2e skips the OTP). */
 export const SEED_PATIENT_EMAIL = "patient@bashir.clinic";
 
-export const COMPLETED_TITLE = "Thank you — your report is ready";
+export const COMPLETED_TITLE = "Thank you — you are all done";
 export const STATUS_TITLE = "Your interview is finished";
 export const STOPPED_TITLE = "This interview is already finished";
 
@@ -85,13 +85,6 @@ export async function clearRateLimits(): Promise<void> {
   }
 }
 
-/** Closes the first-visit patient intro if this browser has not seen it. */
-async function dismissPatientIntro(page: Page): Promise<void> {
-  const skip = page.getByRole("button", { name: "Skip" });
-  if (await skip.isVisible().catch(() => false)) await skip.click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-}
-
 /**
  * Closes the first-run dashboard tour when this database has not seen it.
  * `tourOpen` starts open from the SSR'd flag, but DoctorTour returns null
@@ -121,9 +114,7 @@ export async function startInterview(page: Page, invitePath: string): Promise<vo
   await expect(
     page.getByRole("heading", { name: "Before we start" }),
   ).toBeVisible();
-  await dismissPatientIntro(page);
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Start the interview" }).click();
+  await page.getByRole("button", { name: "I agree — start" }).click();
   await expect(page.getByText(/^Question 1 of \d+$/)).toBeVisible();
 }
 

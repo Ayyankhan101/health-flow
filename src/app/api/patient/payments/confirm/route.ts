@@ -1,6 +1,6 @@
 import { isSameOrigin } from "@/lib/server/auth";
 import { confirmPayment } from "@/lib/server/payment";
-import { json, readJson, requirePatientApi } from "@/lib/server/http";
+import { json, readJson, requirePatientApi, patientAccountsGate } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,9 @@ interface Body {
  * the outcome. Errors are stable codes like every other patient endpoint.
  */
 export async function POST(request: Request) {
+  const gated = patientAccountsGate();
+  if (gated) return gated;
+
   if (!isSameOrigin(request)) {
     return json({ error: "cross_origin" }, 403);
   }

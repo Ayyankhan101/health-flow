@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 import { canonicalOrigin } from "@/lib/origin";
 import { db } from "@/db/client";
 import {
@@ -19,10 +19,13 @@ import {
   RED_FLAG_RULES,
   REPORT_DISCLAIMER,
   isLocale,
+  type Locale,
 } from "@/packages/clinical-protocol";
 import { createInvitation } from "./interviews";
 import { createToken, invitationExpiry } from "@/packages/tenancy";
-import { encryptString } from "@/lib/crypto";
+import { decryptString, encryptString } from "@/lib/crypto";
+import { interpolate, patientCopy } from "@/i18n/patient";
+import { whatsappShareUrl } from "@/lib/whatsapp";
 import { appendAudit, appendAuditTx } from "./audit";
 import type { CurrentDoctor } from "./auth";
 import type { CurrentPatient } from "./patient-auth";
@@ -46,36 +49,58 @@ export interface DashboardRow {
   } | null;
 }
 
+/**
+ * The newest appointments, plus every report still waiting for the doctor
+ * (escalated ones included), each capped at `limit`. The two are fetched
+ * separately so a backlog of unreviewed reports can never hide a new booking,
+ * nor a pile of new bookings hide an old unreviewed report. The page re-sorts
+ * by day.
+ */
 export async function listAppointments(
   doctorContext: CurrentDoctor,
+  limit = 100,
 ): Promise<DashboardRow[]> {
-  const rows = await db
-    .select({
-      appointmentId: appointment.id,
-      sessionId: interviewSession.id,
-      reportId: reportTable.id,
-      patientName: patient.firstName,
-      scheduledFor: appointment.scheduledFor,
-      status: interviewSession.status,
-      templateId: interviewSession.templateId,
-      redFlagRuleId: interviewSession.redFlagRuleId,
-      reportStatus: reportTable.status,
-      quality: reportTable.quality,
-    })
-    .from(appointment)
-    .innerJoin(patient, eq(patient.id, appointment.patientId))
-    .leftJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
-    .leftJoin(reportTable, eq(reportTable.interviewSessionId, interviewSession.id))
-    .where(
-      and(
-        eq(appointment.clinicId, doctorContext.clinicId),
-        doctorContext.role === "admin"
-          ? undefined
-          : or(eq(appointment.doctorId, doctorContext.id)),
-      ),
-    )
-    .orderBy(asc(appointment.scheduledFor))
-    .limit(100);
+  const fetchRows = (extra: SQL | undefined) =>
+    db
+      .select({
+        appointmentId: appointment.id,
+        sessionId: interviewSession.id,
+        reportId: reportTable.id,
+        patientName: patient.firstName,
+        scheduledFor: appointment.scheduledFor,
+        status: interviewSession.status,
+        templateId: interviewSession.templateId,
+        redFlagRuleId: interviewSession.redFlagRuleId,
+        reportStatus: reportTable.status,
+        quality: reportTable.quality,
+      })
+      .from(appointment)
+      .innerJoin(patient, eq(patient.id, appointment.patientId))
+      .leftJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
+      .leftJoin(reportTable, eq(reportTable.interviewSessionId, interviewSession.id))
+      .where(
+        and(
+          eq(appointment.clinicId, doctorContext.clinicId),
+          doctorContext.role === "admin"
+            ? undefined
+            : or(eq(appointment.doctorId, doctorContext.id)),
+          extra,
+        ),
+      )
+      // Same slot booked many times: the one just created comes first.
+      .orderBy(desc(appointment.scheduledFor), desc(appointment.createdAt))
+      .limit(limit);
+
+  const [newest, waiting] = await Promise.all([
+    fetchRows(undefined),
+    fetchRows(eq(reportTable.status, "ready")),
+  ]);
+  const seen = new Set<string>();
+  const rows = [...newest, ...waiting].filter((row) => {
+    if (seen.has(row.appointmentId)) return false;
+    seen.add(row.appointmentId);
+    return true;
+  });
 
   return rows.map((row) => ({
     appointmentId: row.appointmentId,
@@ -523,6 +548,29 @@ export async function reviewReport(
   return { ok: true };
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Builds the one-tap WhatsApp link for an invitation, in the interview's
+ * language. The decrypted number only ever goes into this URL for the clinic
+ * user who just created the link; it is never stored again or logged.
+ */
+async function prepareWhatsappUrl(
+  tx: Tx,
+  clinicId: string,
+  phone: string | null,
+  locale: Locale,
+  inviteUrl: string,
+): Promise<string | null> {
+  if (!phone) return null;
+  const [row] = await tx.select({ name: clinic.name }).from(clinic).where(eq(clinic.id, clinicId)).limit(1);
+  const message = interpolate(patientCopy(locale).inviteMessage, {
+    clinic: row?.name ?? "Clinic",
+    link: inviteUrl,
+  });
+  return whatsappShareUrl(phone, message);
+}
+
 export interface CreateAppointmentInput {
   patientName: string;
   phone?: string;
@@ -535,7 +583,8 @@ export async function createAppointment(
   doctorContext: CurrentDoctor,
   input: CreateAppointmentInput,
 ): Promise<
-  { ok: true; appointmentId: string; inviteUrl: string } | { ok: false; error: string }
+  | { ok: true; appointmentId: string; inviteUrl: string; whatsappUrl: string | null }
+  | { ok: false; error: string }
 > {
   const scheduledFor = new Date(input.scheduledFor);
   if (Number.isNaN(scheduledFor.getTime())) {
@@ -586,14 +635,27 @@ export async function createAppointment(
       action: "appointment.created",
       subjectType: "appointment",
       subjectId: createdAppointment.id,
-      metadata: { templateId: input.templateId, sessionId: session.id },
+      metadata: {
+        templateId: input.templateId,
+        sessionId: session.id,
+        whatsappPrepared: Boolean(input.phone?.trim()),
+      },
     });
 
     const origin = canonicalOrigin(process.env.APP_ORIGIN, "http://127.0.0.1:3000");
+    const inviteUrl = `${origin}/i/${token}`;
+    const locale = isLocale(input.locale) ? input.locale : "en";
     return {
       ok: true as const,
       appointmentId: createdAppointment.id,
-      inviteUrl: `${origin}/i/${token}`,
+      inviteUrl,
+      whatsappUrl: await prepareWhatsappUrl(
+        tx,
+        doctorContext.clinicId,
+        input.phone?.trim() || null,
+        locale,
+        inviteUrl,
+      ),
     };
   });
 }
@@ -663,7 +725,9 @@ export async function clinicMetrics(
 export async function reissueInvitation(
   doctorContext: CurrentDoctor,
   appointmentId: string,
-): Promise<{ ok: true; inviteUrl: string } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; inviteUrl: string; whatsappUrl: string | null } | { ok: false; error: string }
+> {
   const token = createToken();
 
   return db.transaction(async (tx) => {
@@ -671,10 +735,13 @@ export async function reissueInvitation(
       .select({
         sessionId: interviewSession.id,
         status: interviewSession.status,
+        locale: interviewSession.locale,
         clinicId: appointment.clinicId,
+        phoneCipher: patient.phoneCipher,
       })
       .from(appointment)
       .innerJoin(interviewSession, eq(interviewSession.appointmentId, appointment.id))
+      .innerJoin(patient, eq(patient.id, appointment.patientId))
       .where(eq(appointment.id, appointmentId))
       .limit(1);
 
@@ -704,10 +771,22 @@ export async function reissueInvitation(
       action: "invitation.reissued",
       subjectType: "interview_session",
       subjectId: row.sessionId,
+      metadata: { whatsappPrepared: Boolean(row.phoneCipher) },
     });
 
     const origin = canonicalOrigin(process.env.APP_ORIGIN, "http://127.0.0.1:3000");
-    return { ok: true as const, inviteUrl: `${origin}/i/${token}` };
+    const inviteUrl = `${origin}/i/${token}`;
+    return {
+      ok: true as const,
+      inviteUrl,
+      whatsappUrl: await prepareWhatsappUrl(
+        tx,
+        row.clinicId,
+        row.phoneCipher ? decryptString(row.phoneCipher) : null,
+        isLocale(row.locale) ? row.locale : "en",
+        inviteUrl,
+      ),
+    };
   });
 }
 

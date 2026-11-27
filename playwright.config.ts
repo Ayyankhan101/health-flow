@@ -36,6 +36,8 @@ export default defineConfig({
     ? undefined
     : {
         command: "npm run dev",
+        // The account specs need the path that is off by default (ADR-0009).
+        env: { PATIENT_ACCOUNTS: "on" },
         url: "http://127.0.0.1:3055",
         reuseExistingServer: true,
         timeout: 120_000,

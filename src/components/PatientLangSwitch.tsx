@@ -28,7 +28,11 @@ export default function PatientLangSwitch({
   }
 
   return (
-    <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Language">
+    <div
+      className="mt-6 flex flex-wrap gap-2"
+      role="group"
+      aria-label={patientCopy(locale).chooseLanguage}
+    >
       {LOCALES.map((code) => (
         <button
           key={code}
@@ -37,8 +41,8 @@ export default function PatientLangSwitch({
           aria-pressed={locale === code}
           className={
             locale === code
-              ? "rounded-full bg-teal-800 px-3 py-1.5 text-xs font-semibold text-white"
-              : "rounded-full bg-stone-100 px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
+              ? "min-h-12 rounded-full bg-teal-800 px-5 text-base font-semibold text-white"
+              : "min-h-12 rounded-full bg-stone-100 px-5 text-base font-semibold text-stone-600 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
           }
         >
           {patientCopy(code).languageName}

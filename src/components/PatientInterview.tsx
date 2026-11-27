@@ -10,6 +10,8 @@ import type {
 import { initialInterviewPhase, type InterviewPhase } from "@/lib/interview-phase";
 import { interpolate, patientCopy } from "@/i18n/patient";
 import PatientIntro from "./PatientIntro";
+import EmergencyNumbers from "./EmergencyNumbers";
+import CallClinic from "./CallClinic";
 import { Alert, Wordmark } from "@/components/ui";
 
 interface Props {
@@ -37,6 +39,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   const [phase, setPhase] = useState<InterviewPhase>(() => initialInterviewPhase(view));
   const [question, setQuestion] = useState<QuestionPayload | null>(view.question);
   const [progress, setProgress] = useState(view.progress);
+  const [canGoBack, setCanGoBack] = useState(view.canGoBack);
   const [escalation, setEscalation] = useState<EscalationPayload | null>(view.escalation);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,7 +47,6 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   // landed. Never used to predict the next question: that stays server-side.
   const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [agreed, setAgreed] = useState(false);
   const [readAloud, setReadAloud] = useState(true);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -55,7 +57,8 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   const clipMode = view.voiceInputMode === "clip";
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
-  const [detected, setDetected] = useState<string | null>(null);
+  const [typingOpenFor, setTypingOpenFor] = useState<string | null>(null);
+  const [confirmingStop, setConfirmingStop] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
   const questionIdRef = useRef<string | null>(null);
@@ -98,7 +101,6 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
   }, [phase, question, speak]);
 
   useEffect(() => {
-    setDetected(null);
   }, [question?.id]);
 
   const cleanupVoice = useCallback(() => {
@@ -251,7 +253,6 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
           );
           return;
         }
-        setDetected(data.languageCode ?? null);
         setAnswer((previous) => (previous ? `${previous} ${data.text}` : data.text!));
       } catch {
         setError(copy.voiceTranscribeFailed);
@@ -364,6 +365,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         setAnswer("");
         setInterim("");
         setProgress(next.progress);
+        setCanGoBack(next.canGoBack);
 
         if (next.escalation) {
           setEscalation(next.escalation);
@@ -395,9 +397,47 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
     [copy.errorGeneric, copy.retryHint, mapError, token],
   );
 
+  // Re-open the previous question. The server needs to know which question is
+  // on screen, so a double tap cannot step back twice.
+  const goBackOne = useCallback(async () => {
+    const shown = questionIdRef.current;
+    if (!shown) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/interview/${token}/back`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ fromQuestionId: shown }),
+      });
+      const data = (await response.json()) as {
+        error?: string;
+        view?: InterviewViewData;
+      };
+      if (!response.ok || !data.view) {
+        if (data.error === "completed") {
+          setQuestion(null);
+          setPhase("closed");
+          return;
+        }
+        setError(mapError(data.error));
+        return;
+      }
+      setAnswer("");
+      setInterim("");
+      setProgress(data.view.progress);
+      setCanGoBack(data.view.canGoBack);
+      setQuestion(data.view.question);
+    } catch {
+      setError(copy.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }, [copy.errorGeneric, mapError, token]);
+
   const startConsent = useCallback(
     async (mode: "voice" | "text") => {
-      if (!agreed) return;
       setBusy(true);
       setError(null);
       try {
@@ -419,6 +459,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         const next = (data.view ?? data) as InterviewViewData;
         setQuestion(next.question);
         setProgress(next.progress);
+        setCanGoBack(next.canGoBack);
         const useVoice = mode === "voice" && !voiceBlocked;
         setVoiceMode(useVoice);
         setPhase("interview");
@@ -432,22 +473,23 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         setBusy(false);
       }
     },
-    [
-      agreed,
-      clipMode,
-      copy.errorGeneric,
-      locale,
-      mapError,
-      startListening,
-      token,
-      voiceBlocked,
-    ],
+    [clipMode, copy.errorGeneric, locale, mapError, startListening, token, voiceBlocked],
   );
 
+  // An in-page confirm, in the patient's language: the browser's own dialog
+  // is not translated and its buttons are small and easy to misread.
   const stopInterview = useCallback(() => {
-    if (!window.confirm(copy.stopBody)) return;
+    setConfirmingStop(false);
     void postTurn({ text: "", intent: "stop" });
-  }, [copy.stopBody, postTurn]);
+  }, [postTurn]);
+
+  // Yes/No and scale questions are answered by tapping; the typing box is
+  // one extra thing to read, so it stays folded away until it is asked for.
+  const choiceOnly = Boolean(
+    question &&
+    ((question.choices && question.choices.length > 0) || question.kind === "scale"),
+  );
+  const typingOpen = Boolean(question && typingOpenFor === question.id);
 
   const header = (
     <header className="flex items-center justify-between gap-4 px-5 pt-6 sm:px-8">
@@ -465,7 +507,6 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 py-8 sm:px-8 lg:max-w-3xl">
         {phase === "consent" ? (
           <section className="hf-card p-6 sm:p-8" aria-labelledby="consent-title">
-            <p className="hf-label">{view.templateName}</p>
             <h1
               id="consent-title"
               className="mt-2 text-3xl font-semibold tracking-tight text-stone-900 dark:text-stone-100"
@@ -488,7 +529,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                       onClick={() => setLocale(entry)}
                       aria-pressed={locale === entry}
                       className={[
-                        "hf-btn hf-btn-sm justify-between border",
+                        "hf-btn justify-center gap-2 border text-center leading-snug",
                         locale === entry
                           ? "border-teal-700 dark:border-teal-600 bg-teal-50 dark:bg-teal-950 text-teal-900 dark:text-teal-200"
                           : "border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-900",
@@ -503,37 +544,35 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
               </div>
             </div>
 
-            <ul className="mt-6 space-y-3">
-              {copy.consentPoints.map((point) => (
-                <li
-                  key={point}
-                  className="flex gap-3 text-sm leading-relaxed text-stone-700 dark:text-stone-300"
-                >
-                  <span
-                    aria-hidden
-                    className="mt-1 size-1.5 shrink-0 rounded-full bg-teal-700"
-                  />
-                  {point}
-                </li>
-              ))}
-            </ul>
-
-            <p className="mt-6 rounded-2xl bg-stone-50 dark:bg-stone-900 p-4 text-xs leading-relaxed text-stone-500 dark:text-stone-400">
-              {interpolate(copy.consentPrivacy, {
-                audioDays: retention.audioDays,
-                transcriptDays: retention.transcriptDays,
-              })}
+            <p className="mt-6 text-base font-medium leading-relaxed text-stone-800 dark:text-stone-200">
+              {copy.consentCheckbox}
             </p>
 
-            <label className="mt-6 flex cursor-pointer items-start gap-3 text-sm text-stone-700 dark:text-stone-300">
-              <input
-                type="checkbox"
-                checked={agreed}
-                onChange={(event) => setAgreed(event.target.checked)}
-                className="mt-1 size-4 rounded border-stone-300 dark:border-stone-600 text-teal-700 dark:text-teal-300 focus:ring-teal-700"
-              />
-              <span>{copy.consentCheckbox}</span>
-            </label>
+            <details className="mt-4 rounded-2xl bg-stone-50 dark:bg-stone-900 p-4">
+              <summary className="min-h-10 cursor-pointer text-base text-stone-700 dark:text-stone-300">
+                {copy.consentDetails}
+              </summary>
+              <ul className="mt-3 space-y-3">
+                {copy.consentPoints.map((point) => (
+                  <li
+                    key={point}
+                    className="flex gap-3 text-sm leading-relaxed text-stone-700 dark:text-stone-300"
+                  >
+                    <span
+                      aria-hidden
+                      className="mt-1 size-1.5 shrink-0 rounded-full bg-teal-700"
+                    />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+                {interpolate(copy.consentPrivacy, {
+                  audioDays: retention.audioDays,
+                  transcriptDays: retention.transcriptDays,
+                })}
+              </p>
+            </details>
 
             {error ? <Alert className="mt-4">{error}</Alert> : null}
 
@@ -541,24 +580,24 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
               <button
                 type="button"
                 onClick={() => void startConsent("voice")}
-                disabled={!agreed || busy}
+                disabled={busy}
                 className="hf-btn hf-btn-primary mt-6 hf-btn-block"
               >
-                {busy ? "…" : `🎙 ${copy.startSpeaking}`}
+                {busy ? "…" : `🎙 ${copy.agreeSpeak}`}
               </button>
             ) : null}
 
             <button
               type="button"
               onClick={() => void startConsent("text")}
-              disabled={!agreed || busy}
+              disabled={busy}
               aria-busy={busy}
               className={[
                 "hf-btn mt-3 hf-btn-block",
                 voiceBlocked ? "hf-btn-primary mt-6" : "",
               ].join(" ")}
             >
-              {busy ? "…" : copy.start}
+              {busy ? "…" : copy.agreeStart}
             </button>
 
             <PatientIntro copy={copy} />
@@ -568,7 +607,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         {phase === "interview" && question ? (
           <section className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-3">
-              <p className="hf-label">
+              <p className="text-lg font-semibold text-stone-700 dark:text-stone-200">
                 {interpolate(copy.questionOf, {
                   current: Math.min(progress.answered + 1, progress.total),
                   total: progress.total,
@@ -581,7 +620,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                     setReadAloud((previous) => !previous);
                     spokenForRef.current = null;
                   }}
-                  className="rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-3 py-1 text-xs text-stone-500 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-900"
+                  className="min-h-12 rounded-full border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 px-4 text-sm text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900"
                   aria-pressed={readAloud}
                 >
                   {readAloud ? `🔊 ${copy.readAloud}` : `🔇 ${copy.mute}`}
@@ -594,7 +633,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
               aria-valuemin={0}
               aria-valuemax={progress.total}
               aria-valuenow={progress.answered}
-              className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700"
+              className="mt-3 h-3 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-stone-700"
             >
               <div
                 className="h-full rounded-full bg-teal-700 transition-all duration-500 ease-out dark:bg-teal-400"
@@ -697,42 +736,40 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                       {copy.voiceTranscribing}
                     </p>
                   ) : null}
-                  {detected && !transcribing ? (
-                    <p className="mb-2 text-xs text-teal-700 dark:text-teal-300">
-                      {interpolate(copy.voiceDetected, {
-                        language:
-                          detected === "eng"
-                            ? copy.langEng
-                            : detected === "urd"
-                              ? copy.langUrd
-                              : detected === "pus"
-                                ? copy.langPus
-                                : detected,
-                      })}
-                    </p>
-                  ) : null}
-                  <label className="hf-label" htmlFor="answer">
-                    {copy.typeInstead}
-                  </label>
-                  <textarea
-                    id="answer"
-                    value={answer}
-                    onChange={(event) => setAnswer(event.target.value)}
-                    placeholder={copy.typePlaceholder}
-                    rows={3}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Enter" &&
-                        (event.ctrlKey || event.metaKey) &&
-                        !busy &&
-                        answer.trim().length > 0
-                      ) {
-                        event.preventDefault();
-                        void postTurn({ text: answer }, true);
-                      }
-                    }}
-                    className="hf-field mt-2 resize-none"
-                  />
+                  {choiceOnly && !typingOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setTypingOpenFor(question.id)}
+                      className="min-h-12 text-base text-teal-800 dark:text-teal-300 underline underline-offset-4"
+                    >
+                      {copy.answerOther}
+                    </button>
+                  ) : (
+                    <>
+                      <label className="hf-label" htmlFor="answer">
+                        {copy.typeInstead}
+                      </label>
+                      <textarea
+                        id="answer"
+                        value={answer}
+                        onChange={(event) => setAnswer(event.target.value)}
+                        placeholder={copy.typePlaceholder}
+                        rows={3}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === "Enter" &&
+                            (event.ctrlKey || event.metaKey) &&
+                            !busy &&
+                            answer.trim().length > 0
+                          ) {
+                            event.preventDefault();
+                            void postTurn({ text: answer }, true);
+                          }
+                        }}
+                        className="hf-field mt-2 resize-none"
+                      />
+                    </>
+                  )}
                 </div>
 
                 {busy && pendingAnswer ? (
@@ -756,17 +793,19 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                 ) : null}
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void postTurn({ text: answer }, true)}
-                    disabled={busy || answer.trim().length === 0}
-                    aria-busy={busy}
-                    className="hf-btn hf-btn-primary"
-                  >
-                    {copy.send}
-                  </button>
+                  {!choiceOnly || typingOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => void postTurn({ text: answer }, true)}
+                      disabled={busy || answer.trim().length === 0}
+                      aria-busy={busy}
+                      className="hf-btn hf-btn-primary"
+                    >
+                      {copy.send}
+                    </button>
+                  ) : null}
 
-                  {!voiceBlocked ? (
+                  {!voiceBlocked && !voiceMode ? (
                     <button
                       type="button"
                       onClick={toggleVoice}
@@ -789,11 +828,22 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                     </button>
                   ) : null}
 
+                  {canGoBack ? (
+                    <button
+                      type="button"
+                      onClick={() => void goBackOne()}
+                      disabled={busy}
+                      className="min-h-12 px-3 text-base text-stone-600 dark:text-stone-300 underline decoration-stone-300 underline-offset-4 hover:text-stone-800 dark:hover:text-stone-100"
+                    >
+                      {copy.back}
+                    </button>
+                  ) : null}
+
                   <button
                     type="button"
                     onClick={() => void postTurn({ text: "", intent: "skip" })}
                     disabled={busy}
-                    className="ms-auto text-sm text-stone-500 dark:text-stone-400 underline decoration-stone-300 underline-offset-4 hover:text-stone-700 dark:hover:text-stone-300"
+                    className="ms-auto min-h-12 px-3 text-base text-stone-600 dark:text-stone-300 underline decoration-stone-300 underline-offset-4 hover:text-stone-800 dark:hover:text-stone-100"
                   >
                     {copy.skip}
                   </button>
@@ -806,14 +856,39 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                 ) : null}
 
                 <div className="mt-6 border-t border-stone-100 dark:border-stone-800 pt-4 text-center">
-                  <button
-                    type="button"
-                    onClick={stopInterview}
-                    disabled={busy}
-                    className="text-sm text-stone-600 dark:text-stone-400 underline decoration-stone-300 underline-offset-4 hover:text-stone-700 dark:hover:text-stone-300"
-                  >
-                    {copy.stop}
-                  </button>
+                  {confirmingStop ? (
+                    <div role="alertdialog" aria-label={copy.stop} className="text-start">
+                      <p className="text-base leading-relaxed text-stone-800 dark:text-stone-200">
+                        {copy.stopBody}
+                      </p>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingStop(false)}
+                          className="hf-btn hf-btn-primary hf-btn-block"
+                        >
+                          {copy.stopNo}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopInterview}
+                          disabled={busy}
+                          className="hf-btn hf-btn-ghost hf-btn-block"
+                        >
+                          {copy.stopYes}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingStop(true)}
+                      disabled={busy}
+                      className="min-h-12 px-4 text-base text-stone-600 dark:text-stone-300 underline decoration-stone-300 underline-offset-4 hover:text-stone-800 dark:hover:text-stone-100"
+                    >
+                      {copy.stop}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -826,7 +901,9 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
             role="alert"
           >
             <p className="hf-label text-red-600 dark:text-red-400">
-              {escalation.severity === "emergency" ? "Emergency" : "Urgent"}
+              {escalation.severity === "emergency"
+                ? copy.emergencyLabel
+                : copy.urgentLabel}
             </p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-red-800 dark:text-red-400">
               {escalation.title}
@@ -841,14 +918,10 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
             ) : null}
 
             {escalation.numbers ? (
-              <div className="mt-5 rounded-2xl bg-red-50 dark:bg-red-950 p-5">
-                <p className="text-sm font-medium text-red-800 dark:text-red-400">
-                  {copy.emergencyCall}
-                </p>
-                <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900 dark:text-red-300">
-                  {escalation.numbers}
-                </p>
-              </div>
+              <EmergencyNumbers
+                numbers={escalation.numbers}
+                callLabel={copy.emergencyCall}
+              />
             ) : null}
 
             {dashboardPath ? (
@@ -878,6 +951,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
                 clinic: view.clinicName,
               })}
             </p>
+            <CallClinic phone={view.clinicPhone} label={copy.callClinic} />
             <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
               {copy.privacyNote}
             </p>
@@ -902,6 +976,7 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
             <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
               {copy.closedBody}
             </p>
+            <CallClinic phone={view.clinicPhone} label={copy.callClinic} />
             {dashboardPath ? (
               <p className="mt-6 text-center">
                 <a
@@ -918,9 +993,6 @@ export default function PatientInterview({ token, view, dashboardPath }: Props) 
         <footer className="mt-auto pt-8 pb-2 text-center text-xs text-stone-600 dark:text-stone-400">
           <p>{copy.footer}</p>
           <p className="mt-1">{copy.privacyNote}</p>
-          {!view.voiceEnabled ? (
-            <p className="mt-2 text-stone-500 dark:text-stone-400">{copy.demoNote}</p>
-          ) : null}
         </footer>
       </main>
     </div>

@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/clinic", label: "Appointments" },
   { href: "/clinic/appointments/new", label: "New appointment" },
   { href: "/clinic/metrics", label: "Pilot metrics", tourTarget: true },
+  { href: "/clinic/settings", label: "Settings" },
 ];
 
 export default function ClinicHeader({

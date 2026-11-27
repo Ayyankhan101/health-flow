@@ -12,9 +12,16 @@ export interface PatientCopy {
   consentCheckbox: string;
   start: string;
   startSpeaking: string;
+  agreeStart: string;
+  agreeSpeak: string;
+  consentDetails: string;
   tapToAnswer: string;
   stop: string;
   stopBody: string;
+  stopYes: string;
+  stopNo: string;
+  inviteMessage: string;
+  callClinic: string;
   deliveredTitle: string;
   deliveredBody: string;
   escalatedBody: string;
@@ -23,9 +30,12 @@ export interface PatientCopy {
   listening: string;
   stopListening: string;
   typeInstead: string;
+  answerOther: string;
   typePlaceholder: string;
   send: string;
   skip: string;
+  /** Re-open the previous question to answer it again (also undoes a skip). */
+  back: string;
   readAloud: string;
   mute: string;
   transcript: string;
@@ -39,6 +49,14 @@ export interface PatientCopy {
   invalidTitle: string;
   invalidBody: string;
   emergencyCall: string;
+  emergencyLabel: string;
+  urgentLabel: string;
+  entryTitle: string;
+  entryBody: string;
+  entryCodeLabel: string;
+  entryCodePlaceholder: string;
+  entryOpen: string;
+  entryBadCode: string;
   errorGeneric: string;
   retryHint: string;
   sendingNext: string;
@@ -162,8 +180,16 @@ const en: PatientCopy = {
   consentCheckbox: "I understand, and I agree to share this report with my doctor.",
   start: "Start the interview",
   startSpeaking: "Speak with voice",
+  agreeStart: "I agree — start",
+  agreeSpeak: "I agree — speak my answers",
+  consentDetails: "More about privacy",
   tapToAnswer: "Tap to answer",
   stop: "Stop the interview",
+  stopYes: "Yes, stop",
+  stopNo: "No, go back",
+  callClinic: "Call the clinic",
+  inviteMessage:
+    "Hello. {clinic} would like you to answer a few simple questions before your visit. Please open this link and follow the steps: {link}",
   stopBody:
     "Stop the interview? Your answers so far will be sent to your doctor as an unfinished report, and the link will close.",
   deliveredTitle: "Your interview is finished",
@@ -176,14 +202,16 @@ const en: PatientCopy = {
   listening: "Listening… tap to stop",
   stopListening: "Stop and use this",
   typeInstead: "Type instead",
+  answerOther: "Something else? Type it",
   typePlaceholder: "Type your answer here",
   send: "Send answer",
   skip: "Skip this question",
+  back: "Go back",
   readAloud: "Read questions aloud",
   mute: "Mute",
   transcript: "Your words",
   youSaid: "You said",
-  completedTitle: "Thank you — your report is ready",
+  completedTitle: "Thank you — you are all done",
   completedBody:
     "Your answers have been sent to {doctor} at {clinic}. Please keep your appointment. If your symptoms get worse, seek care sooner.",
   closedTitle: "This interview is already finished",
@@ -194,6 +222,16 @@ const en: PatientCopy = {
   invalidTitle: "This link is not valid",
   invalidBody: "Check that you used the full link from the clinic.",
   emergencyCall: "If this is an emergency, call now:",
+  emergencyLabel: "Emergency",
+  urgentLabel: "Urgent",
+  entryTitle: "Open your interview",
+  entryBody:
+    "Your clinic sent you a link. Paste it here to start or continue. You do not need an account or a password.",
+  entryCodeLabel: "Link from your clinic",
+  entryCodePlaceholder: "Paste the link here",
+  entryOpen: "Open my interview",
+  entryBadCode:
+    "This does not look like your clinic's link. Please check it and try again.",
   errorGeneric: "Something went wrong. Please try again.",
   retryHint:
     "I could not record that for this question. Please say it another way, or skip it.",
@@ -335,8 +373,16 @@ const romanUr: PatientCopy = {
     "Main samajh gaya/gayi hoon, aur apni report doctor ke sath share karne par razi hoon.",
   start: "Interview shuru karein",
   startSpeaking: "Awaz se baat karein",
+  agreeStart: "Main manzoor karta hoon — shuru karein",
+  agreeSpeak: "Main manzoor karta hoon — awaz se jawab doon ga",
+  consentDetails: "Privacy ke baare mein mazeed",
   tapToAnswer: "Jawab dene ke liye tap karein",
   stop: "Interview rok dein",
+  stopYes: "Haan, rok dein",
+  stopNo: "Nahin, wapas jayen",
+  callClinic: "Clinic ko call karein",
+  inviteMessage:
+    "Assalam o alaikum. {clinic} aap se mulaqat se pehle chand aasan sawal poochna chahta hai. Barae meherbani ye link kholein aur hidayat par amal karein: {link}",
   stopBody:
     "Interview rokein? Ab tak ke jawabat unfinished report ke tor par doctor ko bhej diye jayenge, aur link band ho jayega.",
   deliveredTitle: "Aap ka interview mukammal ho gaya hai",
@@ -349,14 +395,16 @@ const romanUr: PatientCopy = {
   listening: "Sun rahe hain… rokne ke liye tap karein",
   stopListening: "Rok kar ye istemal karein",
   typeInstead: "Likh kar batayen",
+  answerOther: "Kuch aur? Likh kar batayen",
   typePlaceholder: "Apna jawab yahan likhein",
   send: "Jawab bhejein",
   skip: "Ye sawal skip karein",
+  back: "Wapas jayen",
   readAloud: "Sawal bol kar sunayen",
   mute: "Awaz band karein",
   transcript: "Aap ke alfaz",
   youSaid: "Aap ne kaha",
-  completedTitle: "Shukriya — aap ki report tayyar hai",
+  completedTitle: "Shukriya — aap ka kaam mukammal ho gaya",
   completedBody:
     "Aap ke jawabat {clinic} mein {doctor} ko bhej diye gaye hain. Apni appointment par zaroor aayen. Agar takleef barh jaye to jald ilaj lein.",
   closedTitle: "Ye interview mukammal ho chuka hai",
@@ -367,13 +415,22 @@ const romanUr: PatientCopy = {
   invalidTitle: "Ye link durust nahi hai",
   invalidBody: "Check karein ke aap ne clinic ka poora link khola hai.",
   emergencyCall: "Agar emergency hai to abhi call karein:",
+  emergencyLabel: "Emergency",
+  urgentLabel: "Zaroori",
+  entryTitle: "Apna interview kholein",
+  entryBody:
+    "Clinic ne aap ko ek link bheja hai. Shuru karne ya jaari rakhne ke liye woh yahan paste karein. Account ya password ki zaroorat nahi.",
+  entryCodeLabel: "Clinic ka bheja hua link",
+  entryCodePlaceholder: "Link yahan paste karein",
+  entryOpen: "Mera interview kholein",
+  entryBadCode: "Ye clinic ka link nahi lagta. Barae meherbani dobara check karein.",
   errorGeneric: "Kuch ghalat hua. Baraye meharbani dobara koshish karein.",
   retryHint:
     "Is sawal ke liye main yeh record nahi kar saka. Baraye meharbani doosre alfaaz mein batayein, ya skip karein.",
   sendingNext: "Theek hai. Aap ka agla sawal la raha hoon…",
   errorRate: "Bohat zyada koshishein. Ek minute baad dobara koshish karein.",
   errorEmpty: "Bhejne se pehle kuch likhein ya bolein.",
-  footer: "Guiding Patients. Supporting Doctors.",
+  footer: "Mareezon ki rehnumai. Doctoron ki madad.",
   privacyNote: "Aap ke jawabat sirf aap ke clinic ke liye hain.",
   progress: "{total} mein se {answered} jawab mil gaye",
   voiceUnavailable: "Awaz available nahi. Aap likh kar jawab de sakte hain.",
@@ -509,8 +566,16 @@ const ur: PatientCopy = {
     "میں سمجھ گیا/گئی ہوں، اور اپنی رپورٹ ڈاکٹر کے ساتھ شیئر کرنے پر راضی ہوں۔",
   start: "انٹرویو شروع کریں",
   startSpeaking: "آواز سے بات کریں",
+  agreeStart: "میں متفق ہوں — شروع کریں",
+  agreeSpeak: "میں متفق ہوں — آواز سے جواب دوں گا",
+  consentDetails: "پرائیویسی کے بارے میں مزید",
   tapToAnswer: "جواب دینے کے لیے ٹیپ کریں",
   stop: "انٹرویو روکیں",
+  stopYes: "ہاں، روک دیں",
+  stopNo: "نہیں، واپس جائیں",
+  callClinic: "کلینک کو کال کریں",
+  inviteMessage:
+    "السلام علیکم۔ {clinic} آپ کی ملاقات سے پہلے چند آسان سوال پوچھنا چاہتا ہے۔ براہ کرم یہ لنک کھولیں اور ہدایات پر عمل کریں: {link}",
   stopBody:
     "انٹرویو روکیں؟ اب تک کے جوابات نامکمل رپورٹ کے طور پر ڈاکٹر کو بھیج دیے جائیں گے، اور لنک بند ہو جائے گا۔",
   deliveredTitle: "آپ کا انٹرویو مکمل ہو گیا ہے",
@@ -523,14 +588,16 @@ const ur: PatientCopy = {
   listening: "سن رہے ہیں… روکنے کے لیے دبائیں",
   stopListening: "روک کر یہ استعمال کریں",
   typeInstead: "لکھ کر بتائیں",
+  answerOther: "کچھ اور؟ لکھ کر بتائیں",
   typePlaceholder: "اپنا جواب یہاں لکھیں",
   send: "جواب بھیجیں",
   skip: "یہ سوال چھوڑ دیں",
+  back: "واپس جائیں",
   readAloud: "سوالات بول کر سنائیں",
   mute: "آواز بند کریں",
   transcript: "آپ کے الفاظ",
   youSaid: "آپ نے کہا",
-  completedTitle: "شکریہ — آپ کی رپورٹ تیار ہے",
+  completedTitle: "شکریہ — آپ کا کام مکمل ہو گیا",
   completedBody:
     "آپ کے جوابات {clinic} میں {doctor} کو بھیج دیے گئے ہیں۔ اپنی ملاقات پر ضرور آئیں۔ اگر تکلیف بڑھ جائے تو جلدی علاج لیں۔",
   closedTitle: "یہ انٹرویو مکمل ہو چکا ہے",
@@ -541,13 +608,22 @@ const ur: PatientCopy = {
   invalidTitle: "یہ لنک درست نہیں ہے",
   invalidBody: "چیک کریں کہ آپ نے کلینک کا پورا لنک کھولا ہے۔",
   emergencyCall: "اگر ایمرجنسی ہے تو ابھی کال کریں:",
+  emergencyLabel: "ایمرجنسی",
+  urgentLabel: "فوری",
+  entryTitle: "اپنا انٹرویو کھولیں",
+  entryBody:
+    "کلینک نے آپ کو ایک لنک بھیجا ہے۔ شروع کرنے یا جاری رکھنے کے لیے وہ یہاں پیسٹ کریں۔ اکاؤنٹ یا پاس ورڈ کی ضرورت نہیں۔",
+  entryCodeLabel: "کلینک کا بھیجا ہوا لنک",
+  entryCodePlaceholder: "لنک یہاں پیسٹ کریں",
+  entryOpen: "میرا انٹرویو کھولیں",
+  entryBadCode: "یہ کلینک کا لنک نہیں لگتا۔ براہ کرم دوبارہ چیک کریں۔",
   errorGeneric: "کچھ غلط ہوا۔ براہِ کرم دوبارہ کوشش کریں۔",
   retryHint:
     "اس سوال کے لیے میں یہ درج نہیں کر سکا۔ براہِ کرم دوسرے الفاظ میں بتائیں، یا چھوڑ دیں۔",
   sendingNext: "ٹھیک ہے۔ آپ کا اگلا سوال لا رہا ہوں…",
   errorRate: "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کوشش کریں۔",
   errorEmpty: "بھیجنے سے پہلے کچھ لکھیں یا بولیں۔",
-  footer: "Guiding Patients. Supporting Doctors.",
+  footer: "مریضوں کی رہنمائی۔ ڈاکٹروں کی معاونت۔",
   privacyNote: "آپ کے جوابات صرف آپ کے کلینک کے لیے ہیں۔",
   progress: "{total} میں سے {answered} جواب مل گئے",
   voiceUnavailable: "آواز دستیاب نہیں۔ آپ لکھ کر جواب دے سکتے ہیں۔",
@@ -680,8 +756,16 @@ const ps: PatientCopy = {
   consentCheckbox: "زه پوه شوم، او د خپل راپور د ډاکټر سره شریکولو ته رضایت لرم.",
   start: "مرکه پیل کړئ",
   startSpeaking: "په وینا ووایاست",
+  agreeStart: "زه موافق یم — پیل کړئ",
+  agreeSpeak: "زه موافق یم — په آواز ځواب ورکوم",
+  consentDetails: "د محرمیت په اړه نور",
   tapToAnswer: "د ځواب لپاره ټک وکړئ",
   stop: "مرکه ودروئ",
+  stopYes: "هو، ودروئ",
+  stopNo: "نه، بیرته ورشئ",
+  callClinic: "کلینیک ته زنګ ووهئ",
+  inviteMessage:
+    "السلام علیکم. {clinic} غواړي ستاسو له لیدنې مخکې څو ساده پوښتنې وکړي. مهرباني وکړئ دا لینک پرانیزئ او لارښوونې تعقیب کړئ: {link}",
   stopBody:
     "مرکه ودروئ؟ تر اوسه پرې ځوابونه نابشپړه راپور په توګه ډاکټر ته لیږل کیږي او لینک تړل کیږي.",
   deliveredTitle: "ستاسو مرکه بشپړه شوه",
@@ -694,14 +778,16 @@ const ps: PatientCopy = {
   listening: "اورو… د بندولو لپاره ټک وکړئ",
   stopListening: "ودروئ او دا وکاروئ",
   typeInstead: "په لیکلو ووایاست",
+  answerOther: "بل څه؟ یې ولیکئ",
   typePlaceholder: "خپل ځواب دلته ولیکئ",
   send: "ځواب ولېږئ",
   skip: "دا پوښتنه پرېږدئ",
+  back: "شاته لاړ شئ",
   readAloud: "پوښتنې په لوړ آواز ولولئ",
   mute: "غږ بند کړئ",
   transcript: "ستاسو الفاظ",
   youSaid: "تاسو وویل",
-  completedTitle: "مننه — ستاسو راپور چمتو دی",
+  completedTitle: "مننه — ستاسو کار بشپړ شو",
   completedBody:
     "ستاسو ځوابونه {clinic} کې {doctor} ته لیږل شوي. خپلې کتنې ته راشئ. که ستاسو حالت خراب شي، ژر پاملرنه ترلاسه کړئ.",
   closedTitle: "دا مرکه بشپړه شوې ده",
@@ -712,13 +798,22 @@ const ps: PatientCopy = {
   invalidTitle: "دا لینک سم نه دی",
   invalidBody: "وګورئ چې تاسو د کلینیک بشپړ لینک پرانیستی.",
   emergencyCall: "که بیړنی حالت دی، اوس زنګ ووهئ:",
+  emergencyLabel: "بیړنی",
+  urgentLabel: "ژر",
+  entryTitle: "خپله مرکه پرانیزئ",
+  entryBody:
+    "کلینیک تاسو ته یو لینک لیږلی دی. د پیل یا دوام لپاره یې دلته پیسټ کړئ. اکاونټ یا پاسورډ ته اړتیا نشته.",
+  entryCodeLabel: "د کلینیک لیږل شوی لینک",
+  entryCodePlaceholder: "لینک دلته پیسټ کړئ",
+  entryOpen: "زما مرکه پرانیزئ",
+  entryBadCode: "دا د کلینیک لینک نه ښکاري. مهرباني وکړئ بیا یې وګورئ.",
   errorGeneric: "یوه ستونزه رامنځته شوه. مهرباني وکړئ بیا هڅه وکړئ.",
   retryHint:
     "د دې پوښتنې لپاره ما دا ثبت نه کړ. مهرباني وکړئ په بل ډول ووایاست، یا یې پریږدئ.",
   sendingNext: "ښه ده. ستاسو بله پوښتنه راوړم…",
   errorRate: "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
   errorEmpty: "د لیږلو مخکې یو څه ولیکئ یا ووایاست.",
-  footer: "Guiding Patients. Supporting Doctors.",
+  footer: "د ناروغانو لارښوونه. د ډاکټرانو ملاتړ.",
   privacyNote: "ستاسو ځوابونه یوازې ستاسو کلینیک ته دي.",
   progress: "{answered} له {total} ځوابونه",
   voiceUnavailable: "غږ نشته. تاسو کولای شئ ولیکئ.",

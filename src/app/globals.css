@@ -400,3 +400,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Nastaliq needs room above and below the line. Tailwind's text-* sizes set a
+   tight line-height that would otherwise win over the base rule above, so
+   Urdu and Pashto headings overlapped the line under them. Unlayered on
+   purpose: it must beat the utilities layer. */
+[lang="ur"] :where(h1, h2, h3),
+[lang="ps"] :where(h1, h2, h3) {
+  line-height: 1.9;
+}

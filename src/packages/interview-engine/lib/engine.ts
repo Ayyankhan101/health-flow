@@ -216,7 +216,62 @@ export function answeredCount(state: EngineState): number {
 
 export function progress(state: EngineState): { answered: number; total: number } {
   const template = getTemplate(state.templateId);
-  const total = template?.questions.length ?? 0;
-  const answered = Object.keys(state.answers).length;
-  return { answered: Math.min(answered, total), total };
+  // A branch question only counts once it is asked or answered, so the bar never
+  // promises a question the patient will not get.
+  const counted = (template?.questions ?? []).filter(
+    (question) =>
+      state.answers[question.slot] !== undefined ||
+      state.askedQuestionIds.includes(question.id) ||
+      askIfSatisfied(question, state.answers),
+  );
+  const answered = counted.filter((question) => state.answers[question.slot] !== undefined).length;
+  return { answered, total: counted.length };
+}
+
+export interface StepBackResult {
+  state: EngineState;
+  /** The question to show again, or null when there is nothing to undo. */
+  questionId: string | null;
+  /** Slots whose stored answer must be deleted, not just dropped from state. */
+  removedSlots: SlotKey[];
+}
+
+/**
+ * Re-opens the question asked last so the patient can answer it again (this
+ * also undoes a Skip). The answer to it is forgotten, and so is any later
+ * question that same answer had pre-filled; questions already asked keep
+ * theirs, because they would never be asked again.
+ */
+export function stepBack(state: EngineState): StepBackResult {
+  const unchanged: StepBackResult = { state, questionId: null, removedSlots: [] };
+  if (state.status !== "in_progress") return unchanged;
+
+  const template = getTemplate(state.templateId);
+  const lastId = state.askedQuestionIds[state.askedQuestionIds.length - 1];
+  const question = template?.questions.find((entry) => entry.id === lastId);
+  if (!template || !question) return unchanged;
+
+  const stillAsked = state.askedQuestionIds.slice(0, -1);
+  const own = state.answers[question.slot];
+  const source = own?.status === "provided" ? own.sourceUtteranceId : null;
+
+  const removedSlots: SlotKey[] = [question.slot];
+  if (source) {
+    for (const answer of Object.values(state.answers)) {
+      if (answer.slot === question.slot || answer.sourceUtteranceId !== source) continue;
+      const owner = template.questions.find((entry) => entry.slot === answer.slot);
+      if (owner && !stillAsked.includes(owner.id)) removedSlots.push(answer.slot);
+    }
+  }
+
+  const answers = { ...state.answers };
+  for (const slot of removedSlots) delete answers[slot];
+  const attempts = { ...state.attempts };
+  delete attempts[question.id];
+
+  return {
+    state: { ...state, answers, askedQuestionIds: stillAsked, attempts },
+    questionId: question.id,
+    removedSlots,
+  };
 }

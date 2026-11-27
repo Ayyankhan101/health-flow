@@ -1,3 +1,4 @@
+import { patientAccountsEnabled } from "@/lib/features";
 import { NextResponse } from "next/server";
 import type { CurrentDoctor } from "./auth";
 import { getCurrentDoctor, rotateSessionIfDue } from "./auth";
@@ -59,4 +60,9 @@ export async function readJson<T>(request: Request): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+/** A 404 for the patient-account API while the accounts are switched off. */
+export function patientAccountsGate(): Response | null {
+  return patientAccountsEnabled() ? null : json({ error: "not_found" }, 404);
 }

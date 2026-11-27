@@ -18,6 +18,7 @@ import type { ReportQuality } from "@/packages/report";
 export const clinic = pgTable("clinic", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  phone: text("phone"),
   retentionAudioDays: integer("retention_audio_days").notNull().default(7),
   retentionTranscriptDays: integer("retention_transcript_days").notNull().default(30),
   retentionReportDays: integer("retention_report_days").notNull().default(90),

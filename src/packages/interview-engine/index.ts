@@ -9,6 +9,8 @@ export {
   missingCompletionSlots,
   nextQuestion,
   progress,
+  stepBack,
   type ApplyTurnInput,
   type EngineState,
 } from "./lib/engine";
+export { directAnswer } from "./lib/direct-answer";

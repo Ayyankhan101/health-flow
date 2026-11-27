@@ -1,6 +1,6 @@
 import { isSameOrigin } from "@/lib/server/auth";
 import { signInPatient, signUpPatient } from "@/lib/server/patient-auth";
-import { clientIp, json, readJson } from "@/lib/server/http";
+import { clientIp, json, readJson, patientAccountsGate } from "@/lib/server/http";
 import { consumePatientOtpRateLimits } from "@/lib/server/rate-limit";
 import { hashWithSessionSecret } from "@/lib/crypto";
 
@@ -12,6 +12,9 @@ export const dynamic = "force-dynamic";
  * only learn it from the e-mail.
  */
 export async function POST(request: Request) {
+  const gated = patientAccountsGate();
+  if (gated) return gated;
+
   if (!isSameOrigin(request)) {
     return json({ error: "cross_origin" }, 403);
   }

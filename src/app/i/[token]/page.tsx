@@ -1,28 +1,64 @@
 import PatientInterview from "@/components/PatientInterview";
 import { getInterviewView } from "@/lib/server/interviews";
 import { getCurrentPatient } from "@/lib/server/patient-auth";
+import { patientAccountsEnabled } from "@/lib/features";
 import { interpolate, patientCopy } from "@/i18n/patient";
-import { isRtl } from "@/packages/clinical-protocol";
+import { resolveLocale } from "@/i18n/locale";
+import { isRtl, type Locale } from "@/packages/clinical-protocol";
 import type { InterviewViewData } from "@/lib/interview-types";
 import { Wordmark } from "@/components/ui";
+import EmergencyNumbers from "@/components/EmergencyNumbers";
+import CallClinic from "@/components/CallClinic";
+import PatientLangSwitch from "@/components/PatientLangSwitch";
 
 export const dynamic = "force-dynamic";
 
-function ProblemScreen({ reason }: { reason: "invalid" | "expired" | "completed" }) {
-  const copy = patientCopy("en");
+/**
+ * A bad or expired link carries no interview, so the locale cannot come from
+ * the clinic's choice. It comes from `?lang=` (default English) and the
+ * patient can switch language right here — a reader of one language must not
+ * be stranded on the screen that explains what went wrong.
+ */
+function ProblemScreen({
+  reason,
+  token,
+  locale,
+}: {
+  reason: "invalid" | "expired" | "completed";
+  token: string;
+  locale: Locale;
+}) {
+  const copy = patientCopy(locale);
   const title =
-    reason === "expired" ? copy.expiredTitle : reason === "completed" ? copy.closedTitle : copy.invalidTitle;
+    reason === "expired"
+      ? copy.expiredTitle
+      : reason === "completed"
+        ? copy.closedTitle
+        : copy.invalidTitle;
   const body =
-    reason === "expired" ? copy.expiredBody : reason === "completed" ? copy.closedBody : copy.invalidBody;
+    reason === "expired"
+      ? copy.expiredBody
+      : reason === "completed"
+        ? copy.closedBody
+        : copy.invalidBody;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-6">
+    <div
+      lang={copy.htmlLang}
+      dir={isRtl(locale) ? "rtl" : "ltr"}
+      className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-6"
+    >
       <div className="hf-card p-8">
         <span aria-hidden className="text-2xl">
           {reason === "expired" ? "⌛" : reason === "completed" ? "✓" : "!"}
         </span>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{title}</h1>
-        <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{body}</p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
+          {title}
+        </h1>
+        <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
+          {body}
+        </p>
+        <PatientLangSwitch pathname={`/i/${token}`} search="" locale={locale} />
         <p className="mt-6 text-xs text-stone-600 dark:text-stone-400">{copy.footer}</p>
       </div>
     </div>
@@ -55,7 +91,11 @@ function StatusScreen({
       });
 
   return (
-    <div lang={copy.htmlLang} dir={isRtl(view.locale) ? "rtl" : "ltr"} className="flex min-h-dvh flex-col">
+    <div
+      lang={copy.htmlLang}
+      dir={isRtl(view.locale) ? "rtl" : "ltr"}
+      className="flex min-h-dvh flex-col"
+    >
       <header className="flex items-center justify-between gap-4 px-5 pt-6 sm:px-8">
         <Wordmark />
         <span className="rounded-full border border-stone-200 dark:border-stone-700 bg-white/80 dark:bg-stone-800/80 px-3 py-1 text-xs text-stone-500 dark:text-stone-400">
@@ -65,22 +105,31 @@ function StatusScreen({
 
       <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-8 sm:px-8">
         <section className="hf-card p-6 sm:p-8">
-          <div className="grid size-12 place-items-center rounded-2xl bg-teal-50 dark:bg-teal-950 text-2xl text-teal-800 dark:text-teal-300" aria-hidden>
+          <div
+            className="grid size-12 place-items-center rounded-2xl bg-teal-50 dark:bg-teal-950 text-2xl text-teal-800 dark:text-teal-300"
+            aria-hidden
+          >
             {view.escalation ? "!" : "✓"}
           </div>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">{title}</h1>
-          <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">{body}</p>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
+            {title}
+          </h1>
+          <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
+            {body}
+          </p>
 
           {view.escalation?.numbers ? (
-            <div className="mt-5 rounded-2xl bg-red-50 dark:bg-red-950 p-5">
-              <p className="text-sm font-medium text-red-800 dark:text-red-400">{copy.emergencyCall}</p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-red-900 dark:text-red-300">
-                {view.escalation.numbers}
-              </p>
-            </div>
+            <EmergencyNumbers
+              numbers={view.escalation.numbers}
+              callLabel={copy.emergencyCall}
+            />
           ) : null}
 
-          <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">{copy.privacyNote}</p>
+          <CallClinic phone={view.clinicPhone} label={copy.callClinic} />
+
+          <p className="mt-6 text-sm text-stone-500 dark:text-stone-400">
+            {copy.privacyNote}
+          </p>
 
           {dashboardPath ? (
             <p className="mt-6 text-center">
@@ -104,19 +153,24 @@ function StatusScreen({
 
 export default async function InterviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<{ lang?: string }>;
 }) {
   const { token } = await params;
+  const { lang } = await searchParams;
   const view = await getInterviewView(token);
   // The interview is reached through its invitation either way; a signed-in
   // patient gets a way back to the dashboard, an invited stranger does not
   // (their way back is the clinic that sent the link).
-  const patient = await getCurrentPatient();
+  const patient = patientAccountsEnabled() ? await getCurrentPatient() : null;
   const dashboardPath = patient ? "/patient" : undefined;
 
   if (!view.ok) {
-    return <ProblemScreen reason={view.reason} />;
+    return (
+      <ProblemScreen reason={view.reason} token={token} locale={resolveLocale(lang)} />
+    );
   }
 
   if (view.completed || view.status === "escalated" || view.status === "abandoned") {

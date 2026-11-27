@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui";
+import { patientAccountsEnabled } from "@/lib/features";
+
+// The patient-account links depend on a runtime flag (ADR-0009).
+export const dynamic = "force-dynamic";
 
 /* ------------------------------------------------------------------ icons */
 
@@ -342,13 +346,18 @@ const NAV_LINKS = [
   { href: "#faq", label: "Questions" },
 ];
 
-const HEADER_CTAS = [
-  { href: "/i", label: "Open my interview", className: "lp-btn-glass" },
-  { href: "/patient/login", label: "Patient sign in", className: "lp-btn-glass" },
-  { href: "/clinic/login", label: "Clinic sign in", className: "lp-btn-accent" },
-];
+function headerCtas() {
+  return [
+    { href: "/i", label: "Open my interview", className: "lp-btn-glass" },
+    ...(patientAccountsEnabled()
+      ? [{ href: "/patient/login", label: "Patient sign in", className: "lp-btn-glass" }]
+      : []),
+    { href: "/clinic/login", label: "Clinic sign in", className: "lp-btn-accent" },
+  ];
+}
 
 export default function HomePage() {
+  const HEADER_CTAS = headerCtas();
   return (
     <div className="lp min-h-dvh">
       {/* ------------------------------------------------------ hero + nav */}
@@ -433,9 +442,11 @@ export default function HomePage() {
             <Link href="/i" className="hf-btn lp-btn-accent px-7 font-semibold">
               I have an invitation
             </Link>
-            <Link href="/patient/signup" className="hf-btn lp-btn-glass px-7">
-              Create a patient account
-            </Link>
+            {patientAccountsEnabled() ? (
+              <Link href="/patient/signup" className="hf-btn lp-btn-glass px-7">
+                Create a patient account
+              </Link>
+            ) : null}
             <Link href="/clinic/login" className="hf-btn lp-btn-glass px-7">
               Open the clinic dashboard
             </Link>
@@ -846,16 +857,20 @@ export default function HomePage() {
                   Open your interview
                 </Link>
               </li>
-              <li>
-                <Link href="/patient/login" className="transition hover:text-[#0cff81]">
-                  Patient sign in
-                </Link>
-              </li>
-              <li>
-                <Link href="/patient/signup" className="transition hover:text-[#0cff81]">
-                  Create a patient account
-                </Link>
-              </li>
+              {patientAccountsEnabled() ? (
+                <>
+                  <li>
+                    <Link href="/patient/login" className="transition hover:text-[#0cff81]">
+                      Patient sign in
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/patient/signup" className="transition hover:text-[#0cff81]">
+                      Create a patient account
+                    </Link>
+                  </li>
+                </>
+              ) : null}
               <li>
                 <a href="#how" className="transition hover:text-[#0cff81]">
                   How it works

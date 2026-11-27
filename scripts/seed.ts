@@ -71,7 +71,7 @@ async function main() {
   const existingClinic = keepAudit ? (await db.select().from(schema.clinic).limit(1))[0] : undefined;
   const clinic =
     existingClinic ??
-    (await db.insert(schema.clinic).values({ name: "Bashir Clinic, Karachi" }).returning())[0];
+    (await db.insert(schema.clinic).values({ name: "Bashir Clinic, Karachi", phone: "021 111 222 333" }).returning())[0];
 
   const passwordHash = await hashPassword(PASSWORD);
 

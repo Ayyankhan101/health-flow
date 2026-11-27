@@ -30,7 +30,11 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
   const [locale, setLocale] = useState("en");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ appointmentId: string; inviteUrl: string } | null>(null);
+  const [created, setCreated] = useState<{
+    appointmentId: string;
+    inviteUrl: string;
+    whatsappUrl: string | null;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
 
   async function submit(event: React.FormEvent) {
@@ -54,13 +58,18 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
       const data = (await response.json()) as {
         appointmentId?: string;
         inviteUrl?: string;
+        whatsappUrl?: string | null;
         error?: string;
       };
       if (!response.ok || !data.appointmentId || !data.inviteUrl) {
         setError(data.error ?? "Could not create the appointment.");
         return;
       }
-      setCreated({ appointmentId: data.appointmentId, inviteUrl: data.inviteUrl });
+      setCreated({
+        appointmentId: data.appointmentId,
+        inviteUrl: data.inviteUrl,
+        whatsappUrl: data.whatsappUrl ?? null,
+      });
       setPatientName("");
       setPhone("");
     } catch {
@@ -183,7 +192,21 @@ export default function NewAppointmentForm({ templates }: { templates: TemplateO
             {created.inviteUrl}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={copy} className="hf-btn hf-btn-sm hf-btn-primary">
+            {created.whatsappUrl ? (
+              <a
+                href={created.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hf-btn hf-btn-sm hf-btn-primary"
+              >
+                Send on WhatsApp
+              </a>
+            ) : null}
+            <button
+              type="button"
+              onClick={copy}
+              className={created.whatsappUrl ? "hf-btn hf-btn-sm hf-btn-ghost" : "hf-btn hf-btn-sm hf-btn-primary"}
+            >
               {copied ? "Copied" : "Copy link"}
             </button>
             <a

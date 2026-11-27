@@ -34,7 +34,9 @@ describe("patient copy completeness", () => {
     const reference = Object.keys(PATIENT_COPY.en).sort();
 
     for (const locale of LOCALES) {
-      expect(Object.keys(PATIENT_COPY[locale]).sort(), `${locale} keys`).toEqual(reference);
+      expect(Object.keys(PATIENT_COPY[locale]).sort(), `${locale} keys`).toEqual(
+        reference,
+      );
     }
   });
 
@@ -50,11 +52,70 @@ describe("patient copy completeness", () => {
   });
 });
 
+/**
+ * The screens a patient hits when something is wrong (bad link, emergency)
+ * used to be English-only. A reader of one language must never be stranded.
+ */
+describe("failure-moment copy", () => {
+  const keys = [
+    "emergencyLabel",
+    "urgentLabel",
+    "entryTitle",
+    "entryBody",
+    "entryCodeLabel",
+    "entryCodePlaceholder",
+    "entryOpen",
+    "entryBadCode",
+    "agreeStart",
+    "back",
+    "footer",
+    "agreeSpeak",
+    "consentDetails",
+    "answerOther",
+    "stopYes",
+    "stopNo",
+    "inviteMessage",
+    "callClinic",
+  ] as const;
+
+  it("exists and is localised in every locale", () => {
+    for (const locale of LOCALES) {
+      for (const key of keys) {
+        expect(
+          patientCopy(locale)[key].trim().length,
+          `${locale} ${key}`,
+        ).toBeGreaterThan(0);
+      }
+    }
+    for (const key of keys) {
+      expect(patientCopy("ur")[key], `ur ${key} is an English fallback`).not.toBe(
+        patientCopy("en")[key],
+      );
+      expect(patientCopy("ps")[key], `ps ${key} is an English fallback`).not.toBe(
+        patientCopy("en")[key],
+      );
+    }
+  });
+});
+
+describe("invite message", () => {
+  it("carries the clinic and the link in every locale", () => {
+    for (const locale of LOCALES) {
+      const message = patientCopy(locale).inviteMessage;
+      expect(message, `${locale} {clinic}`).toContain("{clinic}");
+      expect(message, `${locale} {link}`).toContain("{link}");
+    }
+  });
+});
+
 describe("interpolate", () => {
   it("substitutes known keys and leaves unknown ones visible", () => {
-    expect(interpolate("Report for {doctor} at {clinic}", { doctor: "Dr A", clinic: "Bashir" })).toBe(
-      "Report for Dr A at Bashir",
-    );
+    expect(
+      interpolate("Report for {doctor} at {clinic}", {
+        doctor: "Dr A",
+        clinic: "Bashir",
+      }),
+    ).toBe("Report for Dr A at Bashir");
     expect(interpolate("Report for {doctor}", {})).toBe("Report for {doctor}");
   });
 });
@@ -84,7 +145,9 @@ describe("authErrorCopy", () => {
 
   it("falls back to the generic sentence for an unknown code", () => {
     for (const locale of LOCALES) {
-      expect(authErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+      expect(authErrorCopy(locale, "something_new")).toBe(
+        patientCopy(locale).errorGeneric,
+      );
     }
   });
 
@@ -116,7 +179,9 @@ describe("bookingErrorCopy", () => {
 
   it("falls back to the generic sentence for an unknown code", () => {
     for (const locale of LOCALES) {
-      expect(bookingErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+      expect(bookingErrorCopy(locale, "something_new")).toBe(
+        patientCopy(locale).errorGeneric,
+      );
     }
   });
 
@@ -154,7 +219,9 @@ describe("draftErrorCopy", () => {
 
   it("falls back to the generic sentence for an unknown code", () => {
     for (const locale of LOCALES) {
-      expect(draftErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+      expect(draftErrorCopy(locale, "something_new")).toBe(
+        patientCopy(locale).errorGeneric,
+      );
     }
   });
 
@@ -194,7 +261,9 @@ describe("paymentErrorCopy", () => {
 
   it("falls back to the generic sentence for an unknown code", () => {
     for (const locale of LOCALES) {
-      expect(paymentErrorCopy(locale, "something_new")).toBe(patientCopy(locale).errorGeneric);
+      expect(paymentErrorCopy(locale, "something_new")).toBe(
+        patientCopy(locale).errorGeneric,
+      );
     }
   });
 

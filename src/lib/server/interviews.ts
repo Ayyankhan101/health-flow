@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -27,9 +27,11 @@ import {
 } from "@/packages/clinical-protocol";
 import {
   applyTurn,
+  directAnswer,
   initialState,
   nextQuestion,
   progress,
+  stepBack,
   type EngineState,
 } from "@/packages/interview-engine";
 import { assembleReport, type UtteranceRef } from "@/packages/report";
@@ -64,6 +66,7 @@ interface SessionContext {
   clinicId: string;
   doctorName: string;
   clinicName: string;
+  clinicPhone: string | null;
   patientName: string;
   scheduledFor: string;
   pashtoVoiceEnabled: boolean;
@@ -91,6 +94,7 @@ async function loadContext(tx: Tx, token: string): Promise<SessionContext | null
       clinicId: appointment.clinicId,
       doctorName: doctor.displayName,
       clinicName: clinic.name,
+      clinicPhone: clinic.phone,
       patientName: patient.firstName,
       scheduledFor: appointment.scheduledFor,
       pashtoVoiceEnabled: clinic.pashtoVoiceEnabled,
@@ -122,6 +126,7 @@ async function loadContext(tx: Tx, token: string): Promise<SessionContext | null
     clinicId: row.clinicId,
     doctorName: row.doctorName,
     clinicName: row.clinicName,
+    clinicPhone: row.clinicPhone,
     patientName: row.patientName,
     scheduledFor: row.scheduledFor.toISOString(),
     pashtoVoiceEnabled: row.pashtoVoiceEnabled,
@@ -254,12 +259,14 @@ async function buildView(
     templateName: template?.name[context.locale] ?? context.templateId,
     doctorName: context.doctorName,
     clinicName: context.clinicName,
+    clinicPhone: context.clinicPhone,
     patientName: context.patientName,
     scheduledFor: context.scheduledFor,
     needsConsent: extra.needsConsent,
     consentVersion: CONSENT_VERSION,
     question: question ? questionPayload(question, context.locale) : null,
     progress: progress(state),
+    canGoBack: state.status === "in_progress" && state.askedQuestionIds.length > 0,
     completed: context.status === "completed",
     reportReady: Boolean(existingReport),
     escalation,
@@ -686,11 +693,15 @@ async function submitTurnTransaction(
 
     timer.mark("preLlm");
     const provider = createLlmProvider();
+    // A tapped choice or scale number is already the answer: no model needed.
+    const tapped = explicitIntent ? null : directAnswer(question, text, context.locale);
     let extraction;
     try {
       extraction = explicitIntent
         ? { intent: explicitIntent, updates: [] }
-        : await timer.span("llm", () =>
+        : tapped
+          ? tapped
+          : await timer.span("llm", () =>
             provider.extract({
               utterance: text,
               locale: context.locale,
@@ -862,4 +873,91 @@ export async function findOpenInvitation(sessionId: string) {
     .orderBy(desc(invitation.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Re-opens the question the patient answered last so they can answer it again
+ * (this is also how a Skip is undone). `fromQuestionId` is the question on the
+ * patient's screen: a second tap on the same screen arrives with an id that is
+ * no longer current and is ignored, so a double tap never goes back twice.
+ * The earlier words stay in the transcript; only the stored answer is dropped.
+ */
+export async function goBack(
+  token: string,
+  fromQuestionId: string,
+): Promise<SubmitTurnResult> {
+  return db.transaction(async (tx) => {
+    const context = await loadContext(tx, token);
+    if (!context) return { ok: false as const, reason: "invalid" as const };
+    if (
+      context.status === "completed" ||
+      context.status === "escalated" ||
+      context.status === "abandoned"
+    ) {
+      return { ok: false as const, reason: "completed" as const };
+    }
+    if (isExpired(context.invitationExpiresAt)) {
+      return { ok: false as const, reason: "expired" as const };
+    }
+
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${context.sessionId}))`);
+
+    const [consent] = await tx
+      .select({ id: consentRecord.id })
+      .from(consentRecord)
+      .where(eq(consentRecord.interviewSessionId, context.sessionId))
+      .limit(1);
+    if (!consent) {
+      return { ok: false as const, reason: "consent_required" as const };
+    }
+
+    const answers = await loadAnswers(tx, context.sessionId);
+    const state = buildState(context, answers);
+    const shown = context.currentQuestionId ?? nextQuestion(state)?.id ?? null;
+    const back = shown === fromQuestionId ? stepBack(state) : null;
+
+    if (!back || back.questionId === null) {
+      const view = await buildView(tx, context, { needsConsent: false, escalation: null });
+      return { ok: true as const, view };
+    }
+
+    await tx
+      .delete(slotValue)
+      .where(
+        and(
+          eq(slotValue.interviewSessionId, context.sessionId),
+          inArray(slotValue.slotKey, back.removedSlots),
+        ),
+      );
+    await tx
+      .update(interviewSession)
+      .set({
+        currentQuestionId: back.questionId,
+        askedQuestionIds: back.state.askedQuestionIds,
+        attempts: back.state.attempts,
+      })
+      .where(eq(interviewSession.id, context.sessionId));
+
+    await appendAuditTx(tx, {
+      clinicId: context.clinicId,
+      actorType: "patient",
+      actorId: null,
+      action: "interview.back",
+      subjectType: "interview_session",
+      subjectId: context.sessionId,
+      metadata: { reopenedQuestionId: back.questionId, removedSlots: back.removedSlots },
+    });
+
+    const view = await buildView(
+      tx,
+      {
+        ...context,
+        currentQuestionId: back.questionId,
+        askedQuestionIds: back.state.askedQuestionIds,
+        attempts: back.state.attempts,
+      },
+      { needsConsent: false, escalation: null },
+    );
+    return { ok: true as const, view };
+  });
 }

@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui";
 
 export default function InviteLink({ appointmentId }: { appointmentId: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -17,12 +18,17 @@ export default function InviteLink({ appointmentId }: { appointmentId: string })
       const response = await fetch(`/api/clinic/appointments/${appointmentId}/invitation`, {
         method: "POST",
       });
-      const data = (await response.json()) as { inviteUrl?: string; error?: string };
+      const data = (await response.json()) as {
+        inviteUrl?: string;
+        whatsappUrl?: string | null;
+        error?: string;
+      };
       if (!response.ok || !data.inviteUrl) {
         setError(data.error ?? "Could not create a link.");
         return;
       }
       setUrl(data.inviteUrl);
+      setWhatsappUrl(data.whatsappUrl ?? null);
     } catch {
       setError("Could not reach the server.");
     } finally {
@@ -56,7 +62,17 @@ export default function InviteLink({ appointmentId }: { appointmentId: string })
         <div className="mt-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 p-4">
           <p className="hf-label">Single-use patient link · valid 72 hours</p>
           <p className="mt-2 break-all font-mono text-xs text-stone-700 dark:text-stone-300">{url}</p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
+            {whatsappUrl ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hf-btn hf-btn-sm hf-btn-primary"
+              >
+                Send on WhatsApp
+              </a>
+            ) : null}
             <button type="button" onClick={copy} className="hf-btn hf-btn-sm hf-btn-ghost">
               {copied ? "Copied" : "Copy link"}
             </button>

@@ -1,33 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { PatientCopy } from "@/i18n/patient";
 
 /**
- * Per-browser memory for a link visitor who has no account: shown on a first
- * visit, remembered after the patient finishes or skips, and reopenable from
- * a link at the bottom of the consent card.
+ * The three-step "how this works" explainer. It never opens by itself: a first
+ * visit used to put a popup over the consent card, which is one more thing a
+ * patient with little phone experience has to dismiss before reading anything.
+ * It opens only when the patient taps the link at the bottom of the card.
  */
-const STORAGE_KEY = "hf-intro-v1";
-
 export default function PatientIntro({ copy }: { copy: PatientCopy }) {
   const [step, setStep] = useState(0);
   const [open, setOpen] = useState(false);
-  // Nothing renders until the browser has been asked whether it is a first
-  // visit, so a returning patient never sees the dialog flash up.
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setOpen(window.localStorage.getItem(STORAGE_KEY) !== "1");
-    setMounted(true);
-  }, []);
-
-  function dismiss() {
-    window.localStorage.setItem(STORAGE_KEY, "1");
-    setOpen(false);
-  }
-
-  if (!mounted) return null;
 
   const steps = copy.introSteps;
   const current = steps[Math.min(step, steps.length - 1)];
@@ -49,42 +33,42 @@ export default function PatientIntro({ copy }: { copy: PatientCopy }) {
             <h2 className="mt-2 text-xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
               {current.title}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-400">
+            <p className="mt-3 text-base leading-relaxed text-stone-600 dark:text-stone-400">
               {current.body}
             </p>
 
             <div className="mt-5 flex items-center gap-2">
               <button
                 type="button"
-                onClick={dismiss}
-                className="rounded-full px-3 py-2 text-sm text-stone-500 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100"
+                onClick={() => setOpen(false)}
+                className="min-h-12 rounded-full px-4 text-base text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-stone-100"
               >
                 {copy.introSkip}
               </button>
               <button
                 type="button"
-                onClick={isLast ? dismiss : () => setStep((current2) => current2 + 1)}
-                className="hf-btn hf-btn-sm hf-btn-primary ms-auto"
+                onClick={
+                  isLast ? () => setOpen(false) : () => setStep((index) => index + 1)
+                }
+                className="hf-btn hf-btn-primary ms-auto"
               >
                 {isLast ? copy.introDone : copy.introNext}
               </button>
             </div>
           </div>
         </div>
-      ) : null}
-
-      {mounted && !open ? (
+      ) : (
         <button
           type="button"
           onClick={() => {
             setStep(0);
             setOpen(true);
           }}
-          className="mt-6 text-sm text-teal-800 dark:text-teal-300 underline underline-offset-4 hover:text-teal-900 dark:hover:text-teal-200"
+          className="mt-6 min-h-12 text-base text-teal-800 dark:text-teal-300 underline underline-offset-4 hover:text-teal-900 dark:hover:text-teal-200"
         >
           {copy.introOpen}
         </button>
-      ) : null}
+      )}
     </>
   );
 }

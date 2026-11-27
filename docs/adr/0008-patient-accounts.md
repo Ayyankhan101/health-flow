@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Supersedes [ADR-0003](./0003-tokenised-patient-access.md).
+Supersedes [ADR-0003](./0003-tokenised-patient-access.md). Switched off for the pilot by [ADR-0009](./0009-pilot-without-patient-accounts.md).
 
 The patient dashboard — sign in, doctor directory, booking, AI draft of the problem, payment, meeting — requires an identity that spans visits, so patients now have accounts. Signup collects name, e-mail and password; the address must be verified with a six-digit code (10-minute expiry, five attempts, one live code at a time) before the first sign-in. Accounts are created per patient, not per clinic: `patient_account` is a standalone login identity, and the clinic-scoped `patient` row links to it through a nullable `patient.account_id`, because `patient.clinic_id` is NOT NULL and one person may book at several clinics. A `patient` row is only created when a booking claims one.
 

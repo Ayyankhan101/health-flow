@@ -5,7 +5,14 @@ import { useRouter } from "next/navigation";
 import { extractInvitationToken } from "@/lib/invitation";
 import { Alert } from "@/components/ui";
 
-export default function PatientEntryForm() {
+export interface PatientEntryCopy {
+  label: string;
+  placeholder: string;
+  open: string;
+  badCode: string;
+}
+
+export default function PatientEntryForm({ copy }: { copy: PatientEntryCopy }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +23,7 @@ export default function PatientEntryForm() {
 
     const token = extractInvitationToken(code);
     if (!token) {
-      setError("That does not look like an invitation code. Check the link from your clinic.");
+      setError(copy.badCode);
       return;
     }
 
@@ -27,7 +34,7 @@ export default function PatientEntryForm() {
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label htmlFor="invitation-code" className="hf-label">
-          Invitation code
+          {copy.label}
         </label>
         <input
           id="invitation-code"
@@ -35,21 +42,17 @@ export default function PatientEntryForm() {
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="Paste your code or the full link"
+          placeholder={copy.placeholder}
           value={code}
           onChange={(event) => setCode(event.target.value)}
           className="hf-field mt-2"
         />
       </div>
 
-      {error ? (
-        <Alert>
-          {error}
-        </Alert>
-      ) : null}
+      {error ? <Alert>{error}</Alert> : null}
 
       <button type="submit" className="hf-btn hf-btn-primary hf-btn-block">
-        Open my interview
+        {copy.open}
       </button>
     </form>
   );

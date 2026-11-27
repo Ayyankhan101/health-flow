@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   applyTheme,
@@ -26,6 +27,7 @@ export default function ThemeToggle({
   floating?: boolean;
 }) {
   const [theme, setTheme] = useState<Theme | null>(null);
+  const pathname = usePathname();
 
   // Re-read on mount so SSR markup never disagrees with the applied class.
   useEffect(() => {
@@ -41,6 +43,9 @@ export default function ThemeToggle({
   }
 
   const dark = theme === "dark";
+
+  // The patient interview stays plain: one fewer thing to tap on a small screen.
+  if (floating && (pathname === "/i" || pathname.startsWith("/i/"))) return null;
 
   return (
     <button

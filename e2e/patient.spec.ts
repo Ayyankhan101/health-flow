@@ -90,7 +90,6 @@ test("raises an emergency red flag, stops the interview and reaches the doctor",
 test("lets the patient stop the interview and records a completion", async ({
   page,
 }) => {
-  page.on("dialog", (dialog) => void dialog.accept());
   const stamp = Date.now();
   const patientName = `E2E Stop ${stamp}`;
 
@@ -104,6 +103,7 @@ test("lets the patient stop the interview and records a completion", async ({
 
   // Stop closes the interview and records it as abandoned with a report.
   await page.getByRole("button", { name: "Stop the interview" }).click();
+  await page.getByRole("button", { name: "Yes, stop" }).click();
   await expect(page.getByRole("heading", { name: STOPPED_TITLE })).toBeVisible();
 
   // Reopening the link shows the stop status, not a live interview.
@@ -118,7 +118,40 @@ test("lets the patient stop the interview and records a completion", async ({
   await expect(page.getByText("Two days of stomach pain").first()).toBeVisible();
 });
 
-test("walks a first-time patient through the intro once, and lets them reopen it", async ({
+test("lets the patient go back and change an answer", async ({ page }) => {
+  const patientName = `E2E Back ${Date.now()}`;
+
+  await signInViaApi(page.request);
+  const invitePath = await createInvite(page.request, patientName);
+
+  await startInterview(page, invitePath);
+  // Nothing to go back to on the first question.
+  await expect(page.getByRole("button", { name: "Go back" })).toHaveCount(0);
+
+  await page.getByLabel("Type instead").fill("Three days of headache");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(questionCounter(page)).toHaveText(/^Question 2 of \d+$/);
+
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(questionCounter(page)).toHaveText(/^Question 1 of \d+$/);
+  await expect(page.getByRole("button", { name: "Go back" })).toHaveCount(0);
+
+  await page.getByLabel("Type instead").fill("A sore throat since Monday");
+  await page.getByRole("button", { name: "Send answer" }).click();
+  await expect(questionCounter(page)).toHaveText(/^Question 2 of \d+$/);
+});
+
+test("keeps the interview screens free of the theme toggle", async ({ page }) => {
+  await page.goto("/i");
+  await expect(page.getByRole("button", { name: /theme/ })).toHaveCount(0);
+
+  await signInViaApi(page.request);
+  const invitePath = await createInvite(page.request, `E2E Theme ${Date.now()}`);
+  await startInterview(page, invitePath);
+  await expect(page.getByRole("button", { name: /theme/ })).toHaveCount(0);
+});
+
+test("never opens the intro by itself, but lets the patient read it on request", async ({
   page,
 }) => {
   const patientName = `E2E Intro ${Date.now()}`;
@@ -126,28 +159,17 @@ test("walks a first-time patient through the intro once, and lets them reopen it
   const invitePath = await createInvite(page.request, patientName);
 
   await page.goto(invitePath);
-  const intro = page.getByRole("dialog");
-  await expect(intro).toBeVisible();
-  await expect(intro.getByText("Answer in your own words")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Before we start" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
 
+  await page.getByRole("button", { name: "How this works" }).click();
+  const intro = page.getByRole("dialog");
+  await expect(intro.getByText("Answer in your own words")).toBeVisible();
   await intro.getByRole("button", { name: "Next" }).click();
   await expect(intro.getByText("Only your doctor sees this")).toBeVisible();
   await intro.getByRole("button", { name: "Next" }).click();
   await expect(intro.getByText("You are in control")).toBeVisible();
   await intro.getByRole("button", { name: "Got it" }).click();
-  await expect(intro).toBeHidden();
-
-  // The consent gate is now free to use.
-  await expect(page.getByRole("heading", { name: "Before we start" })).toBeVisible();
-
-  // The same browser does not see the intro again, but can reopen it —
-  // from the first step, so the patient can read it in their own language.
-  await page.reload();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByRole("button", { name: "How this works" }).click();
-  await expect(intro).toBeVisible();
-  await expect(intro.getByText("Answer in your own words")).toBeVisible();
-  await intro.getByRole("button", { name: "Skip" }).click();
   await expect(intro).toBeHidden();
   await expect(page.getByRole("button", { name: "How this works" })).toBeVisible();
 });

@@ -72,6 +72,9 @@ async function answerCurrentQuestion(page: Page, rephrase: boolean): Promise<str
     await page.getByRole("button", { name: plan.choice, exact: true }).click();
   } else {
     const text = plan?.text ?? "It comes and goes, I am not sure.";
+    // Yes/No and scale questions fold the typing box away until asked for.
+    const other = page.getByRole("button", { name: /Something else/ });
+    if (await other.isVisible()) await other.click();
     await page.getByLabel("Type instead").fill(rephrase ? `To be clear: ${text}` : text);
     await page.getByRole("button", { name: "Send answer" }).click();
   }
@@ -134,7 +137,10 @@ test("patient signs up, books, answers the AI interview, pays and reads the repo
     for (let step = 0; step < 60; step += 1) {
       if (await completed.isVisible()) break;
       // Between questions the card is briefly gone: wait for the box, don't race it.
-      if (!(await page.getByLabel("Type instead").isVisible())) {
+      const answerable =
+        (await page.getByLabel("Type instead").isVisible()) ||
+        (await page.getByRole("button", { name: /Something else/ }).isVisible());
+      if (!answerable) {
         await page.waitForTimeout(500);
         continue;
       }

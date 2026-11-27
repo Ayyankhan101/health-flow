@@ -7,6 +7,7 @@
 | `DATABASE_URL` | Yes | PostgreSQL connection string used by Drizzle. |
 | `SESSION_SECRET` | Yes in production | 32+ random characters. Keys the HMAC of stored IP and user-agent hashes (`hashWithSessionSecret` in `src/lib/crypto.ts`). Unset, it falls back to the public constant `dev-only`, which makes those hashes guessable: always set it. |
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters. Encrypts patient phone numbers at rest; any phone read or write throws without it. |
+| `PATIENT_ACCOUNTS` | No | Unset = patient accounts are off (ADR-0009): `/patient/*` and `/pay/*` answer 404, `/api/patient/*` answers 404, and no page links to patient sign-in. `on` (exact value) turns the account path back on. |
 | `PATIENT_EMAIL_VERIFICATION` | No | Unset = required (default): signup sends a 6-digit code through the notify package. `off` (exact value) verifies the account at signup, skips the code and signs the patient straight in; audit event `patient.email_verification_skipped`. Use it only while no real e-mail sender exists (the sender is a fake). |
 | `CRON_SECRET` | Yes in production | Bearer secret for `GET /api/cron/retention`. The route returns 503 without it in the environment (fails closed), 401 on a wrong/missing bearer. |
 

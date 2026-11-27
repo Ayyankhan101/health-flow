@@ -105,6 +105,28 @@ test("rejects a wrong password, then signs the clinic in", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("offers a one-tap WhatsApp link only when a phone number was entered", async ({
+  page,
+}) => {
+  await signInViaApi(page.request);
+  await page.goto("/clinic/appointments/new");
+  await dismissDoctorTour(page);
+
+  await page.getByLabel("Patient first name").fill(`E2E WA ${Date.now()}`);
+  await page.getByLabel(/Phone/i).fill("0300 1234567");
+  await page.getByRole("button", { name: "Create appointment and link" }).click();
+
+  const whatsapp = page.getByRole("link", { name: "Send on WhatsApp" });
+  await expect(whatsapp).toBeVisible();
+  await expect(whatsapp).toHaveAttribute("href", /^https:\/\/wa\.me\/923001234567\?text=/);
+
+  await page.goto("/clinic/appointments/new");
+  await page.getByLabel("Patient first name").fill(`E2E No WA ${Date.now()}`);
+  await page.getByRole("button", { name: "Create appointment and link" }).click();
+  await expect(page.getByText("Interview link ready")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Send on WhatsApp" })).toHaveCount(0);
+});
+
 test("creates an appointment and issues a single-use interview link", async ({
   page,
 }) => {
@@ -321,4 +343,22 @@ test.describe("OS dark preference", () => {
     await page.goto("/clinic");
     await expect(page.locator("html")).toHaveClass(/dark/);
   });
+});
+
+test("lets the clinic admin set the number patients can call", async ({ page }) => {
+  await signInViaApi(page.request);
+  await page.goto("/clinic/settings");
+  const field = page.getByLabel("Clinic phone number");
+  await field.fill("021 111 222 333");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  const invitePath = await createInvite(page.request, `E2E Call ${Date.now()}`);
+  await startInterview(page, invitePath);
+  await page.getByRole("button", { name: "Stop the interview" }).click();
+  await page.getByRole("button", { name: "Yes, stop" }).click();
+  await expect(page.getByRole("link", { name: /Call the clinic/ })).toHaveAttribute(
+    "href",
+    "tel:021111222333",
+  );
 });

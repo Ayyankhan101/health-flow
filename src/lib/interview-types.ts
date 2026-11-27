@@ -28,12 +28,15 @@ export interface InterviewViewData {
   templateName: string;
   doctorName: string;
   clinicName: string;
+  clinicPhone: string | null;
   patientName: string;
   scheduledFor: string;
   needsConsent: boolean;
   consentVersion: string;
   question: QuestionPayload | null;
   progress: { answered: number; total: number };
+  /** True when an earlier answer can be re-opened with Back. */
+  canGoBack: boolean;
   completed: boolean;
   reportReady: boolean;
   escalation: EscalationPayload | null;
