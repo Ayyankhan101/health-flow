@@ -1,0 +1,27 @@
+# Once this file exists the Vercel CLI ignores .gitignore, so repeat it here.
+node_modules
+.next
+out
+.git
+.vercel
+.pgdata
+*.sqlite
+*.db
+.env
+.env.local
+.env.*.local
+.env.supabase
+coverage
+test-results
+.DS_Store
+*.pem
+tsconfig.tsbuildinfo
+.opencode
+.freebuff
+# Local-only tooling and screenshots.
+.claude
+.impeccable
+pics
+voice/__pycache__
+voice/.venv*
+.venv-voice

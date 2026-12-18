@@ -1,9 +1,13 @@
 # Healthflow voice sidecar — CPU-only transcription (no GPU required).
-# Python 3.10+; also needs ffmpeg on the PATH (apt: ffmpeg).
+# Python 3.10+. ffmpeg comes from imageio-ffmpeg when none is on the PATH.
+--extra-index-url https://download.pytorch.org/whl/cpu
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.7
-torch>=2.3
+# Linux gets the CPU-only wheel (the default one pulls ~2.5 GB of CUDA libraries).
+torch==2.5.1+cpu; sys_platform == "linux"
+torch>=2.3; sys_platform != "linux"
 transformers>=4.44
 librosa>=0.10
 soundfile>=0.12
+imageio-ffmpeg>=0.5

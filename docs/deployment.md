@@ -58,7 +58,27 @@ DATABASE_URL='<pooler string>' SEED_PASSWORD='<your own>' npm run db:seed
 
 - Request bodies stop at 4.5 MB, so documents and voice clips are capped at 3 MB.
 - Video calls need `TURN_URLS` on many mobile and office networks.
-- The `local` voice sidecar does not run on Vercel.
+
+### Voice service (optional, likely to fail on Vercel)
+
+`vercel.json` deploys two services in one project: `app` (public, everything under
+`/`) and `voice` (the Python speech-to-text sidecar in `voice/`, internal only).
+Vercel injects the voice service's address into `app` as `VOICE_SIDECAR_URL`
+(a binding), so nothing is set by hand.
+
+To use it, add to the Vercel environment variables:
+
+| Name | Value |
+| --- | --- |
+| `SPEECH_PROVIDER` | `local` (instead of `fake`) |
+| `VERCEL_SUPPORT_LARGE_FUNCTIONS` | `1` (the sidecar is larger than the default 250 MB) |
+
+Be aware: the two speech models are about 5 GB and are downloaded to `/tmp` each
+time the service starts cold, and each needs about 4 GB of memory. That is more
+than a Hobby function has and at the edge of a Pro one, so expect timeouts or
+out-of-memory errors. With `SPEECH_PROVIDER=fake` the service can stay deployed
+and unused, and the app works normally. For real voice input without this risk
+use `SPEECH_PROVIDER=elevenlabs` with `ELEVENLABS_API_KEY`.
 
 ## Environment variables
 
