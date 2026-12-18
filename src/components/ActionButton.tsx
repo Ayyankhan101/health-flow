@@ -1,0 +1,77 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { errorText, translator } from "@/i18n/app";
+import type { Locale } from "@/packages/clinical-protocol";
+import Modal from "./Modal";
+import { send } from "./request";
+
+/** A button that does one thing on the server, asking first when `ask` is set. */
+export default function ActionButton({
+  url,
+  body = {},
+  method = "POST",
+  locale = "en",
+  ask,
+  className = "btn",
+  children,
+}: {
+  url: string;
+  body?: unknown;
+  method?: "POST" | "DELETE";
+  locale?: Locale;
+  ask?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const t = translator(locale);
+  const router = useRouter();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function act() {
+    setAsking(false);
+    setBusy(true);
+    setProblem("");
+    const result = await send(url, body, method);
+    setBusy(false);
+    if (!result.ok) return setProblem(errorText(locale, result.code));
+    router.refresh();
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        disabled={busy}
+        onClick={() => (ask ? setAsking(true) : act())}
+      >
+        {children}
+      </button>
+      {problem && (
+        <span className="error" role="alert">
+          {problem}
+        </span>
+      )}
+      {asking && (
+        <Modal title={ask!} closeLabel={t("close")} onClose={() => setAsking(false)}>
+          <div className="tools end">
+            <button
+              type="button"
+              className="btn outline"
+              onClick={() => setAsking(false)}
+            >
+              {t("keep")}
+            </button>
+            <button type="button" className="btn danger" onClick={act}>
+              {children}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

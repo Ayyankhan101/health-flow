@@ -36,3 +36,33 @@ export function clinicDayKey(value: string | Date): string {
 export function sameClinicDay(a: string | Date, b: string | Date): boolean {
   return clinicDayKey(a) === clinicDayKey(b);
 }
+
+/** A day key as an instant in the middle of that Karachi day. */
+function noonOf(dayKey: string): Date {
+  return new Date(`${dayKey}T12:00:00+05:00`);
+}
+
+export function addClinicDays(dayKey: string, days: number): string {
+  return clinicDayKey(new Date(noonOf(dayKey).getTime() + days * 86_400_000));
+}
+
+export function formatClinicDay(
+  dayKey: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return noonOf(dayKey).toLocaleDateString(intlTag(locale), {
+    ...options,
+    timeZone: CLINIC_TIME_ZONE,
+  });
+}
+
+export function clinicClock(value: string | Date, locale = "en-GB"): string {
+  return new Date(value).toLocaleTimeString(intlTag(locale === "en" ? "en-GB" : locale), {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: CLINIC_TIME_ZONE,
+  });
+}
+

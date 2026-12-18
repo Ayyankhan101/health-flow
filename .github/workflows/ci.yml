@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check-and-e2e:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -22,31 +22,23 @@ jobs:
         image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: healthflow
+          POSTGRES_DB: healthflow_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d healthflow"
+          --health-cmd "pg_isready -U postgres -d healthflow_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
 
     env:
-      # Fresh, disposable databases per run — never the local dev cluster.
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/healthflow
-      # Unit tests call resetDatabase(), which truncates every table
-      # (src/db/testing.ts). They must run on their own database, exactly as
-      # local development does through TEST_DATABASE_URL — otherwise they wipe
-      # the seeded clinic that the end-to-end suite signs in with.
+      # One disposable database per run: the tests reset it (src/db/testing.ts).
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/healthflow_test
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/healthflow_test
       # Deterministic offline providers: no vendor keys in CI, and no LLM or
       # speech traffic from the test suite.
       LLM_PROVIDER: fake
       SPEECH_PROVIDER: fake
-      # http://127.0.0.1:3055 is plain HTTP, so the session cookie must not be
-      # Secure or the browser would drop it and every sign-in would fail.
-      COOKIE_SECURE: "0"
-      APP_ORIGIN: http://127.0.0.1:3055
       # Skip the husky prepare hook — there are no hooks to install in CI.
       HUSKY: "0"
 
@@ -62,56 +54,15 @@ jobs:
         run: npm ci
 
       - name: Generate throwaway secrets
-        # Every run starts with a fresh database, so nothing has to persist
-        # between runs: PHONE_ENCRYPTION_KEY must be 32+ characters or the
-        # seed throws, and SESSION_SECRET signs the cookies minted in CI.
         run: |
           echo "PHONE_ENCRYPTION_KEY=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
           echo "SESSION_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
 
-      - name: Create schema and demo data
-        run: |
-          npm run db:migrate
-          npm run db:seed
-          # The unit-test database mirrors local development: migrated, never
-          # seeded (CREATE DATABASE cannot be parameterised, so the name is
-          # taken from TEST_DATABASE_URL and validated before use).
-          node --input-type=module -e '
-            import pg from "pg";
-            const target = new URL(process.env.TEST_DATABASE_URL);
-            const name = target.pathname.slice(1);
-            if (!/^[a-z_][a-z0-9_]*$/.test(name)) {
-              throw new Error("unexpected test database name: " + name);
-            }
-            const admin = new URL(target.href);
-            admin.pathname = "/postgres";
-            const client = new pg.Client({ connectionString: admin.href });
-            await client.connect();
-            const { rows } = await client.query(
-              "select 1 from pg_database where datname = $1",
-              [name],
-            );
-            if (rows.length === 0) await client.query(`create database "${name}"`);
-            await client.end();
-            console.log("test database ready: " + name);
-          '
-          DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate
+      - name: Create schema
+        run: npm run db:migrate
 
       - name: Typecheck, boundary lint and unit tests
         run: npm run check
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: End-to-end tests
-        run: npm run e2e
-
-      - name: Upload Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-test-results
-          path: |
-            test-results/
-            playwright-report/
-          retention-days: 7
+      - name: Production build
+        run: npm run build

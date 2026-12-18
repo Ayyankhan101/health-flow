@@ -117,6 +117,7 @@ function recordAnswer(
   value: SlotAnswer["value"],
   status: SlotAnswer["status"],
   sourceUtteranceId: string | null,
+  quote?: string,
 ): EngineState {
   return {
     ...state,
@@ -128,6 +129,7 @@ function recordAnswer(
         status,
         sourceUtteranceId,
         confidence: status === "provided" ? 1 : 0,
+        ...(quote ? { quote } : {}),
       },
     },
   };
@@ -169,7 +171,14 @@ export function applyTurn(state: EngineState, input: ApplyTurnInput): EngineStat
     if (!groundedQuote(update.quote, input.utteranceText)) continue;
     const value = normalizeValue(update.slot, update.value);
     if (value === null || (Array.isArray(value) && value.length === 0)) continue;
-    next = recordAnswer(next, update.slot, value, "provided", input.utteranceId);
+    next = recordAnswer(
+      next,
+      update.slot,
+      value,
+      "provided",
+      input.utteranceId,
+      update.quote.trim(),
+    );
     accepted += 1;
   }
 

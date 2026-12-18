@@ -80,7 +80,8 @@ function displayValue(answer: SlotAnswer, locale: Locale): string {
   }
 
   const slot = getSlot(answer.slot);
-  if (slot?.kind === "scale") {
+  // A number out of ten gets its scale; the patient's own words stay as said.
+  if (slot?.kind === "scale" && /^\d+$/.test(String(answer.value))) {
     return `${answer.value} / 10`;
   }
 

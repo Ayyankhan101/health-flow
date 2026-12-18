@@ -470,7 +470,34 @@ const FOLLOW_UP_QUESTIONS: readonly QuestionDefinition[] = [
   },
 ];
 
+/**
+ * The patient describes the problem once; only what the description left out is
+ * asked afterwards, in the order of `completionSlots`.
+ */
+const INTAKE_SLOTS = [
+  "chief_complaint",
+  "duration",
+  "severity",
+  "current_medicines",
+  "allergies",
+  "associated_symptoms",
+  "past_conditions",
+];
+
 const TEMPLATES: readonly TemplateDefinition[] = [
+  {
+    id: "intake",
+    name: {
+      en: "Symptom intake",
+      ur: "علامات کا اندراج",
+      roman_ur: "Alamat ka indraj",
+      ps: "د نښو ثبت",
+    },
+    completionSlots: ["chief_complaint", "duration", "severity", "current_medicines", "allergies"],
+    questions: GENERAL_QUESTIONS.filter((question) => INTAKE_SLOTS.includes(question.slot)).map(
+      (question) => ({ ...question, id: question.id.replace("general.", "intake.") }),
+    ),
+  },
   {
     id: "general",
     name: {

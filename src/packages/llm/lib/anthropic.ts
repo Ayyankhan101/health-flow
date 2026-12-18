@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ExtractionResult } from "@/packages/clinical-protocol";
 import { parseExtractionJson } from "./parse";
-import { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./prompts";
+import { buildExtractionUserMessage, systemPromptFor } from "./prompts";
 import type { AnthropicConfig, ExtractionRequest, LlmProvider } from "./types";
 
 const responseSchema = z.object({
@@ -33,9 +33,9 @@ export class AnthropicLlmProvider implements LlmProvider {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.config.model,
-          max_tokens: 600,
+          max_tokens: request.task === "extract_all" ? 1500 : 600,
           temperature: 0,
-          system: EXTRACTION_SYSTEM_PROMPT,
+          system: systemPromptFor(request),
           messages: [{ role: "user", content: buildExtractionUserMessage(request) }],
         }),
       });

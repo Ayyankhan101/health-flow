@@ -5,6 +5,7 @@ export {
   RED_FLAG_RULES,
   emergencyRuleCount,
   evaluateRedFlags,
+  evaluateRedFlagsAnyLanguage,
   normalizeText,
 } from "./lib/red-flags";
 export {

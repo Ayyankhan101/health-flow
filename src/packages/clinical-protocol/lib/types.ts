@@ -139,6 +139,8 @@ export interface SlotAnswer {
   status: "provided" | "not_provided";
   sourceUtteranceId: string | null;
   confidence: number;
+  /** The patient's own words that the value rests on. */
+  quote?: string;
 }
 
 export type Intent = "answer" | "skip" | "stop" | "emergency";

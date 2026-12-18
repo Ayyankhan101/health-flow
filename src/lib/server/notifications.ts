@@ -1,0 +1,38 @@
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db } from "@/db/client";
+import { notification } from "@/db/schema";
+import type { Tx } from "./audit";
+
+export type NotificationKind =
+  | "appointment_booked"
+  | "appointment_cancelled"
+  | "appointment_rescheduled"
+  | "prescription_issued"
+  | "doctor_approved"
+  | "doctor_rejected"
+  | "doctor_suspended";
+
+/** In-app only. A notification names what happened, never anything clinical. */
+export async function notify(
+  tx: Tx,
+  input: { userId: string; kind: NotificationKind; appointmentId?: string | null },
+): Promise<void> {
+  await tx.insert(notification).values(input);
+}
+
+export async function listNotifications(userId: string, limit = 20) {
+  const rows = await db
+    .select()
+    .from(notification)
+    .where(eq(notification.userId, userId))
+    .orderBy(desc(notification.createdAt))
+    .limit(limit);
+  return rows.map((row) => ({ ...row, kind: row.kind as NotificationKind }));
+}
+
+export async function markNotificationsRead(userId: string): Promise<void> {
+  await db
+    .update(notification)
+    .set({ readAt: new Date() })
+    .where(and(eq(notification.userId, userId), isNull(notification.readAt)));
+}

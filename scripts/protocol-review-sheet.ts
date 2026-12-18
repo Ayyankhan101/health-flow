@@ -19,7 +19,7 @@ import {
 } from "../src/packages/clinical-protocol";
 import { CONSENT_VERSION } from "../src/packages/tenancy";
 import { NOT_PROVIDED, UNVERIFIED_NOTE } from "../src/packages/report";
-import { PATIENT_COPY } from "../src/i18n/patient";
+import { APP_COPY } from "../src/i18n/app";
 
 /**
  * Renders everything a named clinician must sign off before the pilot can go
@@ -196,80 +196,14 @@ parts.push(
   ),
 );
 
-// --- Patient UI copy --------------------------------------------------------
+// --- Interface copy ---------------------------------------------------------
 
-const uiFields: Array<keyof (typeof PATIENT_COPY)["en"]> = [
-  "consentTitle",
-  "consentIntro",
-  "consentCheckbox",
-  "start",
-  "startSpeaking",
-  "tapToAnswer",
-  "skip",
-  "stop",
-  "stopBody",
-  "completedTitle",
-  "completedBody",
-  "deliveredTitle",
-  "deliveredBody",
-  "escalatedBody",
-  "emergencyCall",
-  "footer",
-];
-
-/** Patient-UI strings covered by an earlier sign-off; everything else is
- * rendered with the same ⚠️ marker the red-flag rules use. */
-const SIGNED_OFF_UI_FIELDS = new Set<keyof (typeof PATIENT_COPY)["en"]>([
-  "consentTitle",
-  "consentIntro",
-  "consentCheckbox",
-  "start",
-  "skip",
-  "completedTitle",
-  "completedBody",
-  "emergencyCall",
-  "footer",
-]);
-
-const uiBlocks = uiFields
-  .map((field) => {
-    const values = LOCALES.map((locale) => {
-      const value = PATIENT_COPY[locale][field];
-      const text = Array.isArray(value) ? value.join(" / ") : String(value);
-      return `- **${LOCALE_NAMES[locale]}**: ${md(text)}`;
-    }).join("\n");
-    const reviewed = SIGNED_OFF_UI_FIELDS.has(field) ? "" : " — ⚠️ NOT reviewed";
-    return `**${field}**${reviewed}\n${values}`;
-  })
+/** None of the interface strings has a clinical or native-speaker sign-off yet. */
+const uiBlocks = Object.entries(APP_COPY)
+  .map(([key, copy]) => `**${key}** — ⚠️ NOT reviewed\n${listPerLocale(copy)}`)
   .join("\n\n");
 
-const consentPointsBlocks = LOCALES.map((locale) => {
-  const points = PATIENT_COPY[locale].consentPoints
-    .map((point, index) => `${index + 1}. ${md(point)}`)
-    .join("\n  ");
-  return `**${LOCALE_NAMES[locale]}**\n  ${points}`;
-}).join("\n\n");
-
-/** The first-run intro (steps plus its button labels) is new and carries no
- * sign-off, so it is rendered with the same ⚠️ marker as unreviewed rules. */
-const introBlocks = LOCALES.map((locale) => {
-  const steps = PATIENT_COPY[locale].introSteps
-    .map((entry, index) => `${index + 1}. **${md(entry.title)}** — ${md(entry.body)}`)
-    .join("\n  ");
-  return `**${LOCALE_NAMES[locale]}**\n  ${steps}`;
-}).join("\n\n");
-
-const introLabels = LOCALES.map(
-  (locale) =>
-    `- **${LOCALE_NAMES[locale]}**: next = ${md(PATIENT_COPY[locale].introNext)} / skip = ${md(PATIENT_COPY[locale].introSkip)} / done = ${md(PATIENT_COPY[locale].introDone)} / reopen = ${md(PATIENT_COPY[locale].introOpen)}`,
-).join("\n");
-
-parts.push(
-  section(
-    "Patient consent copy (shown before any recording)",
-    `Consent points per locale:\n\n${consentPointsBlocks}\n\nOther consent-screen strings:\n\n${uiBlocks}\n\nFirst-run intro — ⚠️ NOT reviewed (added 2026-10-25)\n\n${introBlocks}\n\n${introLabels}`,
-  ),
-);
+parts.push(section("Interface copy (consent, intake, visits and records)", uiBlocks));
 
 // --- Sign-off block ---------------------------------------------------------
 

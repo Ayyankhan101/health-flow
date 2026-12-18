@@ -1,40 +1,25 @@
 import "dotenv/config";
 import { Client } from "pg";
+import { isLocalDatabase } from "../src/db/config";
 
-const TABLES = [
-  "rate_limit",
-  "retention_run",
-  "audit_event",
-  "report_revision",
-  "report_item",
-  "report",
-  "red_flag_event",
-  "slot_value",
-  "utterance",
-  "invitation",
-  "consent_record",
-  "interview_session",
-  "appointment",
-  "verification_code",
-  "patient_session",
-  "patient_account",
-  "patient",
-  "doctor_session",
-  "doctor",
-  "clinic",
-];
-
+/** Empties every table of the current product. Migration history and legacy_mvp stay. */
 async function main() {
   const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    console.error("DATABASE_URL is not set");
-    process.exit(1);
+  if (!connectionString) throw new Error("DATABASE_URL is not set");
+  if (process.env.NODE_ENV === "production")
+    throw new Error("Reset is for development only.");
+  if (!isLocalDatabase(connectionString)) {
+    throw new Error("Reset only runs against a database on this machine.");
   }
 
   const client = new Client({ connectionString });
   await client.connect();
   try {
-    await client.query(`truncate ${TABLES.join(", ")} restart identity cascade`);
+    const { rows } = await client.query<{ tablename: string }>(
+      "select tablename from pg_tables where schemaname = 'public' and tablename <> 'schema_migrations'",
+    );
+    const tables = rows.map((row) => `"${row.tablename}"`).join(", ");
+    if (tables) await client.query(`truncate ${tables} restart identity cascade`);
     console.log("database cleared");
   } finally {
     await client.end();
@@ -42,6 +27,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });

@@ -1,4 +1,4 @@
-import type { Locale, RedFlagRule, SlotAnswer } from "./types";
+import { LOCALES, type Locale, type RedFlagRule, type SlotAnswer } from "./types";
 
 /**
  * Clinician-approval status is tracked per rule. Rules with a null `reviewedBy`
@@ -258,6 +258,24 @@ export function evaluateRedFlags(
   }
 
   return null;
+}
+
+/**
+ * People type in whichever language comes to hand, whatever the screen is set
+ * to, so every language's keywords are checked. An emergency beats an urgent hit.
+ */
+export function evaluateRedFlagsAnyLanguage(
+  text: string,
+  selected: Locale,
+  answers: readonly SlotAnswer[] = [],
+): RedFlagRule | null {
+  let urgent: RedFlagRule | null = null;
+  for (const locale of [selected, ...LOCALES.filter((entry) => entry !== selected)]) {
+    const rule = evaluateRedFlags(text, locale, answers);
+    if (rule?.severity === "emergency") return rule;
+    urgent ??= rule;
+  }
+  return urgent;
 }
 
 export function emergencyRuleCount(): number {

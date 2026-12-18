@@ -1,0 +1,345 @@
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { db } from "@/db/client";
+import {
+  appointment,
+  availabilitySlot,
+  doctorProfile,
+  symptomSubmission,
+  userAccount,
+  type AppointmentStatus,
+  type Role,
+} from "@/db/schema";
+import { clinicDayKey } from "@/lib/time";
+import { appendAuditTx, type Tx } from "./audit";
+import { activeConsent } from "./consent";
+import { assertApprovedDoctor, isUuid } from "./doctors";
+import { AppError, uniqueViolation } from "./errors";
+import { notify } from "./notifications";
+import { ownSubmission, redFlagFor } from "./reports";
+
+const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
+
+const CONFLICTS: Record<string, string> = {
+  appointment_doctor_time_unique: "slot_taken",
+  appointment_patient_time_unique: "patient_busy",
+  appointment_submission_unique: "report_already_attached",
+};
+
+/** The database is the last word on double booking; say which rule it applied. */
+async function explainingConflicts<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const code = CONFLICTS[uniqueViolation(error) ?? ""];
+    if (code) throw new AppError(code, 409);
+    throw error;
+  }
+}
+
+async function bookableSlot(tx: Tx, slotId: string, now: Date) {
+  const [slot] = isUuid(slotId)
+    ? await tx.select().from(availabilitySlot).where(eq(availabilitySlot.id, slotId))
+    : [];
+  if (!slot) throw new AppError("slot_not_found", 404);
+  if (slot.startsAt <= now) throw new AppError("slot_in_past", 409);
+  await assertApprovedDoctor(tx, slot.doctorId);
+  return slot;
+}
+
+/** One patient cannot sit in two consultations that overlap. */
+async function assertPatientFree(
+  tx: Tx,
+  patientId: string,
+  slot: { startsAt: Date; durationMinutes: number },
+  exceptId?: string,
+): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${patientId}))`);
+  const endsAt = new Date(slot.startsAt.getTime() + slot.durationMinutes * 60_000);
+  const clash = await tx
+    .select({ id: appointment.id })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.patientId, patientId),
+        eq(appointment.status, "confirmed"),
+        exceptId ? ne(appointment.id, exceptId) : undefined,
+        sql`${appointment.startsAt} < ${endsAt.toISOString()}::timestamptz`,
+        sql`${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' > ${slot.startsAt.toISOString()}::timestamptz`,
+      ),
+    )
+    .limit(1);
+  if (clash.length > 0) throw new AppError("patient_busy", 409);
+}
+
+export async function findAppointment(appointmentId: string) {
+  const [row] = isUuid(appointmentId)
+    ? await db.select().from(appointment).where(eq(appointment.id, appointmentId))
+    : [];
+  if (!row) throw new AppError("not_found", 404);
+  return row;
+}
+
+export async function bookAppointment(
+  patientId: string,
+  input: { slotId: string; submissionId?: string | null },
+  now: Date = new Date(),
+): Promise<{ id: string }> {
+  const { submissionId } = input;
+  if (submissionId) {
+    if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
+    const submission = await ownSubmission(patientId, submissionId);
+    if (submission.status !== "submitted")
+      throw new AppError("report_not_submitted", 409);
+  }
+
+  return explainingConflicts(() =>
+    db.transaction(async (tx) => {
+      const slot = await bookableSlot(tx, input.slotId, now);
+      await assertPatientFree(tx, patientId, slot);
+      const [row] = await tx
+        .insert(appointment)
+        .values({
+          patientId,
+          doctorId: slot.doctorId,
+          submissionId: submissionId ?? null,
+          startsAt: slot.startsAt,
+          durationMinutes: slot.durationMinutes,
+        })
+        .returning({ id: appointment.id });
+      await notify(tx, {
+        userId: slot.doctorId,
+        kind: "appointment_booked",
+        appointmentId: row!.id,
+      });
+      await appendAuditTx(tx, {
+        actorType: "patient",
+        actorId: patientId,
+        action: "appointment.booked",
+        subjectType: "appointment",
+        subjectId: row!.id,
+      });
+      return { id: row!.id };
+    }),
+  );
+}
+
+export async function cancelAppointment(
+  actor: { id: string; role: Role },
+  appointmentId: string,
+): Promise<void> {
+  const row = await findAppointment(appointmentId);
+  const involved =
+    actor.role === "admin" ||
+    (actor.role === "patient" && row.patientId === actor.id) ||
+    (actor.role === "doctor" && row.doctorId === actor.id);
+  if (!involved) throw new AppError("not_found", 404);
+
+  await db.transaction(async (tx) => {
+    const changed = await tx
+      .update(appointment)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
+      .returning({ id: appointment.id });
+    if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    // Whoever did not cancel is told.
+    for (const userId of [row.patientId, row.doctorId]) {
+      if (userId === actor.id) continue;
+      await notify(tx, { userId, kind: "appointment_cancelled", appointmentId: row.id });
+    }
+    await appendAuditTx(tx, {
+      actorType: actor.role,
+      actorId: actor.id,
+      action: "appointment.cancelled",
+      subjectType: "appointment",
+      subjectId: row.id,
+    });
+  });
+}
+
+/** Same doctor, another free slot, and not inside the last two hours. */
+export async function rescheduleAppointment(
+  patientId: string,
+  appointmentId: string,
+  slotId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const row = await findAppointment(appointmentId);
+  if (row.patientId !== patientId) throw new AppError("not_found", 404);
+  if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
+  if (row.startsAt.getTime() - now.getTime() < RESCHEDULE_CUTOFF_MS) {
+    throw new AppError("too_late_to_reschedule", 409);
+  }
+
+  await explainingConflicts(() =>
+    db.transaction(async (tx) => {
+      const slot = await bookableSlot(tx, slotId, now);
+      if (slot.doctorId !== row.doctorId) throw new AppError("wrong_doctor", 409);
+      await assertPatientFree(tx, patientId, slot, row.id);
+      const changed = await tx
+        .update(appointment)
+        .set({
+          startsAt: slot.startsAt,
+          durationMinutes: slot.durationMinutes,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
+        .returning({ id: appointment.id });
+      if (changed.length === 0) throw new AppError("not_confirmed", 409);
+      await notify(tx, {
+        userId: row.doctorId,
+        kind: "appointment_rescheduled",
+        appointmentId: row.id,
+      });
+      await appendAuditTx(tx, {
+        actorType: "patient",
+        actorId: patientId,
+        action: "appointment.rescheduled",
+        subjectType: "appointment",
+        subjectId: row.id,
+      });
+    }),
+  );
+}
+
+export async function markMissed(
+  doctorId: string,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const row = await findAppointment(appointmentId);
+  if (row.doctorId !== doctorId) throw new AppError("not_found", 404);
+  if (row.startsAt.getTime() + row.durationMinutes * 60_000 > now.getTime()) {
+    throw new AppError("not_over_yet", 409);
+  }
+  await db.transaction(async (tx) => {
+    const changed = await tx
+      .update(appointment)
+      .set({ status: "missed", updatedAt: new Date() })
+      .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
+      .returning({ id: appointment.id });
+    if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    await appendAuditTx(tx, {
+      actorType: "doctor",
+      actorId: doctorId,
+      action: "appointment.missed",
+      subjectType: "appointment",
+      subjectId: row.id,
+    });
+  });
+}
+
+export interface PatientAppointment {
+  id: string;
+  startsAt: Date;
+  durationMinutes: number;
+  status: AppointmentStatus;
+  submissionId: string | null;
+  reviewed: boolean;
+  doctorId: string;
+  doctorName: string;
+  specialty: string;
+}
+
+export async function patientAppointments(
+  patientId: string,
+): Promise<PatientAppointment[]> {
+  const rows = await db
+    .select({
+      id: appointment.id,
+      startsAt: appointment.startsAt,
+      durationMinutes: appointment.durationMinutes,
+      status: appointment.status,
+      submissionId: appointment.submissionId,
+      reviewedAt: appointment.reviewedAt,
+      doctorId: appointment.doctorId,
+      doctorName: userAccount.fullName,
+      specialty: doctorProfile.specialty,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
+    .where(eq(appointment.patientId, patientId))
+    .orderBy(desc(appointment.startsAt));
+  return rows.map(({ reviewedAt, ...row }) => ({
+    ...row,
+    reviewed: reviewedAt !== null,
+  }));
+}
+
+export async function doctorAppointments(
+  doctorId: string,
+  filter: { status?: AppointmentStatus; day?: string } = {},
+) {
+  await assertApprovedDoctor(db, doctorId);
+  const rows = await db
+    .select({
+      id: appointment.id,
+      startsAt: appointment.startsAt,
+      durationMinutes: appointment.durationMinutes,
+      status: appointment.status,
+      patientId: appointment.patientId,
+      patientName: userAccount.fullName,
+      submissionId: appointment.submissionId,
+      redFlagRuleId: symptomSubmission.redFlagRuleId,
+      reviewedAt: appointment.reviewedAt,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.patientId))
+    .leftJoin(symptomSubmission, eq(symptomSubmission.id, appointment.submissionId))
+    .where(
+      and(
+        eq(appointment.doctorId, doctorId),
+        filter.status ? eq(appointment.status, filter.status) : undefined,
+      ),
+    )
+    .orderBy(asc(appointment.startsAt));
+  return rows
+    .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
+    .map(({ submissionId, redFlagRuleId, reviewedAt, ...row }) => ({
+      ...row,
+      hasReport: submissionId !== null,
+      redFlag: redFlagFor(redFlagRuleId),
+      reviewed: reviewedAt !== null,
+    }));
+}
+
+/** Who and when, for the person running the service: no clinical content. */
+export function adminAppointments() {
+  const patient = alias(userAccount, "patient");
+  const doctor = alias(userAccount, "doctor");
+  return db
+    .select({
+      id: appointment.id,
+      startsAt: appointment.startsAt,
+      status: appointment.status,
+      patientName: patient.fullName,
+      doctorName: doctor.fullName,
+    })
+    .from(appointment)
+    .innerJoin(patient, eq(patient.id, appointment.patientId))
+    .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
+    .orderBy(desc(appointment.startsAt))
+    .limit(200);
+}
+
+/** The newest submitted report that no live or finished visit already holds. */
+export async function attachableReport(patientId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: symptomSubmission.id })
+    .from(symptomSubmission)
+    .where(
+      and(
+        eq(symptomSubmission.patientId, patientId),
+        eq(symptomSubmission.status, "submitted"),
+        sql`not exists (
+          select 1 from ${appointment}
+          where ${appointment.submissionId} = ${symptomSubmission.id}
+            and ${appointment.status} in ('confirmed', 'completed')
+        )`,
+      ),
+    )
+    .orderBy(desc(symptomSubmission.submittedAt))
+    .limit(1);
+  return row?.id ?? null;
+}

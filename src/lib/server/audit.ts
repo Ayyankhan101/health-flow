@@ -6,7 +6,6 @@ import { computeHash, type AuditEventInput } from "@/packages/audit";
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export interface AuditInput {
-  clinicId: string | null;
   actorType: AuditEventInput["actorType"];
   actorId: string | null;
   action: string;
@@ -44,7 +43,6 @@ export async function appendAuditTx(tx: Tx, input: AuditInput) {
   const [row] = await tx
     .insert(auditEvent)
     .values({
-      clinicId: input.clinicId,
       actorType: input.actorType,
       actorId: input.actorId,
       action: input.action,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ExtractionResult } from "@/packages/clinical-protocol";
 import { parseExtractionJson } from "./parse";
-import { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./prompts";
+import { buildExtractionUserMessage, systemPromptFor } from "./prompts";
 import type { ExtractionRequest, GroqConfig, LlmProvider } from "./types";
 
 const responseSchema = z.object({
@@ -39,14 +39,14 @@ export class GroqLlmProvider implements LlmProvider {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.config.model,
-          max_tokens: 600,
+          max_tokens: request.task === "extract_all" ? 2000 : 600,
           temperature: 0,
           response_format: { type: "json_object" },
           // gpt-oss models reason before answering, and those tokens are most of
           // the latency for a slot this small. Other models reject the field.
           ...(this.config.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
           messages: [
-            { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+            { role: "system", content: systemPromptFor(request) },
             { role: "user", content: buildExtractionUserMessage(request) },
           ],
         }),

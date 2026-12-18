@@ -1,0 +1,534 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { db } from "@/db/client";
+import { slotValue, symptomSubmission, utterance } from "@/db/schema";
+import { decryptString, encryptString } from "@/lib/crypto";
+import {
+  BANK_VERSION,
+  evaluateRedFlagsAnyLanguage,
+  findUnsafeContent,
+  getSlot,
+  getTemplate,
+  isLocale,
+  type ExtractionResult,
+  type Locale,
+  type QuestionDefinition,
+  type SlotAnswer,
+  type SlotKey,
+} from "@/packages/clinical-protocol";
+import { applyTurn, initialState, type EngineState } from "@/packages/interview-engine";
+import {
+  ExactAnswerLlmProvider,
+  FakeLlmProvider,
+  createLlmProvider,
+  type ExtractionRequest,
+  type LlmProvider,
+} from "@/packages/llm";
+import { assembleReport } from "@/packages/report";
+import {
+  STT_LANGUAGE_CODE,
+  createSpeechProvider,
+  type SpeechProvider,
+} from "@/packages/speech";
+import { appendAuditTx, type Tx } from "./audit";
+import { activeConsent } from "./consent";
+import { AppError, uniqueViolation } from "./errors";
+import { consumeRateLimit } from "./rate-limit";
+import {
+  ownSubmission,
+  redFlagFor,
+  writeVersion,
+  type RedFlag,
+  type ReportContent,
+} from "./reports";
+
+const TEMPLATE_ID = "intake";
+export const MAX_DESCRIPTION = 3000;
+export const MAX_ANSWER = 1000;
+// Sent as base64 JSON; Vercel refuses request bodies over 4.5 MB.
+const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const AUDIO_TYPES = new Set([
+  "audio/webm",
+  "audio/ogg",
+  "audio/wav",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+]);
+const ANY_DIGIT = /[0-9۰-۹٠-٩]/;
+
+export interface Draft {
+  submissionId: string;
+  status: "in_progress" | "ready";
+  locale: Locale;
+  question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
+  redFlag: RedFlag | null;
+  description: string;
+  /** What was picked out of the patient's words, quoted back to them. */
+  excerpts: { slot: SlotKey; quote: string }[];
+}
+
+interface StoredAnswer {
+  value: SlotAnswer["value"];
+  quote?: string;
+}
+
+async function requireConsent(patientId: string) {
+  const consent = await activeConsent(patientId);
+  if (!consent) throw new AppError("consent_required", 403);
+  return consent;
+}
+
+async function limitModelCalls(patientId: string): Promise<void> {
+  const limit = await consumeRateLimit(`intake:${patientId}`, 40, 600);
+  if (!limit.allowed) throw new AppError("rate_limited", 429);
+}
+
+function questions(): readonly QuestionDefinition[] {
+  return getTemplate(TEMPLATE_ID)!.questions;
+}
+
+/** The next thing the description left out, in the order the doctor needs it. */
+function nextFollowUp(state: EngineState): QuestionDefinition | null {
+  for (const slot of getTemplate(state.templateId)!.completionSlots) {
+    const question = questions().find((entry) => entry.slot === slot);
+    if (!question || state.answers[slot] || state.askedQuestionIds.includes(question.id))
+      continue;
+    return question;
+  }
+  return null;
+}
+
+function extractionRequest(
+  state: EngineState,
+  question: QuestionDefinition,
+  text: string,
+  task?: ExtractionRequest["task"],
+): ExtractionRequest {
+  const locale = state.locale;
+  return {
+    ...(task ? { task } : {}),
+    utterance: text,
+    locale,
+    templateId: state.templateId,
+    question: {
+      id: question.id,
+      slot: question.slot,
+      kind: getSlot(question.slot)!.kind,
+      text: question.text[locale],
+      choices: (question.choices ?? []).map((choice) => ({
+        value: choice.value,
+        label: choice.label[locale],
+      })),
+    },
+    allowedSlots: questions().map((entry) => ({
+      key: entry.slot,
+      kind: getSlot(entry.slot)!.kind,
+      options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
+        value: option.value,
+        label: option.label[locale],
+      })),
+    })),
+    alreadyProvided: Object.values(state.answers)
+      .filter((answer) => answer.status === "provided")
+      .map((answer) => ({ slot: answer.slot, value: String(answer.value) })),
+  };
+}
+
+/** A vendor outage never stops an intake: the offline reader takes over. */
+async function extract(
+  provider: LlmProvider,
+  request: ExtractionRequest,
+): Promise<ExtractionResult> {
+  try {
+    return await provider.extract(request);
+  } catch (error) {
+    console.error(
+      "llm extraction failed",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return new ExactAnswerLlmProvider(new FakeLlmProvider()).extract(request);
+  }
+}
+
+/** Drops what a model may not add: an unsupported score, or a name of its own. */
+function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["updates"] {
+  return updates
+    .filter((update) => update.slot !== "severity" || ANY_DIGIT.test(update.quote))
+    .map((update) =>
+      findUnsafeContent(String(update.value)) && !findUnsafeContent(update.quote)
+        ? { ...update, value: update.quote }
+        : update,
+    );
+}
+
+/** Files the patient's own words as the answer when nothing else could be read. */
+function verbatim(
+  state: EngineState,
+  question: QuestionDefinition,
+  text: string,
+  utteranceId: string,
+): EngineState {
+  if (state.answers[question.slot]) return state;
+  return {
+    ...state,
+    askedQuestionIds: [...new Set([...state.askedQuestionIds, question.id])],
+    answers: {
+      ...state.answers,
+      [question.slot]: {
+        slot: question.slot,
+        value: text,
+        status: "provided",
+        sourceUtteranceId: utteranceId,
+        confidence: 1,
+        quote: text,
+      },
+    },
+  };
+}
+
+async function loadState(
+  submission: typeof symptomSubmission.$inferSelect,
+): Promise<EngineState> {
+  const rows = await db
+    .select()
+    .from(slotValue)
+    .where(eq(slotValue.submissionId, submission.id));
+  const answers: EngineState["answers"] = {};
+  for (const row of rows) {
+    const stored = JSON.parse(decryptString(row.answerCipher)) as StoredAnswer;
+    answers[row.slotKey] = {
+      slot: row.slotKey as SlotKey,
+      value: stored.value,
+      quote: stored.quote,
+      status: row.status,
+      sourceUtteranceId: row.sourceUtteranceId,
+      confidence: row.status === "provided" ? 1 : 0,
+    };
+  }
+  return {
+    templateId: submission.templateId,
+    locale: submission.locale,
+    answers,
+    askedQuestionIds: submission.askedQuestionIds,
+    attempts: {},
+    status: "in_progress",
+  };
+}
+
+async function spoken(executor: Tx | typeof db, submissionId: string) {
+  const rows = await executor
+    .select()
+    .from(utterance)
+    .where(eq(utterance.submissionId, submissionId))
+    .orderBy(asc(utterance.seq));
+  return rows.map((row) => ({
+    id: row.id,
+    seq: row.seq,
+    text: decryptString(row.textCipher),
+  }));
+}
+
+/** Saves the answers so far; once nothing is left to ask, writes the AI draft. */
+async function persist(
+  tx: Tx,
+  submissionId: string,
+  state: EngineState,
+  redFlag: RedFlag | null,
+  ready: boolean,
+): Promise<void> {
+  await tx.delete(slotValue).where(eq(slotValue.submissionId, submissionId));
+  const answers = Object.values(state.answers);
+  if (answers.length > 0) {
+    await tx.insert(slotValue).values(
+      answers.map((answer) => ({
+        submissionId,
+        slotKey: answer.slot,
+        status: answer.status,
+        answerCipher: encryptString(
+          JSON.stringify({
+            value: answer.value,
+            quote: answer.quote,
+          } satisfies StoredAnswer),
+        ),
+        sourceUtteranceId: answer.sourceUtteranceId,
+      })),
+    );
+  }
+  if (!ready) return;
+
+  const utterances = await spoken(tx, submissionId);
+  const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  const content: ReportContent = {
+    templateId: state.templateId,
+    locale: state.locale,
+    items: report.sections
+      .filter((section) => section.section !== "G")
+      .flatMap((section) => section.items)
+      .map((item) => ({
+        slot: item.slot as SlotKey,
+        value: item.status === "provided" ? item.value : null,
+        quote: state.answers[item.slot]?.quote ?? null,
+        status: item.status,
+        verified: item.verified,
+        by: "ai",
+      })),
+    originalWords: utterances.map((entry) => entry.text),
+    redFlag,
+    bankVersion: BANK_VERSION,
+  };
+  await writeVersion(tx, submissionId, "ai", null, content);
+}
+
+async function draftView(submissionId: string): Promise<Draft> {
+  const [submission] = await db
+    .select()
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.id, submissionId));
+  const state = await loadState(submission!);
+  const utterances = await spoken(db, submissionId);
+  const question = questions().find(
+    (entry) => entry.id === submission!.currentQuestionId,
+  );
+  return {
+    submissionId,
+    status: submission!.status === "in_progress" ? "in_progress" : "ready",
+    locale: submission!.locale,
+    question: question
+      ? { id: question.id, slot: question.slot, text: question.text }
+      : null,
+    redFlag: redFlagFor(submission!.redFlagRuleId),
+    description: utterances[0]?.text ?? "",
+    excerpts: Object.values(state.answers)
+      .filter((answer) => answer.quote)
+      .map((answer) => ({ slot: answer.slot, quote: answer.quote! })),
+  };
+}
+
+export async function currentDraft(patientId: string): Promise<Draft | null> {
+  const [row] = await db
+    .select({ id: symptomSubmission.id })
+    .from(symptomSubmission)
+    .where(
+      and(
+        eq(symptomSubmission.patientId, patientId),
+        inArray(symptomSubmission.status, ["in_progress", "ready"]),
+      ),
+    )
+    .orderBy(desc(symptomSubmission.createdAt))
+    .limit(1);
+  return row ? draftView(row.id) : null;
+}
+
+/** Reads the patient's whole description and works out what is still missing. */
+export async function startIntake(
+  patientId: string,
+  input: { description: string; locale: string },
+  provider: LlmProvider = createLlmProvider(),
+): Promise<Draft> {
+  const { locale } = input;
+  if (typeof locale !== "string" || !isLocale(locale))
+    throw new AppError("invalid_locale");
+  const text = typeof input.description === "string" ? input.description.trim() : "";
+  if (!text) throw new AppError("empty_description");
+  if (text.length > MAX_DESCRIPTION) throw new AppError("description_too_long");
+  const consent = await requireConsent(patientId);
+  await limitModelCalls(patientId);
+
+  const opening = questions().find((entry) => entry.slot === "chief_complaint")!;
+  const utteranceId = randomUUID();
+  let state = initialState(TEMPLATE_ID, locale);
+  const result = await extract(
+    provider,
+    extractionRequest(state, opening, text, "extract_all"),
+  );
+  state = applyTurn(state, {
+    questionId: opening.id,
+    utteranceId,
+    utteranceText: text,
+    extraction: { intent: "answer", updates: trustworthy(result.updates) },
+  });
+  state = verbatim(state, opening, text, utteranceId);
+
+  const redFlag = redFlagFor(
+    evaluateRedFlagsAnyLanguage(text, locale, Object.values(state.answers))?.id ?? null,
+  );
+  const question = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
+
+  const submissionId = await db
+    .transaction(async (tx) => {
+      await tx
+        .update(symptomSubmission)
+        .set({ status: "discarded", updatedAt: new Date() })
+        .where(
+          and(
+            eq(symptomSubmission.patientId, patientId),
+            inArray(symptomSubmission.status, ["in_progress", "ready"]),
+          ),
+        );
+      const [row] = await tx
+        .insert(symptomSubmission)
+        .values({
+          patientId,
+          consentRecordId: consent.id,
+          templateId: TEMPLATE_ID,
+          locale,
+          status: question ? "in_progress" : "ready",
+          currentQuestionId: question?.id ?? null,
+          askedQuestionIds: state.askedQuestionIds,
+          redFlagRuleId: redFlag?.ruleId ?? null,
+        })
+        .returning({ id: symptomSubmission.id });
+      await tx.insert(utterance).values({
+        id: utteranceId,
+        submissionId: row!.id,
+        consentRecordId: consent.id,
+        seq: 1,
+        textCipher: encryptString(text),
+        locale,
+        questionId: opening.id,
+      });
+      await persist(tx, row!.id, state, redFlag, !question);
+      await appendAuditTx(tx, {
+        actorType: "patient",
+        actorId: patientId,
+        action: "intake.started",
+        subjectType: "symptom_submission",
+        subjectId: row!.id,
+        metadata: { redFlag: redFlag?.ruleId ?? null },
+      });
+      return row!.id;
+    })
+    .catch((error: unknown) => {
+      if (uniqueViolation(error)) throw new AppError("draft_conflict", 409);
+      throw error;
+    });
+
+  return draftView(submissionId);
+}
+
+/** One follow-up answered or skipped. A skipped item shows as missing. */
+export async function answerFollowUp(
+  patientId: string,
+  submissionId: string,
+  input: { text?: string; skip?: boolean },
+  provider: LlmProvider = createLlmProvider(),
+): Promise<Draft> {
+  const consent = await requireConsent(patientId);
+  const submission = await ownSubmission(patientId, submissionId);
+  const question = questions().find((entry) => entry.id === submission.currentQuestionId);
+  if (submission.status !== "in_progress" || !question) {
+    throw new AppError("not_in_progress", 409);
+  }
+
+  const skip = input.skip === true;
+  const text = !skip && typeof input.text === "string" ? input.text.trim() : "";
+  if (!skip && !text) throw new AppError("empty_answer");
+  if (text.length > MAX_ANSWER) throw new AppError("answer_too_long");
+
+  const utteranceId = randomUUID();
+  let state = await loadState(submission);
+  let extraction: ExtractionResult = { intent: "skip", updates: [] };
+  if (!skip) {
+    await limitModelCalls(patientId);
+    const result = await extract(provider, extractionRequest(state, question, text));
+    extraction =
+      result.intent === "skip" || result.intent === "stop"
+        ? { intent: "skip", updates: [] }
+        : { intent: "answer", updates: trustworthy(result.updates) };
+  }
+  state = applyTurn(state, {
+    questionId: question.id,
+    utteranceId,
+    utteranceText: text,
+    extraction,
+  });
+  if (!skip) state = verbatim(state, question, text, utteranceId);
+
+  let redFlag = redFlagFor(submission.redFlagRuleId);
+  if (!skip && redFlag?.severity !== "emergency") {
+    const found = evaluateRedFlagsAnyLanguage(
+      text,
+      submission.locale,
+      Object.values(state.answers),
+    );
+    if (found) redFlag = redFlagFor(found.id);
+  }
+  const next = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
+
+  await db.transaction(async (tx) => {
+    // Two tabs answering the same question: only the first one counts.
+    const [locked] = await tx
+      .select()
+      .from(symptomSubmission)
+      .where(eq(symptomSubmission.id, submission.id))
+      .for("update");
+    if (locked?.status !== "in_progress" || locked.currentQuestionId !== question.id) {
+      throw new AppError("stale_question", 409);
+    }
+    if (!skip) {
+      const previous = await spoken(tx, submission.id);
+      await tx.insert(utterance).values({
+        id: utteranceId,
+        submissionId: submission.id,
+        consentRecordId: consent.id,
+        seq: previous.length + 1,
+        textCipher: encryptString(text),
+        locale: submission.locale,
+        questionId: question.id,
+      });
+    }
+    await tx
+      .update(symptomSubmission)
+      .set({
+        status: next ? "in_progress" : "ready",
+        currentQuestionId: next?.id ?? null,
+        askedQuestionIds: state.askedQuestionIds,
+        redFlagRuleId: redFlag?.ruleId ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(symptomSubmission.id, submission.id));
+    await persist(tx, submission.id, state, redFlag, !next);
+  });
+
+  return draftView(submission.id);
+}
+
+/**
+ * Turns a recorded clip into text for the patient to check and edit. Nothing is
+ * stored until they send it through the normal path.
+ */
+export async function transcribeClip(
+  patientId: string,
+  input: { audio: string; contentType: string; locale: string },
+  speech: SpeechProvider = createSpeechProvider(),
+): Promise<{ text: string }> {
+  await requireConsent(patientId);
+  const limit = await consumeRateLimit(`transcribe:${patientId}`, 20, 60);
+  if (!limit.allowed) throw new AppError("rate_limited", 429);
+
+  const contentType = String(input.contentType ?? "")
+    .split(";")[0]!
+    .trim()
+    .toLowerCase();
+  const bytes = Buffer.from(String(input.audio ?? ""), "base64");
+  if (
+    !AUDIO_TYPES.has(contentType) ||
+    bytes.length === 0 ||
+    bytes.length > MAX_AUDIO_BYTES
+  ) {
+    throw new AppError("invalid_audio");
+  }
+  const locale = isLocale(input.locale) ? input.locale : "en";
+
+  try {
+    const result = await speech.transcribe({
+      audio: new Uint8Array(bytes),
+      contentType,
+      language: STT_LANGUAGE_CODE[locale],
+    });
+    return { text: result.text };
+  } catch {
+    throw new AppError("transcribe_failed", 502);
+  }
+}

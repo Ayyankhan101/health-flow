@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/db/client";
+import { prescription } from "@/db/schema";
+import { resetDatabase } from "@/db/testing";
+import { bookAppointment } from "../appointments";
+import { callAccess, readSignals, sendSignal } from "../call";
+import { grantConsent } from "../consent";
+import { finishConsultation, reissuePrescription } from "../consultation";
+import { startIntake } from "../intake";
+import { listNotifications } from "../notifications";
+import { healthRecord, patientHistory } from "../records";
+import { saveReport } from "../reports";
+import { reviewReport } from "../review";
+import { aPatient, aSlot, anApprovedDoctor } from "./fixtures";
+
+const MINUTE = 60_000;
+const ITEM = {
+  medicine: "Test syrup",
+  dose: "5 ml",
+  frequency: "twice a day",
+  duration: "3 days",
+};
+
+beforeEach(async () => {
+  await resetDatabase();
+});
+
+async function aBooking() {
+  const patientId = await aPatient("Amina Khan");
+  const doctorId = await anApprovedDoctor({
+    fullName: "Dr Bilal",
+    registrationNumber: "PMDC-7",
+  });
+  await grantConsent(patientId, { locale: "en" });
+  const draft = await startIntake(patientId, {
+    description:
+      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
+    locale: "en",
+  });
+  await saveReport(patientId, draft.submissionId, {});
+  const slot = await aSlot(doctorId);
+  const { id } = await bookAppointment(patientId, {
+    slotId: slot.id,
+    submissionId: draft.submissionId,
+  });
+  const at = (minutes: number) => new Date(slot.startsAt.getTime() + minutes * MINUTE);
+  return {
+    id,
+    patientId,
+    doctorId,
+    at,
+    patient: { id: patientId, role: "patient" as const },
+    doctor: { id: doctorId, role: "doctor" as const },
+  };
+}
+
+describe("video call", () => {
+  it("opens only to the two parties, around the booked time", async () => {
+    const { id, patient, at } = await aBooking();
+    await expect(callAccess(patient, id, at(-11))).rejects.toMatchObject({
+      code: "too_early",
+    });
+    await expect(callAccess(patient, id, at(61))).rejects.toMatchObject({
+      code: "call_over",
+    });
+    expect((await callAccess(patient, id, at(0))).peerName).toBe("Dr Bilal");
+    await expect(
+      callAccess({ id: await aPatient(), role: "patient" }, id, at(0)),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("asks the doctor to review the report before joining", async () => {
+    const { id, doctor, doctorId, at } = await aBooking();
+    await expect(callAccess(doctor, id, at(0))).rejects.toMatchObject({
+      code: "report_not_reviewed",
+    });
+    await reviewReport(doctorId, id, {});
+    expect((await callAccess(doctor, id, at(0))).peerName).toBe("Amina Khan");
+  });
+
+  it("passes each side only the other side's signals", async () => {
+    const { id, patient, doctor, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await sendSignal(patient, id, { kind: "offer", payload: { sdp: "x" } }, at(0));
+
+    expect(await readSignals(patient, id, 0, at(0))).toEqual([]);
+    const [offer] = await readSignals(doctor, id, 0, at(0));
+    expect(offer).toMatchObject({ kind: "offer", payload: { sdp: "x" } });
+    expect(await readSignals(doctor, id, offer!.id, at(0))).toEqual([]);
+    await expect(
+      sendSignal(patient, id, { kind: "shout", payload: {} }, at(0)),
+    ).rejects.toMatchObject({ code: "invalid_signal" });
+  });
+});
+
+describe("finishing a consultation", () => {
+  it("cannot happen before the time or before the report is reviewed", async () => {
+    const { id, doctorId, at } = await aBooking();
+    const input = { notes: "Seen." };
+    await expect(finishConsultation(doctorId, id, input, at(0))).rejects.toMatchObject({
+      code: "report_not_reviewed",
+    });
+    await reviewReport(doctorId, id, {});
+    await expect(finishConsultation(doctorId, id, input, at(-60))).rejects.toMatchObject({
+      code: "too_early",
+    });
+  });
+
+  it("puts the report, notes and prescription on the patient's record", async () => {
+    const { id, patientId, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    expect(await healthRecord(patientId)).toEqual([]);
+
+    await finishConsultation(
+      doctorId,
+      id,
+      { notes: "Chest clear.", followUp: "Return if worse.", prescription: [ITEM] },
+      at(20),
+    );
+
+    const [entry] = await healthRecord(patientId);
+    expect(entry).toMatchObject({
+      appointmentId: id,
+      doctorName: "Dr Bilal",
+      registrationNumber: "PMDC-7",
+      patientName: "Amina Khan",
+      note: { notes: "Chest clear.", followUp: "Return if worse." },
+      prescription: { version: 1, items: [ITEM] },
+    });
+    expect(entry!.report?.originalWords[0]).toContain("cough");
+    expect((await listNotifications(patientId)).map((n) => n.kind)).toContain(
+      "prescription_issued",
+    );
+    const [stored] = await db.select().from(prescription);
+    expect(stored!.contentCipher).not.toContain("Test syrup");
+  });
+
+  it("rejects a prescription line with a part missing", async () => {
+    const { id, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await expect(
+      finishConsultation(
+        doctorId,
+        id,
+        { notes: "Seen.", prescription: [{ ...ITEM, dose: " " }] },
+        at(20),
+      ),
+    ).rejects.toMatchObject({ code: "invalid_prescription" });
+  });
+
+  it("corrects a prescription by adding a version, never by rewriting", async () => {
+    const { id, patientId, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(
+      doctorId,
+      id,
+      { notes: "Seen.", prescription: [ITEM] },
+      at(20),
+    );
+    await reissuePrescription(doctorId, id, [{ ...ITEM, dose: "10 ml" }]);
+
+    const [entry] = await healthRecord(patientId);
+    expect(entry!.prescription).toMatchObject({ version: 2, items: [{ dose: "10 ml" }] });
+    expect(await db.select().from(prescription)).toHaveLength(2);
+  });
+
+  it("shows a patient's history only to a doctor who holds an appointment with them", async () => {
+    const { patientId, doctorId } = await aBooking();
+    expect((await patientHistory(doctorId, patientId)).patient.fullName).toBe(
+      "Amina Khan",
+    );
+    await expect(
+      patientHistory(await anApprovedDoctor(), patientId),
+    ).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+});

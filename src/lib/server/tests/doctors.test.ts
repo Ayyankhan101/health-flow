@@ -1,0 +1,195 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/db/client";
+import { auditEvent, doctorDocument } from "@/db/schema";
+import { resetDatabase } from "@/db/testing";
+import { login, sessionUser } from "../accounts";
+import {
+  decideDoctor,
+  listDoctorApplications,
+  readDoctorDocument,
+  setPatientActive,
+} from "../admin";
+import {
+  addDoctorDocument,
+  addSlots,
+  freeSlots,
+  listDoctors,
+  removeSlot,
+  updateDoctorProfile,
+} from "../doctors";
+import { listNotifications } from "../notifications";
+import {
+  PASSWORD,
+  PDF_BASE64,
+  aPatient,
+  aPendingDoctor,
+  aSlot,
+  anAdmin,
+  anApprovedDoctor,
+  hoursFromNow,
+} from "./fixtures";
+
+beforeEach(async () => {
+  await resetDatabase();
+});
+
+describe("doctor verification", () => {
+  it("shows only approved doctors to patients", async () => {
+    const doctorId = await aPendingDoctor();
+    expect(await listDoctors()).toEqual([]);
+
+    await addDoctorDocument(doctorId, {
+      filename: "certificate.pdf",
+      contentType: "application/pdf",
+      data: PDF_BASE64,
+    });
+    const adminId = await anAdmin();
+    await decideDoctor(adminId, doctorId, "approved");
+    expect((await listDoctors()).map((doctor) => doctor.id)).toEqual([doctorId]);
+
+    await decideDoctor(adminId, doctorId, "suspended", "Licence expired");
+    expect(await listDoctors()).toEqual([]);
+    expect((await listNotifications(doctorId)).map((n) => n.kind)).toEqual([
+      "doctor_suspended",
+      "doctor_approved",
+    ]);
+  });
+
+  it("will not approve a doctor who sent no document", async () => {
+    const doctorId = await aPendingDoctor();
+    await expect(
+      decideDoctor(await anAdmin(), doctorId, "approved"),
+    ).rejects.toMatchObject({
+      code: "documents_required",
+    });
+  });
+
+  it("keeps documents encrypted, and records who opened one", async () => {
+    const doctorId = await aPendingDoctor();
+    await addDoctorDocument(doctorId, {
+      filename: "certificate.pdf",
+      contentType: "application/pdf",
+      data: PDF_BASE64,
+    });
+    const [stored] = await db.select().from(doctorDocument);
+    expect(stored!.contentCipher).not.toContain(PDF_BASE64);
+
+    const [application] = await listDoctorApplications();
+    const adminId = await anAdmin();
+    const file = await readDoctorDocument(adminId, application!.documents[0]!.id);
+    expect(file.bytes.toString("base64")).toBe(PDF_BASE64);
+    expect((await db.select().from(auditEvent)).map((e) => e.action)).toContain(
+      "doctor.document_viewed",
+    );
+  });
+
+  it("accepts only PDF, JPEG and PNG, judged by the content", async () => {
+    const doctorId = await aPendingDoctor();
+    await expect(
+      addDoctorDocument(doctorId, {
+        filename: "certificate.pdf",
+        contentType: "application/pdf",
+        data: Buffer.from("<script>alert(1)</script>").toString("base64"),
+      }),
+    ).rejects.toMatchObject({ code: "invalid_document" });
+  });
+
+  it("sends a corrected rejected application back for review", async () => {
+    const doctorId = await aPendingDoctor();
+    await decideDoctor(await anAdmin(), doctorId, "rejected", "Unreadable scan");
+    await updateDoctorProfile(doctorId, { qualifications: "MBBS, FCPS" });
+    const [application] = await listDoctorApplications();
+    expect(application!.status).toBe("pending");
+    expect(application!.qualifications).toBe("MBBS, FCPS");
+  });
+
+  it("does not let an approved doctor change what was verified", async () => {
+    const doctorId = await anApprovedDoctor();
+    await expect(
+      updateDoctorProfile(doctorId, { specialty: "Cardiologist" }),
+    ).rejects.toMatchObject({ code: "verified_field_locked" });
+    await updateDoctorProfile(doctorId, { languages: "Pashto" });
+    expect((await listDoctors())[0]!.languages).toBe("Pashto");
+  });
+});
+
+describe("doctor directory", () => {
+  it("filters by text, city and gender, and shows the next free time", async () => {
+    const first = await anApprovedDoctor({ specialty: "Dermatologist", city: "Lahore" });
+    await anApprovedDoctor({ gender: "male" });
+    const slot = await aSlot(first, 30);
+
+    const byText = await listDoctors({ q: "dermat" });
+    expect(byText.map((doctor) => doctor.id)).toEqual([first]);
+    expect(byText[0]!.nextSlot?.toISOString()).toBe(slot.startsAt.toISOString());
+    expect((await listDoctors({ city: "Peshawar" })).map((d) => d.gender)).toEqual([
+      "male",
+    ]);
+    expect(await listDoctors({ gender: "female", city: "Peshawar" })).toEqual([]);
+  });
+});
+
+describe("availability", () => {
+  it("opens several back-to-back times and refuses overlaps and the past", async () => {
+    const doctorId = await anApprovedDoctor();
+    const startsAt = hoursFromNow(48);
+    const made = await addSlots(doctorId, { startsAt, durationMinutes: 30, count: 3 });
+    expect(made).toHaveLength(3);
+    expect(await freeSlots(doctorId)).toHaveLength(3);
+
+    await expect(
+      addSlots(doctorId, {
+        startsAt: new Date(startsAt.getTime() + 15 * 60 * 1000),
+        durationMinutes: 30,
+      }),
+    ).rejects.toMatchObject({ code: "slot_overlap" });
+    await expect(
+      addSlots(doctorId, { startsAt: hoursFromNow(-1), durationMinutes: 30 }),
+    ).rejects.toMatchObject({ code: "slot_in_past" });
+  });
+
+  it("is closed to a doctor who is not approved", async () => {
+    const doctorId = await aPendingDoctor();
+    await expect(
+      addSlots(doctorId, { startsAt: hoursFromNow(5), durationMinutes: 30 }),
+    ).rejects.toMatchObject({ code: "doctor_not_approved" });
+  });
+
+  it("lets only its owner remove a time", async () => {
+    const owner = await anApprovedDoctor();
+    const other = await anApprovedDoctor();
+    const slot = await aSlot(owner);
+    await expect(removeSlot(other, slot.id)).rejects.toMatchObject({ code: "not_found" });
+    await removeSlot(owner, slot.id);
+    expect(await freeSlots(owner)).toEqual([]);
+  });
+});
+
+describe("account control", () => {
+  it("lets an admin deactivate and reactivate a patient, ending their session", async () => {
+    await aPatient();
+    const adminId = await anAdmin();
+    const patientId = await aPatient();
+    const { listPatients } = await import("../admin");
+    const patient = (await listPatients()).find((row) => row.id === patientId)!;
+    const { token } = await login({ identifier: patient.email!, password: PASSWORD });
+
+    await setPatientActive(adminId, patientId, false);
+    expect(await sessionUser(token)).toBeNull();
+    await setPatientActive(adminId, patientId, true);
+    await expect(
+      login({ identifier: patient.email!, password: PASSWORD }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("cannot be used on an admin or a doctor", async () => {
+    const adminId = await anAdmin();
+    const doctorId = await aPendingDoctor();
+    await expect(setPatientActive(adminId, adminId, false)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(setPatientActive(adminId, doctorId, false)).rejects.toMatchObject({
+      code: "not_found",
+    });
+  });
+});

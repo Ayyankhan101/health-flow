@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   CONSENT_VERSION,
-  INVITATION_TTL_MS,
-  SESSION_TTL_MS,
-  assertClinicAccess,
-  canAccessClinic,
-  canManageClinic,
+  SESSION_IDLE_MS,
+  SESSION_MAX_MS,
+  canPractise,
   createToken,
   hashPassword,
   hashToken,
-  invitationExpiry,
+  homePathFor,
   isExpired,
   isStrongEnoughPassword,
   normalizeEmail,
+  normalizeMobile,
   sessionExpiry,
   verifyPassword,
 } from "../index";
@@ -57,34 +56,51 @@ describe("tokens", () => {
     expect(hashToken(token)).not.toContain(token);
   });
 
-  it("expires sessions in 12 hours and invitations in 72", () => {
+  it("ends a session after 30 idle minutes", () => {
     const now = new Date("2026-01-01T00:00:00.000Z");
-    expect(sessionExpiry(now).getTime() - now.getTime()).toBe(SESSION_TTL_MS);
-    expect(invitationExpiry(now).getTime() - now.getTime()).toBe(INVITATION_TTL_MS);
+    expect(SESSION_IDLE_MS).toBe(30 * 60 * 1000);
+    expect(sessionExpiry(now, now).getTime() - now.getTime()).toBe(SESSION_IDLE_MS);
     expect(isExpired(new Date("2025-12-31T23:59:59.000Z"), now)).toBe(true);
     expect(isExpired(new Date("2026-01-01T00:00:01.000Z"), now)).toBe(false);
+  });
+
+  it("never extends a session past its absolute limit", () => {
+    const signedIn = new Date("2026-01-01T00:00:00.000Z");
+    const nearTheEnd = new Date(signedIn.getTime() + SESSION_MAX_MS - 60_000);
+    expect(sessionExpiry(nearTheEnd, signedIn).getTime()).toBe(
+      signedIn.getTime() + SESSION_MAX_MS,
+    );
   });
 
   it("normalises e-mail addresses for lookup", () => {
     expect(normalizeEmail("  Doctor@Clinic.PK ")).toBe("doctor@clinic.pk");
   });
+
+  it("normalises Pakistani mobile numbers to one form", () => {
+    expect(normalizeMobile("0300 123-4567")).toBe("+923001234567");
+    expect(normalizeMobile("+92 300 1234567")).toBe("+923001234567");
+    expect(normalizeMobile("00923001234567")).toBe("+923001234567");
+    expect(normalizeMobile("12345")).toBeNull();
+    expect(normalizeMobile("not a number")).toBeNull();
+  });
 });
 
-describe("access control", () => {
-  const doctor = { id: "d1", clinicId: "c1", role: "doctor" as const };
-
-  it("allows only the owning clinic", () => {
-    expect(canAccessClinic(doctor, "c1")).toBe(true);
-    expect(canAccessClinic(doctor, "c2")).toBe(false);
-    expect(() => assertClinicAccess(doctor, { clinicId: "c2" })).toThrow(/denied/i);
+describe("access rules", () => {
+  it("lets only an approved doctor practise", () => {
+    expect(canPractise({ role: "doctor", verification: "approved" })).toBe(true);
+    for (const verification of ["pending", "rejected", "suspended"] as const) {
+      expect(canPractise({ role: "doctor", verification })).toBe(false);
+    }
+    expect(canPractise({ role: "admin", verification: null })).toBe(false);
   });
 
-  it("reserves clinic management for admins", () => {
-    expect(canManageClinic(doctor)).toBe(false);
-    expect(canManageClinic({ ...doctor, role: "admin" })).toBe(true);
+  it("sends each role to its own screens", () => {
+    expect(homePathFor("patient")).toBe("/");
+    expect(homePathFor("doctor")).toBe("/appointments");
+    expect(homePathFor("admin")).toBe("/admin");
   });
 
   it("pins the consent text version", () => {
-    expect(CONSENT_VERSION).toBe("pilot-2026-10-23");
+    expect(CONSENT_VERSION).toBe("mvp-2026-12-17");
   });
 });

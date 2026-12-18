@@ -1,0 +1,162 @@
+import Link from "next/link";
+import ActionButton from "@/components/ActionButton";
+import ConsultForm from "@/components/ConsultForm";
+import Icon from "@/components/Icon";
+import ReportForm from "@/components/ReportForm";
+import ReportLines from "@/components/ReportLines";
+import { latestNote, latestPrescription } from "@/lib/server/consultation";
+import { AppError } from "@/lib/server/errors";
+import { orNotFound } from "@/lib/server/page";
+import { getPatientProfile } from "@/lib/server/profile";
+import { appointmentReport, doctorsAppointment } from "@/lib/server/review";
+import { requirePage } from "@/lib/server/session";
+import { formatInClinicTime } from "@/lib/time";
+import { getSlot, RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
+
+export const dynamic = "force-dynamic";
+
+/** The doctor's side of one appointment: report, review, notes, prescription. */
+export default async function Consultation({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requirePage("doctor");
+  const { id } = await params;
+  const row = await orNotFound(doctorsAppointment(user.id, id));
+  const report = await appointmentReport(user.id, id).catch((error: unknown) => {
+    if (error instanceof AppError && error.code === "no_report") return null;
+    throw error;
+  });
+  const patient = report?.patient ?? (await getPatientProfile(row.patientId));
+  const [note, prescription] = await Promise.all([
+    latestNote(row.id),
+    latestPrescription(row.id),
+  ]);
+  const over = Date.now() > row.startsAt.getTime() + row.durationMinutes * 60_000;
+  const flag = report?.content.redFlag;
+  const rule = RED_FLAG_RULES.find((entry) => entry.id === flag?.ruleId);
+  const missing =
+    report?.content.items.filter((item) => item.status === "not_provided") ?? [];
+
+  return (
+    <div className="wrap page medium" dir="ltr">
+      <h1>{patient.fullName}</h1>
+      <p className="muted">
+        {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
+      </p>
+      <div className="tools">
+        {row.status === "confirmed" && (
+          <>
+            <Link className="btn" href={`/appointments/${row.id}/call`}>
+              <Icon name="video" />
+              Join the call
+            </Link>
+            {over && (
+              <ActionButton
+                url={`/api/appointments/${row.id}/missed`}
+                ask="Mark this visit as missed?"
+                className="btn outline"
+              >
+                Mark missed
+              </ActionButton>
+            )}
+            <ActionButton
+              url={`/api/appointments/${row.id}/cancel`}
+              ask="Cancel this visit?"
+              className="btn danger"
+            >
+              Cancel visit
+            </ActionButton>
+          </>
+        )}
+        <Link className="btn outline" href={`/patients/${row.patientId}`}>
+          Patient history
+        </Link>
+      </div>
+
+      <div className="panel">
+        <dl className="twocol">
+          <div>
+            <dt>Date of birth</dt>
+            <dd>{patient.dateOfBirth ?? "Not given"}</dd>
+          </div>
+          <div>
+            <dt>Gender</dt>
+            <dd>{patient.gender ?? "Not given"}</dd>
+          </div>
+          <div className="span">
+            <dt>Known conditions</dt>
+            <dd dir="auto">{patient.knownConditions || "Not given"}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="panel stack">
+        <h2>Symptom report</h2>
+        {!report ? (
+          <p className="quiet">No report was attached to this visit.</p>
+        ) : (
+          <>
+            <span className={report.reviewed ? "tag" : "tag pending"}>
+              {report.reviewed ? "Reviewed by doctor" : "Not yet reviewed by doctor"}
+            </span>
+            {rule && (
+              <p className="error" role="alert">
+                Warning flag ({rule.severity}): {rule.id.replaceAll(/[._-]/g, " ")}
+              </p>
+            )}
+            {missing.length > 0 && (
+              <p className="warn">
+                Missing:{" "}
+                {missing
+                  .map((item) => getSlot(item.slot)?.label.en ?? item.slot)
+                  .join(", ")}
+              </p>
+            )}
+            {row.status === "missed" ? (
+              <ReportLines content={report.content} locale="en" />
+            ) : (
+              <ReportForm
+                content={report.content}
+                locale="en"
+                quoteLabel="From the patient's words"
+                saveUrl={`/api/appointments/${row.id}/review`}
+                saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
+                savedLabel="Report reviewed."
+              />
+            )}
+            <details>
+              <summary>Patient&apos;s own words</summary>
+              {report.content.originalWords.map((words, index) => (
+                <p key={index} dir="auto">
+                  {words}
+                </p>
+              ))}
+            </details>
+            <details>
+              <summary>First AI draft</summary>
+              <ReportLines content={report.original} locale="en" />
+            </details>
+            <p className="quiet">{REPORT_DISCLAIMER.en}</p>
+          </>
+        )}
+      </div>
+
+      {(row.status === "confirmed" || row.status === "completed") && (
+        <div className="panel stack">
+          <h2>Consultation</h2>
+          {row.status === "confirmed" && report && !report.reviewed && (
+            <p className="warn">Review the report before completing the consultation.</p>
+          )}
+          <ConsultForm
+            appointmentId={row.id}
+            completed={row.status === "completed"}
+            note={note}
+            prescription={prescription?.items ?? []}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

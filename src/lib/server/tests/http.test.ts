@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSameOrigin } from "../auth";
+import { isSameOrigin, sessionCookieName } from "../http";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -36,5 +36,15 @@ describe("isSameOrigin", () => {
     expect(
       isSameOrigin(new Request("https://clinic.example/api/test", { method: "POST" })),
     ).toBe(true);
+  });
+});
+
+describe("sessionCookieName", () => {
+  it("uses the __Host- prefix whenever the cookie is Secure", () => {
+    expect(sessionCookieName({ NODE_ENV: "production" })).toBe("__Host-hf_session");
+    expect(sessionCookieName({ NODE_ENV: "production", COOKIE_SECURE: "0" })).toBe(
+      "hf_session",
+    );
+    expect(sessionCookieName({ NODE_ENV: "development" })).toBe("hf_session");
   });
 });

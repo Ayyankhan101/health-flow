@@ -60,10 +60,48 @@ function scaleUpdate(request: ExtractionRequest): SlotUpdate | null {
   return { slot: request.question.slot, value, quote: match[0].trim() };
 }
 
+const DURATION =
+  /\b(?:for|since)\s+(?:the\s+)?(?:(?:last|past)\s+)?(?:\d+|a|an|one|two|three|four|five|six|seven|a few|few|a couple of)\s+(?:hour|day|week|month|year)s?\b|\bsince\s+(?:yesterday|this morning|last\s+\w+)|\b\d+\s*(?:din|hafte|mahine|saal)(?:\s+se)?\b|(?:\d+|ایک|دو|تین|چار|پانچ)\s*(?:دن|ہفتے|ہفتوں|مہینے|سال)(?:\s+سے)?/i;
+const SEVERITY = /\b(10|[0-9])\s*(?:\/|out of)\s*10\b/i;
+const SENTENCE_RULES: readonly { slot: SlotUpdate["slot"]; pattern: RegExp }[] = [
+  { slot: "current_medicines", pattern: /\b(taking|medicines?|medications?|tablets?|dawa|dawai|dawiyan)\b|دوا|درمل/i },
+  { slot: "allergies", pattern: /allerg|الرجی|حساسیت/i },
+  { slot: "past_conditions", pattern: /\b(history of|surgery|operation)\b|آپریشن/i },
+];
+
+/**
+ * The offline reading of a whole description: a few patterns, each quoting the
+ * patient. It only has to be faithful, not clever; a real model does better.
+ */
+function extractAll(text: string): SlotUpdate[] {
+  const sentences = text
+    .split(/(?<=[.!?۔])\s+|\n+/)
+    .map((sentence) => sentence.trim().replace(/[.!?۔]+$/, ""))
+    .filter(Boolean);
+  const updates: SlotUpdate[] = [];
+  const add = (slot: SlotUpdate["slot"], quote: string, value: SlotUpdate["value"] = quote) =>
+    updates.push({ slot, value, quote });
+
+  const main = sentences.find((sentence) =>
+    SENTENCE_RULES.every((rule) => !rule.pattern.test(sentence)),
+  );
+  if (main) add("chief_complaint", main);
+
+  const duration = DURATION.exec(text);
+  if (duration) add("duration", duration[0]);
+  const severity = SEVERITY.exec(text);
+  if (severity) add("severity", severity[0], Number(severity[1]));
+
+  for (const rule of SENTENCE_RULES) {
+    const sentence = sentences.find((entry) => rule.pattern.test(entry));
+    if (sentence) add(rule.slot, sentence);
+  }
+  return updates;
+}
+
 /**
  * Offline provider used in development, tests and CI. It is intentionally
- * simple: one slot, the slot the interview asked about, and a quote that is
- * always a real substring of the utterance.
+ * simple, and every quote is a real substring of what the patient wrote.
  */
 export class FakeLlmProvider implements LlmProvider {
   readonly id = "fake";
@@ -73,6 +111,9 @@ export class FakeLlmProvider implements LlmProvider {
 
     if (!text) {
       return { intent: "skip", updates: [] };
+    }
+    if (request.task === "extract_all") {
+      return { intent: "answer", updates: extractAll(text) };
     }
     if (STOP.test(text)) {
       return { intent: "stop", updates: [] };

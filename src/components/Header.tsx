@@ -1,0 +1,188 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { Role } from "@/db/schema";
+import { LANGUAGE_NAMES, translator, type CopyKey } from "@/i18n/app";
+import { LOCALES, type Locale } from "@/packages/clinical-protocol";
+import Avatar from "./Avatar";
+import Icon from "./Icon";
+import Logo from "./Logo";
+import Menu from "./Menu";
+import { send } from "./request";
+
+export interface Notice {
+  id: string;
+  text: string;
+  unread: boolean;
+}
+
+type NavItem = { href: string; label: string };
+
+export default function Header({
+  locale,
+  user,
+  notices,
+}: {
+  locale: Locale;
+  user: { name: string; role: Role } | null;
+  notices: Notice[];
+}) {
+  const t = translator(locale);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+
+  const patientNav: [string, CopyKey][] = [
+    ["/", "navHome"],
+    ["/doctors", "navDoctors"],
+    ["/appointments", "navAppointments"],
+    ["/records", "navRecords"],
+  ];
+  const nav: NavItem[] =
+    user?.role === "doctor"
+      ? [
+          { href: "/appointments", label: "Appointments" },
+          { href: "/availability", label: "Availability" },
+          { href: "/profile", label: "My profile" },
+        ]
+      : user?.role === "admin"
+        ? [
+            { href: "/admin", label: "Overview" },
+            { href: "/admin/doctors", label: "Doctors" },
+            { href: "/admin/patients", label: "Patients" },
+            { href: "/admin/appointments", label: "Appointments" },
+          ]
+        : patientNav.map(([href, key]) => ({ href, label: t(key) }));
+
+  const active = (href: string) =>
+    href === "/" || href === "/admin" ? pathname === href : pathname.startsWith(href);
+
+  async function choose(next: Locale) {
+    await send("/api/locale", { locale: next });
+    router.refresh();
+  }
+
+  async function signOut() {
+    await send("/api/auth/logout", {});
+    router.push("/");
+    router.refresh();
+  }
+
+  const unread = !read && notices.some((notice) => notice.unread);
+
+  return (
+    <header className="bar noprint">
+      <div className="wrap top">
+        <button
+          type="button"
+          className="phone-menu"
+          aria-label={t("menu")}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="menu" />
+        </button>
+        <Link className="logo" href="/">
+          <Logo />
+        </Link>
+        <nav className={open ? "open" : ""}>
+          {nav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={active(item.href) ? "active" : ""}
+              aria-current={active(item.href) ? "page" : undefined}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="row user">
+          <Menu
+            className="language"
+            label={t("language")}
+            trigger={
+              <>
+                <Icon name="globe" />
+                <span>{LANGUAGE_NAMES[locale]}</span>
+                <Icon name="down" className="chev" />
+              </>
+            }
+          >
+            {LOCALES.map((entry) => (
+              <button
+                key={entry}
+                type="button"
+                className={entry === locale ? "choice" : ""}
+                onClick={() => choose(entry)}
+              >
+                {LANGUAGE_NAMES[entry]}
+                {entry === locale && <Icon name="check" />}
+              </button>
+            ))}
+          </Menu>
+          <span className="sep" />
+          {user && (
+            <Menu
+              className="bell"
+              label={t("notifications")}
+              onOpen={() => {
+                setRead(true);
+                void send("/api/notifications", {});
+              }}
+              trigger={
+                <>
+                  <Icon name="bell" />
+                  {unread && <span className="dot" />}
+                </>
+              }
+            >
+              {notices.length === 0 && (
+                <p className="notify small muted">{t("noNotifications")}</p>
+              )}
+              {notices.map((notice) => (
+                <p key={notice.id} className="notify small inset">
+                  {notice.text}
+                </p>
+              ))}
+            </Menu>
+          )}
+          {user ? (
+            <Menu
+              id="account"
+              label={t("account")}
+              trigger={
+                <>
+                  <Avatar name={user.name} />
+                  <Icon name="down" className="chev profile-chevron" />
+                </>
+              }
+            >
+              <div className="who">
+                <b>{user.name}</b>
+              </div>
+              {user.role !== "admin" && (
+                <Link className="option" href="/profile">
+                  <Icon name="profile" />
+                  {t("navProfile")}
+                </Link>
+              )}
+              <button type="button" onClick={signOut}>
+                <Icon name="exit" />
+                {t("signOut")}
+              </button>
+            </Menu>
+          ) : (
+            <Link className="btn mini" href="/signin">
+              {t("signIn")}
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

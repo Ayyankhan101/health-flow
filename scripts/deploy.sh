@@ -5,6 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [ "${CONFIRM_SRS_MIGRATION:-}" != "yes" ]; then
+  echo "Refusing: this moves the previous product's tables into legacy_mvp on the server." >&2
+  echo "Read docs/deployment.md, take a pg_dump, then set CONFIRM_SRS_MIGRATION=yes." >&2
+  exit 1
+fi
+
 HOST="${DEPLOY_HOST:-myserver}"
 REMOTE="${DEPLOY_REMOTE:-/srv/healthflow}"
 

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 export interface AuditEventInput {
   action: string;
-  actorType: "doctor" | "patient" | "system";
+  actorType: "doctor" | "patient" | "admin" | "system";
   actorId: string | null;
   subjectType: string | null;
   subjectId: string | null;

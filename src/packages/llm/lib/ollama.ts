@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ExtractionResult } from "@/packages/clinical-protocol";
 import { parseExtractionJson } from "./parse";
-import { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./prompts";
+import { buildExtractionUserMessage, systemPromptFor } from "./prompts";
 import type { ExtractionRequest, LlmProvider } from "./types";
 
 const responseSchema = z.object({
@@ -51,7 +51,7 @@ export class OllamaLlmProvider implements LlmProvider {
           // on this CPU box costs ~30 s for the next patient. Keep it resident.
           keep_alive: this.config.keepAlive ?? "24h",
           messages: [
-            { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+            { role: "system", content: systemPromptFor(request) },
             { role: "user", content: buildExtractionUserMessage(request) },
           ],
         }),

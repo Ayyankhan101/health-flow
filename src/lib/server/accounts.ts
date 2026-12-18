@@ -1,0 +1,302 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import {
+  doctorProfile,
+  userAccount,
+  userSession,
+  type Gender,
+  type Role,
+  type StoredLocale,
+  type VerificationStatus,
+} from "@/db/schema";
+import {
+  createToken,
+  hashPassword,
+  hashToken,
+  isExpired,
+  isStrongEnoughPassword,
+  normalizeEmail,
+  normalizeMobile,
+  sessionExpiry,
+  verifyPassword,
+} from "@/packages/tenancy";
+import { appendAudit, appendAuditTx, type Tx } from "./audit";
+import { AppError, uniqueViolation } from "./errors";
+
+export interface SessionUser {
+  id: string;
+  role: Role;
+  fullName: string;
+  email: string | null;
+  mobile: string | null;
+  locale: StoredLocale;
+  /** Doctors only. */
+  verification: VerificationStatus | null;
+}
+
+export interface NewAccount {
+  fullName: string;
+  email?: string;
+  mobile?: string;
+  password: string;
+  locale: StoredLocale;
+}
+
+export interface NewDoctor extends NewAccount {
+  specialty: string;
+  city: string;
+  qualifications: string;
+  registrationNumber: string;
+  languages: string;
+  yearsExperience: number;
+  gender: Gender;
+}
+
+function required(value: string | undefined, code: string, max = 200): string {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed || trimmed.length > max) throw new AppError(code);
+  return trimmed;
+}
+
+/** A name and at least one way to reach the person, in their stored form. */
+export function contactValues(input: {
+  fullName: string;
+  email?: string;
+  mobile?: string;
+}) {
+  const fullName = required(input.fullName, "invalid_name", 120);
+  const email = input.email?.trim() ? normalizeEmail(input.email) : null;
+  if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    throw new AppError("invalid_email");
+  }
+  let mobile: string | null = null;
+  if (input.mobile?.trim()) {
+    mobile = normalizeMobile(input.mobile);
+    if (!mobile) throw new AppError("invalid_mobile");
+  }
+  if (!email && !mobile) throw new AppError("contact_required");
+  return { fullName, email, mobile };
+}
+
+function accountValues(input: NewAccount) {
+  const contact = contactValues(input);
+  if (!isStrongEnoughPassword(input.password) || input.password.length > 200) {
+    throw new AppError("weak_password");
+  }
+  return { ...contact, locale: input.locale };
+}
+
+async function insertAccount(
+  tx: Tx,
+  role: Role,
+  values: ReturnType<typeof accountValues>,
+  passwordHash: string,
+): Promise<string> {
+  const [row] = await tx
+    .insert(userAccount)
+    .values({ ...values, role, passwordHash })
+    .returning({ id: userAccount.id });
+  const userId = row!.id;
+  await appendAuditTx(tx, {
+    actorType: role,
+    actorId: userId,
+    action: "account.created",
+    subjectType: "user_account",
+    subjectId: userId,
+  });
+  return userId;
+}
+
+/** Turns the database's duplicate errors into codes the form can explain. */
+async function refusingDuplicates<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const constraint = uniqueViolation(error);
+    if (constraint === "doctor_profile_registration_number_key") {
+      throw new AppError("duplicate_registration_number", 409);
+    }
+    if (constraint) throw new AppError("duplicate_account", 409);
+    throw error;
+  }
+}
+
+async function createAccount(role: "patient" | "admin", input: NewAccount) {
+  const values = accountValues(input);
+  const passwordHash = await hashPassword(input.password);
+  const userId = await refusingDuplicates(() =>
+    db.transaction((tx) => insertAccount(tx, role, values, passwordHash)),
+  );
+  return { userId };
+}
+
+export function registerPatient(input: NewAccount) {
+  return createAccount("patient", input);
+}
+
+/** Server-side only (scripts/create-admin.ts); there is no route that calls this. */
+export function createAdmin(input: {
+  fullName: string;
+  email: string;
+  password: string;
+}) {
+  return createAccount("admin", { ...input, locale: "en" });
+}
+
+export async function registerDoctor(input: NewDoctor) {
+  const values = accountValues(input);
+  const years = Math.trunc(Number(input.yearsExperience));
+  if (!Number.isFinite(years) || years < 0 || years > 70) {
+    throw new AppError("invalid_experience");
+  }
+  const profile = {
+    specialty: required(input.specialty, "invalid_specialty", 80),
+    city: required(input.city, "invalid_city", 80),
+    qualifications: required(input.qualifications, "invalid_qualifications"),
+    registrationNumber: required(
+      input.registrationNumber,
+      "invalid_registration_number",
+      60,
+    ),
+    languages: required(input.languages, "invalid_languages"),
+    yearsExperience: years,
+    gender: input.gender,
+  };
+  const passwordHash = await hashPassword(input.password);
+  const userId = await refusingDuplicates(() =>
+    db.transaction(async (tx) => {
+      const id = await insertAccount(tx, "doctor", values, passwordHash);
+      await tx.insert(doctorProfile).values({ ...profile, userId: id });
+      return id;
+    }),
+  );
+  return { userId };
+}
+
+const sessionUserColumns = {
+  id: userAccount.id,
+  role: userAccount.role,
+  fullName: userAccount.fullName,
+  email: userAccount.email,
+  mobile: userAccount.mobile,
+  locale: userAccount.locale,
+  verification: doctorProfile.status,
+};
+
+function findByIdentifier(identifier: string) {
+  const byEmail = identifier.includes("@");
+  const value = byEmail ? normalizeEmail(identifier) : normalizeMobile(identifier);
+  if (!value) return Promise.resolve([]);
+  return db
+    .select({
+      ...sessionUserColumns,
+      passwordHash: userAccount.passwordHash,
+      active: userAccount.active,
+    })
+    .from(userAccount)
+    .leftJoin(doctorProfile, eq(doctorProfile.userId, userAccount.id))
+    .where(eq(byEmail ? userAccount.email : userAccount.mobile, value))
+    .limit(1);
+}
+
+/** Compared against when there is no account, so the answer takes as long either way. */
+let decoyHash: Promise<string> | null = null;
+
+export async function login(
+  input: { identifier: string; password: string; ipHash?: string },
+  now: Date = new Date(),
+): Promise<{ token: string; user: SessionUser }> {
+  const [found] = await findByIdentifier(input.identifier);
+  decoyHash ??= hashPassword(createToken());
+  const matches = await verifyPassword(
+    input.password,
+    found?.passwordHash ?? (await decoyHash),
+  );
+
+  if (!found || !matches) {
+    await appendAudit({
+      actorType: "system",
+      actorId: null,
+      action: "auth.login_failed",
+      subjectType: found ? "user_account" : null,
+      subjectId: found?.id ?? null,
+      metadata: { ipHash: input.ipHash ?? null },
+    });
+    throw new AppError("invalid_credentials", 401);
+  }
+  if (!found.active) throw new AppError("account_disabled", 403);
+
+  const token = createToken();
+  await db.insert(userSession).values({
+    userId: found.id,
+    tokenHash: hashToken(token),
+    createdAt: now,
+    expiresAt: sessionExpiry(now, now),
+  });
+  await appendAudit({
+    actorType: found.role,
+    actorId: found.id,
+    action: "auth.login",
+    subjectType: "user_account",
+    subjectId: found.id,
+    metadata: { ipHash: input.ipHash ?? null },
+  });
+
+  const { passwordHash: _hash, active: _active, ...user } = found;
+  return { token, user };
+}
+
+/** The signed-in person behind a token, sliding the idle timeout forward. */
+export async function sessionUser(
+  token: string,
+  now: Date = new Date(),
+): Promise<SessionUser | null> {
+  const [row] = await db
+    .select({
+      ...sessionUserColumns,
+      active: userAccount.active,
+      sessionId: userSession.id,
+      signedInAt: userSession.createdAt,
+      expiresAt: userSession.expiresAt,
+      revokedAt: userSession.revokedAt,
+    })
+    .from(userSession)
+    .innerJoin(userAccount, eq(userAccount.id, userSession.userId))
+    .leftJoin(doctorProfile, eq(doctorProfile.userId, userAccount.id))
+    .where(eq(userSession.tokenHash, hashToken(token)))
+    .limit(1);
+
+  if (!row || row.revokedAt || !row.active || isExpired(row.expiresAt, now)) return null;
+
+  const {
+    active: _active,
+    sessionId,
+    signedInAt,
+    expiresAt,
+    revokedAt: _revoked,
+    ...user
+  } = row;
+  const next = sessionExpiry(now, signedInAt);
+  // One write a minute at most: every request reads this.
+  if (next.getTime() - expiresAt.getTime() > 60_000) {
+    await db
+      .update(userSession)
+      .set({ expiresAt: next })
+      .where(eq(userSession.id, sessionId));
+  }
+  return user;
+}
+
+export async function logout(token: string): Promise<void> {
+  await db
+    .update(userSession)
+    .set({ revokedAt: new Date() })
+    .where(eq(userSession.tokenHash, hashToken(token)));
+}
+
+export async function setAccountLocale(
+  userId: string,
+  locale: StoredLocale,
+): Promise<void> {
+  await db.update(userAccount).set({ locale }).where(eq(userAccount.id, userId));
+}
