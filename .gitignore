@@ -34,3 +34,6 @@ tsconfig.tsbuildinfo
 # local agent/tool state
 .opencode/
 .freebuff/
+
+# hosted database credentials (never commit)
+.env.supabase

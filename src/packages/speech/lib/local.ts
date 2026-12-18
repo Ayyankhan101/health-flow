@@ -31,7 +31,7 @@ export class LocalMmsSpeechProvider implements SpeechProvider {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      const response = await fetch(`${this.config.baseUrl}/transcribe`, {
+      const response = await fetch(`${this.config.baseUrl.replace(/\/+$/, "")}/transcribe`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         signal: controller.signal,

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "nextjs",
+      "bindings": [
+        { "type": "service", "service": "voice", "format": "url", "env": "VOICE_SIDECAR_URL" }
+      ]
+    },
+    "voice": {
+      "root": "voice",
+      "framework": "fastapi",
+      "entrypoint": "pipeline.py"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "service": "app" }
+    }
+  ]
+}

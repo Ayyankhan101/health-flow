@@ -25,8 +25,13 @@ pre-cached, so a request never downloads anything.
 import base64
 import io
 import os
+import shutil
 import subprocess
 import tempfile
+
+# Vercel's only writable disk is /tmp; the models are downloaded there at boot.
+if os.environ.get("VERCEL"):
+    os.environ.setdefault("HF_HOME", "/tmp/huggingface")
 
 import torch
 from fastapi import FastAPI, HTTPException
@@ -111,6 +116,17 @@ def load_models() -> None:
     )
 
 
+def ffmpeg_exe() -> str:
+    """The ffmpeg on PATH, else the static binary shipped with imageio-ffmpeg
+    (hosts such as Vercel have no ffmpeg and no root to install one)."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
 def to_wav16k(data: bytes, content_type: str) -> io.BytesIO:
     """ffmpeg converts any accepted container to 16 kHz mono WAV."""
     suffix = SUFFIX_BY_TYPE.get(content_type.split(";")[0].strip().lower(), ".audio")
@@ -121,7 +137,7 @@ def to_wav16k(data: bytes, content_type: str) -> io.BytesIO:
             src.flush()
             subprocess.run(
                 [
-                    "ffmpeg", "-y", "-loglevel", "error",
+                    ffmpeg_exe(), "-y", "-loglevel", "error",
                     "-i", src.name,
                     "-ac", "1", "-ar", "16000",
                     "-f", "wav", dst.name,

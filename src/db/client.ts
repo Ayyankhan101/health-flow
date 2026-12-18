@@ -26,7 +26,21 @@ export function getPool(): Pool {
   return globalForDb.healthflowPool;
 }
 
-export const db = drizzle(getPool(), { schema });
+function createDb() {
+  return drizzle(getPool(), { schema });
+}
 
-export type Db = typeof db;
+export type Db = ReturnType<typeof createDb>;
+
+let instance: Db | undefined;
+
+// Opened on first use, not on import: `next build` and preview deployments
+// import every route and must not need a database.
+export const db: Db = new Proxy({} as Db, {
+  get(_target, property) {
+    instance ??= createDb();
+    const value = Reflect.get(instance, property, instance);
+    return typeof value === "function" ? value.bind(instance) : value;
+  },
+});
 export { schema };
