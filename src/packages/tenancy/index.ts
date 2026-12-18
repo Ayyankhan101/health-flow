@@ -5,21 +5,20 @@ export {
   verifyPassword,
 } from "./lib/passwords";
 export {
-  INVITATION_TTL_MS,
-  SESSION_TTL_MS,
+  SESSION_IDLE_MS,
+  SESSION_MAX_MS,
   createToken,
   hashToken,
-  invitationExpiry,
   isExpired,
   normalizeEmail,
+  normalizeMobile,
   sessionExpiry,
 } from "./lib/tokens";
 export {
   CONSENT_VERSION,
-  assertClinicAccess,
-  canAccessClinic,
-  canManageClinic,
-  type ClinicScopedResource,
-  type DoctorIdentity,
-  type DoctorRole,
+  canPractise,
+  homePathFor,
+  type Actor,
+  type Role,
+  type Verification,
 } from "./lib/access";

@@ -1,64 +1,52 @@
 # Healthflow
 
-Healthflow collects a patient's **reported** medical history before an appointment
-and hands a structured report to the doctor. It is not a diagnostic system — see
-[CONTEXT.md](./CONTEXT.md) for the language the codebase uses and
-[docs/](./docs) for the architecture decisions behind it.
+A patient describes their symptoms, the app turns that into a structured report,
+and the patient books a video visit with a verified doctor who reviews the
+report, writes notes and issues a prescription. It never diagnoses or
+recommends medicine. See [CONTEXT.md](./CONTEXT.md) for the language the code
+uses and [docs/adr/0010-srs-first-mvp.md](./docs/adr/0010-srs-first-mvp.md) for
+the scope decision.
 
-## Prerequisites
+## Run it locally
 
-- Node.js (see `package.json` `engines`-free setup: any Node running Next 15 works)
-- Homebrew PostgreSQL 18 (`brew install postgresql@18`) — Docker is not used
-- No external services required to develop: LLM and speech default to
-  deterministic fake providers
-
-## Quick start
+Needs Node.js 22 or newer and Docker.
 
 ```sh
-# 1. Start the project-local Postgres 18 cluster (data lives in .pgdata/, port 5433)
-/opt/homebrew/Cellar/postgresql@18/18.4/bin/postgres -D .pgdata -p 5433
-
-# 2. One-time: create the databases, schema and demo data
-npm run db:migrate
-npm run db:seed
-
-# 3. Run the app
-npm run dev            # http://127.0.0.1:3055
+npm run local
 ```
 
-`.env` holds local development settings (database URLs, providers, secrets);
-`.env.example` documents every variable.
+It installs dependencies, writes `.env` with fresh secrets (an existing one is
+left alone), starts Postgres, applies the schema, adds fictional demo people and
+opens the dev server on http://127.0.0.1:3055. Sign-in details for the demo
+people are at the top of `scripts/seed.ts`. If `DATABASE_URL` already points at
+a running local Postgres, Docker is not needed.
 
-## What starts the database
-
-ADR-0005: development and tests run against the in-repo Postgres cluster on
-port 5433; production runs against Neon with the same driver, migrations and
-schema. If `npm test` or `npm run db:migrate` fails with
-`connect ECONNREFUSED 127.0.0.1:5433`, the cluster is not running — stop/start
-it with:
+To run the tests, also create a second database once:
 
 ```sh
-/opt/homebrew/Cellar/postgresql@18/18.4/bin/pg_ctl -D .pgdata -o "-p 5433" -l /tmp/healthflow-pg.log start
-# or
-/opt/homebrew/Cellar/postgresql@18/18.4/bin/pg_ctl -D .pgdata stop
+docker compose exec db createdb -U postgres healthflow_mvp_test
+npm run check
 ```
+
+## Deploy to Vercel + Supabase
+
+Follow [docs/deployment.md](./docs/deployment.md).
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Next dev server on port 3055 |
-| `npm run check` | typecheck + boundary lint + unit tests (the gate before any landing) |
-| `npm test` | unit/flow tests (Vitest, serial against the shared Postgres) |
-| `npm run e2e` | Playwright suites (clinic sign-in, link issuance, patient interview, red-flag loop, report correction + review) |
-| `npm run db:migrate` / `db:seed` / `db:reset` | schema and demo data |
-| `npm run review:sheet` | printable clinician sign-off sheet covering all red-flag rules, questions and locales — output in `docs/` |
-| `node capture-pics.mjs` | regenerates the 27-shot UI walkthrough in [pics/](./pics) against the running dev server |
-| `npm run lint:boundaries` | enforces the package rules in [src/packages/README.md](./src/packages/README.md) |
+| `npm run local` | set up everything and start the dev server |
+| `npm run dev` | Dev server on port 3055 |
+| `npm run check` | typecheck, boundary lint and unit tests |
+| `npm run build` | production build |
+| `npm run db:migrate` / `db:seed` / `db:reset` | schema and development data |
+| `npm run admin:create` | create an administrator (see `scripts/create-admin.ts`) |
+| `npm run review:sheet` | clinician sign-off sheet, written to `docs/` |
 
 ## Before you change behaviour
 
 Read [AGENTS.md](./AGENTS.md), [CONTEXT.md](./CONTEXT.md) and
-[src/packages/README.md](./src/packages/README.md). Every behaviour change
-starts as a failing test; every new patient-facing string must exist in all
-four locales (`en`, `ur`, `roman_ur`, `ps`).
+[src/packages/README.md](./src/packages/README.md). Every behaviour change starts
+as a failing test; every patient-facing string must exist in `en`, `ur`,
+`roman_ur` and `ps`.

@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import type { CurrentDoctor } from "./auth";
-import { getCurrentDoctor, rotateSessionIfDue } from "./auth";
-import type { CurrentPatient } from "./patient-auth";
-import { getCurrentPatient, rotatePatientSessionIfDue } from "./patient-auth";
+import { originAllowed, trustedOrigins } from "@/lib/origin";
 
 export const NO_STORE = {
   "cache-control": "no-store, max-age=0",
@@ -23,40 +20,34 @@ export function userAgent(request: Request): string {
   return request.headers.get("user-agent") ?? "unknown";
 }
 
-export async function requireDoctorApi(): Promise<
-  { ok: true; doctor: CurrentDoctor } | { ok: false; response: NextResponse }
-> {
-  const doctor = await getCurrentDoctor();
-  if (!doctor) {
-    return { ok: false, response: json({ error: "Not signed in" }, 401) };
-  }
-  // Only here (a route handler) can cookies be written, so rotation lives on
-  // authenticated requests. The rotation above this line is a no-op until the
-  // session is past half-life.
-  await rotateSessionIfDue();
-  return { ok: true, doctor };
-}
-
-/**
- * Patient-session counterpart of requireDoctorApi: the two sessions use
- * different cookies, so a patient endpoint must never accept a doctor cookie
- * (nor the reverse).
- */
-export async function requirePatientApi(): Promise<
-  { ok: true; patient: CurrentPatient } | { ok: false; response: NextResponse }
-> {
-  const patient = await getCurrentPatient();
-  if (!patient) {
-    return { ok: false, response: json({ error: "Not signed in" }, 401) };
-  }
-  await rotatePatientSessionIfDue();
-  return { ok: true, patient };
-}
-
 export async function readJson<T>(request: Request): Promise<T | null> {
   try {
     return (await request.json()) as T;
   } catch {
     return null;
   }
+}
+
+/**
+ * Cross-site requests are refused on writes. A missing Origin is allowed (the
+ * cookie is SameSite=Lax); an unset APP_ORIGIN is only tolerated outside
+ * production.
+ */
+export function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const configured = trustedOrigins(process.env);
+  if (!configured) return process.env.NODE_ENV !== "production";
+  return originAllowed(origin, configured);
+}
+
+type CookieEnv = Partial<Record<"NODE_ENV" | "COOKIE_SECURE", string>>;
+
+export function sessionCookieSecure(env: CookieEnv): boolean {
+  if (env.COOKIE_SECURE === "1") return true;
+  return env.NODE_ENV === "production" && env.COOKIE_SECURE !== "0";
+}
+
+export function sessionCookieName(env: CookieEnv): string {
+  return sessionCookieSecure(env) ? "__Host-hf_session" : "hf_session";
 }

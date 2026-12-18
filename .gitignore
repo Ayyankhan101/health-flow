@@ -19,12 +19,11 @@ next-env.d.ts
 .env.*.local
 
 # tests & reports
+coverage/
 pics/before/
 pics/after/
-coverage/
-playwright-report/
+.impeccable/live/
 test-results/
-blob-report/
 
 # misc
 .DS_Store
@@ -35,4 +34,3 @@ tsconfig.tsbuildinfo
 # local agent/tool state
 .opencode/
 .freebuff/
-.impeccable/live/

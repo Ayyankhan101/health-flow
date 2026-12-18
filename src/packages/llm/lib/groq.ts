@@ -1,13 +1,11 @@
 import { z } from "zod";
 import type { ExtractionResult } from "@/packages/clinical-protocol";
 import { parseExtractionJson } from "./parse";
-import { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./prompts";
+import { buildExtractionUserMessage, systemPromptFor } from "./prompts";
 import type { ExtractionRequest, GroqConfig, LlmProvider } from "./types";
 
 const responseSchema = z.object({
-  choices: z.array(
-    z.object({ message: z.object({ content: z.string().nullable() }) }),
-  ),
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })),
 });
 
 /**
@@ -22,7 +20,9 @@ export class GroqLlmProvider implements LlmProvider {
 
   constructor(private readonly config: GroqConfig) {
     this.baseUrl = config.baseUrl ?? "https://api.groq.com/openai/v1";
-    this.timeoutMs = config.timeoutMs ?? 20_000;
+    // One extraction is a small JSON object. Waiting longer than this only
+    // delays the failover provider, which then has its own full timeout.
+    this.timeoutMs = config.timeoutMs ?? 8_000;
   }
 
   async extract(request: ExtractionRequest): Promise<ExtractionResult> {
@@ -39,10 +39,14 @@ export class GroqLlmProvider implements LlmProvider {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.config.model,
-          max_tokens: 600,
+          max_tokens: request.task === "extract_all" ? 2000 : 600,
           temperature: 0,
+          response_format: { type: "json_object" },
+          // gpt-oss models reason before answering, and those tokens are most of
+          // the latency for a slot this small. Other models reject the field.
+          ...(this.config.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
           messages: [
-            { role: "system", content: EXTRACTION_SYSTEM_PROMPT },
+            { role: "system", content: systemPromptFor(request) },
             { role: "user", content: buildExtractionUserMessage(request) },
           ],
         }),
@@ -50,7 +54,9 @@ export class GroqLlmProvider implements LlmProvider {
 
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
-        throw new Error(`Groq request failed (${response.status}): ${detail.slice(0, 300)}`);
+        throw new Error(
+          `Groq request failed (${response.status}): ${detail.slice(0, 300)}`,
+        );
       }
 
       const payload = responseSchema.parse(await response.json());

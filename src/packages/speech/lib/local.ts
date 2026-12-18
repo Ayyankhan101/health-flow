@@ -1,27 +1,15 @@
-import type { Locale } from "@/packages/clinical-protocol";
-import { silentWav } from "./fake";
-import type {
-  RealtimeSession,
-  SpeakResult,
-  SpeechProvider,
-  TranscribeResult,
-} from "./types";
+import type { SpeechProvider, TranscribeResult } from "./types";
 
 export interface LocalVoiceConfig {
   /** Base URL of the Python sidecar (voice/), e.g. http://127.0.0.1:8090 */
   baseUrl: string;
   timeoutMs?: number;
-  /**
-   * The sidecar transcribes only — it has no TTS. When one is supplied
-   * (ElevenLabs), question read-aloud keeps working in local mode.
-   */
-  tts?: Pick<SpeechProvider, "synthesize">;
 }
 
 /**
  * The self-hosted multilingual voice pipeline (voice/pipeline.py): a tiny
  * language-identification model picks eng / urd / pus from the clip, then
- * the matching MMS adapter transcribes it. CPU-only by design — the sidecar
+ * the matching MMS adapter transcribes it. CPU-only by design: the sidecar
  * owns the models, this provider only speaks HTTP to it.
  */
 export class LocalMmsSpeechProvider implements SpeechProvider {
@@ -32,22 +20,6 @@ export class LocalMmsSpeechProvider implements SpeechProvider {
     // A cold 1B-parameter model on a small CPU box needs close to a minute for
     // the first clip (weights page in from disk); warm clips take a few seconds.
     this.timeoutMs = config.timeoutMs ?? 120_000;
-  }
-
-  /** Live streaming is the vendor path; the local pipeline takes clips. */
-  async createRealtimeSession(_args: { locale: Locale }): Promise<RealtimeSession> {
-    return {
-      provider: "fake",
-      token: null,
-      url: null,
-      expiresInSeconds: 0,
-      languageCode: "",
-    };
-  }
-
-  async synthesize(args: { text: string; locale: Locale }): Promise<SpeakResult> {
-    if (!this.config.tts) throw new Error("Local voice sidecar has no TTS provider");
-    return this.config.tts.synthesize(args);
   }
 
   async transcribe(args: {

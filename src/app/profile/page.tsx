@@ -1,0 +1,210 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import ActionButton from "@/components/ActionButton";
+import ApiForm from "@/components/ApiForm";
+import DocumentUpload from "@/components/DocumentUpload";
+import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
+import { activeConsent } from "@/lib/server/consent";
+import { getOwnDoctorProfile } from "@/lib/server/doctors";
+import { getLocale } from "@/lib/server/locale";
+import { getPatientProfile } from "@/lib/server/profile";
+import { requirePage } from "@/lib/server/session";
+import type { Locale } from "@/packages/clinical-protocol";
+
+export const dynamic = "force-dynamic";
+
+export default async function Profile() {
+  const user = await requirePage("patient", "doctor", "admin");
+  if (user.role === "admin") redirect("/admin");
+  if (user.role === "doctor") return <DoctorProfile doctorId={user.id} />;
+  return <PatientProfile patientId={user.id} locale={await getLocale()} />;
+}
+
+async function PatientProfile({
+  patientId,
+  locale,
+}: {
+  patientId: string;
+  locale: Locale;
+}) {
+  const t = translator(locale);
+  const [profile, consent] = await Promise.all([
+    getPatientProfile(patientId),
+    activeConsent(patientId),
+  ]);
+
+  return (
+    <div className="wrap page medium">
+      <h1>{t("navProfile")}</h1>
+      <br />
+      <ApiForm
+        url="/api/profile"
+        method="PUT"
+        locale={locale}
+        submitLabel={t("save")}
+        savedLabel={t("saved")}
+      >
+        <label className="field">
+          {t("fullName")}
+          <input
+            name="fullName"
+            defaultValue={profile.fullName}
+            autoComplete="name"
+            required
+          />
+        </label>
+        <div className="twocol form">
+          <label className="field">
+            {t("email")}
+            <input name="email" type="email" defaultValue={profile.email ?? ""} />
+          </label>
+          <label className="field">
+            {t("mobile")}
+            <input name="mobile" type="tel" defaultValue={profile.mobile ?? ""} />
+          </label>
+          <label className="field">
+            {t("dateOfBirth")}
+            <input
+              name="dateOfBirth"
+              type="date"
+              defaultValue={profile.dateOfBirth ?? ""}
+            />
+          </label>
+          <label className="field">
+            {t("gender")}
+            <select name="gender" defaultValue={profile.gender ?? "undisclosed"}>
+              <option value="female">{t("female")}</option>
+              <option value="male">{t("male")}</option>
+              <option value="other">{t("other")}</option>
+              <option value="undisclosed">{t("preferNot")}</option>
+            </select>
+          </label>
+        </div>
+        <label className="field">
+          {t("knownConditions")}
+          <textarea
+            name="knownConditions"
+            dir="auto"
+            defaultValue={profile.knownConditions ?? ""}
+          />
+        </label>
+      </ApiForm>
+      <div className="panel stack">
+        <h2>{t("consentTitle")}</h2>
+        <p>{consent ? t("consentGiven") : t("consentNotGiven")}</p>
+        <p className="small muted">{t("consentLabel")}</p>
+        {consent ? (
+          <div className="tools">
+            <ActionButton
+              url="/api/consent"
+              method="DELETE"
+              locale={locale}
+              ask={t("withdrawConsent")}
+              className="btn danger"
+            >
+              {t("withdrawConsent")}
+            </ActionButton>
+          </div>
+        ) : (
+          <Link className="btn alt" href="/intake">
+            {t("serviceIntakeAction")}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+async function DoctorProfile({ doctorId }: { doctorId: string }) {
+  const profile = await getOwnDoctorProfile(doctorId);
+  const locked = profile.status === "approved";
+
+  return (
+    <div className="wrap page medium" dir="ltr">
+      <h1>My profile</h1>
+      <p>
+        <span className={locked ? "tag" : "tag pending"}>
+          Verification: {profile.status}
+        </span>
+      </p>
+      <br />
+      <ApiForm url="/api/doctor/profile" submitLabel="Save" savedLabel="Saved.">
+        <div className="twocol form">
+          <label className="field">
+            Specialty
+            <select name="specialty" defaultValue={profile.specialty} disabled={locked}>
+              {SPECIALTIES.map((entry) => (
+                <option key={entry.value} value={entry.value}>
+                  {entry.value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            City
+            <input name="city" list="cities" defaultValue={profile.city} required />
+            <datalist id="cities">
+              {CITIES.map((city) => (
+                <option key={city} value={city} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field">
+            Qualifications
+            <input
+              name="qualifications"
+              defaultValue={profile.qualifications}
+              disabled={locked}
+              required
+            />
+          </label>
+          <label className="field">
+            Languages spoken
+            <input name="languages" defaultValue={profile.languages} required />
+          </label>
+          <label className="field">
+            Years of experience
+            <input
+              name="yearsExperience"
+              type="number"
+              min={0}
+              max={70}
+              defaultValue={profile.yearsExperience}
+              required
+            />
+          </label>
+          <label className="field">
+            Gender
+            <select name="gender" defaultValue={profile.gender}>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+              <option value="undisclosed">Prefer not to say</option>
+            </select>
+          </label>
+        </div>
+        <p className="small muted">
+          Registration number: {profile.registrationNumber}
+          {locked && " · Specialty and qualifications are verified and locked."}
+        </p>
+      </ApiForm>
+      <div className="panel stack">
+        <h2>Verification documents</h2>
+        {profile.documents.length === 0 ? (
+          <p className="warn">
+            No document yet. An administrator cannot verify you without one.
+          </p>
+        ) : (
+          <ul>
+            {profile.documents.map((document) => (
+              <li key={document.id}>
+                {document.filename} ({Math.ceil(document.sizeBytes / 1024)} KB)
+              </li>
+            ))}
+          </ul>
+        )}
+        <DocumentUpload />
+      </div>
+    </div>
+  );
+}

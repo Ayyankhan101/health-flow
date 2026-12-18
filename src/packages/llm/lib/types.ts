@@ -12,6 +12,11 @@ export interface SlotSpec {
 }
 
 export interface ExtractionRequest {
+  /**
+   * "extract_all" reads a whole free description and fills every slot it
+   * answers. Without it, only the question that was asked is filled.
+   */
+  task?: "extract_all";
   /** The patient's submitted turn, verbatim. */
   utterance: string;
   locale: Locale;

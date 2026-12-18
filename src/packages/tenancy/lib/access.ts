@@ -1,31 +1,20 @@
-export type DoctorRole = "doctor" | "admin";
+export type Role = "patient" | "doctor" | "admin";
 
-export const CONSENT_VERSION = "pilot-2026-10-23";
+export type Verification = "pending" | "approved" | "rejected" | "suspended";
 
-export interface DoctorIdentity {
-  id: string;
-  clinicId: string;
-  role: DoctorRole;
+export const CONSENT_VERSION = "mvp-2026-12-17";
+
+export interface Actor {
+  role: Role;
+  verification: Verification | null;
 }
 
-export interface ClinicScopedResource {
-  clinicId: string;
+/** Only an approved doctor may be booked, consult or prescribe. */
+export function canPractise(actor: Actor): boolean {
+  return actor.role === "doctor" && actor.verification === "approved";
 }
 
-/** Every query still filters by clinic in SQL; this is the fast, explicit guard. */
-export function canAccessClinic(doctor: DoctorIdentity, clinicId: string): boolean {
-  return doctor.clinicId === clinicId;
-}
-
-export function canManageClinic(doctor: DoctorIdentity): boolean {
-  return doctor.role === "admin";
-}
-
-export function assertClinicAccess(
-  doctor: DoctorIdentity,
-  resource: ClinicScopedResource,
-): void {
-  if (!canAccessClinic(doctor, resource.clinicId)) {
-    throw new Error("Cross-clinic access denied");
-  }
+export function homePathFor(role: Role): string {
+  if (role === "admin") return "/admin";
+  return role === "doctor" ? "/appointments" : "/";
 }

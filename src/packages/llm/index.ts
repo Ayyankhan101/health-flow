@@ -20,7 +20,11 @@ export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
 export { OllamaLlmProvider } from "./lib/ollama";
 export { FallbackLlmProvider } from "./lib/chain";
-export { EXTRACTION_SYSTEM_PROMPT, buildExtractionUserMessage } from "./lib/prompts";
+export {
+  EXTRACTION_SYSTEM_PROMPT,
+  buildExtractionUserMessage,
+  systemPromptFor,
+} from "./lib/prompts";
 
 function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
   if (name === "anthropic") {

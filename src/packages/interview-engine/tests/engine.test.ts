@@ -5,6 +5,8 @@ import {
   initialState,
   isComplete,
   nextQuestion,
+  progress,
+  stepBack,
   type ApplyTurnInput,
   type EngineState,
 } from "../index";
@@ -158,5 +160,113 @@ describe("interview engine", () => {
     }
     expect(turns).toBeLessThanOrEqual(template.questions.length);
     expect(isComplete(state)).toBe(true);
+  });
+});
+
+describe("interview progress", () => {
+  const unconditional = getTemplate("general")!.questions.filter((question) => !question.askIf).length;
+
+  it("does not count a conditional question that has not been triggered", () => {
+    const state = initialState("general", "en");
+    expect(progress(state).total).toBe(unconditional);
+  });
+
+  it("adds the conditional question once its controlling answer triggers it", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.has_pain", "yes there is pain", [
+      { slot: "has_pain", value: "yes", quote: "yes" },
+    ]);
+    expect(progress(state).total).toBe(unconditional + 1);
+  });
+
+  it("ends with every counted question answered when the conditional one never applied", () => {
+    let state = initialState("general", "en");
+    for (let guard = 0; guard < 40; guard += 1) {
+      const question = nextQuestion(state);
+      if (!question) break;
+      state = turn(state, question.id, "no", [], "skip");
+    }
+    expect(isComplete(state)).toBe(true);
+    expect(progress(state)).toEqual({ answered: unconditional, total: unconditional });
+  });
+});
+
+describe("stepBack", () => {
+  it("re-opens the last asked question and forgets its answer", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "I have a headache", [
+      { slot: "chief_complaint", value: "headache", quote: "headache" },
+    ]);
+    const back = stepBack(state);
+    expect(back.questionId).toBe("general.chief_complaint");
+    expect(back.removedSlots).toEqual(["chief_complaint"]);
+    expect(back.state.answers.chief_complaint).toBeUndefined();
+    expect(back.state.askedQuestionIds).toEqual([]);
+    expect(nextQuestion(back.state)?.id).toBe("general.chief_complaint");
+  });
+
+  it("undoes a skip", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "skip", [], "skip");
+    const back = stepBack(state);
+    expect(back.questionId).toBe("general.chief_complaint");
+    expect(back.state.answers.chief_complaint).toBeUndefined();
+    expect(nextQuestion(back.state)?.id).toBe("general.chief_complaint");
+  });
+
+  it("also forgets a later question the same answer had pre-filled", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "headache since yesterday", [
+      { slot: "chief_complaint", value: "headache", quote: "headache" },
+      { slot: "onset", value: "yesterday", quote: "since yesterday" },
+    ]);
+    expect(state.answers.onset?.status).toBe("provided");
+    const back = stepBack(state);
+    expect(back.removedSlots.sort()).toEqual(["chief_complaint", "onset"]);
+    expect(back.state.answers.onset).toBeUndefined();
+  });
+
+  it("keeps the answers of questions that were already asked", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "headache", [
+      { slot: "chief_complaint", value: "headache", quote: "headache" },
+    ]);
+    state = turn(state, "general.onset", "yesterday", [
+      { slot: "onset", value: "yesterday", quote: "yesterday" },
+    ]);
+    const back = stepBack(state);
+    expect(back.questionId).toBe("general.onset");
+    expect(back.state.answers.chief_complaint?.value).toBe("headache");
+    expect(back.state.answers.onset).toBeUndefined();
+  });
+
+  it("steps back over a conditional question to the one that triggered it", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.has_pain", "yes", [
+      { slot: "has_pain", value: "yes", quote: "yes" },
+    ]);
+    state = turn(state, "general.pain_location", "my head", [
+      { slot: "pain_location", value: "head", quote: "head" },
+    ]);
+    const first = stepBack(state);
+    expect(first.questionId).toBe("general.pain_location");
+    const second = stepBack(first.state);
+    expect(second.questionId).toBe("general.has_pain");
+    expect(second.state.answers.has_pain).toBeUndefined();
+  });
+
+  it("changes nothing at the very first question", () => {
+    const state = initialState("general", "en");
+    const back = stepBack(state);
+    expect(back.questionId).toBeNull();
+    expect(back.removedSlots).toEqual([]);
+    expect(back.state).toEqual(state);
+  });
+
+  it("does nothing once the interview is over", () => {
+    let state = initialState("general", "en");
+    state = turn(state, "general.chief_complaint", "stop", [], "stop");
+    expect(state.status).toBe("abandoned");
+    expect(stepBack(state).questionId).toBeNull();
   });
 });

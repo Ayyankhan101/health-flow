@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { CLINIC_TIME_ZONE, formatInClinicTime, sameClinicDay } from "../time";
-import { groupFor } from "../appointment-list";
+import {
+  CLINIC_TIME_ZONE,
+  addClinicDays,
+  clinicClock,
+  formatClinicDay,
+  formatInClinicTime,
+  sameClinicDay,
+} from "../time";
 
 describe("clinic time", () => {
   it("is Karachi", () => {
@@ -30,15 +36,19 @@ describe("clinic time", () => {
   });
 });
 
-describe("groupFor uses the clinic's calendar day", () => {
-  it("treats a Karachi-evening slot as today even when UTC has not turned over", () => {
-    // now: 25 Nov 19:00 UTC = 26 Nov 00:00 Karachi.
-    const now = new Date("2026-11-25T19:00:00Z");
-    // 26 Nov 03:00 Karachi is later the same Karachi day.
-    expect(groupFor("2026-11-25T22:00:00Z", now)).toBe("today");
-    // 25 Nov 15:00 Karachi is the day before.
-    expect(groupFor("2026-11-25T10:00:00Z", now)).toBe("earlier");
-    // 27 Nov 09:00 Karachi is later.
-    expect(groupFor("2026-11-27T04:00:00Z", now)).toBe("upcoming");
+describe("booking calendar", () => {
+  it("steps Karachi calendar days across a year end", () => {
+    expect(addClinicDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addClinicDays("2027-01-01", -1)).toBe("2026-12-31");
+  });
+
+  it("shows a clock time in Karachi", () => {
+    expect(clinicClock("2026-12-17T11:30:00Z")).toMatch(/^4:30\s?pm$/i);
+  });
+
+  it("formats a day key without drifting into the neighbouring day", () => {
+    expect(formatClinicDay("2026-12-17", "en", { weekday: "short", day: "numeric" })).toMatch(
+      /Thu.*17|17.*Thu/,
+    );
   });
 });

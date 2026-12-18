@@ -1,0 +1,80 @@
+import Link from "next/link";
+import DoctorCard from "@/components/DoctorCard";
+import Icon from "@/components/Icon";
+import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
+import { listDoctors } from "@/lib/server/doctors";
+import { getLocale } from "@/lib/server/locale";
+
+export const dynamic = "force-dynamic";
+
+type Query = Record<"q" | "city" | "specialty" | "gender", string | undefined>;
+
+export default async function Doctors({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
+  const { q = "", city = "", specialty = "", gender = "" } = await searchParams;
+  const locale = await getLocale();
+  const t = translator(locale);
+  const doctors = await listDoctors({ q, city, specialty, gender });
+
+  return (
+    <div className="wrap page">
+      <h1>{t("navDoctors")}</h1>
+      <p className="muted">{t("directoryLead")}</p>
+      <form className="row filters tools" action="/doctors">
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
+        />
+        <select
+          name="specialty"
+          defaultValue={specialty}
+          aria-label={t("allSpecialties")}
+        >
+          <option value="">{t("allSpecialties")}</option>
+          {SPECIALTIES.map((entry) => (
+            <option key={entry.value} value={entry.value}>
+              {entry.label[locale]}
+            </option>
+          ))}
+        </select>
+        <select name="city" defaultValue={city} aria-label={t("allCities")}>
+          <option value="">{t("allCities")}</option>
+          {CITIES.map((entry) => (
+            <option key={entry} value={entry}>
+              {entry}
+            </option>
+          ))}
+        </select>
+        <select name="gender" defaultValue={gender} aria-label={t("allGenders")}>
+          <option value="">{t("allGenders")}</option>
+          <option value="female">{t("femaleDoctors")}</option>
+          <option value="male">{t("maleDoctors")}</option>
+        </select>
+        <button type="submit" className="btn">
+          <Icon name="search" />
+          {t("search")}
+        </button>
+      </form>
+      {doctors.length === 0 ? (
+        <div className="empty">
+          <h3>{t("noDoctors")}</h3>
+          <Link className="btn alt" href="/doctors">
+            {t("showAllDoctors")}
+          </Link>
+        </div>
+      ) : (
+        <div className="cards">
+          {doctors.map((doctor) => (
+            <DoctorCard key={doctor.id} doctor={doctor} locale={locale} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

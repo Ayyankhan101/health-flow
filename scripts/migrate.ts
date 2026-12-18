@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { Client } from "pg";
+import { connectionOptions } from "../src/db/config";
 import { applyMigrations } from "../src/db/migrate";
 
 async function main() {
@@ -9,7 +10,7 @@ async function main() {
     process.exit(1);
   }
 
-  const client = new Client({ connectionString });
+  const client = new Client(connectionOptions(connectionString));
   await client.connect();
 
   try {

@@ -32,11 +32,13 @@ afterEach(() => {
 
 describe("Groq provider", () => {
   it("sends the documented headers and request body", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      chatResponse(
-        '{"intent":"answer","updates":[{"slot":"duration","value":"two days","quote":"two days"}]}',
-      ),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        chatResponse(
+          '{"intent":"answer","updates":[{"slot":"duration","value":"two days","quote":"two days"}]}',
+        ),
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const provider = new GroqLlmProvider(config);
@@ -59,14 +61,81 @@ describe("Groq provider", () => {
     expect(JSON.parse(messages[1].content).patient_utterance).toBe("two days");
   });
 
+  it("asks for a JSON object so the model cannot wrap or pad its answer", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(chatResponse('{"intent":"answer","updates":[]}'));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new GroqLlmProvider(config).extract(request());
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.response_format).toEqual({ type: "json_object" });
+  });
+
+  it("caps reasoning on gpt-oss models, where reasoning tokens are most of the latency", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(chatResponse('{"intent":"answer","updates":[]}'));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new GroqLlmProvider({ ...config, model: "openai/gpt-oss-120b" }).extract(
+      request(),
+    );
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.reasoning_effort).toBe("low");
+  });
+
+  it("does not send reasoning_effort to models that reject it", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(chatResponse('{"intent":"answer","updates":[]}'));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new GroqLlmProvider(config).extract(request());
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).not.toHaveProperty("reasoning_effort");
+  });
+
+  it("gives up after 8 s by default so the failover provider starts sooner", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init: { signal: AbortSignal }) =>
+            new Promise((_resolve, reject) => {
+              init.signal.addEventListener("abort", () => reject(new Error("aborted")));
+            }),
+        ),
+      );
+      let settled = false;
+      const outcome = new GroqLlmProvider(config).extract(request()).then(
+        () => "resolved",
+        (error: Error) => error.message,
+      );
+      void outcome.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await outcome).toBe("aborted");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("parses JSON wrapped in a code fence", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        chatResponse(
-          '```json\n{"intent":"answer","updates":[{"slot":"duration","value":"two days","quote":"two days"}]}\n```',
+      vi
+        .fn()
+        .mockResolvedValue(
+          chatResponse(
+            '```json\n{"intent":"answer","updates":[{"slot":"duration","value":"two days","quote":"two days"}]}\n```',
+          ),
         ),
-      ),
     );
     const provider = new GroqLlmProvider(config);
     const result = await provider.extract(request());
@@ -114,7 +183,11 @@ describe("createLlmProvider with LLM_PROVIDER=groq", () => {
 
   it("fails loudly when GROQ_API_KEY is missing", () => {
     expect(() =>
-      createLlmProvider({ ...process.env, LLM_PROVIDER: "groq", GROQ_API_KEY: undefined }),
+      createLlmProvider({
+        ...process.env,
+        LLM_PROVIDER: "groq",
+        GROQ_API_KEY: undefined,
+      }),
     ).toThrow(/GROQ_API_KEY/);
   });
 });

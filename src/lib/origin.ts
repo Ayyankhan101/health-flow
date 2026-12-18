@@ -43,3 +43,14 @@ export function originAllowed(origin: string, configured: string): boolean {
   }
   return allowedOrigins(configured).includes(requested);
 }
+
+/**
+ * APP_ORIGIN plus the addresses Vercel says this deployment answers on, so
+ * sign-in works on a preview or production URL without configuring each one.
+ */
+export function trustedOrigins(env: Record<string, string | undefined>): string {
+  const vercel = [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_BRANCH_URL, env.VERCEL_URL]
+    .filter(Boolean)
+    .map((host) => `https://${host}`);
+  return [env.APP_ORIGIN, ...vercel].filter(Boolean).join(",");
+}
