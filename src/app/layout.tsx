@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Header, { type Notice } from "@/components/Header";
-import { translator, type CopyKey } from "@/i18n/app";
+import { dataMode } from "@/db/config";
+import { noticeKey, translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { listNotifications } from "@/lib/server/notifications";
 import { currentUser } from "@/lib/server/session";
@@ -26,10 +27,11 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [user, locale] = await Promise.all([currentUser(), getLocale()]);
   const t = translator(locale);
+  const demo = dataMode() === "demo";
   const notices: Notice[] = user
     ? (await listNotifications(user.id)).map((row) => ({
         id: row.id,
-        text: `${t(`notice_${row.kind}` as CopyKey)} · ${formatInClinicTime(new Date(row.createdAt).toISOString(), locale)}`,
+        text: `${t(noticeKey(row.kind))} · ${formatInClinicTime(new Date(row.createdAt).toISOString(), locale)}`,
         unread: row.readAt === null,
       }))
     : [];
@@ -48,6 +50,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
+        {demo && (
+          <div className="demo-banner" role="note">
+            {t("demoBanner")}
+          </div>
+        )}
         <Header
           locale={locale}
           user={user ? { name: user.fullName, role: user.role } : null}

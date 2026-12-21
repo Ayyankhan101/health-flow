@@ -34,6 +34,76 @@ export function poolSize(env: Env = process.env): number {
   return env.VERCEL ? 3 : 10;
 }
 
+export type DataMode = "real" | "demo";
+
+/**
+ * Which data this deployment serves. Unset, empty or `real` is the real data. `demo`
+ * is a separate, fictional database. Anything else is refused, so a typo can never
+ * quietly pick a side. The trim covers `echo demo | vercel env add`.
+ */
+export function dataMode(env: Env = process.env): DataMode {
+  const value = (env.DATA_MODE ?? "").trim().toLowerCase();
+  if (value === "" || value === "real") return "real";
+  if (value === "demo") return "demo";
+  throw new Error('DATA_MODE must be "real" or "demo"');
+}
+
+export interface DataConfig {
+  mode: DataMode;
+  databaseUrl: string | undefined;
+  encryptionKey: string | undefined;
+  sessionSecret: string | undefined;
+}
+
+const DEMO_VARIABLES = {
+  databaseUrl: "DEMO_DATABASE_URL",
+  encryptionKey: "DEMO_PHONE_ENCRYPTION_KEY",
+  sessionSecret: "DEMO_SESSION_SECRET",
+} as const;
+
+/**
+ * The database URL and the two secrets, as a set. The demo set is separate from the
+ * real one on purpose: demo rows are encrypted with the demo key, so a real value
+ * mixed in would fail to decrypt or, worse, write real data into the demo database.
+ * Demo mode therefore needs all three and never falls back to a real value. Real mode
+ * returns what is set and leaves each caller to report its own missing value.
+ */
+export function dataConfig(env: Env = process.env): DataConfig {
+  if (dataMode(env) === "real") {
+    return {
+      mode: "real",
+      databaseUrl: env.DATABASE_URL,
+      encryptionKey: env.PHONE_ENCRYPTION_KEY,
+      sessionSecret: env.SESSION_SECRET,
+    };
+  }
+  const missing = Object.values(DEMO_VARIABLES).filter((name) => !env[name]);
+  if (missing.length > 0) {
+    throw new Error(`DATA_MODE is demo but ${missing.join(", ")} not set`);
+  }
+  // A demo value equal to the real one means the demo set was filled in from the real
+  // one by mistake, which would put demo rows in the real database.
+  const same = [
+    ["databaseUrl", "DATABASE_URL"],
+    ["encryptionKey", "PHONE_ENCRYPTION_KEY"],
+    ["sessionSecret", "SESSION_SECRET"],
+  ] as const;
+  for (const [field, realName] of same) {
+    const demoName = DEMO_VARIABLES[field];
+    if (env[realName] && env[realName] === env[demoName]) {
+      throw new Error(
+        `${demoName} is the same as ${realName}; the demo data needs its own`,
+      );
+    }
+  }
+  return {
+    mode: "demo",
+    databaseUrl: env[DEMO_VARIABLES.databaseUrl],
+    encryptionKey: env[DEMO_VARIABLES.encryptionKey],
+    sessionSecret: env[DEMO_VARIABLES.sessionSecret],
+  };
+}
+
 /**
  * The demo password is in the repository, so a hosted database needs its own:
  * a published password on a public address would let anyone sign in.
