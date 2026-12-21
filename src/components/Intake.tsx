@@ -24,10 +24,13 @@ export default function Intake({
   locale,
   initial,
   consented,
+  appointmentId,
 }: {
   locale: Locale;
   initial: Draft | null;
   consented: boolean;
+  /** The booked visit this description is for, when there is one. */
+  appointmentId?: string;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -73,7 +76,7 @@ export default function Intake({
   async function start() {
     setProblem("");
     if (!(await ensureConsent())) return;
-    await run(() => send<Draft>("/api/intake", { description, locale }));
+    await run(() => send<Draft>("/api/intake", { description, locale, appointmentId }));
   }
 
   async function reply(skip: boolean) {
@@ -285,7 +288,10 @@ export default function Intake({
                 {t("startAgain")}
               </button>
               {draft.status === "ready" && (
-                <Link className="btn" href={`/report/${draft.submissionId}`}>
+                <Link
+                  className="btn"
+                  href={`/report/${draft.submissionId}${appointmentId ? `?appointment=${appointmentId}` : ""}`}
+                >
                   {t("reviewDetails")}
                 </Link>
               )}

@@ -32,6 +32,8 @@ export interface SessionUser {
   locale: StoredLocale;
   /** Doctors only. */
   verification: VerificationStatus | null;
+  /** The person has entered the code sent to their e-mail or mobile. */
+  verified: boolean;
 }
 
 export interface NewAccount {
@@ -94,7 +96,13 @@ async function insertAccount(
 ): Promise<string> {
   const [row] = await tx
     .insert(userAccount)
-    .values({ ...values, role, passwordHash })
+    .values({
+      ...values,
+      role,
+      passwordHash,
+      // Patients prove their contact; doctors are verified by an admin instead.
+      verifiedAt: role === "patient" ? null : new Date(),
+    })
     .returning({ id: userAccount.id });
   const userId = row!.id;
   await appendAuditTx(tx, {
@@ -181,6 +189,7 @@ const sessionUserColumns = {
   mobile: userAccount.mobile,
   locale: userAccount.locale,
   verification: doctorProfile.status,
+  verifiedAt: userAccount.verifiedAt,
 };
 
 function findByIdentifier(identifier: string) {
@@ -242,8 +251,8 @@ export async function login(
     metadata: { ipHash: input.ipHash ?? null },
   });
 
-  const { passwordHash: _hash, active: _active, ...user } = found;
-  return { token, user };
+  const { passwordHash: _hash, active: _active, verifiedAt, ...user } = found;
+  return { token, user: { ...user, verified: verifiedAt !== null } };
 }
 
 /** The signed-in person behind a token, sliding the idle timeout forward. */
@@ -274,6 +283,7 @@ export async function sessionUser(
     signedInAt,
     expiresAt,
     revokedAt: _revoked,
+    verifiedAt,
     ...user
   } = row;
   const next = sessionExpiry(now, signedInAt);
@@ -284,7 +294,7 @@ export async function sessionUser(
       .set({ expiresAt: next })
       .where(eq(userSession.id, sessionId));
   }
-  return user;
+  return { ...user, verified: verifiedAt !== null };
 }
 
 export async function logout(token: string): Promise<void> {

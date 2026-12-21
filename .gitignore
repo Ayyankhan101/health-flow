@@ -37,3 +37,6 @@ tsconfig.tsbuildinfo
 
 # hosted database credentials (never commit)
 .env.supabase
+
+# python bytecode
+__pycache__/

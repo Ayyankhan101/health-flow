@@ -3,6 +3,8 @@ import ActionButton from "@/components/ActionButton";
 import ConsultForm from "@/components/ConsultForm";
 import Icon from "@/components/Icon";
 import ReportForm from "@/components/ReportForm";
+import DraftBlocks from "@/components/DraftBlocks";
+import PatientVisitPage from "@/components/PatientVisit";
 import ReportLines from "@/components/ReportLines";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { AppError } from "@/lib/server/errors";
@@ -21,9 +23,11 @@ export default async function Consultation({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "patient");
   const { id } = await params;
+  if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
   const row = await orNotFound(doctorsAppointment(user.id, id));
+  if (!row.paidAt) return <AwaitingPayment row={row} />;
   const report = await appointmentReport(user.id, id).catch((error: unknown) => {
     if (error instanceof AppError && error.code === "no_report") return null;
     throw error;
@@ -126,13 +130,9 @@ export default async function Consultation({
                 savedLabel="Report reviewed."
               />
             )}
-            <details>
-              <summary>Patient&apos;s own words</summary>
-              {report.content.originalWords.map((words, index) => (
-                <p key={index} dir="auto">
-                  {words}
-                </p>
-              ))}
+            <details open>
+              <summary>The patient&apos;s three-block draft</summary>
+              <DraftBlocks content={report.content} locale="en" viewer="doctor" />
             </details>
             <details>
               <summary>First AI draft</summary>
@@ -157,6 +157,37 @@ export default async function Consultation({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Until the patient pays, the doctor sees that a visit exists and nothing about its content. */
+function AwaitingPayment({
+  row,
+}: {
+  row: { id: string; startsAt: Date; status: string };
+}) {
+  return (
+    <div className="wrap page medium" dir="ltr">
+      <h1>Awaiting payment</h1>
+      <p className="muted">
+        {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
+      </p>
+      <div className="panel stack">
+        <p className="quiet">
+          The patient has not paid yet. Their report and history reach you as soon as they
+          do.
+        </p>
+        {row.status === "confirmed" && (
+          <ActionButton
+            url={`/api/appointments/${row.id}/cancel`}
+            ask="Cancel this visit?"
+            className="btn danger"
+          >
+            Cancel visit
+          </ActionButton>
+        )}
+      </div>
     </div>
   );
 }

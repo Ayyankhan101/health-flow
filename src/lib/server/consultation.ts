@@ -6,7 +6,7 @@ import { appendAuditTx, type Tx } from "./audit";
 import { JOIN_EARLY_MS } from "./call";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
-import { doctorsAppointment } from "./review";
+import { doctorsAppointment, paidAppointment } from "./review";
 
 const MAX_NOTE = 5000;
 const MAX_ITEMS = 20;
@@ -174,7 +174,7 @@ export async function finishConsultation(
   },
   now: Date = new Date(),
 ): Promise<void> {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
   if (row.submissionId && !row.reviewedAt) throw new AppError("report_not_reviewed", 409);
   if (now.getTime() < row.startsAt.getTime() - JOIN_EARLY_MS) {

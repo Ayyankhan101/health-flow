@@ -1,16 +1,17 @@
 import { specialtyLabel, translator } from "@/i18n/app";
-import type { RecordEntry } from "@/lib/server/records";
+import type { LogEntry, VisitEntry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
-import ReportLines from "./ReportLines";
+import DraftBlocks from "./DraftBlocks";
 
-/** One completed visit: reviewed report, notes and prescription. */
-export default function RecordCard({
+function Visit({
   entry,
   locale,
+  viewer,
 }: {
-  entry: RecordEntry;
+  entry: VisitEntry;
   locale: Locale;
+  viewer: "patient" | "doctor";
 }) {
   const t = translator(locale);
   return (
@@ -19,10 +20,19 @@ export default function RecordCard({
         <h2>{entry.doctorName}</h2>
         <p className="muted">
           {specialtyLabel(entry.specialty, locale)} ·{" "}
-          {formatInClinicTime(entry.startsAt.toISOString(), locale)}
+          {formatInClinicTime(entry.startsAt.toISOString(), locale)}{" "}
+          {entry.status === "cancelled" || entry.status === "missed" ? (
+            <span className="tag off">
+              {t(entry.status === "cancelled" ? "statusCancelled" : "statusMissed")}
+            </span>
+          ) : (
+            <span className={entry.paid ? "tag" : "tag pending"}>
+              {entry.paid ? t("paid") : t("unpaid")}
+            </span>
+          )}
         </p>
       </div>
-      {entry.note && (
+      {entry.note ? (
         <dl className="stack">
           <div>
             <dt>{t("doctorNotes")}</dt>
@@ -41,6 +51,8 @@ export default function RecordCard({
             </div>
           )}
         </dl>
+      ) : (
+        <p className="muted small">{t("logNoNote")}</p>
       )}
       {entry.prescription && (
         <div className="stack">
@@ -78,12 +90,51 @@ export default function RecordCard({
           </div>
         </div>
       )}
-      {entry.report && (
-        <details>
-          <summary>{t("reportTitle")}</summary>
-          <ReportLines content={entry.report} locale={locale} />
-        </details>
-      )}
+      <details>
+        <summary>{t("logSymptoms")}</summary>
+        {entry.report ? (
+          <DraftBlocks content={entry.report} locale={locale} viewer={viewer} />
+        ) : (
+          <p className="muted small">{t("logNoReport")}</p>
+        )}
+      </details>
     </article>
+  );
+}
+
+/** The lifelong log, newest first: visits, symptom reports and the day it began. */
+export default function LifeLog({
+  entries,
+  locale,
+  viewer = "patient",
+}: {
+  entries: LogEntry[];
+  locale: Locale;
+  viewer?: "patient" | "doctor";
+}) {
+  const t = translator(locale);
+  return (
+    <div className="stack">
+      {entries.map((entry) => {
+        if (entry.kind === "visit") {
+          return <Visit key={entry.appointmentId} entry={entry} locale={locale} viewer={viewer} />;
+        }
+        if (entry.kind === "symptoms") {
+          return (
+            <article key={entry.submissionId} className="panel stack">
+              <h2>{t("logSymptoms")}</h2>
+              <p className="muted">{formatInClinicTime(entry.at.toISOString(), locale)}</p>
+              <DraftBlocks content={entry.report} locale={locale} viewer={viewer} />
+            </article>
+          );
+        }
+        return (
+          <article key="account" className="panel">
+            <p className="muted">{formatInClinicTime(entry.at.toISOString(), locale)}</p>
+            <p>{t("logAccountCreated")}</p>
+          </article>
+        );
+      })}
+    </div>
   );
 }

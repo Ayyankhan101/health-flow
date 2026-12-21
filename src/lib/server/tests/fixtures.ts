@@ -1,6 +1,14 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { userAccount } from "@/db/schema";
 import { createAdmin, registerDoctor, registerPatient } from "../accounts";
 import { decideDoctor } from "../admin";
+import { grantConsent } from "../consent";
 import { addDoctorDocument, addSlots } from "../doctors";
+import { startIntake } from "../intake";
+import { confirmPayment, startPayment } from "../payment";
+import { saveReport } from "../reports";
+import { FakePaymentProvider } from "@/packages/payments";
 
 export const PASSWORD = "test-password-123";
 
@@ -18,6 +26,7 @@ export async function aPatient(fullName = "Test Patient") {
     password: PASSWORD,
     locale: "en",
   });
+  await db.update(userAccount).set({ verifiedAt: new Date() }).where(eq(userAccount.id, userId));
   return userId;
 }
 
@@ -78,4 +87,23 @@ export async function aSlot(doctorId: string, hours = 24) {
     durationMinutes: 30,
   });
   return slot!;
+}
+
+/** A patient who has consented and submitted a short, complete report. */
+export async function aSubmittedReport(patientId: string) {
+  await grantConsent(patientId, { locale: "en" });
+  const draft = await startIntake(patientId, {
+    description:
+      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
+    locale: "en",
+  });
+  await saveReport(patientId, draft.submissionId, {});
+  return draft.submissionId;
+}
+
+/** The patient pays for a visit, so the doctor can open it. */
+export async function payFor(patientId: string, appointmentId: string) {
+  const provider = new FakePaymentProvider();
+  const checkout = await startPayment(patientId, appointmentId, provider);
+  await confirmPayment(patientId, checkout.reference, provider);
 }

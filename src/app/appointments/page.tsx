@@ -78,6 +78,9 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
             <div className="tools">
               {row.status === "confirmed" && (
                 <>
+                  <Link className="btn alt" href={`/appointments/${row.id}`}>
+                    {t("visitTitle")}
+                  </Link>
                   <Link className="btn" href={`/appointments/${row.id}/call`}>
                     <Icon name="video" />
                     {t("join")}
@@ -187,11 +190,13 @@ async function DoctorList({ doctorId, query }: { doctorId: string; query: Query 
                   </td>
                   <td>
                     {row.redFlag && <span className="tag pending">Warning flag</span>}{" "}
-                    {row.hasReport
-                      ? row.reviewed
-                        ? "Reviewed"
-                        : "Not yet reviewed"
-                      : "None"}
+                    {!row.paid
+                      ? "Awaiting payment"
+                      : row.hasReport
+                        ? row.reviewed
+                          ? "Reviewed"
+                          : "Not yet reviewed"
+                        : "None"}
                   </td>
                   <td>
                     {row.status !== "cancelled" && (

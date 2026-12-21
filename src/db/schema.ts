@@ -1,4 +1,5 @@
 import {
+  bigint,
   bigserial,
   boolean,
   date,
@@ -36,6 +37,18 @@ export const userAccount = pgTable("user_account", {
   passwordHash: text("password_hash").notNull(),
   locale: text("locale").$type<StoredLocale>().notNull().default("en"),
   active: boolean("active").notNull().default(true),
+  /** When the person entered the code sent to their e-mail or mobile; null until then. */
+  verifiedAt: at("verified_at"),
+  createdAt: createdAt(),
+});
+
+export const contactVerification = pgTable("contact_verification", {
+  id: id(),
+  userId: uuid("user_id").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: at("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  consumedAt: at("consumed_at"),
   createdAt: createdAt(),
 });
 
@@ -155,9 +168,25 @@ export const appointment = pgTable("appointment", {
   durationMinutes: integer("duration_minutes").notNull(),
   status: text("status").$type<AppointmentStatus>().notNull().default("confirmed"),
   reviewedAt: at("reviewed_at"),
+  /** Set when the visit is paid for; until then the doctor sees no clinical content. */
+  paidAt: at("paid_at"),
   completedAt: at("completed_at"),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
+export type PaymentStatus = "pending" | "succeeded" | "failed";
+
+export const payment = pgTable("payment", {
+  id: id(),
+  appointmentId: uuid("appointment_id").notNull(),
+  amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+  currency: text("currency").notNull(),
+  status: text("status").$type<PaymentStatus>().notNull().default("pending"),
+  provider: text("provider").notNull(),
+  providerReference: text("provider_reference").notNull(),
+  createdAt: createdAt(),
+  settledAt: at("settled_at"),
 });
 
 export const consultationNote = pgTable("consultation_note", {

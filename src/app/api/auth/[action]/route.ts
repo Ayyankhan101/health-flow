@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 async function signIn(identifier: string, password: string, ipHash: string) {
   const { token, user } = await login({ identifier, password, ipHash });
   await setSessionCookie(token);
-  return { home: homePathFor(user.role) };
+  const unverified = user.role === "patient" && !user.verified;
+  return { home: unverified ? "/verify" : homePathFor(user.role) };
 }
 
 async function register(

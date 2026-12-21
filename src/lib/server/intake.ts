@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { slotValue, symptomSubmission, utterance } from "@/db/schema";
+import { appointment, slotValue, symptomSubmission, utterance } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
 import {
   BANK_VERSION,
@@ -32,8 +32,10 @@ import {
 } from "@/packages/speech";
 import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
+import { isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
+import { assertVerified } from "./verification";
 import {
   ownSubmission,
   redFlagFor,
@@ -320,10 +322,36 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
   return row ? draftView(row.id) : null;
 }
 
+/**
+ * The patient's own confirmed visit that this intake will be attached to. A report
+ * the patient already submitted stays on its visit; only an unsubmitted draft is
+ * replaced when they start again.
+ */
+async function attachableVisit(patientId: string, appointmentId: string): Promise<void> {
+  const [row] = isUuid(appointmentId)
+    ? await db
+        .select({
+          patientId: appointment.patientId,
+          status: appointment.status,
+          submissionId: appointment.submissionId,
+        })
+        .from(appointment)
+        .where(eq(appointment.id, appointmentId))
+    : [];
+  if (!row || row.patientId !== patientId) throw new AppError("not_found", 404);
+  if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
+  if (!row.submissionId) return;
+  const [attached] = await db
+    .select({ status: symptomSubmission.status })
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.id, row.submissionId));
+  if (attached?.status === "submitted") throw new AppError("report_already_attached", 409);
+}
+
 /** Reads the patient's whole description and works out what is still missing. */
 export async function startIntake(
   patientId: string,
-  input: { description: string; locale: string },
+  input: { description: string; locale: string; appointmentId?: string },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const { locale } = input;
@@ -332,6 +360,8 @@ export async function startIntake(
   const text = typeof input.description === "string" ? input.description.trim() : "";
   if (!text) throw new AppError("empty_description");
   if (text.length > MAX_DESCRIPTION) throw new AppError("description_too_long");
+  await assertVerified(patientId);
+  if (input.appointmentId) await attachableVisit(patientId, input.appointmentId);
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 
@@ -389,6 +419,17 @@ export async function startIntake(
         questionId: opening.id,
       });
       await persist(tx, row!.id, state, redFlag, !question);
+      if (input.appointmentId) {
+        await tx
+          .update(appointment)
+          .set({ submissionId: row!.id, updatedAt: new Date() })
+          .where(
+            and(
+              eq(appointment.id, input.appointmentId),
+              eq(appointment.patientId, patientId),
+            ),
+          );
+      }
       await appendAuditTx(tx, {
         actorType: "patient",
         actorId: patientId,

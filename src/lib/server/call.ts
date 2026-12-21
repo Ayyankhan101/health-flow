@@ -60,6 +60,7 @@ export async function callAccess(
   const end = row.startsAt.getTime() + row.durationMinutes * 60_000 + OVERRUN_MS;
   if (now.getTime() > end) throw new AppError("call_over", 409);
   await assertApprovedDoctor(db, row.doctorId);
+  if (!row.paidAt) throw new AppError("payment_required", 402);
   if (isDoctor && row.submissionId && !row.reviewedAt) {
     throw new AppError("report_not_reviewed", 409);
   }

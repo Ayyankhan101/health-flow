@@ -19,9 +19,20 @@ export async function doctorsAppointment(doctorId: string, appointmentId: string
   return row;
 }
 
+/**
+ * An appointment this doctor holds and the patient has paid for. Everything the
+ * patient wrote or the doctor records goes through here: until payment the doctor
+ * has the time slot and nothing else.
+ */
+export async function paidAppointment(doctorId: string, appointmentId: string) {
+  const row = await doctorsAppointment(doctorId, appointmentId);
+  if (!row.paidAt) throw new AppError("payment_required", 402);
+  return row;
+}
+
 /** The report as it stands now, beside the AI's first draft. */
 export async function appointmentReport(doctorId: string, appointmentId: string) {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   const latest = row.submissionId ? await latestVersion(db, row.submissionId) : null;
   if (!latest) throw new AppError("no_report", 404);
   const [first] = await db
@@ -54,7 +65,7 @@ export async function reviewReport(
   appointmentId: string,
   edits: Record<string, unknown>,
 ): Promise<void> {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_confirmed", 409);
   const { submissionId } = row;
   if (!submissionId) throw new AppError("no_report", 404);

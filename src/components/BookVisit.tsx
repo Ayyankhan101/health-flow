@@ -13,7 +13,6 @@ import { send } from "./request";
 interface Times {
   slots: { id: string; startsAt: string }[];
   signedInAs: "patient" | "doctor" | "admin" | null;
-  submissionId: string | null;
 }
 
 /** The time picker: books a new visit, or moves one when `appointmentId` is given. */
@@ -37,7 +36,7 @@ export default function BookVisit({
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
-  const [attach, setAttach] = useState(true);
+  const [bookedId, setBookedId] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [done, setDone] = useState(false);
@@ -76,12 +75,12 @@ export default function BookVisit({
     setProblem("");
     const result = moving
       ? await send(`/api/appointments/${appointmentId}/reschedule`, { slotId: slot })
-      : await send("/api/appointments", {
-          slotId: slot,
-          submissionId: attach ? times?.submissionId : null,
-        });
+      : await send<{ id: string }>("/api/appointments", { slotId: slot });
     setBusy(false);
-    if (result.ok) return setDone(true);
+    if (result.ok) {
+      setBookedId(moving ? appointmentId : (result.data as { id: string }).id);
+      return setDone(true);
+    }
     setProblem(errorText(locale, result.code));
     setSlot("");
     void load();
@@ -116,8 +115,8 @@ export default function BookVisit({
               <p className="success" role="status">
                 {t("booked")}
               </p>
-              <Link className="btn" href="/appointments" onClick={() => setOpen(false)}>
-                {t("navAppointments")}
+              <Link className="btn" href={`/appointments/${bookedId}`}>
+                {moving ? t("navAppointments") : t("startDescribing")}
               </Link>
             </>
           ) : !times ? (
@@ -183,23 +182,6 @@ export default function BookVisit({
                   ))}
                 </div>
               )}
-              {!moving &&
-                times.signedInAs === "patient" &&
-                (times.submissionId ? (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={attach}
-                      onChange={(event) => setAttach(event.target.checked)}
-                    />
-                    <span>{t("attachReport")}</span>
-                  </label>
-                ) : (
-                  <Link className="more" href="/intake">
-                    {t("prepareReportFirst")}
-                    <Icon name="right" className="right" />
-                  </Link>
-                ))}
               <p className="quiet row">
                 <Icon name="video" />
                 {t("serviceVideo")}

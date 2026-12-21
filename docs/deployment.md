@@ -90,6 +90,9 @@ use `SPEECH_PROVIDER=elevenlabs` with `ELEVENLABS_API_KEY`.
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts stored verification documents. Keep the old value or old ciphertext cannot be read. |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
+| `VERIFICATION_DELIVERY` | No | `screen` (default): the 6-digit code is shown on the verify page, for testing. A real e-mail or SMS sender is not built yet. |
+| `PAYMENT_PROVIDER` | No | `fake` (default): a simulated pay button, no money moves. |
+| `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
 | `SPEECH_PROVIDER` | No | `fake` (default), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 

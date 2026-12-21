@@ -12,6 +12,7 @@ import {
   reissuePrescription,
 } from "@/lib/server/consultation";
 import { AppError } from "@/lib/server/errors";
+import { payForVisit } from "@/lib/server/payment";
 import { reviewReport } from "@/lib/server/review";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ const ACTIONS: Record<string, { roles: Role[]; run: Run }> = {
     roles: ["patient"],
     run: (user, id, data) => rescheduleAppointment(user.id, id, text(data.slotId)),
   },
+  pay: { roles: ["patient"], run: (user, id) => payForVisit(user.id, id) },
   missed: { roles: ["doctor"], run: (user, id) => markMissed(user.id, id) },
   review: {
     roles: ["doctor"],

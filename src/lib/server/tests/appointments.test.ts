@@ -20,7 +20,7 @@ import { listNotifications } from "../notifications";
 import { getPatientProfile, updatePatientProfile } from "../profile";
 import { patientReport, saveReport } from "../reports";
 import { appointmentReport, reviewReport } from "../review";
-import { aPatient, aSlot, anApprovedDoctor, hoursFromNow } from "./fixtures";
+import { aPatient, aSlot, anApprovedDoctor, hoursFromNow, payFor } from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -161,7 +161,8 @@ describe("changing an appointment", () => {
 
 describe("doctor review", () => {
   it("is open only to the appointment's own doctor", async () => {
-    const { id, doctorId } = await aBooking();
+    const { id, doctorId, patientId } = await aBooking();
+    await payFor(patientId, id);
     const report = await appointmentReport(doctorId, id);
     expect(report.patient.fullName).toBe("Amina Khan");
     expect(report.reviewed).toBe(false);
@@ -173,6 +174,7 @@ describe("doctor review", () => {
 
   it("keeps the AI draft beside the doctor's edit and locks the patient out", async () => {
     const { id, doctorId, patientId, submissionId } = await aBooking();
+    await payFor(patientId, id);
     await reviewReport(doctorId, id, { duration: "3 days on questioning" });
 
     const report = await appointmentReport(doctorId, id);

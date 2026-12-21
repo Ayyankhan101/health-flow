@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import DraftBlocks from "@/components/DraftBlocks";
 import ReportForm from "@/components/ReportForm";
 import ReportLines from "@/components/ReportLines";
 import { translator } from "@/i18n/app";
@@ -15,9 +16,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function Report({ params }: { params: Promise<{ id: string }> }) {
+export default async function Report({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ appointment?: string }>;
+}) {
   const user = await requirePage("patient");
   const { id } = await params;
+  const { appointment } = await searchParams;
   const locale = await getLocale();
   const t = translator(locale);
   const report = await orNotFound(
@@ -42,7 +50,9 @@ export default async function Report({ params }: { params: Promise<{ id: string 
             : URGENT_COPY[locale].body}
         </p>
       )}
+      <DraftBlocks content={content} locale={locale} />
       <div className="panel stack">
+        <h3>{t("checkAndCorrect")}</h3>
         {report.status === "discarded" ? (
           <ReportLines content={content} locale={locale} />
         ) : (
@@ -54,17 +64,13 @@ export default async function Report({ params }: { params: Promise<{ id: string 
               report.status === "submitted" ? t("saveChanges") : t("submitReport")
             }
             savedLabel={t("submitted")}
-            next={{ href: "/doctors", label: t("findDoctorWithReport") }}
+            next={
+              appointment
+                ? { href: `/appointments/${appointment}`, label: t("stepPay") }
+                : { href: "/doctors", label: t("findDoctorWithReport") }
+            }
           />
         )}
-        <details>
-          <summary>{t("whatYouSaid")}</summary>
-          {content.originalWords.map((words, index) => (
-            <p key={index} dir="auto">
-              {words}
-            </p>
-          ))}
-        </details>
         <p className="quiet">{REPORT_DISCLAIMER[locale]}</p>
       </div>
     </div>

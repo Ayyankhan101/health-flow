@@ -17,6 +17,7 @@ import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
 import { ownSubmission, redFlagFor } from "./reports";
+import { assertVerified } from "./verification";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 
@@ -86,6 +87,7 @@ export async function bookAppointment(
   now: Date = new Date(),
 ): Promise<{ id: string }> {
   const { submissionId } = input;
+  await assertVerified(patientId);
   if (submissionId) {
     if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
     const submission = await ownSubmission(patientId, submissionId);
@@ -283,6 +285,7 @@ export async function doctorAppointments(
       submissionId: appointment.submissionId,
       redFlagRuleId: symptomSubmission.redFlagRuleId,
       reviewedAt: appointment.reviewedAt,
+      paidAt: appointment.paidAt,
     })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.patientId))
@@ -296,11 +299,13 @@ export async function doctorAppointments(
     .orderBy(asc(appointment.startsAt));
   return rows
     .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
-    .map(({ submissionId, redFlagRuleId, reviewedAt, ...row }) => ({
+    .map(({ submissionId, redFlagRuleId, reviewedAt, paidAt, ...row }) => ({
       ...row,
-      hasReport: submissionId !== null,
-      redFlag: redFlagFor(redFlagRuleId),
-      reviewed: reviewedAt !== null,
+      paid: paidAt !== null,
+      // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
+      hasReport: paidAt !== null && submissionId !== null,
+      redFlag: paidAt !== null ? redFlagFor(redFlagRuleId) : null,
+      reviewed: paidAt !== null && reviewedAt !== null,
     }));
 }
 

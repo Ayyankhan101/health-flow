@@ -1,5 +1,5 @@
 import PrintButton from "@/components/PrintButton";
-import RecordCard from "@/components/RecordCard";
+import LifeLog from "@/components/LifeLog";
 import { translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { healthRecord } from "@/lib/server/records";
@@ -17,17 +17,11 @@ export default async function Records() {
     <div className="wrap page medium">
       <div className="spread">
         <h1>{t("navRecords")}</h1>
-        {records.length > 0 && <PrintButton label={t("print")} />}
+        <PrintButton label={t("print")} />
       </div>
-      <p className="muted">{t("recordsLead")}</p>
+      <p className="muted">{t("logLead")}</p>
       <div className="stack panel-list">
-        {records.length === 0 ? (
-          <div className="empty">{t("noRecords")}</div>
-        ) : (
-          records.map((entry) => (
-            <RecordCard key={entry.appointmentId} entry={entry} locale={locale} />
-          ))
-        )}
+        <LifeLog entries={records} locale={locale} />
       </div>
     </div>
   );
