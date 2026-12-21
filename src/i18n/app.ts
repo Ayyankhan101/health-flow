@@ -47,6 +47,13 @@ export const APP_COPY = {
     "HealthFlow emergency service nahi hai.",
     "HealthFlow بیړنی خدمت نه دی.",
   ),
+  // Shown on every page while DATA_MODE=demo.
+  demoBanner: c(
+    "Demo mode: every patient, doctor and record on this site is fictional. Do not enter real health information. Bookings here are not real consultations.",
+    "ڈیمو موڈ: اس سائٹ پر موجود تمام مریض، ڈاکٹر اور ریکارڈ فرضی ہیں۔ اپنی اصل صحت کی معلومات درج نہ کریں۔ یہاں کی بکنگز حقیقی مشورے نہیں ہیں۔",
+    "Demo mode: is site par tamam mareez, doctor aur record farzi hain. Apni asal sehat ki maloomat darj na karein. Yahan ki bookings asal mashware nahi hain.",
+    "ډیمو حالت: پدې سایټ کې ټول ناروغان، ډاکټران او ریکارډونه فرضي دي. خپل رښتینې روغتیایي معلومات مه ورکوئ. دلته بکنګونه رښتینې مشورې نه دي.",
+  ),
 
   // Home
   heroTitle: c(
@@ -586,6 +593,13 @@ export const APP_COPY = {
     "Nuskha aap ke tibbi record mein maujood hai.",
     "نسخه ستاسو په روغتیايي ریکارډ کې شته.",
   ),
+  // For a notification kind this release has no wording for, e.g. one written by a newer release.
+  notice_other: c(
+    "You have a new update.",
+    "آپ کے لیے ایک نئی اطلاع ہے۔",
+    "Aap ke liye ek nayi ittila hai.",
+    "تاسو ته نوې خبرتیا شته.",
+  ),
   notice_doctor_approved: c(
     "Your doctor account is verified.",
     "آپ کا ڈاکٹر اکاؤنٹ تصدیق ہو گیا ہے۔",
@@ -804,6 +818,12 @@ export type CopyKey = keyof typeof APP_COPY;
 
 export function translator(locale: Locale) {
   return (key: CopyKey): string => APP_COPY[key][locale];
+}
+
+/** The wording for a stored notification kind. An unknown kind must not take the whole page down. */
+export function noticeKey(kind: string): CopyKey {
+  const key = `notice_${kind}`;
+  return key in APP_COPY ? (key as CopyKey) : "notice_other";
 }
 
 /** Messages for the refusals only doctors and admins can meet. */

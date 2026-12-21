@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { getPool } from "../src/db/client";
-import { seedPassword } from "../src/db/config";
+import { dataConfig, seedPassword } from "../src/db/config";
 import { createAdmin, registerDoctor, registerPatient } from "../src/lib/server/accounts";
 import { decideDoctor } from "../src/lib/server/admin";
 import { addDoctorDocument, addSlots } from "../src/lib/server/doctors";
@@ -57,7 +57,8 @@ const DOCUMENT = Buffer.from("%PDF-1.4\n% fictional verification document\n").to
 async function main() {
   if (process.env.NODE_ENV === "production")
     throw new Error("Seeding is for development only.");
-  const password = seedPassword(process.env.DATABASE_URL ?? "", process.env, PASSWORD);
+  // The database the seed writes to, which follows DATA_MODE, so the guard checks that one.
+  const password = seedPassword(dataConfig().databaseUrl ?? "", process.env, PASSWORD);
   const { rows } = await getPool().query("select 1 from user_account limit 1");
   if (rows.length > 0) {
     console.log("This database already has accounts, so nothing was seeded.");

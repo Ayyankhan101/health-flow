@@ -950,3 +950,7 @@ nav.open a.active:after{display:none}
 .searchicon{display:none}
 .intake-page{background:#f5f9f9;border-radius:18px;border:1px solid var(--line);margin-top:18px}
 .page>.tools{flex-wrap:wrap;margin-bottom:16px}
+
+/* Shown while the site serves the fictional demo database. Printed too, so a printed demo record says so. */
+.demo-banner{background:var(--ink);color:#fff;border-bottom:3px solid var(--teal);padding:10px 20px;text-align:center;font-size:.92rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[dir=rtl] .demo-banner{line-height:1.8}
