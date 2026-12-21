@@ -9,9 +9,15 @@ import {
 
 const VERSION = "v1";
 
+let derived: { secret: string; key: Buffer } | undefined;
+
 function keyFrom(secret: string): Buffer {
   // Fixed salt: the key must be derivable on every process start.
-  return scryptSync(secret, "healthflow-phone-v1", 32);
+  // scrypt costs about 35 ms, so it runs once per secret, not once per call.
+  if (derived?.secret !== secret) {
+    derived = { secret, key: scryptSync(secret, "healthflow-phone-v1", 32) };
+  }
+  return derived.key;
 }
 
 function secret(): string {
