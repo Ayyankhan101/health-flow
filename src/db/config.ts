@@ -21,6 +21,9 @@ export function connectionOptions(
 ): { connectionString: string; ssl?: { ca?: string; rejectUnauthorized: boolean } } {
   if (isLocalDatabase(url) || /[?&]sslmode=/.test(url)) return { connectionString: url };
   const ca = env.DATABASE_CA_CERT?.replace(/\\n/g, "\n");
+  if (!ca && env.NODE_ENV === "production") {
+    throw new Error("DATABASE_CA_CERT is required in production for a hosted database");
+  }
   return {
     connectionString: url,
     ssl: ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },

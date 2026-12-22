@@ -149,7 +149,7 @@ While the site is in demo mode:
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 
 Cameras and microphones work only over HTTPS or on `localhost`.
-| `DATABASE_CA_CERT` | No | PEM text of the database provider's CA. With it the certificate is verified; without it a hosted connection is encrypted but not verified. |
+| `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA. Production refuses a hosted database without it, so the certificate is always verified. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
 
 ## The previous Arch server
