@@ -1,18 +1,25 @@
-import { specialtyLabel, translator } from "@/i18n/app";
+import { recordLabel, specialtyLabel, translator, type Audience } from "@/i18n/app";
 import type { RecordEntry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import ReportLines from "./ReportLines";
 
-/** One completed visit: reviewed report, notes and prescription. */
+/**
+ * One completed visit: reviewed report, notes and prescription. A doctor reads it
+ * with the clinical wording (`audience="doctor"`), a patient with plain words.
+ */
 export default function RecordCard({
   entry,
   locale,
+  audience = "patient",
 }: {
   entry: RecordEntry;
   locale: Locale;
+  audience?: Audience;
 }) {
   const t = translator(locale);
+  const label = (key: Parameters<typeof recordLabel>[2]) =>
+    recordLabel(audience, locale, key);
   return (
     <article className="panel stack">
       <div>
@@ -30,13 +37,13 @@ export default function RecordCard({
           </div>
           {entry.note.assessment && (
             <div>
-              <dt>{t("assessment")}</dt>
+              <dt>{label("assessment")}</dt>
               <dd dir="auto">{entry.note.assessment}</dd>
             </div>
           )}
           {entry.note.followUp && (
             <div>
-              <dt>{t("followUp")}</dt>
+              <dt>{label("followUp")}</dt>
               <dd dir="auto">{entry.note.followUp}</dd>
             </div>
           )}
@@ -46,7 +53,7 @@ export default function RecordCard({
         <div className="stack">
           <h3>{t("prescription")}</h3>
           <p className="small">
-            {t("doctor")}: {entry.doctorName} · {t("registrationNumber")}:{" "}
+            {t("doctor")}: {entry.doctorName} · {label("registrationNumber")}:{" "}
             {entry.registrationNumber}
             <br />
             {t("patient")}: {entry.patientName} · {t("date")}:{" "}
@@ -58,8 +65,8 @@ export default function RecordCard({
                 <tr>
                   <th>{t("medicine")}</th>
                   <th>{t("dose")}</th>
-                  <th>{t("frequency")}</th>
-                  <th>{t("duration")}</th>
+                  <th>{label("frequency")}</th>
+                  <th>{label("duration")}</th>
                   <th>{t("instructions")}</th>
                 </tr>
               </thead>

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isUuid } from "./doctors";
 import { AppError } from "./errors";
 
 /** For pages: a record that is not there, or not theirs, is the 404 screen. */
@@ -9,4 +10,9 @@ export async function orNotFound<T>(work: Promise<T>): Promise<T> {
     if (error instanceof AppError && error.status === 404) notFound();
     throw error;
   }
+}
+
+/** An id taken from the address: kept only when it is one well-formed id. */
+export function queryUuid(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" && isUuid(value) ? value : undefined;
 }

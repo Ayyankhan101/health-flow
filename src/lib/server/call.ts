@@ -1,14 +1,13 @@
 import { and, asc, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { callSignal, userAccount, type CallSignalKind, type Role } from "@/db/schema";
-import { findAppointment } from "./appointments";
+import { findAppointment, JOIN_EARLY_MS } from "./appointments";
 import { appendAudit } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
 
-/** The call opens a little before the booked time and allows for running late. */
-export const JOIN_EARLY_MS = 10 * 60 * 1000;
+/** The call opens JOIN_EARLY_MS before the booked time and allows for running late. */
 export const OVERRUN_MS = 30 * 60 * 1000;
 const MAX_PAYLOAD = 64_000;
 const KINDS: readonly CallSignalKind[] = ["join", "offer", "answer", "ice", "leave"];

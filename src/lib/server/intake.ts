@@ -60,6 +60,8 @@ const ANY_DIGIT = /[0-9۰-۹٠-٩]/;
 export interface Draft {
   submissionId: string;
   status: "in_progress" | "ready";
+  /** When the patient began, as an ISO time: the draft reaches the browser as JSON. */
+  startedAt: string;
   locale: Locale;
   question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
   redFlag: RedFlag | null;
@@ -293,6 +295,7 @@ async function draftView(submissionId: string): Promise<Draft> {
   return {
     submissionId,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
+    startedAt: submission!.createdAt.toISOString(),
     locale: submission!.locale,
     question: question
       ? { id: question.id, slot: question.slot, text: question.text }

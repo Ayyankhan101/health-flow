@@ -10,7 +10,8 @@ import { send } from "./request";
 
 /**
  * The report as editable lines. The patient submits it (`saveUrl` is the report),
- * or the doctor saves it as reviewed (`saveUrl` is the review action).
+ * or the doctor saves it as reviewed (`saveUrl` is the review action). With
+ * `sendTo`, the saved report is then sent to that appointment.
  */
 export default function ReportForm({
   content,
@@ -20,6 +21,7 @@ export default function ReportForm({
   saveLabel,
   savedLabel,
   next,
+  sendTo,
 }: {
   content: ReportContent;
   locale: Locale;
@@ -29,6 +31,8 @@ export default function ReportForm({
   saveLabel: string;
   savedLabel: string;
   next?: { href: string; label: string };
+  /** The patient's appointment to send this report to once it is saved. */
+  sendTo?: { appointmentId: string; submissionId: string };
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -44,8 +48,22 @@ export default function ReportForm({
     setBusy(true);
     setProblem("");
     const result = await send(saveUrl, { edits: values });
+    if (!result.ok) {
+      setBusy(false);
+      return setProblem(errorText(locale, result.code));
+    }
+    if (sendTo) {
+      const sent = await send(`/api/appointments/${sendTo.appointmentId}/attach`, {
+        submissionId: sendTo.submissionId,
+      });
+      // Stay busy until the page changes, so it cannot be sent twice.
+      if (sent.ok) return router.push("/appointments");
+      // The answers are saved; only sending them to this appointment was refused.
+      setBusy(false);
+      setProblem(errorText(locale, sent.code));
+      return router.refresh();
+    }
     setBusy(false);
-    if (!result.ok) return setProblem(errorText(locale, result.code));
     setSaved(true);
     router.refresh();
   }

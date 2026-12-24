@@ -7,6 +7,7 @@ export type NotificationKind =
   | "appointment_booked"
   | "appointment_cancelled"
   | "appointment_rescheduled"
+  | "report_attached"
   | "prescription_issued"
   | "doctor_approved"
   | "doctor_rejected"
