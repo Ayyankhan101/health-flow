@@ -13,13 +13,14 @@ export { LocalMmsSpeechProvider } from "./lib/local";
 export function createSpeechProvider(
   env: Record<string, string | undefined> = process.env,
 ): SpeechProvider {
-  const requested = (env.SPEECH_PROVIDER ?? "fake").toLowerCase();
+  const requested = (env.SPEECH_PROVIDER ?? "fake").trim().toLowerCase();
 
   if (requested === "elevenlabs") {
-    if (!env.ELEVENLABS_API_KEY) {
+    const apiKey = env.ELEVENLABS_API_KEY?.trim();
+    if (!apiKey) {
       throw new Error("SPEECH_PROVIDER=elevenlabs requires ELEVENLABS_API_KEY");
     }
-    return new ElevenLabsSpeechProvider({ apiKey: env.ELEVENLABS_API_KEY });
+    return new ElevenLabsSpeechProvider({ apiKey });
   }
 
   if (requested === "local") {

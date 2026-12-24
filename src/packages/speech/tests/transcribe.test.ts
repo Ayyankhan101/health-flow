@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createSpeechProvider,
+  ElevenLabsSpeechProvider,
   FakeSpeechProvider,
   LocalMmsSpeechProvider,
 } from "../index";
@@ -134,6 +135,35 @@ describe("local sidecar provider", () => {
   });
 });
 
+describe("ElevenLabs provider", () => {
+  async function sentForm(language?: string) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ language_code: "pus", text: "زه" }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await new ElevenLabsSpeechProvider({ apiKey: "test-key" }).transcribe({
+      audio: new Uint8Array([1]),
+      contentType: "audio/webm",
+      language,
+    });
+    return (fetchMock.mock.calls[0] as [string, RequestInit])[1].body as FormData;
+  }
+
+  it("tells the vendor the patient's chosen language, on the current model", async () => {
+    const form = await sentForm("pus");
+    expect(form.get("language_code")).toBe("pus");
+    expect(form.get("model_id")).toBe("scribe_v3");
+  });
+
+  it("lets the vendor detect the language when none is given", async () => {
+    expect((await sentForm()).has("language_code")).toBe(false);
+  });
+});
+
 describe("provider selection", () => {
   it("requires a sidecar URL for the local provider", () => {
     expect(() => createSpeechProvider({ SPEECH_PROVIDER: "local" })).toThrow();
@@ -145,6 +175,14 @@ describe("provider selection", () => {
       VOICE_SIDECAR_URL: "http://127.0.0.1:8090",
     });
     expect(provider.id).toBe("local");
+  });
+
+  it("ignores stray spaces around the hosted settings", () => {
+    const provider = createSpeechProvider({
+      SPEECH_PROVIDER: " elevenlabs\n",
+      ELEVENLABS_API_KEY: "test-key\n",
+    });
+    expect(provider.id).toBe("elevenlabs");
   });
 
   it("stays fake when nothing is configured", () => {

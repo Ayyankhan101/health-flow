@@ -132,7 +132,8 @@ export default function Intake({
     if (!(await ensureConsent())) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const media = new MediaRecorder(stream);
+      // Speech needs little: two minutes stays about 1 MB, well under the cap.
+      const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
       const chunks: Blob[] = [];
       const limit = window.setTimeout(() => media.stop(), MAX_RECORDING_MS);
       media.ondataavailable = (event) => chunks.push(event.data);
@@ -280,6 +281,7 @@ export default function Intake({
                 </button>
               </div>
               <p className="hint" role="status">
+                {voice === "recording" ? t("speakNow") : ""}
                 {voice === "transcribing" ? t("transcribing") : ""}
                 {voice === "check" ? t("checkTranscript") : ""}
               </p>
