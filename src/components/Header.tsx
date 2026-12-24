@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Role } from "@/db/schema";
 import { LANGUAGE_NAMES, translator, type CopyKey } from "@/i18n/app";
+import type { Theme } from "@/lib/theme";
 import { LOCALES, type Locale } from "@/packages/clinical-protocol";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
@@ -22,10 +23,12 @@ type NavItem = { href: string; label: string };
 
 export default function Header({
   locale,
+  theme,
   user,
   notices,
 }: {
   locale: Locale;
+  theme: Theme;
   user: { name: string; role: Role } | null;
   notices: Notice[];
 }) {
@@ -66,6 +69,11 @@ export default function Header({
     router.refresh();
   }
 
+  async function toggleTheme() {
+    await send("/api/theme", { theme: theme === "dark" ? "light" : "dark" });
+    router.refresh();
+  }
+
   async function signOut() {
     await send("/api/auth/logout", {});
     router.push("/");
@@ -102,6 +110,15 @@ export default function Header({
           ))}
         </nav>
         <div className="row user">
+          <button
+            type="button"
+            className="circle-btn theme-toggle"
+            aria-label={t(theme === "dark" ? "lightMode" : "darkMode")}
+            title={t(theme === "dark" ? "lightMode" : "darkMode")}
+            onClick={toggleTheme}
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </button>
           <Menu
             className="language"
             label={t("language")}
