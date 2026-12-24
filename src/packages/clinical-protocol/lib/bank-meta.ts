@@ -23,7 +23,9 @@ export const CONTENT_REVIEW: {
     "Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, " +
     "but the set and its use for every patient have no clinical sign-off. " +
     "Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, " +
-    "including the consent wording.",
+    "including the consent wording. " +
+    "Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; " +
+    "the question bank, red-flag copy and consent sentence were not touched.",
 };
 
 export function isLocaleReviewed(locale: Locale): boolean {

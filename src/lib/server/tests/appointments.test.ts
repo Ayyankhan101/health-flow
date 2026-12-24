@@ -1,19 +1,24 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { patientProfile } from "@/db/schema";
+import { auditEvent, patientProfile } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import {
   adminAppointments,
   attachableReport,
+  appointmentForReport,
+  attachReport,
   bookAppointment,
   cancelAppointment,
   doctorAppointments,
+  JOIN_EARLY_MS,
   markMissed,
   patientAppointments,
+  reportableAppointment,
   rescheduleAppointment,
+  savedReportPreview,
 } from "../appointments";
-import { grantConsent } from "../consent";
+import { grantConsent, withdrawConsent } from "../consent";
 import { freeSlots } from "../doctors";
 import { startIntake } from "../intake";
 import { listNotifications } from "../notifications";
@@ -231,5 +236,214 @@ describe("the report offered when booking", () => {
 
     await cancelAppointment({ id: patientId, role: "patient" }, id);
     expect(await attachableReport(patientId)).toBe(submissionId);
+  });
+});
+
+/** A confirmed appointment that has no report yet: the state right after booking. */
+async function aBookingWithoutReport(hours = 24) {
+  const patientId = await aPatient("Amina Khan");
+  const doctorId = await anApprovedDoctor({ fullName: "Dr Bilal" });
+  const slot = await aSlot(doctorId, hours);
+  const { id } = await bookAppointment(patientId, { slotId: slot.id });
+  return { patientId, doctorId, slot, id };
+}
+
+const attachEvents = async () =>
+  (await db.select().from(auditEvent)).filter(
+    (event) => event.action === "appointment.report_attached",
+  );
+
+describe("adding a report after booking", () => {
+  it("attaches the patient's own submitted report and records who did it", async () => {
+    const { patientId, doctorId, id } = await aBookingWithoutReport();
+    const submissionId = await aSubmittedReport(patientId);
+
+    await attachReport(patientId, id, submissionId);
+    await attachReport(patientId, id, submissionId);
+    // The doctor is told once, even when the patient sends twice.
+    expect((await kinds(doctorId)).filter((kind) => kind === "report_attached")).toEqual([
+      "report_attached",
+    ]);
+
+    expect((await patientAppointments(patientId))[0]).toMatchObject({
+      id,
+      submissionId,
+      canAddReport: false,
+    });
+    expect((await doctorAppointments(doctorId))[0]).toMatchObject({ hasReport: true });
+    const [event] = await attachEvents();
+    expect(event).toMatchObject({
+      actorType: "patient",
+      actorId: patientId,
+      subjectType: "appointment",
+      subjectId: id,
+    });
+  });
+
+  it("succeeds when the same report is attached twice, with one audit event", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    const submissionId = await aSubmittedReport(patientId);
+    await attachReport(patientId, id, submissionId);
+    await attachReport(patientId, id, submissionId);
+    expect(await attachEvents()).toHaveLength(1);
+  });
+
+  it("refuses another patient's appointment, and another patient's report", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    const stranger = await aPatient();
+    const theirs = await aSubmittedReport(stranger);
+    const mine = await aSubmittedReport(patientId);
+
+    await expect(attachReport(stranger, id, theirs)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(attachReport(patientId, id, theirs)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    expect((await patientAppointments(patientId))[0]!.submissionId).toBeNull();
+    await expect(attachReport(patientId, id, mine)).resolves.toBeUndefined();
+  });
+
+  it("refuses a cancelled appointment", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    const submissionId = await aSubmittedReport(patientId);
+    await cancelAppointment({ id: patientId, role: "patient" }, id);
+    await expect(attachReport(patientId, id, submissionId)).rejects.toMatchObject({
+      code: "not_confirmed",
+    });
+  });
+
+  it("closes when the call is about to open, because the doctor must review first", async () => {
+    const { patientId, slot, id } = await aBookingWithoutReport();
+    const submissionId = await aSubmittedReport(patientId);
+    const cutoff = slot.startsAt.getTime() - JOIN_EARLY_MS;
+
+    await expect(
+      attachReport(patientId, id, submissionId, new Date(cutoff)),
+    ).rejects.toMatchObject({ code: "too_late_to_add_report" });
+    await expect(
+      attachReport(patientId, id, submissionId, new Date(cutoff - 1000)),
+    ).resolves.toBeUndefined();
+  });
+
+  it("refuses a second, different report on the same appointment", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    const first = await aSubmittedReport(patientId);
+    await attachReport(patientId, id, first);
+
+    const second = await aSubmittedReport(patientId);
+    await expect(attachReport(patientId, id, second)).rejects.toMatchObject({
+      code: "appointment_has_report",
+    });
+  });
+
+  it("refuses a report that another live appointment already holds", async () => {
+    const first = await aBookingWithoutReport();
+    const submissionId = await aSubmittedReport(first.patientId);
+    await attachReport(first.patientId, first.id, submissionId);
+    const second = await bookAppointment(first.patientId, {
+      slotId: (await aSlot(await anApprovedDoctor(), 72)).id,
+    });
+    await expect(
+      attachReport(first.patientId, second.id, submissionId),
+    ).rejects.toMatchObject({ code: "report_already_attached" });
+  });
+
+  it("refuses an unsent report, and refuses without consent", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    await grantConsent(patientId, { locale: "en" });
+    const unsent = await startIntake(patientId, {
+      description: "I feel tired.",
+      locale: "en",
+    });
+    await expect(attachReport(patientId, id, unsent.submissionId)).rejects.toMatchObject({
+      code: "report_not_submitted",
+    });
+
+    const submissionId = await aSubmittedReport(patientId);
+    await withdrawConsent(patientId);
+    await expect(attachReport(patientId, id, submissionId)).rejects.toMatchObject({
+      code: "consent_required",
+    });
+  });
+});
+
+describe("which appointment the intake page may add answers to", () => {
+  it("is an own, confirmed appointment with no report, before the call opens", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    expect(await reportableAppointment(patientId, id)).toMatchObject({
+      id,
+      doctorName: "Dr Bilal",
+    });
+    expect((await patientAppointments(patientId))[0]).toMatchObject({
+      canAddReport: true,
+    });
+  });
+
+  it("ignores anything else instead of failing", async () => {
+    const { patientId, slot, id } = await aBookingWithoutReport();
+    const stranger = await aPatient();
+    expect(await reportableAppointment(stranger, id)).toBeNull();
+    expect(await reportableAppointment(patientId, "not-a-uuid")).toBeNull();
+    expect(
+      await reportableAppointment(patientId, "00000000-0000-0000-0000-000000000000"),
+    ).toBeNull();
+    expect(
+      await reportableAppointment(
+        patientId,
+        id,
+        new Date(slot.startsAt.getTime() - JOIN_EARLY_MS),
+      ),
+    ).toBeNull();
+
+    await attachReport(patientId, id, await aSubmittedReport(patientId));
+    expect(await reportableAppointment(patientId, id)).toBeNull();
+
+    const other = await aBookingWithoutReport(48);
+    await cancelAppointment({ id: other.patientId, role: "patient" }, other.id);
+    expect(await reportableAppointment(other.patientId, other.id)).toBeNull();
+  });
+});
+
+describe("an appointment booked too close to its time", () => {
+  it("is still recognised as the patient's, but closed to answers, so the page can say so", async () => {
+    const { patientId, slot, id } = await aBookingWithoutReport();
+    const cutoff = new Date(slot.startsAt.getTime() - JOIN_EARLY_MS);
+
+    expect(await appointmentForReport(patientId, id)).toMatchObject({ id, open: true });
+    expect(await appointmentForReport(patientId, id, cutoff)).toMatchObject({
+      id,
+      open: false,
+    });
+    expect(await reportableAppointment(patientId, id, cutoff)).toBeNull();
+  });
+
+  it("says nothing about another patient's, a cancelled one, one with answers, or a made-up id", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    expect(await appointmentForReport(await aPatient(), id)).toBeNull();
+    expect(await appointmentForReport(patientId, "not-a-uuid")).toBeNull();
+
+    await attachReport(patientId, id, await aSubmittedReport(patientId));
+    expect(await appointmentForReport(patientId, id)).toBeNull();
+
+    const other = await aBookingWithoutReport(48);
+    await cancelAppointment({ id: other.patientId, role: "patient" }, other.id);
+    expect(await appointmentForReport(other.patientId, other.id)).toBeNull();
+  });
+});
+
+describe("the saved report offered after booking", () => {
+  it("shows its date and first words, and stops once an appointment holds it", async () => {
+    const { patientId, id } = await aBookingWithoutReport();
+    expect(await savedReportPreview(patientId)).toBeNull();
+
+    const submissionId = await aSubmittedReport(patientId);
+    const preview = await savedReportPreview(patientId);
+    expect(preview).toMatchObject({ submissionId });
+    expect(preview!.words).toContain("cough");
+    expect(preview!.submittedAt).toBeInstanceOf(Date);
+
+    await attachReport(patientId, id, submissionId);
+    expect(await savedReportPreview(patientId)).toBeNull();
   });
 });

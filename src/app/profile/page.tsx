@@ -107,7 +107,7 @@ async function PatientProfile({
           </div>
         ) : (
           <Link className="btn alt" href="/intake">
-            {t("serviceIntakeAction")}
+            {t("intakeTitle")}
           </Link>
         )}
       </div>

@@ -5,7 +5,7 @@ import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
 import type { AppointmentStatus } from "@/db/schema";
-import { specialtyLabel, translator, type CopyKey } from "@/i18n/app";
+import { errorText, specialtyLabel, translator, type CopyKey } from "@/i18n/app";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
@@ -70,11 +70,24 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
               {formatInClinicTime(row.startsAt.toISOString(), locale)} ·{" "}
               {t("pakistanTime")}
             </p>
-            {row.submissionId && (
-              <span className={row.reviewed ? "tag" : "tag pending"}>
-                {row.reviewed ? t("reviewed") : t("notReviewed")}
-              </span>
+            {row.submissionId &&
+              (row.status === "confirmed" || row.status === "completed") && (
+                <span className={row.reviewed ? "tag" : "tag pending"}>
+                  {row.reviewed ? t("reviewed") : t("notReviewed")}
+                </span>
+              )}
+            {row.canAddReport && (
+              <Link className="btn big" href={`/intake?appointment=${row.id}`}>
+                <Icon name="file" />
+                {t("tellDoctorProblem")}
+              </Link>
             )}
+            {row.status === "confirmed" &&
+              !row.submissionId &&
+              !row.canAddReport &&
+              row.startsAt > new Date() && (
+                <p className="quiet">{errorText(locale, "too_late_to_add_report")}</p>
+              )}
             <div className="tools">
               {row.status === "confirmed" && (
                 <>

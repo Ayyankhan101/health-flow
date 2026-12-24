@@ -64,6 +64,15 @@ describe("intake", () => {
     ).rejects.toMatchObject({ code: "empty_description" });
   });
 
+  it("tells a resumed draft when it was started", async () => {
+    const patientId = await aConsentingPatient();
+    const before = Date.now();
+    await startIntake(patientId, { description: DESCRIPTION, locale: "en" });
+    const draft = await currentDraft(patientId);
+    expect(Date.parse(draft!.startedAt)).toBeGreaterThanOrEqual(before - 2000);
+    expect(Date.parse(draft!.startedAt)).toBeLessThanOrEqual(Date.now() + 2000);
+  });
+
   it("asks only for what is missing, lets the patient skip, then drafts the report", async () => {
     const patientId = await aConsentingPatient();
     let draft = await startIntake(patientId, { description: DESCRIPTION, locale: "en" });

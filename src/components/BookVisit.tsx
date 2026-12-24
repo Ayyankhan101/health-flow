@@ -13,10 +13,12 @@ import { send } from "./request";
 interface Times {
   slots: { id: string; startsAt: string }[];
   signedInAs: "patient" | "doctor" | "admin" | null;
-  submissionId: string | null;
 }
 
-/** The time picker: books a new visit, or moves one when `appointmentId` is given. */
+/**
+ * The time picker: books a new appointment, then goes straight to the symptom
+ * questions, or moves one when `appointmentId` is given.
+ */
 export default function BookVisit({
   doctorId,
   doctorName,
@@ -37,7 +39,6 @@ export default function BookVisit({
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState("");
   const [slot, setSlot] = useState("");
-  const [attach, setAttach] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [done, setDone] = useState(false);
@@ -74,14 +75,24 @@ export default function BookVisit({
   async function confirm() {
     setBusy(true);
     setProblem("");
-    const result = moving
-      ? await send(`/api/appointments/${appointmentId}/reschedule`, { slotId: slot })
-      : await send("/api/appointments", {
-          slotId: slot,
-          submissionId: attach ? times?.submissionId : null,
-        });
+    if (moving) {
+      const result = await send(`/api/appointments/${appointmentId}/reschedule`, {
+        slotId: slot,
+      });
+      setBusy(false);
+      if (result.ok) return setDone(true);
+      setProblem(errorText(locale, result.code));
+      setSlot("");
+      void load();
+      return;
+    }
+    const result = await send<{ id: string }>("/api/appointments", { slotId: slot });
+    if (result.ok) {
+      // Stay busy until the page changes, so the booking cannot be sent twice.
+      router.push(`/intake?appointment=${result.data.id}`);
+      return;
+    }
     setBusy(false);
-    if (result.ok) return setDone(true);
     setProblem(errorText(locale, result.code));
     setSlot("");
     void load();
@@ -183,23 +194,6 @@ export default function BookVisit({
                   ))}
                 </div>
               )}
-              {!moving &&
-                times.signedInAs === "patient" &&
-                (times.submissionId ? (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={attach}
-                      onChange={(event) => setAttach(event.target.checked)}
-                    />
-                    <span>{t("attachReport")}</span>
-                  </label>
-                ) : (
-                  <Link className="more" href="/intake">
-                    {t("prepareReportFirst")}
-                    <Icon name="right" className="right" />
-                  </Link>
-                ))}
               <p className="quiet row">
                 <Icon name="video" />
                 {t("serviceVideo")}

@@ -24,7 +24,12 @@ export default async function PatientHistory({
           <div className="empty">No completed visits yet.</div>
         ) : (
           records.map((entry) => (
-            <RecordCard key={entry.appointmentId} entry={entry} locale="en" />
+            <RecordCard
+              key={entry.appointmentId}
+              entry={entry}
+              locale="en"
+              audience="doctor"
+            />
           ))
         )}
       </div>

@@ -1,6 +1,15 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, doctorProfile, userAccount } from "@/db/schema";
+import {
+  appointment,
+  doctorProfile,
+  symptomSubmission,
+  userAccount,
+  utterance,
+  type AppointmentStatus,
+  type SubmissionStatus,
+} from "@/db/schema";
+import { decryptString } from "@/lib/crypto";
 import { appendAudit } from "./audit";
 import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
@@ -53,8 +62,135 @@ async function entries(patientId: string): Promise<RecordEntry[]> {
   );
 }
 
-export async function healthRecord(patientId: string): Promise<RecordEntry[]> {
-  const records = await entries(patientId);
+/** One appointment on the patient's own record, whatever became of it. */
+export interface RecordAppointment extends RecordEntry {
+  status: AppointmentStatus;
+  hasReport: boolean;
+  reviewed: boolean;
+}
+
+/** One run through the intake, kept even when it was never finished or was replaced. */
+export interface RecordIntake {
+  submissionId: string;
+  status: SubmissionStatus;
+  startedAt: Date;
+  submittedAt: Date | null;
+  /** The latest report, if one was written. */
+  report: ReportContent | null;
+  /** The patient's own opening words, for an intake that has no report. */
+  words: string | null;
+  /** Some appointment has held the report, so a doctor was able to read it. */
+  sent: boolean;
+  /** A confirmed or completed appointment holds the report now. */
+  live: boolean;
+  /** The doctor of the appointment holding it now has checked it; with none, any doctor has. */
+  reviewed: boolean;
+}
+
+export interface PatientRecord {
+  appointments: RecordAppointment[];
+  intakes: RecordIntake[];
+}
+
+/** Every appointment the patient has had, with notes and medicines once completed. */
+async function appointmentList(patientId: string): Promise<RecordAppointment[]> {
+  const patient = await getPatientProfile(patientId);
+  const rows = await db
+    .select({
+      appointmentId: appointment.id,
+      startsAt: appointment.startsAt,
+      status: appointment.status,
+      submissionId: appointment.submissionId,
+      reviewedAt: appointment.reviewedAt,
+      doctorName: userAccount.fullName,
+      specialty: doctorProfile.specialty,
+      registrationNumber: doctorProfile.registrationNumber,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
+    .where(eq(appointment.patientId, patientId))
+    .orderBy(desc(appointment.startsAt));
+
+  return Promise.all(
+    rows.map(async ({ submissionId, reviewedAt, ...row }) => {
+      const completed = row.status === "completed";
+      return {
+        ...row,
+        patientName: patient.fullName,
+        hasReport: submissionId !== null,
+        reviewed: reviewedAt !== null,
+        report:
+          submissionId && reviewedAt
+            ? ((await latestVersion(db, submissionId))?.content ?? null)
+            : null,
+        note: completed ? await latestNote(row.appointmentId) : null,
+        prescription: completed ? await latestPrescription(row.appointmentId) : null,
+      };
+    }),
+  );
+}
+
+/** Every intake the patient has started, newest first. */
+async function intakeList(patientId: string): Promise<RecordIntake[]> {
+  const rows = await db
+    .select({
+      submissionId: symptomSubmission.id,
+      status: symptomSubmission.status,
+      startedAt: symptomSubmission.createdAt,
+      submittedAt: symptomSubmission.submittedAt,
+      // Plain names: drizzle drops table names inside a select of one table, which
+      // would make `id` here mean the appointment's.
+      reviewed: sql<boolean>`coalesce(
+        (select a.reviewed_at is not null from appointment a
+          where a.submission_id = symptom_submission.id
+            and a.status in ('confirmed', 'completed') limit 1),
+        exists (select 1 from appointment a
+          where a.submission_id = symptom_submission.id and a.reviewed_at is not null)
+      )`,
+      sent: sql<boolean>`exists (
+        select 1 from appointment a where a.submission_id = symptom_submission.id
+      )`,
+      live: sql<boolean>`exists (
+        select 1 from appointment a
+        where a.submission_id = symptom_submission.id
+          and a.status in ('confirmed', 'completed')
+      )`,
+    })
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.patientId, patientId))
+    .orderBy(desc(symptomSubmission.createdAt));
+
+  return Promise.all(
+    rows.map(async (row) => {
+      const report = (await latestVersion(db, row.submissionId))?.content ?? null;
+      const [first] = report
+        ? []
+        : await db
+            .select({ textCipher: utterance.textCipher })
+            .from(utterance)
+            .where(eq(utterance.submissionId, row.submissionId))
+            .orderBy(asc(utterance.seq))
+            .limit(1);
+      return {
+        ...row,
+        report,
+        words: first ? decryptString(first.textCipher) : null,
+      };
+    }),
+  );
+}
+
+/**
+ * Everything the patient has done on their account, from sign-up on: appointments
+ * of every status and every intake. Only the patient's own; a doctor reads
+ * `patientHistory` instead.
+ */
+export async function healthRecord(patientId: string): Promise<PatientRecord> {
+  const record = {
+    appointments: await appointmentList(patientId),
+    intakes: await intakeList(patientId),
+  };
   await appendAudit({
     actorType: "patient",
     actorId: patientId,
@@ -62,7 +198,7 @@ export async function healthRecord(patientId: string): Promise<RecordEntry[]> {
     subjectType: "user_account",
     subjectId: patientId,
   });
-  return records;
+  return record;
 }
 
 /** A doctor reads a patient's past only while holding an appointment with them. */

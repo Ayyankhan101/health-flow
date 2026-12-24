@@ -9,6 +9,7 @@ import type { Draft } from "@/lib/server/intake";
 import {
   EMERGENCY_COPY,
   getSlot,
+  isRtl,
   LOCALES,
   URGENT_COPY,
   type Locale,
@@ -19,15 +20,38 @@ import { fileToBase64, send } from "./request";
 /** A voice clip stops itself after two minutes (FR-07). */
 const MAX_RECORDING_MS = 120_000;
 
+/** The appointment just booked, when the patient came here straight from booking. */
+export interface BookedAppointment {
+  id: string;
+  doctorName: string;
+  /** Formatted on the server: browsers and Node format some languages differently. */
+  when: string;
+}
+
+/** A report the patient finished earlier and has not sent anywhere yet. */
+export interface SavedReport {
+  submissionId: string;
+  /** Formatted on the server, like `BookedAppointment.when`. */
+  when: string;
+  words: string;
+}
+
 /** Describe, answer what is missing, then check the report. */
 export default function Intake({
   locale,
   initial,
   consented,
+  initialStarted = null,
+  appointment = null,
+  saved = null,
 }: {
   locale: Locale;
   initial: Draft | null;
   consented: boolean;
+  /** When `initial` was started, formatted on the server. */
+  initialStarted?: string | null;
+  appointment?: BookedAppointment | null;
+  saved?: SavedReport | null;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -84,6 +108,24 @@ export default function Intake({
     if (sent) setAnswer("");
   }
 
+  async function sendSaved() {
+    if (!appointment || !saved) return;
+    setBusy(true);
+    setProblem("");
+    // Permission may have been taken back since the answers were saved.
+    if (!(await ensureConsent())) return setBusy(false);
+    const result = await send(`/api/appointments/${appointment.id}/attach`, {
+      submissionId: saved.submissionId,
+    });
+    if (result.ok) {
+      // Stay busy until the page changes, so it cannot be sent twice.
+      router.push("/appointments");
+      return;
+    }
+    setBusy(false);
+    setProblem(errorText(locale, result.code));
+  }
+
   async function dictate() {
     if (voice === "recording") return recorder.current?.stop();
     setProblem("");
@@ -120,6 +162,10 @@ export default function Intake({
     }
   }
 
+  // Only a draft picked up from an earlier visit to the page, not one begun just now.
+  const resumed = Boolean(
+    draft && initial && draft.submissionId === initial.submissionId && initialStarted,
+  );
   const emergency = draft?.redFlag?.severity === "emergency";
 
   return (
@@ -150,6 +196,47 @@ export default function Intake({
             )}
           </div>
         )}
+        {appointment && (
+          <div className="success booked-banner" role="status">
+            <h3>{t("booked")}</h3>
+            <p>
+              <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
+            </p>
+            <p>{t("bookedNextStep")}</p>
+            <div className="tools">
+              <Link className="btn outline" href="/appointments">
+                {t("skipForNow")}
+              </Link>
+              <span className="small">{t("skipForNowHint")}</span>
+            </div>
+          </div>
+        )}
+        {appointment && saved && (
+          <div className="panel stack saved-answers">
+            <h3>{t("savedAnswersTitle")}</h3>
+            <p className="small muted">
+              {t("savedOn")} {saved.when}
+            </p>
+            {saved.words && (
+              <p className="quote" dir="auto">
+                {saved.words}
+              </p>
+            )}
+            {!consented && (
+              <label className="check consent">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(event) => setAgreed(event.target.checked)}
+                />
+                <span>{t("consentLabel")}</span>
+              </label>
+            )}
+            <button type="button" className="btn" disabled={busy} onClick={sendSaved}>
+              {busy ? t("working") : t("sendSavedAnswers")}
+            </button>
+          </div>
+        )}
         {problem && (
           <p className="error" role="alert">
             {problem}
@@ -158,9 +245,16 @@ export default function Intake({
 
         <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
           {draft ? (
-            <p className="quote" dir="auto">
-              {draft.description}
-            </p>
+            <>
+              {resumed && (
+                <p className="hint">
+                  {t("startedOn")} {initialStarted}
+                </p>
+              )}
+              <p className="quote" dir="auto">
+                {draft.description}
+              </p>
+            </>
           ) : (
             <>
               <textarea
@@ -173,16 +267,17 @@ export default function Intake({
                 onChange={(event) => setDescription(event.target.value)}
               />
               <div className="row dict-actions">
+                <span className="wordcount">{description.length} / 3000</span>
                 <button
                   type="button"
-                  className={voice === "recording" ? "btn speaking" : "btn alt"}
+                  className={voice === "recording" ? "btn speaking" : "btn"}
+                  dir={isRtl(locale) ? "rtl" : "ltr"}
                   disabled={busy || voice === "transcribing"}
                   onClick={dictate}
                 >
                   <Icon name="mic" />
                   {voice === "recording" ? t("stopRecording") : t("dictate")}
                 </button>
-                <span className="wordcount">{description.length} / 3000</span>
               </div>
               <p className="hint" role="status">
                 {voice === "transcribing" ? t("transcribing") : ""}
@@ -285,7 +380,10 @@ export default function Intake({
                 {t("startAgain")}
               </button>
               {draft.status === "ready" && (
-                <Link className="btn" href={`/report/${draft.submissionId}`}>
+                <Link
+                  className="btn"
+                  href={`/report/${draft.submissionId}${appointment ? `?appointment=${appointment.id}` : ""}`}
+                >
                   {t("reviewDetails")}
                 </Link>
               )}

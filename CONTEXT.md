@@ -76,7 +76,7 @@ A time a doctor has opened for booking.
 _Avoid_: Slot (on its own), schedule entry
 
 **Appointment**:
-A booked consultation between one patient and one doctor: confirmed, completed, cancelled or missed.
+A booked consultation between one patient and one doctor: confirmed, completed, cancelled or missed. Booking leads straight to the intake; the report can be attached to the appointment until the call opens.
 _Avoid_: Booking, visit
 
 **Review**:
@@ -95,7 +95,7 @@ Medicines a doctor writes for one appointment. Never produced or suggested by th
 _Avoid_: Recommendation
 
 **Health record**:
-What a patient can see once an appointment is completed: the reviewed report, consultation note and prescription.
+Everything a patient has done on their account, from sign-up on: every appointment whatever its status, every intake (sent, unfinished or replaced), and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. A doctor sees only the completed part.
 _Avoid_: Chart, EMR
 
 **Audit event**:
