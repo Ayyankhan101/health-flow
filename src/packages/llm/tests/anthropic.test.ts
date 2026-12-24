@@ -49,7 +49,8 @@ describe("Anthropic provider", () => {
     const body = JSON.parse(init.body);
     expect(body.model).toBe("claude-haiku-4-5");
     expect(body.max_tokens).toBeGreaterThan(0);
-    expect(body.temperature).toBe(0);
+    // This API version answers 400 to any sampling setting, so none is sent.
+    expect(body).not.toHaveProperty("temperature");
     expect(body.system).toMatch(/never diagnose/i);
     expect(JSON.parse(body.messages[0].content).patient_utterance).toBe("two days");
   });

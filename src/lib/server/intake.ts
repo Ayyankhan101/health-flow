@@ -531,7 +531,9 @@ export async function transcribeClip(
       language: STT_LANGUAGE_CODE[locale],
     });
     return { text: result.text };
-  } catch {
+  } catch (error) {
+    // The vendor's refusal only: never the clip or the words.
+    console.error("transcribe failed:", error instanceof Error ? error.message : error);
     throw new AppError("transcribe_failed", 502);
   }
 }

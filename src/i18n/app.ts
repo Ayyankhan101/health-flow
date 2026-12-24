@@ -268,7 +268,18 @@ export const APP_COPY = {
     "بېلګه: له دوو ورځو راهیسې مې سر درد کوي. هېڅ درمل نه کاروم.",
   ),
   dictate: c("Voice", "آواز", "Awaaz", "غږ"),
-  stopRecording: c("Stop recording", "ریکارڈنگ روکیں", "Recording rokein", "ثبت ودروئ"),
+  stopRecording: c(
+    "Listening… tap to stop",
+    "سن رہے ہیں… روکنے کے لیے دبائیں",
+    "Sun rahe hain… rokne ke liye dabayein",
+    "اورېدل کېږي… د درولو لپاره کېکاږئ",
+  ),
+  speakNow: c(
+    "The microphone is on. Speak now.",
+    "مائیک آن ہے۔ اب بولیں۔",
+    "Mic on hai. Ab bolein.",
+    "مایک چالان دی. اوس خبرې وکړئ.",
+  ),
   transcribing: c(
     "Turning your voice into text…",
     "آپ کی آواز تحریر میں بدلی جا رہی ہے…",

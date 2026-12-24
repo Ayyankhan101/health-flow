@@ -825,7 +825,11 @@ button:focus:not(:focus-visible){outline:none}
 
 .step summary{color:var(--deep)}
 
-.step .speaking{color:#a02f25;background:#ffece9}
+/* The ring stays when reduced motion turns the pulse off. */
+.step .dict-actions .btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.step .dict-actions .btn.speaking:hover{background:#a02f25}
+
+@keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 
 #speechConsent{display:grid;gap:10px}
 
