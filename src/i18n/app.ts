@@ -31,6 +31,8 @@ export const APP_COPY = {
     "تر اوسه نوی خبر نشته.",
   ),
   account: c("Account", "اکاؤنٹ", "Account", "حساب"),
+  darkMode: c("Dark mode", "ڈارک موڈ", "Dark mode", "تیاره بڼه"),
+  lightMode: c("Light mode", "لائٹ موڈ", "Light mode", "روښانه بڼه"),
   signIn: c("Sign in", "سائن ان", "Sign in", "ننوتل"),
   signOut: c("Sign out", "لاگ آؤٹ", "Sign out", "وتل"),
   register: c("Create account", "اکاؤنٹ بنائیں", "Account banayein", "حساب جوړ کړئ"),

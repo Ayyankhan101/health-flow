@@ -1,0 +1,93 @@
+/*
+ * Dark theme: the same design and teal brand on dark surfaces. Every rule is scoped to
+ * :root[data-theme=dark], so the light theme in globals.css is untouched, and to
+ * `screen`, so reports and prescriptions always print light.
+ */
+@media screen{
+
+/* Tokens */
+:root[data-theme=dark]{color-scheme:dark;--paper:#152529;--profile-ink:#e3efed;--profile-muted:#a3bbb8;--profile-accent:#5cd6c6;--ink:#e6f1f3;--muted:#9fb5bd;--teal:#35c5b3;--deep:#74dccd;--mist:#153a36;--line:#2b4248;--lite:#1b3035;--purple:#a99bf2;--red:#ff938c;--shadow:0 12px 38px #0008}
+
+/* The same surfaces globals.css pairs with their own ink and teal */
+:root[data-theme=dark] :is(dialog.modal,.modal-head,.modal>.content,.dropdown,.suggest,.card,.panel){color-scheme:dark;--teal:#35c5b3;--deep:#74dccd}
+:root[data-theme=dark] :is(.modal,.filters) :is(input:not([type=checkbox]),textarea,select,option){color-scheme:dark}
+:root[data-theme=dark] .modal :is(input,textarea)::placeholder{color:#8ba4a1}
+:root[data-theme=dark] .modal :is(input,textarea,select):autofill{box-shadow:inset 0 0 0 1000px #1b3035}
+
+/* Shell */
+:root[data-theme=dark] body{background:#0e1a1d;color:var(--ink)}
+:root[data-theme=dark] .bar{background:var(--paper);box-shadow:0 1px var(--line)}
+:root[data-theme=dark] nav :is(a,button){color:#c5d8dc}
+:root[data-theme=dark] nav .active{color:var(--teal)}
+:root[data-theme=dark] .dot{border-color:var(--paper)}
+:root[data-theme=dark] .demo-banner{background:#1f353b}
+:root[data-theme=dark] #toast{background:#2a454c;color:#fff}
+@media(max-width:890px){:root[data-theme=dark] nav.open{background:var(--paper)}}
+
+/* Controls */
+:root[data-theme=dark] :is(input,select,textarea){background-color:var(--paper);border-color:#3a555c}
+:root[data-theme=dark] :is(input,select,textarea):focus{border-color:var(--teal);box-shadow:0 0 0 3px #35c5b340}
+:root[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a3bbb8' stroke-linecap='round' stroke-width='1.6'/%3E%3C/svg%3E")}
+:root[data-theme=dark] .btn{background:#00786b}
+:root[data-theme=dark] .btn:hover:not(:disabled),:root[data-theme=dark] a.btn:hover{background:#006459;color:#fff}
+:root[data-theme=dark] .btn.alt{background:var(--mist);color:var(--deep)}
+:root[data-theme=dark] .btn.outline{background:transparent;border-color:#3a555c;color:var(--deep)}
+:root[data-theme=dark] .btn:is(.alt,.outline):hover{background:#1c4a44;color:var(--deep)}
+:root[data-theme=dark] .btn.danger{background:#43211f}
+:root[data-theme=dark] .btn.danger:hover{background:#562926;color:var(--red)}
+:root[data-theme=dark] :is(.popular :is(a,button),.chip){background:#ffffff0d;border-color:#35615c;color:#cbe5e1}
+:root[data-theme=dark] :is(.popular :is(a,button),.chip):hover,:root[data-theme=dark] .chip.on{background:var(--mist);color:var(--deep)}
+:root[data-theme=dark] .tabrow button{color:var(--muted)}
+:root[data-theme=dark] .tabrow .on{background:var(--paper);color:var(--teal)}
+:root[data-theme=dark] :is(.days,.slots) button{border-color:var(--line)}
+:root[data-theme=dark] :is(.days,.slots) :is(.on,button:hover),:root[data-theme=dark] .chip.on,:root[data-theme=dark] :is(.popular :is(a,button),.chip):hover{border-color:var(--teal)}
+:root[data-theme=dark] .toolbar .off{background:#43211f}
+
+/* Cards, notices and tags */
+:root[data-theme=dark] .card,:root[data-theme=dark] .panel{border-color:var(--line)}
+:root[data-theme=dark] .dropdown .who{background-color:var(--mist)}
+:root[data-theme=dark] .avatar:not(img){background-color:#1c4a44;color:#bdf0e6}
+:root[data-theme=dark] :is(.info,.success){color:#a5e8da}
+:root[data-theme=dark] .warn{background:#3a2d12;color:#f5d38f}
+:root[data-theme=dark] .error{background:#43211f;color:#ffb8b2}
+:root[data-theme=dark] .quiet,:root[data-theme=dark] .modal .quiet{background-color:#1b3035;color:#c0d4d2}
+:root[data-theme=dark] .tag.off{background:#243a40;color:#b4c6cd}
+:root[data-theme=dark] .tag.pending{background:#3a2d12;color:#f5d38f}
+
+/* Home */
+:root[data-theme=dark] .hero{background:linear-gradient(105deg,#10272a 0%,#113032 47%,#16453f 100%)}
+:root[data-theme=dark] .intro h1 span{color:var(--teal)}
+:root[data-theme=dark] :is(.intro p,.popular){color:#b7ced2}
+:root[data-theme=dark] .orb{background:linear-gradient(150deg,#1f6a61,#155049)}
+:root[data-theme=dark] .proof{background:#152529f5;border-color:var(--line)}
+/* The decorative pluses are near-white; dim them so they never compete with the headline. */
+:root[data-theme=dark] .plus{opacity:.35}
+:root[data-theme=dark] .shield{background:var(--mist);color:var(--teal)}
+:root[data-theme=dark] .searchbox{background:var(--paper);border-color:var(--line)}
+:root[data-theme=dark] .find{color:var(--muted);border-color:var(--line)}
+:root[data-theme=dark] :is(.find input,.citybtn select){background-color:transparent}
+:root[data-theme=dark] .find input::placeholder{color:#8ba4a1}
+:root[data-theme=dark] .service{--tone:#5cd6c6;--bg:#14332e}
+:root[data-theme=dark] .service:nth-child(2){--tone:#b6a9f5;--bg:#24213f}
+:root[data-theme=dark] .service:nth-child(3){--tone:#f2a778;--bg:#38241a}
+:root[data-theme=dark] .service p{color:#b7c9ce}
+/* The tint comes from each specialty; mixing keeps its hue on the dark page. */
+:root[data-theme=dark] .specpic{background:color-mix(in srgb,var(--tint) 22%,#152529)}
+
+/* Intake */
+:root[data-theme=dark] .intake-window .content,:root[data-theme=dark] .intake-page{background:#0e1a1d}
+:root[data-theme=dark] .step{background:var(--paper);border-color:var(--line)}
+:root[data-theme=dark] .step-head .index{background:var(--mist);color:var(--deep)}
+:root[data-theme=dark] .step.s2 .index{background:#3a2d12;color:#f5d38f}
+:root[data-theme=dark] .step.s3 .index{background:#2b2750;color:#c3b8fa}
+:root[data-theme=dark] .step .hint{color:var(--profile-muted)}
+:root[data-theme=dark] .step .subtle{background:var(--lite)}
+:root[data-theme=dark] .step mark{background:#4a3a12;color:#ffe5a3}
+:root[data-theme=dark] .step mark button{color:#e8cd86}
+:root[data-theme=dark] .step mark button:hover{background:#66501a;color:#fff}
+:root[data-theme=dark] .packet .s3{background:#1c1c33;border-color:#38345c}
+:root[data-theme=dark] .packet .s2{background:#2a2416;border-color:#4d4222}
+:root[data-theme=dark] .step .dict-actions .btn.speaking{background:#c0352b}
+:root[data-theme=dark] .sheet-actions{background:var(--paper);border-color:var(--line)}
+
+}

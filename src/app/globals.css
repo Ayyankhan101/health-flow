@@ -1,6 +1,6 @@
 /*
  * The HealthFlow design: tokens, layout and components from the approved HTML
- * prototype. Light theme only. DM Sans is under the SIL Open Font License
+ * prototype. This file is the light theme; dark.css holds the dark one. DM Sans is under the SIL Open Font License
  * (public/fonts/DM-Sans-LICENSE.txt).
  */
 @font-face{font-family:DM;src:url(/fonts/dm-sans-400.woff) format("woff");font-weight:400;font-display:swap}
@@ -968,3 +968,15 @@ nav.open a.active:after{display:none}
 /* Shown while the site serves the fictional demo database. Printed too, so a printed demo record says so. */
 .demo-banner{background:var(--ink);color:#fff;border-bottom:3px solid var(--teal);padding:10px 20px;text-align:center;font-size:.92rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 [dir=rtl] .demo-banner{line-height:1.8}
+
+/* Room for the light/dark button: tighter header gaps where the row would otherwise overflow. */
+@media(min-width:891px) and (max-width:1240px){.top{gap:20px}
+nav{gap:15px}
+.user{gap:8px}
+}
+@media(max-width:690px){.theme-toggle{width:28px}
+}
+@media(max-width:370px){.top{gap:3px}
+.user{gap:4px}
+.theme-toggle{width:24px}
+}
