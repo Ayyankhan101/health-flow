@@ -13,7 +13,7 @@ export function isLocalDatabase(url: string): boolean {
 /**
  * A hosted database is always reached over TLS. Providers such as Supabase sign
  * with their own authority, so the certificate is only verified when that CA is
- * supplied in DATABASE_CA_CERT. An explicit `sslmode` in the URL wins.
+ * supplied in DATABASE_CA_CERT, which production requires. An explicit `sslmode` in the URL wins.
  */
 export function connectionOptions(
   url: string,

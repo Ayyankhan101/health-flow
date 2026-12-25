@@ -30,7 +30,8 @@ reviewed, and this setup has no backups configured.
    | `SPEECH_PROVIDER` | `fake` (or `elevenlabs` with its key) |
 
    `APP_ORIGIN` is only needed for a custom domain; Vercel's own addresses are
-   accepted automatically.
+   accepted automatically. A preview that has its own hosted `DATABASE_URL` needs
+   `SESSION_SECRET` and `DATABASE_CA_CERT` too.
 3. Deploy. A production build applies the schema to the database before it
    builds. Preview builds never do, so keep previews on a separate database or
    leave `DATABASE_URL` set for Production only.
@@ -148,10 +149,14 @@ While the site is in demo mode:
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
 | `SPEECH_PROVIDER` | No | `fake` (default), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
-
-Cameras and microphones work only over HTTPS or on `localhost`.
 | `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
+
+Cameras and microphones work only over HTTPS or on `localhost`.
+
+Commands run from your own machine (`admin:create`, `db:seed`, `db:migrate`) do not
+run as production, so they do not insist on the certificate. Set `DATABASE_CA_CERT`
+for them too when the database is hosted.
 
 ## The previous Arch server
 

@@ -20,7 +20,7 @@
     "prepare": "husky",
     "admin:create": "tsx scripts/create-admin.ts",
     "local": "bash scripts/local.sh",
-    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then npm run db:migrate; fi && next build"
+    "vercel-build": "if [ \"$VERCEL_ENV\" = production ]; then NODE_ENV=production npm run db:migrate; fi && next build"
   },
   "keywords": [],
   "author": "",

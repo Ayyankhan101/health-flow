@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { connectionOptions } from "../config";
 
@@ -25,5 +26,12 @@ describe("connectionOptions in production", () => {
 
   it("keeps the old behaviour outside production", () => {
     expect(connectionOptions(HOSTED, {}).ssl).toEqual({ rejectUnauthorized: false });
+  });
+});
+
+describe("the production build", () => {
+  it("runs the migration as production, so a missing CA stops the deploy", () => {
+    const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+    expect(scripts["vercel-build"]).toContain("NODE_ENV=production npm run db:migrate");
   });
 });
