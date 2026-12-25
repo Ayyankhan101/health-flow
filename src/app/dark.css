@@ -35,6 +35,8 @@
 :root[data-theme=dark] .btn:is(.alt,.outline):hover{background:#1c4a44;color:var(--deep)}
 :root[data-theme=dark] .btn.danger{background:#43211f}
 :root[data-theme=dark] .btn.danger:hover{background:#562926;color:var(--red)}
+:root[data-theme=dark] .error .btn.danger{background:#c0352b}
+:root[data-theme=dark] .error .btn.danger:hover{background:#d13b30}
 :root[data-theme=dark] :is(.popular :is(a,button),.chip){background:#ffffff0d;border-color:#35615c;color:#cbe5e1}
 :root[data-theme=dark] :is(.popular :is(a,button),.chip):hover,:root[data-theme=dark] .chip.on{background:var(--mist);color:var(--deep)}
 :root[data-theme=dark] .tabrow button{color:var(--muted)}
