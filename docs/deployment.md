@@ -24,6 +24,7 @@ reviewed, and this setup has no backups configured.
    | --- | --- |
    | `DATABASE_URL` | the pooler string from Supabase |
    | `SESSION_SECRET` | `openssl rand -hex 32` |
+   | `DATABASE_CA_CERT` | the PEM text of the Supabase CA certificate (Database Settings, SSL Configuration, in the Supabase dashboard) |
    | `PHONE_ENCRYPTION_KEY` | a second `openssl rand -hex 32`, kept safe |
    | `LLM_PROVIDER` | `fake` (or a real provider with its key) |
    | `SPEECH_PROVIDER` | `fake` (or `elevenlabs` with its key) |
@@ -139,7 +140,7 @@ While the site is in demo mode:
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `APP_ORIGIN` | Yes in production | The address browsers type. State-changing requests from other origins are refused; unset in production, all of them are (fails closed). |
-| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Unset, it falls back to the public constant `dev-only`: always set it. |
+| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Production refuses to hash without it. Outside production it falls back to the public constant `dev-only`. |
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts stored verification documents. Keep the old value or old ciphertext cannot be read. |
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. Set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
@@ -149,7 +150,7 @@ While the site is in demo mode:
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 
 Cameras and microphones work only over HTTPS or on `localhost`.
-| `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA. Production refuses a hosted database without it, so the certificate is always verified. |
+| `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
 
 ## The previous Arch server
