@@ -1170,6 +1170,9 @@ const STAFF_ERRORS: Record<string, string> = {
   duplicate_registration_number: "That registration number is already in use.",
   invalid_experience: "Enter years of experience between 0 and 70.",
   invalid_specialty: "Choose a specialty.",
+  reason_required: "Give a reason for each line you changed.",
+  report_changed:
+    "The report changed while you were reading it. Check it again, then save.",
   invalid_city: "Enter the city.",
   invalid_qualifications: "Enter the qualifications.",
   invalid_registration_number: "Enter the registration number.",

@@ -8,7 +8,13 @@ import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
-import { applyEdits, latestVersion, writeVersion, type ReportContent } from "./reports";
+import {
+  applyEdits,
+  latestVersion,
+  lockReport,
+  writeVersion,
+  type ReportContent,
+} from "./reports";
 
 /** An appointment this doctor holds; a cancelled one opens nothing. */
 export async function doctorsAppointment(doctorId: string, appointmentId: string) {
@@ -29,6 +35,18 @@ export async function paidAppointment(doctorId: string, appointmentId: string) {
   const row = await doctorsAppointment(doctorId, appointmentId);
   if (awaitsPayment(row)) throw new AppError("payment_required", 402);
   return row;
+}
+
+/** The visit page shows clinical details even when no report is attached. */
+export async function auditVisitRead(doctorId: string, appointmentId: string) {
+  const row = await paidAppointment(doctorId, appointmentId);
+  await appendAudit({
+    actorType: "doctor",
+    actorId: doctorId,
+    action: "record.viewed",
+    subjectType: "appointment",
+    subjectId: row.id,
+  });
 }
 
 /** The report as it stands now, beside the AI's first draft. */
@@ -65,6 +83,9 @@ export async function reviewReport(
   doctorId: string,
   appointmentId: string,
   edits: Record<string, unknown>,
+  reasons?: Record<string, unknown>,
+  /** The version the doctor was reading, so a newer one is never signed off unseen. */
+  seenVersion?: number,
 ): Promise<void> {
   const row = await paidAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_confirmed", 409);
@@ -72,9 +93,17 @@ export async function reviewReport(
   if (!submissionId) throw new AppError("no_report", 404);
 
   await db.transaction(async (tx) => {
+    await lockReport(tx, submissionId);
     const latest = await latestVersion(tx, submissionId);
     if (!latest) throw new AppError("no_report", 404);
-    const content = applyEdits(latest.content, edits, "doctor");
+    if (seenVersion !== undefined && seenVersion !== latest.row.version) {
+      throw new AppError("report_changed", 409);
+    }
+    const content = applyEdits(latest.content, edits, "doctor", reasons);
+    // Line names only: values and reasons are clinical and stay encrypted.
+    const corrected = content.items
+      .filter((item, index) => item !== latest.content.items[index])
+      .map((item) => item.slot);
     const version = await writeVersion(tx, submissionId, "doctor", doctorId, content);
     await tx
       .update(appointment)
@@ -86,7 +115,7 @@ export async function reviewReport(
       action: "report.reviewed",
       subjectType: "symptom_submission",
       subjectId: submissionId,
-      metadata: { version: version.version },
+      metadata: { version: version.version, corrected },
     });
   });
 }

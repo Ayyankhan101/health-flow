@@ -17,7 +17,7 @@ import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
-import { latestVersion, type ReportContent } from "./reports";
+import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
   appointmentId: string;
@@ -29,6 +29,11 @@ export interface RecordEntry {
   report: ReportContent | null;
   note: Awaited<ReturnType<typeof latestNote>>;
   prescription: Awaited<ReturnType<typeof latestPrescription>>;
+}
+
+async function recordedReport(submissionId: string): Promise<ReportContent | null> {
+  const latest = await latestVersion(db, submissionId);
+  return latest ? withoutCorrections(latest.content) : null;
 }
 
 /**
@@ -68,16 +73,15 @@ async function entries(
 
   const open = rows.filter((row) => !awaitsPayment(row));
   return Promise.all(
-    open.map(async ({ submissionId, reviewedAt, paymentDue: _d, paidAt: _p, ...row }) => ({
-      ...row,
-      patientName: patient.fullName,
-      report:
-        submissionId && reviewedAt
-          ? ((await latestVersion(db, submissionId))?.content ?? null)
-          : null,
-      note: await latestNote(row.appointmentId),
-      prescription: await latestPrescription(row.appointmentId),
-    })),
+    open.map(
+      async ({ submissionId, reviewedAt, paymentDue: _d, paidAt: _p, ...row }) => ({
+        ...row,
+        patientName: patient.fullName,
+        report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
+        note: await latestNote(row.appointmentId),
+        prescription: await latestPrescription(row.appointmentId),
+      }),
+    ),
   );
 }
 
@@ -141,10 +145,7 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
         patientName: patient.fullName,
         hasReport: submissionId !== null,
         reviewed: reviewedAt !== null,
-        report:
-          submissionId && reviewedAt
-            ? ((await latestVersion(db, submissionId))?.content ?? null)
-            : null,
+        report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
         note: completed ? await latestNote(row.appointmentId) : null,
         prescription: completed ? await latestPrescription(row.appointmentId) : null,
       };
@@ -184,7 +185,7 @@ async function intakeList(patientId: string): Promise<RecordIntake[]> {
 
   return Promise.all(
     rows.map(async (row) => {
-      const report = (await latestVersion(db, row.submissionId))?.content ?? null;
+      const report = await recordedReport(row.submissionId);
       const [first] = report
         ? []
         : await db
@@ -229,11 +230,13 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
 }
 
 /**
- * A doctor reads a patient's past only while holding an appointment with them that
- * is not waiting for payment.
+ * A doctor may read a patient's history while they hold a visit with them that
+ * stands and is not waiting for payment.
  */
-export async function patientHistory(doctorId: string, patientId: string) {
-  await assertApprovedDoctor(db, doctorId);
+export async function canReadHistory(
+  doctorId: string,
+  patientId: string,
+): Promise<boolean> {
   const held = isUuid(patientId)
     ? await db
         .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
@@ -246,8 +249,15 @@ export async function patientHistory(doctorId: string, patientId: string) {
           ),
         )
     : [];
-  if (!held.some((row) => !awaitsPayment(row))) throw new AppError("not_found", 404);
+  return held.some((row) => !awaitsPayment(row));
+}
 
+/** A doctor reads a patient's past only while holding an appointment with them. */
+export async function patientHistory(doctorId: string, patientId: string) {
+  await assertApprovedDoctor(db, doctorId);
+  if (!(await canReadHistory(doctorId, patientId))) {
+    throw new AppError("not_found", 404);
+  }
   const shared = Boolean(await activeConsent(patientId));
   const records = await entries(patientId, doctorId, shared);
   await appendAudit({

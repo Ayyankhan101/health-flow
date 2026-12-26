@@ -10,7 +10,12 @@ import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
 import { getPatientProfile } from "@/lib/server/profile";
-import { appointmentReport, doctorsAppointment } from "@/lib/server/review";
+import { canReadHistory } from "@/lib/server/records";
+import {
+  appointmentReport,
+  auditVisitRead,
+  doctorsAppointment,
+} from "@/lib/server/review";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
 import { getSlot, RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
@@ -33,6 +38,8 @@ export default async function Consultation({
     if (error instanceof AppError && error.code === "no_report") return null;
     throw error;
   });
+  await auditVisitRead(user.id, id);
+  const history = await canReadHistory(user.id, row.patientId);
   const patient = report?.patient ?? (await getPatientProfile(row.patientId));
   const [note, prescription] = await Promise.all([
     latestNote(row.id),
@@ -75,9 +82,11 @@ export default async function Consultation({
             </ActionButton>
           </>
         )}
-        <Link className="btn outline" href={`/patients/${row.patientId}`}>
-          Patient history
-        </Link>
+        {history && (
+          <Link className="btn outline" href={`/patients/${row.patientId}`}>
+            Patient history
+          </Link>
+        )}
       </div>
 
       <div className="panel">
@@ -129,6 +138,8 @@ export default async function Consultation({
                 saveUrl={`/api/appointments/${row.id}/review`}
                 saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
                 savedLabel="Report reviewed."
+                askReason
+                version={report.version}
               />
             )}
             <details open>

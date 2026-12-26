@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "@/db/client";
+import { db, getPool } from "@/db/client";
 import { auditEvent, doctorDocument } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { login, sessionUser } from "../accounts";
@@ -8,6 +8,7 @@ import {
   listDoctorApplications,
   readDoctorDocument,
   setPatientActive,
+  verificationReason,
 } from "../admin";
 import {
   addDoctorDocument,
@@ -28,6 +29,26 @@ import {
   anApprovedDoctor,
   hoursFromNow,
 } from "./fixtures";
+
+/** Starts `work` while an approval holds the profile row, then lets both finish. */
+async function whileBeingApproved(doctorId: string, work: () => Promise<void>) {
+  const admin = await getPool().connect();
+  try {
+    await admin.query("begin");
+    await admin.query(
+      "update doctor_profile set status = 'approved' where user_id = $1",
+      [doctorId],
+    );
+    const running = work();
+    running.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await admin.query("commit");
+    // Wrapped, so that awaiting this function does not await the work too.
+    return { running };
+  } finally {
+    admin.release();
+  }
+}
 
 beforeEach(async () => {
   await resetDatabase();
@@ -101,6 +122,74 @@ describe("doctor verification", () => {
     const [application] = await listDoctorApplications();
     expect(application!.status).toBe("pending");
     expect(application!.qualifications).toBe("MBBS, FCPS");
+  });
+
+  it("tells the doctor why they were rejected or suspended, while that stands", async () => {
+    const doctorId = await aPendingDoctor();
+    const adminId = await anAdmin();
+    expect(await verificationReason(doctorId)).toBeNull();
+
+    await decideDoctor(adminId, doctorId, "rejected", " Unreadable scan ");
+    expect(await verificationReason(doctorId)).toBe("Unreadable scan");
+
+    await updateDoctorProfile(doctorId, { qualifications: "MBBS, FCPS" });
+    expect(await verificationReason(doctorId)).toBeNull();
+
+    await decideDoctor(adminId, doctorId, "rejected");
+    expect(await verificationReason(doctorId)).toBeNull();
+
+    const approved = await anApprovedDoctor();
+    await decideDoctor(adminId, approved, "suspended", "Licence expired");
+    expect(await verificationReason(approved)).toBe("Licence expired");
+  });
+
+  it("sends a rejected doctor back for review when they upload a document", async () => {
+    const doctorId = await aPendingDoctor();
+    await decideDoctor(await anAdmin(), doctorId, "rejected", "Unreadable scan");
+    await addDoctorDocument(doctorId, {
+      filename: "clearer.pdf",
+      contentType: "application/pdf",
+      data: PDF_BASE64,
+    });
+    const [application] = await listDoctorApplications();
+    expect(application!.status).toBe("pending");
+    const added = (await db.select().from(auditEvent)).find(
+      (event) => event.action === "doctor.document_added",
+    );
+    expect(added!.metadata).toMatchObject({ from: "rejected", to: "pending" });
+  });
+
+  it("leaves a suspended doctor suspended when they upload a document", async () => {
+    const doctorId = await anApprovedDoctor();
+    await decideDoctor(await anAdmin(), doctorId, "suspended", "Licence expired");
+    await addDoctorDocument(doctorId, {
+      filename: "renewal.pdf",
+      contentType: "application/pdf",
+      data: PDF_BASE64,
+    });
+    const [application] = await listDoctorApplications();
+    expect(application!.status).toBe("suspended");
+  });
+
+  it("does not let a profile save that overlaps an approval undo it", async () => {
+    const doctorId = await aPendingDoctor();
+    await decideDoctor(await anAdmin(), doctorId, "rejected");
+
+    const { running: save } = await whileBeingApproved(doctorId, () =>
+      updateDoctorProfile(doctorId, { languages: "Pashto" }),
+    );
+    await save;
+    const [application] = await listDoctorApplications();
+    expect(application!.status).toBe("approved");
+  });
+
+  it("does not let an overlapping save change a field just verified", async () => {
+    const doctorId = await aPendingDoctor();
+
+    const { running: save } = await whileBeingApproved(doctorId, () =>
+      updateDoctorProfile(doctorId, { specialty: "Cardiologist" }),
+    );
+    await expect(save).rejects.toMatchObject({ code: "verified_field_locked" });
   });
 
   it("does not let an approved doctor change what was verified", async () => {

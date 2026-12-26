@@ -19,6 +19,7 @@ import { isUuid } from "./doctors";
 import { AppError } from "./errors";
 
 export const MAX_FIELD = 2000;
+export const MAX_REASON = 500;
 
 export interface RedFlag {
   ruleId: string;
@@ -33,6 +34,8 @@ export interface ReportEntry {
   status: "provided" | "not_provided";
   verified: boolean;
   by: ReportKind;
+  /** A doctor's latest correction to this line. Never sent to the patient. */
+  correction?: { from: string | null; reason: string };
 }
 
 export interface ReportContent {
@@ -85,6 +88,23 @@ export async function latestVersion(executor: Tx | typeof db, submissionId: stri
   return { row, content: JSON.parse(decryptString(row.contentCipher)) as ReportContent };
 }
 
+/**
+ * Makes saves of one report take turns: without it a patient's save and a doctor's
+ * review can each build on the version the other is replacing. Take it first.
+ */
+export async function lockReport(tx: Tx, submissionId: string) {
+  const [row] = await tx
+    .select({
+      status: symptomSubmission.status,
+      submittedAt: symptomSubmission.submittedAt,
+    })
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.id, submissionId))
+    .for("no key update");
+  if (!row) throw new AppError("not_found", 404);
+  return row;
+}
+
 /** Versions are only ever added: nothing a report said before is overwritten. */
 export async function writeVersion(
   tx: Tx,
@@ -107,11 +127,23 @@ export async function writeVersion(
   return row!;
 }
 
-/** Applies a person's corrections; an unchanged field keeps its origin. */
+/** The report as the patient may have it: without the doctor's reasons. */
+export function withoutCorrections(content: ReportContent): ReportContent {
+  return {
+    ...content,
+    items: content.items.map(({ correction: _correction, ...item }) => item),
+  };
+}
+
+/**
+ * Applies a person's corrections; an unchanged field keeps its origin. A doctor
+ * gives a reason for every line they change.
+ */
 export function applyEdits(
   content: ReportContent,
   edits: Record<string, unknown>,
   by: ReportKind,
+  reasons: Record<string, unknown> = {},
 ): ReportContent {
   const known = new Set<string>(content.items.map((item) => item.slot));
   for (const [slot, value] of Object.entries(edits)) {
@@ -125,7 +157,16 @@ export function applyEdits(
     if (typeof raw !== "string") return item;
     const value = raw.trim();
     if (value === (item.value ?? "")) return item;
+    let correction: ReportEntry["correction"];
+    if (by === "doctor") {
+      const given = reasons[item.slot];
+      const reason = typeof given === "string" ? given.trim() : "";
+      if (!reason) throw new AppError("reason_required");
+      if (reason.length > MAX_REASON) throw new AppError("answer_too_long");
+      correction = { from: item.value, reason };
+    }
     return {
+      ...(correction && { correction }),
       slot: item.slot,
       value: value || null,
       quote: null,
@@ -165,7 +206,7 @@ export async function patientReport(
     version: latest.row.version,
     kind: latest.row.kind,
     createdAt: latest.row.createdAt,
-    content: latest.content,
+    content: withoutCorrections(latest.content),
   };
 }
 
@@ -177,11 +218,13 @@ export async function saveReport(
 ): Promise<void> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
-  if (submission.status !== "ready" && submission.status !== "submitted") {
-    throw new AppError("not_ready", 409);
-  }
 
   await db.transaction(async (tx) => {
+    // Read under the lock: the draft can be discarded while this save waits.
+    const current = await lockReport(tx, submission.id);
+    if (current.status !== "ready" && current.status !== "submitted") {
+      throw new AppError("not_ready", 409);
+    }
     const [reviewed] = await tx
       .select({ id: appointment.id })
       .from(appointment)
@@ -203,7 +246,7 @@ export async function saveReport(
       .set({
         status: "submitted",
         redFlagRuleId: content.redFlag?.ruleId ?? null,
-        submittedAt: submission.submittedAt ?? new Date(),
+        submittedAt: current.submittedAt ?? new Date(),
         updatedAt: new Date(),
       })
       .where(eq(symptomSubmission.id, submission.id));

@@ -12,7 +12,7 @@ import {
 } from "@/db/schema";
 import { clinicDayKey } from "@/lib/time";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
-import { appendAuditTx, type Tx } from "./audit";
+import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
@@ -438,7 +438,7 @@ export async function doctorAppointments(
       ),
     )
     .orderBy(asc(appointment.startsAt));
-  return rows
+  const shown = rows
     .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
     .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
@@ -451,6 +451,19 @@ export async function doctorAppointments(
         reviewed: !locked && reviewedAt !== null,
       };
     });
+  // A flag comes from what the patient reported, so showing one is a clinical read.
+  const flagged = shown.filter((row) => row.redFlag).map((row) => row.id);
+  if (flagged.length > 0) {
+    await appendAudit({
+      actorType: "doctor",
+      actorId: doctorId,
+      action: "warning_flag.viewed",
+      subjectType: "appointment",
+      subjectId: null,
+      metadata: { appointments: flagged },
+    });
+  }
+  return shown;
 }
 
 /** Who and when, for the person running the service: no clinical content. */

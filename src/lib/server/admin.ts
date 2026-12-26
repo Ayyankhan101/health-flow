@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
+  auditEvent,
   doctorDocument,
   doctorProfile,
   userAccount,
@@ -138,6 +139,29 @@ export async function decideDoctor(
       });
     }
   });
+}
+
+/** Why the doctor's account is rejected or suspended, as the administrator wrote it. */
+export async function verificationReason(doctorId: string): Promise<string | null> {
+  const [profile] = await db
+    .select({ status: doctorProfile.status })
+    .from(doctorProfile)
+    .where(eq(doctorProfile.userId, doctorId));
+  if (profile?.status !== "rejected" && profile?.status !== "suspended") return null;
+  const [event] = await db
+    .select({ metadata: auditEvent.metadata })
+    .from(auditEvent)
+    .where(
+      and(
+        eq(auditEvent.subjectType, "user_account"),
+        eq(auditEvent.subjectId, doctorId),
+        eq(auditEvent.action, `doctor.${profile.status}`),
+      ),
+    )
+    .orderBy(desc(auditEvent.seq))
+    .limit(1);
+  const note = event?.metadata.note;
+  return typeof note === "string" ? note : null;
 }
 
 export function listPatients() {
