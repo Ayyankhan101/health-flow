@@ -504,7 +504,7 @@ export async function answerFollowUp(
 export async function transcribeClip(
   patientId: string,
   input: { audio: string; contentType: string; locale: string },
-  speech: SpeechProvider = createSpeechProvider(),
+  speech?: SpeechProvider,
 ): Promise<{ text: string }> {
   await requireConsent(patientId);
   const limit = await consumeRateLimit(`transcribe:${patientId}`, 20, 60);
@@ -524,16 +524,21 @@ export async function transcribeClip(
   }
   const locale = isLocale(input.locale) ? input.locale : "en";
 
+  let heard: string;
   try {
-    const result = await speech.transcribe({
+    // Built here, so a wrong setting is logged by name like any other failure.
+    const result = await (speech ?? createSpeechProvider()).transcribe({
       audio: new Uint8Array(bytes),
       contentType,
       language: STT_LANGUAGE_CODE[locale],
     });
-    return { text: result.text };
+    heard = result.text.trim();
   } catch (error) {
     // The vendor's refusal only: never the clip or the words.
     console.error("transcribe failed:", error instanceof Error ? error.message : error);
     throw new AppError("transcribe_failed", 502);
   }
+  // Silence: say so, rather than ask the patient to check an empty box.
+  if (!heard) throw new AppError("transcribe_failed", 422);
+  return { text: heard };
 }
