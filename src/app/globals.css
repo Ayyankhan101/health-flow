@@ -804,6 +804,9 @@ button:focus:not(:focus-visible){outline:none}
 
 .step mark .excerpt{min-width:0;overflow-wrap:anywhere}
 
+/* A long answer beside it must not squeeze the label until its words break. */
+.step mark .small{overflow-wrap:break-word}
+
 .step mark button{flex:none;border-radius:6px;color:#78621f;padding:2px}
 
 .step mark button:hover{background:#f6db82;color:#452408}

@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { errorText, LANGUAGE_NAMES, translator } from "@/i18n/app";
 import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
@@ -19,6 +25,10 @@ import { fileToBase64, send } from "./request";
 
 /** A voice clip stops itself after two minutes (FR-07). */
 const MAX_RECORDING_MS = 120_000;
+const MAX_DESCRIPTION = 3000;
+const MAX_ANSWER = 1000;
+
+type VoiceState = "idle" | "recording" | "transcribing" | "check";
 
 /** The appointment just booked, when the patient came here straight from booking. */
 export interface BookedAppointment {
@@ -61,10 +71,10 @@ export default function Intake({
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [voice, setVoice] = useState<"idle" | "recording" | "transcribing" | "check">(
-    "idle",
-  );
+  const [voice, setVoice] = useState<VoiceState>("idle");
   const recorder = useRef<MediaRecorder | null>(null);
+  // Moving on now would lose the words still being spoken or written out.
+  const listening = voice === "recording" || voice === "transcribing";
 
   async function ensureConsent(): Promise<boolean> {
     if (consented) return true;
@@ -91,6 +101,7 @@ export default function Intake({
       return false;
     }
     setDraft(result.data);
+    setVoice("idle");
     return true;
   }
 
@@ -126,7 +137,8 @@ export default function Intake({
     setProblem(errorText(locale, result.code));
   }
 
-  async function dictate() {
+  /** Records a clip and adds what was said to the box `write` belongs to. */
+  async function dictate(write: Dispatch<SetStateAction<string>>) {
     if (voice === "recording") return recorder.current?.stop();
     setProblem("");
     if (!(await ensureConsent())) return;
@@ -152,7 +164,7 @@ export default function Intake({
           setProblem(errorText(locale, result.code));
           return;
         }
-        setDescription((before) => [before, result.data.text].filter(Boolean).join(" "));
+        write((before) => [before, result.data.text].filter(Boolean).join(" "));
         setVoice("check");
       };
       recorder.current = media;
@@ -261,30 +273,20 @@ export default function Intake({
               <textarea
                 className="transcript"
                 dir="auto"
-                maxLength={3000}
+                maxLength={MAX_DESCRIPTION}
                 value={description}
                 placeholder={t("describePlaceholder")}
                 aria-label={t("ownWords")}
                 onChange={(event) => setDescription(event.target.value)}
               />
-              <div className="row dict-actions">
-                <span className="wordcount">{description.length} / 3000</span>
-                <button
-                  type="button"
-                  className={voice === "recording" ? "btn speaking" : "btn"}
-                  dir={isRtl(locale) ? "rtl" : "ltr"}
-                  disabled={busy || voice === "transcribing"}
-                  onClick={dictate}
-                >
-                  <Icon name="mic" />
-                  {voice === "recording" ? t("stopRecording") : t("dictate")}
-                </button>
-              </div>
-              <p className="hint" role="status">
-                {voice === "recording" ? t("speakNow") : ""}
-                {voice === "transcribing" ? t("transcribing") : ""}
-                {voice === "check" ? t("checkTranscript") : ""}
-              </p>
+              <VoiceInput
+                locale={locale}
+                state={voice}
+                disabled={busy}
+                length={description.length}
+                max={MAX_DESCRIPTION}
+                onPress={() => dictate(setDescription)}
+              />
               {!consented && (
                 <label className="check consent">
                   <input
@@ -327,22 +329,35 @@ export default function Intake({
               <p className="hint">{t("followUpHint")}</p>
               <label className="field">
                 {draft.question.text[locale]}
-                <input
+                <textarea
                   dir="auto"
-                  maxLength={1000}
+                  rows={2}
+                  maxLength={MAX_ANSWER}
                   value={answer}
                   placeholder={t("answer")}
                   onChange={(event) => setAnswer(event.target.value)}
                 />
               </label>
+              <VoiceInput
+                locale={locale}
+                state={voice}
+                disabled={busy}
+                length={answer.length}
+                max={MAX_ANSWER}
+                onPress={() => dictate(setAnswer)}
+              />
               <div className="tools">
-                <button type="submit" className="btn" disabled={busy || !answer.trim()}>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={busy || listening || !answer.trim()}
+                >
                   {busy ? t("working") : t("send")}
                 </button>
                 <button
                   type="button"
                   className="btn outline"
-                  disabled={busy}
+                  disabled={busy || listening}
                   onClick={() => reply(true)}
                 >
                   {t("skip")}
@@ -364,7 +379,7 @@ export default function Intake({
             <button
               type="button"
               className="btn"
-              disabled={busy || !description.trim() || voice === "recording"}
+              disabled={busy || listening || !description.trim()}
               onClick={start}
             >
               {busy ? t("working") : t("continue")}
@@ -374,6 +389,7 @@ export default function Intake({
               <button
                 type="button"
                 className="btn outline"
+                disabled={busy || listening}
                 onClick={() => {
                   setDraft(null);
                   setVoice("idle");
@@ -394,6 +410,49 @@ export default function Intake({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The Voice button under a text box, with its counter and what is happening now. */
+function VoiceInput({
+  locale,
+  state,
+  disabled,
+  length,
+  max,
+  onPress,
+}: {
+  locale: Locale;
+  state: VoiceState;
+  disabled: boolean;
+  length: number;
+  max: number;
+  onPress: () => void;
+}) {
+  const t = translator(locale);
+  return (
+    <>
+      <div className="row dict-actions">
+        <span className="wordcount">
+          {length} / {max}
+        </span>
+        <button
+          type="button"
+          className={state === "recording" ? "btn speaking" : "btn"}
+          dir={isRtl(locale) ? "rtl" : "ltr"}
+          disabled={disabled || state === "transcribing"}
+          onClick={onPress}
+        >
+          <Icon name="mic" />
+          {state === "recording" ? t("stopRecording") : t("dictate")}
+        </button>
+      </div>
+      <p className="hint" role="status">
+        {state === "recording" ? t("speakNow") : ""}
+        {state === "transcribing" ? t("transcribing") : ""}
+        {state === "check" ? t("checkTranscript") : ""}
+      </p>
+    </>
   );
 }
 
