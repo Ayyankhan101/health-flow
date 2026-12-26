@@ -20,6 +20,7 @@ const PATHS = {
   exit: '<path d="M10 3H4v18h6M9 12h12M16 7l5 5-5 5"/>',
   calendar:
     '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
   mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>',
   spark: '<path d="m10 3 2.1 7 6.9 2-6.9 2-2.1 7-2.1-7L1 12l6.9-2zM19 2v5m-2.5-2.5h5"/>',
   file: '<path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h8"/>',

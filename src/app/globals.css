@@ -813,15 +813,18 @@ button:focus:not(:focus-visible){outline:none}
 
 .step mark button .ic{height:16px;width:16px}
 
-.step .dict-actions{gap:8px;flex-wrap:wrap;direction:ltr}
+.step .voice-box{display:flex;gap:16px;align-items:center}
 
-.step .dict-actions .btn{margin-left:auto;min-height:64px;padding:12px 28px;font-size:1.3rem;gap:12px;max-width:100%}
+.step .voice-box textarea{flex:1;min-width:0}
 
-.step .dict-actions .btn .ic{width:30px;height:30px}
+/* The Voice button stays on the right in right-to-left languages too. */
+[dir=rtl] .step .voice-box{flex-direction:row-reverse}
 
-.step .dict-actions .more{font-size:.91rem}
+.step .voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
 
-.step .wordcount{font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
+.step .voice-btn .ic{width:34px;height:34px}
+
+.step .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
 
 .step .consent{border-top:1px solid var(--line);padding-top:12px;font-size:.9rem}
 
@@ -834,8 +837,8 @@ button:focus:not(:focus-visible){outline:none}
 .step summary{color:var(--deep)}
 
 /* The ring stays when reduced motion turns the pulse off. */
-.step .dict-actions .btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
-.step .dict-actions .btn.speaking:hover{background:#a02f25}
+.step .voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.step .voice-btn.speaking:hover{background:#a02f25}
 
 @keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 
@@ -882,7 +885,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step-head .tabrow button{padding:7px}
 
- .step .dict-actions .more{font-size:.85rem}
+ .step .voice-box{gap:12px}
+
+ .step .voice-btn{width:64px;height:64px}
 
  .step .transcript{min-height:142px}
 
@@ -920,7 +925,7 @@ button:focus:not(:focus-visible){outline:none}
 
 #manualQuote .more{white-space:nowrap}
 
-@media(max-width:480px){.step .dict-actions{gap:10px}
+@media(max-width:480px){
 .sheet-actions button{white-space:normal}
 .step .wordcount{font-size:.79rem}
 }
