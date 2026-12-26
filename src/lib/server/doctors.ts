@@ -330,7 +330,6 @@ export async function updateDoctorProfile(
   doctorId: string,
   changes: DoctorProfileChanges,
 ): Promise<void> {
-  const current = await getOwnDoctorProfile(doctorId);
   const values: DoctorProfileChanges & { status?: "pending" } = {};
   for (const key of ["specialty", "city", "qualifications", "languages"] as const) {
     const value = changes[key]?.trim();
@@ -345,16 +344,23 @@ export async function updateDoctorProfile(
   }
   if (changes.gender !== undefined) values.gender = changes.gender;
 
-  const locked = current.status === "approved" || current.status === "suspended";
-  if (
-    locked &&
-    VERIFIED_FIELDS.some((k) => values[k] !== undefined && values[k] !== current[k])
-  ) {
-    throw new AppError("verified_field_locked", 409);
-  }
-  if (current.status === "rejected") values.status = "pending";
-
   await db.transaction(async (tx) => {
+    // Locked, so an admin cannot decide between this read and the write.
+    const [current] = await tx
+      .select()
+      .from(doctorProfile)
+      .where(eq(doctorProfile.userId, doctorId))
+      .for("update");
+    if (!current) throw new AppError("not_found", 404);
+    const locked = current.status === "approved" || current.status === "suspended";
+    if (
+      locked &&
+      VERIFIED_FIELDS.some((k) => values[k] !== undefined && values[k] !== current[k])
+    ) {
+      throw new AppError("verified_field_locked", 409);
+    }
+    if (current.status === "rejected") values.status = "pending";
+
     await tx.update(doctorProfile).set(values).where(eq(doctorProfile.userId, doctorId));
     await appendAuditTx(tx, {
       actorType: "doctor",

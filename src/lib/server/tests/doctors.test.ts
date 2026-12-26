@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "@/db/client";
+import { db, getPool } from "@/db/client";
 import { auditEvent, doctorDocument } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { login, sessionUser } from "../accounts";
@@ -29,6 +29,26 @@ import {
   anApprovedDoctor,
   hoursFromNow,
 } from "./fixtures";
+
+/** Starts `work` while an approval holds the profile row, then lets both finish. */
+async function whileBeingApproved(doctorId: string, work: () => Promise<void>) {
+  const admin = await getPool().connect();
+  try {
+    await admin.query("begin");
+    await admin.query(
+      "update doctor_profile set status = 'approved' where user_id = $1",
+      [doctorId],
+    );
+    const running = work();
+    running.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await admin.query("commit");
+    // Wrapped, so that awaiting this function does not await the work too.
+    return { running };
+  } finally {
+    admin.release();
+  }
+}
 
 beforeEach(async () => {
   await resetDatabase();
@@ -149,6 +169,27 @@ describe("doctor verification", () => {
     });
     const [application] = await listDoctorApplications();
     expect(application!.status).toBe("suspended");
+  });
+
+  it("does not let a profile save that overlaps an approval undo it", async () => {
+    const doctorId = await aPendingDoctor();
+    await decideDoctor(await anAdmin(), doctorId, "rejected");
+
+    const { running: save } = await whileBeingApproved(doctorId, () =>
+      updateDoctorProfile(doctorId, { languages: "Pashto" }),
+    );
+    await save;
+    const [application] = await listDoctorApplications();
+    expect(application!.status).toBe("approved");
+  });
+
+  it("does not let an overlapping save change a field just verified", async () => {
+    const doctorId = await aPendingDoctor();
+
+    const { running: save } = await whileBeingApproved(doctorId, () =>
+      updateDoctorProfile(doctorId, { specialty: "Cardiologist" }),
+    );
+    await expect(save).rejects.toMatchObject({ code: "verified_field_locked" });
   });
 
   it("does not let an approved doctor change what was verified", async () => {
