@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { appointment, auditEvent, prescription } from "@/db/schema";
+import { appointment, auditEvent, prescription, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { bookAppointment } from "../appointments";
+import { bookAppointment, doctorAppointments } from "../appointments";
 import { callAccess, readSignals, sendSignal } from "../call";
 import { grantConsent } from "../consent";
 import { finishConsultation, reissuePrescription } from "../consultation";
@@ -206,5 +206,34 @@ describe("the doctor's visit page", () => {
     expect(await canReadHistory(doctorId, patientId)).toBe(true);
     await db.update(appointment).set({ status: "missed" }).where(eq(appointment.id, id));
     expect(await canReadHistory(doctorId, patientId)).toBe(false);
+  });
+});
+
+describe("the warning flag in the doctor's appointment list", () => {
+  const reads = async () =>
+    (await db.select().from(auditEvent)).filter(
+      (event) => event.action === "warning_flag.viewed",
+    );
+
+  it("is logged once for each view that shows one", async () => {
+    const { id, doctorId } = await aBooking();
+    await db.update(symptomSubmission).set({ redFlagRuleId: "chest_pain" });
+
+    await doctorAppointments(doctorId);
+    await doctorAppointments(doctorId);
+    const events = await reads();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      actorId: doctorId,
+      metadata: { appointments: [id] },
+    });
+  });
+
+  it("is not logged when the view shows none", async () => {
+    const { doctorId } = await aBooking();
+    await doctorAppointments(doctorId);
+    await db.update(symptomSubmission).set({ redFlagRuleId: "chest_pain" });
+    await doctorAppointments(doctorId, { status: "completed" });
+    expect(await reads()).toEqual([]);
   });
 });
