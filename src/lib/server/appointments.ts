@@ -11,12 +11,14 @@ import {
   type Role,
 } from "@/db/schema";
 import { clinicDayKey } from "@/lib/time";
+import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
 import { ownSubmission, patientReport, redFlagFor } from "./reports";
+import { assertVerified } from "./verification";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 /** The call opens a little before the booked time. */
@@ -89,6 +91,7 @@ export async function bookAppointment(
   now: Date = new Date(),
 ): Promise<{ id: string }> {
   const { submissionId } = input;
+  await assertVerified(patientId);
   if (submissionId) {
     if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
     const submission = await ownSubmission(patientId, submissionId);
@@ -108,6 +111,7 @@ export async function bookAppointment(
           submissionId: submissionId ?? null,
           startsAt: slot.startsAt,
           durationMinutes: slot.durationMinutes,
+          paymentDue: paymentsOn(),
         })
         .returning({ id: appointment.id });
       await notify(tx, {
@@ -247,7 +251,11 @@ export async function attachReport(
             gt(appointment.startsAt, new Date(now.getTime() + JOIN_EARLY_MS)),
           ),
         )
-        .returning({ id: appointment.id, doctorId: appointment.doctorId });
+        .returning({
+          doctorId: appointment.doctorId,
+          paymentDue: appointment.paymentDue,
+          paidAt: appointment.paidAt,
+        });
 
       if (changed.length === 0) {
         // The update cannot say which rule it broke, so read the row to explain.
@@ -265,11 +273,14 @@ export async function attachReport(
       }
 
       // The doctor has to read it before joining, so tell them now, not at call time.
-      await notify(tx, {
-        userId: changed[0]!.doctorId,
-        kind: "report_attached",
-        appointmentId,
-      });
+      // An unpaid one they cannot open yet: the payment tells them instead.
+      if (!awaitsPayment(changed[0]!)) {
+        await notify(tx, {
+          userId: changed[0]!.doctorId,
+          kind: "report_attached",
+          appointmentId,
+        });
+      }
       await appendAuditTx(tx, {
         actorType: "patient",
         actorId: patientId,
@@ -360,6 +371,8 @@ export interface PatientAppointment {
   reviewed: boolean;
   /** True while the patient can still send their symptom answers for it. */
   canAddReport: boolean;
+  /** True while this visit has a fee the patient has not paid. */
+  awaitsPayment: boolean;
   doctorId: string;
   doctorName: string;
   specialty: string;
@@ -377,6 +390,8 @@ export async function patientAppointments(
       status: appointment.status,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
       doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
@@ -386,9 +401,10 @@ export async function patientAppointments(
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
-  return rows.map(({ reviewedAt, ...row }) => ({
+  return rows.map(({ reviewedAt, paymentDue, paidAt, ...row }) => ({
     ...row,
     reviewed: reviewedAt !== null,
+    awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
     canAddReport: canAddReport(row, now),
   }));
 }
@@ -409,6 +425,8 @@ export async function doctorAppointments(
       submissionId: appointment.submissionId,
       redFlagRuleId: symptomSubmission.redFlagRuleId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
     })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.patientId))
@@ -422,12 +440,17 @@ export async function doctorAppointments(
     .orderBy(asc(appointment.startsAt));
   return rows
     .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
-    .map(({ submissionId, redFlagRuleId, reviewedAt, ...row }) => ({
-      ...row,
-      hasReport: submissionId !== null,
-      redFlag: redFlagFor(redFlagRuleId),
-      reviewed: reviewedAt !== null,
-    }));
+    .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
+      // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
+      const locked = awaitsPayment({ paymentDue, paidAt });
+      return {
+        ...row,
+        awaitsPayment: locked,
+        hasReport: !locked && submissionId !== null,
+        redFlag: locked ? null : redFlagFor(redFlagRuleId),
+        reviewed: !locked && reviewedAt !== null,
+      };
+    });
 }
 
 /** Who and when, for the person running the service: no clinical content. */

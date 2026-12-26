@@ -95,8 +95,17 @@ Medicines a doctor writes for one appointment. Never produced or suggested by th
 _Avoid_: Recommendation
 
 **Health record**:
-Everything a patient has done on their account, from sign-up on: every appointment whatever its status, every intake (sent, unfinished or replaced), and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. A doctor sees only the completed part.
-_Avoid_: Chart, EMR
+The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake (sent, unfinished or replaced), and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. A doctor sees only the completed part, only while holding an appointment with that patient, and other doctors' visits only while the patient's consent stands.
+_Avoid_: Chart, EMR, medical log
+
+**Verified contact**:
+A patient has confirmed, with a 6-digit code, the e-mail address or mobile number they registered with. Needed before booking or an intake once `VERIFICATION_DELIVERY` is set; off by default.
+
+**Payment gate**:
+Nothing of an appointment's content reaches the doctor until it is paid. It applies to appointments booked while `PAYMENT_PROVIDER` is set; off by default.
+
+**AI draft**:
+The symptom report shown in three blocks: the patient's own words, the key points they reported, and those points in detail with the words each came from.
 
 **Audit event**:
 An append-only record of access to, or change of, clinical content, consent or an account's standing.

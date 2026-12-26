@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import DraftBlocks from "@/components/DraftBlocks";
 import ReportForm from "@/components/ReportForm";
 import ReportLines from "@/components/ReportLines";
 import { translator } from "@/i18n/app";
+import { activeConsent } from "@/lib/server/consent";
 import { AppError } from "@/lib/server/errors";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound, queryUuid } from "@/lib/server/page";
@@ -41,6 +43,7 @@ export default async function Report({
     }),
   );
   const { content } = report;
+  const consent = await activeConsent(user.id);
 
   return (
     <div className="wrap page medium">
@@ -56,7 +59,9 @@ export default async function Report({
             : URGENT_COPY[locale].body}
         </p>
       )}
+      <DraftBlocks content={content} locale={locale} />
       <div className="panel stack">
+        <h3>{t("checkAndCorrect")}</h3>
         {report.status === "discarded" ? (
           <ReportLines content={content} locale={locale} />
         ) : (
@@ -72,6 +77,7 @@ export default async function Report({
                   : t("saveAnswers")
             }
             savedLabel={t("submitted")}
+            askConsent={!consent}
             next={{ href: "/doctors", label: t("findDoctorWithReport") }}
             sendTo={
               appointmentId
@@ -80,14 +86,6 @@ export default async function Report({
             }
           />
         )}
-        <details>
-          <summary>{t("whatYouSaid")}</summary>
-          {content.originalWords.map((words, index) => (
-            <p key={index} dir="auto">
-              {words}
-            </p>
-          ))}
-        </details>
         <p className="quiet">{REPORT_DISCLAIMER[locale]}</p>
       </div>
     </div>

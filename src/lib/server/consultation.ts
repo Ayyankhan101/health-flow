@@ -6,7 +6,7 @@ import { JOIN_EARLY_MS } from "./appointments";
 import { appendAuditTx, type Tx } from "./audit";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
-import { doctorsAppointment } from "./review";
+import { doctorsAppointment, paidAppointment } from "./review";
 
 const MAX_NOTE = 5000;
 const MAX_ITEMS = 20;
@@ -174,7 +174,7 @@ export async function finishConsultation(
   },
   now: Date = new Date(),
 ): Promise<void> {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
   if (row.submissionId && !row.reviewedAt) throw new AppError("report_not_reviewed", 409);
   if (now.getTime() < row.startsAt.getTime() - JOIN_EARLY_MS) {
@@ -186,7 +186,13 @@ export async function finishConsultation(
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(appointment)
-      .set({ status: "completed", completedAt: now, updatedAt: new Date() })
+      .set({
+        status: "completed",
+        completedAt: now,
+        updatedAt: new Date(),
+        // Finished while payment was off: it must not lock if payment comes back on.
+        ...(row.paidAt ? {} : { paymentDue: false }),
+      })
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);

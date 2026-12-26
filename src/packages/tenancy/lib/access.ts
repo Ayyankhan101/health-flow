@@ -2,7 +2,7 @@ export type Role = "patient" | "doctor" | "admin";
 
 export type Verification = "pending" | "approved" | "rejected" | "suspended";
 
-export const CONSENT_VERSION = "mvp-2026-12-17";
+export const CONSENT_VERSION = "mvp-2026-12-26";
 
 export interface Actor {
   role: Role;
