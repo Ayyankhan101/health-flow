@@ -136,6 +136,21 @@ While the site is in demo mode:
 
 ## Environment variables
 
+In production the server refuses to start, and a Vercel production build fails,
+unless all of these hold (previews are not checked):
+
+- `SESSION_SECRET` and `PHONE_ENCRYPTION_KEY` are each 32 characters or more.
+- `DATABASE_URL` is set. A hosted database needs `DATABASE_CA_CERT`, or an
+  `sslmode` that still verifies the certificate.
+- `APP_ORIGIN` is set, unless Vercel supplies the address.
+- `COOKIE_SECURE` is not `0` on Vercel.
+
+In demo mode the `DEMO_*` values are the ones checked, and the real
+`DATABASE_URL` still has to verify, because the build migrates it.
+
+On Vercel, leave "Automatically expose System Environment Variables" on: without
+`VERCEL` and `VERCEL_ENV` the build check and the migration are skipped.
+
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
