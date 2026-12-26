@@ -1,0 +1,82 @@
+import Link from "next/link";
+import { translator, type CopyKey } from "@/i18n/app";
+import type { RecordIntake as Entry } from "@/lib/server/records";
+import { formatInClinicTime } from "@/lib/time";
+import type { Locale } from "@/packages/clinical-protocol";
+import DraftBlocks from "./DraftBlocks";
+
+const SHOWN_CHARS = 280;
+
+const STATUS: Record<Entry["status"], { key: CopyKey; tag: string }> = {
+  in_progress: { key: "answersNotFinished", tag: "tag pending" },
+  ready: { key: "answersNotSent", tag: "tag pending" },
+  submitted: { key: "answersSaved", tag: "tag pending" },
+  discarded: { key: "answersReplaced", tag: "tag off" },
+};
+
+/** One time the patient told us their problem, kept whatever became of it. */
+export default function RecordIntake({
+  entry,
+  locale,
+}: {
+  entry: Entry;
+  locale: Locale;
+}) {
+  const t = translator(locale);
+  // Saved answers count as sent once any appointment has held them.
+  const status =
+    entry.status === "submitted" && entry.sent
+      ? { key: "answersSent" as const, tag: "tag" }
+      : STATUS[entry.status];
+  const said = entry.report?.originalWords[0] ?? entry.words ?? "";
+  // An unfinished one is picked up on the intake page; the rest open as a report.
+  const href =
+    entry.status === "in_progress"
+      ? "/intake"
+      : entry.report
+        ? `/report/${entry.submissionId}`
+        : null;
+
+  return (
+    <article className="panel stack">
+      <div className="spread">
+        <div>
+          <h2>{t("recordsAnswers")}</h2>
+          <p className="muted">
+            {formatInClinicTime(
+              (entry.submittedAt ?? entry.startedAt).toISOString(),
+              locale,
+            )}
+          </p>
+        </div>
+        <span className="row">
+          <span className={status.tag}>{t(status.key)}</span>
+          {/* A doctor can only have checked it, or be about to, while an appointment holds it. */}
+          {entry.status === "submitted" &&
+            entry.sent &&
+            (entry.live || entry.reviewed) && (
+              <span className={entry.reviewed ? "tag" : "tag pending"}>
+                {entry.reviewed ? t("reviewed") : t("notReviewed")}
+              </span>
+            )}
+        </span>
+      </div>
+      {said && (
+        <p className="quote" dir="auto">
+          {said.length > SHOWN_CHARS ? `${said.slice(0, SHOWN_CHARS).trimEnd()}…` : said}
+        </p>
+      )}
+      {entry.report && entry.status !== "in_progress" && (
+        <details>
+          <summary>{t("summaryTitle")}</summary>
+          <DraftBlocks content={entry.report} locale={locale} />
+        </details>
+      )}
+      {href && (
+        <Link className="more" href={href}>
+          {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
+        </Link>
+      )}
+    </article>
+  );
+}

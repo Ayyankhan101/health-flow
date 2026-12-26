@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, slotValue, symptomSubmission, utterance } from "@/db/schema";
+import { slotValue, symptomSubmission, utterance } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
 import {
   BANK_VERSION,
@@ -32,7 +32,6 @@ import {
 } from "@/packages/speech";
 import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
-import { isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
 import { assertVerified } from "./verification";
@@ -62,6 +61,8 @@ const ANY_DIGIT = /[0-9۰-۹٠-٩]/;
 export interface Draft {
   submissionId: string;
   status: "in_progress" | "ready";
+  /** When the patient began, as an ISO time: the draft reaches the browser as JSON. */
+  startedAt: string;
   locale: Locale;
   question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
   redFlag: RedFlag | null;
@@ -295,6 +296,7 @@ async function draftView(submissionId: string): Promise<Draft> {
   return {
     submissionId,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
+    startedAt: submission!.createdAt.toISOString(),
     locale: submission!.locale,
     question: question
       ? { id: question.id, slot: question.slot, text: question.text }
@@ -322,36 +324,10 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
   return row ? draftView(row.id) : null;
 }
 
-/**
- * The patient's own confirmed visit that this intake will be attached to. A report
- * the patient already submitted stays on its visit; only an unsubmitted draft is
- * replaced when they start again.
- */
-async function attachableVisit(patientId: string, appointmentId: string): Promise<void> {
-  const [row] = isUuid(appointmentId)
-    ? await db
-        .select({
-          patientId: appointment.patientId,
-          status: appointment.status,
-          submissionId: appointment.submissionId,
-        })
-        .from(appointment)
-        .where(eq(appointment.id, appointmentId))
-    : [];
-  if (!row || row.patientId !== patientId) throw new AppError("not_found", 404);
-  if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
-  if (!row.submissionId) return;
-  const [attached] = await db
-    .select({ status: symptomSubmission.status })
-    .from(symptomSubmission)
-    .where(eq(symptomSubmission.id, row.submissionId));
-  if (attached?.status === "submitted") throw new AppError("report_already_attached", 409);
-}
-
 /** Reads the patient's whole description and works out what is still missing. */
 export async function startIntake(
   patientId: string,
-  input: { description: string; locale: string; appointmentId?: string },
+  input: { description: string; locale: string },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const { locale } = input;
@@ -361,7 +337,6 @@ export async function startIntake(
   if (!text) throw new AppError("empty_description");
   if (text.length > MAX_DESCRIPTION) throw new AppError("description_too_long");
   await assertVerified(patientId);
-  if (input.appointmentId) await attachableVisit(patientId, input.appointmentId);
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 
@@ -419,17 +394,6 @@ export async function startIntake(
         questionId: opening.id,
       });
       await persist(tx, row!.id, state, redFlag, !question);
-      if (input.appointmentId) {
-        await tx
-          .update(appointment)
-          .set({ submissionId: row!.id, updatedAt: new Date() })
-          .where(
-            and(
-              eq(appointment.id, input.appointmentId),
-              eq(appointment.patientId, patientId),
-            ),
-          );
-      }
       await appendAuditTx(tx, {
         actorType: "patient",
         actorId: patientId,
@@ -542,7 +506,7 @@ export async function answerFollowUp(
 export async function transcribeClip(
   patientId: string,
   input: { audio: string; contentType: string; locale: string },
-  speech: SpeechProvider = createSpeechProvider(),
+  speech?: SpeechProvider,
 ): Promise<{ text: string }> {
   await requireConsent(patientId);
   const limit = await consumeRateLimit(`transcribe:${patientId}`, 20, 60);
@@ -562,14 +526,21 @@ export async function transcribeClip(
   }
   const locale = isLocale(input.locale) ? input.locale : "en";
 
+  let heard: string;
   try {
-    const result = await speech.transcribe({
+    // Built here, so a wrong setting is logged by name like any other failure.
+    const result = await (speech ?? createSpeechProvider()).transcribe({
       audio: new Uint8Array(bytes),
       contentType,
       language: STT_LANGUAGE_CODE[locale],
     });
-    return { text: result.text };
-  } catch {
+    heard = result.text.trim();
+  } catch (error) {
+    // The vendor's refusal only: never the clip or the words.
+    console.error("transcribe failed:", error instanceof Error ? error.message : error);
     throw new AppError("transcribe_failed", 502);
   }
+  // Silence: say so, rather than ask the patient to check an empty box.
+  if (!heard) throw new AppError("transcribe_failed", 422);
+  return { text: heard };
 }

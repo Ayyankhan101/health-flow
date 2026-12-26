@@ -2,6 +2,7 @@ import type { Role } from "@/db/schema";
 import type { SessionUser } from "@/lib/server/accounts";
 import { body, text, userRoute } from "@/lib/server/api";
 import {
+  attachReport,
   cancelAppointment,
   markMissed,
   rescheduleAppointment,
@@ -33,6 +34,10 @@ const ACTIONS: Record<string, { roles: Role[]; run: Run }> = {
     run: (user, id, data) => rescheduleAppointment(user.id, id, text(data.slotId)),
   },
   pay: { roles: ["patient"], run: (user, id) => payForVisit(user.id, id) },
+  attach: {
+    roles: ["patient"],
+    run: (user, id, data) => attachReport(user.id, id, text(data.submissionId)),
+  },
   missed: { roles: ["doctor"], run: (user, id) => markMissed(user.id, id) },
   review: {
     roles: ["doctor"],

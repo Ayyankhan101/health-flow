@@ -7,7 +7,12 @@ import {
   userAccount,
   type AppointmentStatus,
 } from "@/db/schema";
-import { consultationFee, type Fee } from "@/packages/payments";
+import {
+  awaitsPayment,
+  consultationFee,
+  paymentsOn,
+  type Fee,
+} from "@/packages/payments";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
 
@@ -27,6 +32,8 @@ export interface PatientVisit {
   status: AppointmentStatus;
   submissionId: string | null;
   step: VisitStep;
+  /** This visit has a fee, paid or not. Without one there is no pay step to show. */
+  hasFee: boolean;
   fee: Fee;
 }
 
@@ -47,6 +54,7 @@ export async function patientVisit(
           durationMinutes: appointment.durationMinutes,
           status: appointment.status,
           submissionId: appointment.submissionId,
+          paymentDue: appointment.paymentDue,
           paidAt: appointment.paidAt,
           reportStatus: symptomSubmission.status,
         })
@@ -58,11 +66,12 @@ export async function patientVisit(
     : [];
   if (!row || row.patientId !== patientId) throw new AppError("not_found", 404);
 
-  const { patientId: _owner, paidAt, reportStatus, ...visit } = row;
-  const step: VisitStep = paidAt
-    ? "sent"
-    : reportStatus === "submitted"
-      ? "pay"
-      : "describe";
-  return { ...visit, step, fee: consultationFee() };
+  const { patientId: _owner, paymentDue, paidAt, reportStatus, ...visit } = row;
+  const step: VisitStep =
+    reportStatus !== "submitted"
+      ? "describe"
+      : awaitsPayment({ paymentDue, paidAt })
+        ? "pay"
+        : "sent";
+  return { ...visit, step, hasFee: paymentDue && paymentsOn(), fee: consultationFee() };
 }

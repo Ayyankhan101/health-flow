@@ -182,7 +182,7 @@ describe("consent", () => {
     const first = await grantConsent(userId, { locale: "ur" });
     const again = await grantConsent(userId, { locale: "ur" });
     expect(again.id).toBe(first.id);
-    expect(first.consentVersion).toBe("mvp-2026-12-18");
+    expect(first.consentVersion).toBe("mvp-2026-12-26");
     expect(first.grantedAt).toBeInstanceOf(Date);
 
     await withdrawConsent(userId);

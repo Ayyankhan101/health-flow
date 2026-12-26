@@ -1,13 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import Header, { type Notice } from "@/components/Header";
-import { translator, type CopyKey } from "@/i18n/app";
+import { dataMode } from "@/db/config";
+import { noticeKey, translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { listNotifications } from "@/lib/server/notifications";
 import { currentUser } from "@/lib/server/session";
+import { resolveTheme, THEME_COOKIE } from "@/lib/theme";
 import { formatInClinicTime } from "@/lib/time";
 import { isRtl } from "@/packages/clinical-protocol";
 import "./globals.css";
+import "./dark.css";
 
 export const metadata: Metadata = {
   title: "HealthFlow | Find a doctor",
@@ -16,20 +20,32 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#008678",
-  colorScheme: "only light",
-};
+async function getTheme() {
+  return resolveTheme((await cookies()).get(THEME_COOKIE)?.value);
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const dark = (await getTheme()) === "dark";
+  return {
+    width: "device-width",
+    initialScale: 1,
+    themeColor: dark ? "#0e1a1d" : "#008678",
+    colorScheme: dark ? "dark" : "only light",
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, locale] = await Promise.all([currentUser(), getLocale()]);
+  const [user, locale, theme] = await Promise.all([
+    currentUser(),
+    getLocale(),
+    getTheme(),
+  ]);
   const t = translator(locale);
+  const demo = dataMode() === "demo";
   const notices: Notice[] = user
     ? (await listNotifications(user.id)).map((row) => ({
         id: row.id,
-        text: `${t(`notice_${row.kind}` as CopyKey)} · ${formatInClinicTime(new Date(row.createdAt).toISOString(), locale)}`,
+        text: `${t(noticeKey(row.kind))} · ${formatInClinicTime(new Date(row.createdAt).toISOString(), locale)}`,
         unread: row.readAt === null,
       }))
     : [];
@@ -38,6 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang={locale === "roman_ur" ? "ur-Latn" : locale}
       dir={isRtl(locale) ? "rtl" : "ltr"}
+      data-theme={theme}
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -48,8 +65,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
+        {demo && (
+          <div className="demo-banner" role="note">
+            {t("demoBanner")}
+          </div>
+        )}
         <Header
           locale={locale}
+          theme={theme}
           user={user ? { name: user.fullName, role: user.role } : null}
           notices={notices}
         />

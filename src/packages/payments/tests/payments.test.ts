@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { consultationFee, createPaymentProvider } from "../index";
+import {
+  awaitsPayment,
+  consultationFee,
+  createPaymentProvider,
+  paymentsOn,
+} from "../index";
 
 /**
  * The money lives in the payments package: the fee is read from the
@@ -34,17 +39,42 @@ describe("consultationFee", () => {
 });
 
 describe("createPaymentProvider", () => {
-  it("uses the fake provider by default", () => {
-    const provider = createPaymentProvider({});
-    expect(provider.name).toBe("fake");
+  it("makes the fake provider when asked, and refuses one that does not exist", () => {
+    expect(createPaymentProvider({ PAYMENT_PROVIDER: "fake" }).name).toBe("fake");
+    expect(() => createPaymentProvider({ PAYMENT_PROVIDER: "stripe" })).toThrow(
+      "not implemented",
+    );
   });
 
   it("mints references it can confirm, and refuses foreign ones", async () => {
-    const provider = createPaymentProvider({});
+    const provider = createPaymentProvider({ PAYMENT_PROVIDER: "fake" });
     const checkout = await provider.createCheckout({ amountMinor: 200000, currency: "PKR" });
     expect(checkout.reference.startsWith("fake_")).toBe(true);
 
     expect(await provider.confirm(checkout.reference)).toBe("succeeded");
     expect(await provider.confirm("a_reference_from_somewhere_else")).toBe("unknown");
+  });
+});
+
+describe("the payment gate", () => {
+  const ON = { PAYMENT_PROVIDER: "fake" };
+  const due = { paymentDue: true, paidAt: null };
+
+  it("is off unless a provider is set", () => {
+    for (const value of [undefined, "", " ", "off", "OFF"]) {
+      expect(paymentsOn({ PAYMENT_PROVIDER: value })).toBe(false);
+    }
+    expect(paymentsOn(ON)).toBe(true);
+  });
+
+  it("holds a visit only while payment is on, it is due and it is unpaid", () => {
+    expect(awaitsPayment(due, ON)).toBe(true);
+    expect(awaitsPayment(due, {})).toBe(false);
+    expect(awaitsPayment({ ...due, paymentDue: false }, ON)).toBe(false);
+    expect(awaitsPayment({ ...due, paidAt: new Date() }, ON)).toBe(false);
+  });
+
+  it("stays closed for a provider name that does not exist", () => {
+    expect(awaitsPayment(due, { PAYMENT_PROVIDER: "strpie" })).toBe(true);
   });
 });

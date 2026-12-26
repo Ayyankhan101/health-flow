@@ -101,6 +101,6 @@ describe("access rules", () => {
   });
 
   it("pins the consent text version", () => {
-    expect(CONSENT_VERSION).toBe("mvp-2026-12-18");
+    expect(CONSENT_VERSION).toBe("mvp-2026-12-26");
   });
 });

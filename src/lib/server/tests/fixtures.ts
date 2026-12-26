@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { createAdmin, registerDoctor, registerPatient } from "../accounts";
 import { decideDoctor } from "../admin";
+import { attachReport } from "../appointments";
 import { grantConsent } from "../consent";
 import { addDoctorDocument, addSlots } from "../doctors";
 import { startIntake } from "../intake";
@@ -89,16 +90,26 @@ export async function aSlot(doctorId: string, hours = 24) {
   return slot!;
 }
 
+const COUGH =
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+
 /** A patient who has consented and submitted a short, complete report. */
-export async function aSubmittedReport(patientId: string) {
+export async function aSubmittedReport(patientId: string, description = COUGH) {
   await grantConsent(patientId, { locale: "en" });
-  const draft = await startIntake(patientId, {
-    description:
-      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
-    locale: "en",
-  });
+  const draft = await startIntake(patientId, { description, locale: "en" });
   await saveReport(patientId, draft.submissionId, {});
   return draft.submissionId;
+}
+
+/** The patient describes the problem after booking and sends it to that visit. */
+export async function describeFor(
+  patientId: string,
+  appointmentId: string,
+  description?: string,
+) {
+  const submissionId = await aSubmittedReport(patientId, description);
+  await attachReport(patientId, appointmentId, submissionId);
+  return submissionId;
 }
 
 /** The patient pays for a visit, so the doctor can open it. */

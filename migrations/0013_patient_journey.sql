@@ -1,4 +1,4 @@
--- The patient journey (ADR-0011): verified contact, payment before the doctor
+-- The patient journey (ADR-0012): verified contact, payment before the doctor
 -- receives anything, and the lifelong medical log.
 
 -- A person proves they can read the code sent to their e-mail address or mobile

@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, reportVersion } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
+import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
@@ -20,13 +21,13 @@ export async function doctorsAppointment(doctorId: string, appointmentId: string
 }
 
 /**
- * An appointment this doctor holds and the patient has paid for. Everything the
+ * An appointment this doctor holds that is not waiting for payment. Everything the
  * patient wrote or the doctor records goes through here: until payment the doctor
  * has the time slot and nothing else.
  */
 export async function paidAppointment(doctorId: string, appointmentId: string) {
   const row = await doctorsAppointment(doctorId, appointmentId);
-  if (!row.paidAt) throw new AppError("payment_required", 402);
+  if (awaitsPayment(row)) throw new AppError("payment_required", 402);
   return row;
 }
 

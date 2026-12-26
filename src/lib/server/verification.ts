@@ -1,5 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
-import { randomInt } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { contactVerification, userAccount } from "@/db/schema";
@@ -21,20 +20,30 @@ function sameHash(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+type Env = Record<string, string | undefined>;
+
+const requestedDelivery = (env: Env) =>
+  (env.VERIFICATION_DELIVERY ?? "").trim().toLowerCase();
+
+/** Patients are asked for a code only once VERIFICATION_DELIVERY is set; unset, empty or "off" is off. */
+export function verificationOn(env: Env = process.env): boolean {
+  return !["", "off"].includes(requestedDelivery(env));
+}
+
 /**
  * How the code reaches the person. Only "screen" exists: the code is handed back
  * so the page can show it, which proves nothing about owning the address. A real
  * e-mail or SMS sender slots in here (VERIFICATION_DELIVERY=...) with no change to
  * the rest of the flow.
  */
-function deliveryFor(env: Record<string, string | undefined>): "screen" {
-  const requested = (env.VERIFICATION_DELIVERY ?? "screen").toLowerCase();
+function assertDelivery(env: Env): void {
+  if (!verificationOn(env)) throw new AppError("not_found", 404);
+  const requested = requestedDelivery(env);
   if (requested !== "screen") {
     throw new Error(
       `VERIFICATION_DELIVERY=${requested} is not implemented; only "screen" is available`,
     );
   }
-  return "screen";
 }
 
 async function unverifiedAccount(userId: string) {
@@ -50,9 +59,9 @@ async function unverifiedAccount(userId: string) {
 export async function issueVerification(
   userId: string,
   now: Date = new Date(),
-  env: Record<string, string | undefined> = process.env,
+  env: Env = process.env,
 ): Promise<{ code: string | null }> {
-  deliveryFor(env);
+  assertDelivery(env);
   await unverifiedAccount(userId);
   const limit = await consumeRateLimit(`verify:${userId}`, ISSUE_LIMIT, 15 * 60);
   if (!limit.allowed) throw new AppError("rate_limited", 429);
@@ -130,8 +139,9 @@ export async function confirmVerification(
   });
 }
 
-/** Booking and intake need a verified contact; doctors and admins are never asked. */
+/** With codes on, booking and intake need a verified contact; doctors and admins are never asked. */
 export async function assertVerified(userId: string): Promise<void> {
+  if (!verificationOn()) return;
   const [row] = await db
     .select({ verifiedAt: userAccount.verifiedAt })
     .from(userAccount)

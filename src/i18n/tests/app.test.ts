@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "@/packages/clinical-protocol";
-import { APP_COPY, SPECIALTIES, errorText, translator } from "../app";
+import {
+  APP_COPY,
+  SPECIALTIES,
+  errorText,
+  noticeKey,
+  recordLabel,
+  translator,
+} from "../app";
 
 describe("application copy", () => {
   it("has every key in every language", () => {
@@ -27,8 +34,117 @@ describe("application copy", () => {
     }
   });
 
+  it("tells visitors in every language that demo data is fictional and not to enter real details", () => {
+    for (const locale of LOCALES) {
+      expect(translator(locale)("demoBanner").length).toBeGreaterThan(40);
+    }
+    expect(APP_COPY.demoBanner.en).toMatch(/fictional/i);
+    expect(APP_COPY.demoBanner.en).toMatch(/do not enter real/i);
+    expect(APP_COPY.demoBanner.en).toMatch(/not real consultations/i);
+  });
+
+  it("words a notification it does not know generically instead of failing the page", () => {
+    expect(noticeKey("appointment_booked")).toBe("notice_appointment_booked");
+    expect(noticeKey("a_kind_from_a_newer_release")).toBe("notice_other");
+    for (const locale of LOCALES) {
+      expect(
+        translator(locale)(noticeKey("a_kind_from_a_newer_release")).length,
+      ).toBeGreaterThan(5);
+    }
+  });
+
   it("explains a refused request, and falls back for a code it does not know", () => {
     expect(errorText("en", "slot_taken")).toBe(APP_COPY.err_slot_taken.en);
     expect(errorText("ur", "something_new")).toBe(APP_COPY.err_server_error.ur);
+  });
+
+  it("names the microphone button Voice, in every language", () => {
+    expect(APP_COPY.dictate).toEqual({
+      en: "Voice",
+      ur: "آواز",
+      roman_ur: "Awaaz",
+      ps: "غږ",
+    });
+  });
+
+  it("explains each refusal the booking flow can give, not with the generic error", () => {
+    for (const code of ["too_late_to_add_report", "appointment_has_report"]) {
+      for (const locale of LOCALES) {
+        expect(errorText(locale, code)).not.toBe(APP_COPY.err_server_error[locale]);
+      }
+    }
+  });
+
+  it("keeps jargon out of the English patient screens", () => {
+    const jargon =
+      /intake|excerpt|extracted|expanded|specialt|consent|withdraw|reschedule|qualification|assessment|frequency|duration|follow-up|dictate|credential|submit|attach/i;
+    const keys = [
+      "serviceIntake",
+      "serviceIntakeAction",
+      "intakeTitle",
+      "intakeLead",
+      "keyExcerpts",
+      "expandedSummary",
+      "reviewDetails",
+      "nothingPickedYet",
+      "consentTitle",
+      "withdrawConsent",
+      "consentGiven",
+      "consentNotGiven",
+      "browseSpecialty",
+      "allSpecialties",
+      "qualifications",
+      "registrationNumber",
+      "reschedule",
+      "assessment",
+      "followUp",
+      "frequency",
+      "duration",
+      "notReviewed",
+      "reviewed",
+      "summaryTitle",
+      "reportLead",
+      "submitReport",
+      "saveAnswers",
+      "answersSaved",
+      "answersSent",
+      "submitted",
+      "recordsLead",
+      "noRecords",
+      "err_invalid_credentials",
+      "err_consent_required",
+      "err_empty_description",
+      "err_not_confirmed",
+      "err_report_already_attached",
+      "err_report_not_submitted",
+      "err_already_reviewed",
+    ] as const;
+    expect(keys.filter((key) => jargon.test(APP_COPY[key].en))).toEqual([]);
+  });
+
+  it("keeps the clinical wording on a doctor's record card and plain words on a patient's", () => {
+    const doctor = {
+      assessment: "Doctor's assessment",
+      followUp: "Follow-up",
+      frequency: "Frequency",
+      duration: "Duration",
+      registrationNumber: "Registration number",
+    } as const;
+    for (const [key, wording] of Object.entries(doctor)) {
+      expect(recordLabel("doctor", "en", key as keyof typeof doctor)).toBe(wording);
+      expect(recordLabel("patient", "en", key as keyof typeof doctor)).toBe(
+        APP_COPY[key as keyof typeof doctor].en,
+      );
+    }
+    // Everything else reads the same for both.
+    expect(recordLabel("doctor", "en", "prescription")).toBe(APP_COPY.prescription.en);
+    expect(recordLabel("patient", "ur", "frequency")).toBe(APP_COPY.frequency.ur);
+  });
+
+  it("labels the date a patient started or saved something, in the language's own way", () => {
+    expect(APP_COPY.startedOn.ur).toMatch(/:$/);
+    expect(APP_COPY.startedOn.ps).toMatch(/:$/);
+    expect(APP_COPY.savedOn.ur).toMatch(/:$/);
+    expect(APP_COPY.savedOn.ps).toMatch(/:$/);
   });
 });

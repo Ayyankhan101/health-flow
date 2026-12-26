@@ -7,12 +7,14 @@ export async function send<T = unknown>(
   url: string,
   body?: unknown,
   method: "GET" | "POST" | "PUT" | "DELETE" = "POST",
+  signal?: AbortSignal,
 ): Promise<Result<T>> {
   try {
     const response = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
     const data = (await response.json().catch(() => ({}))) as T & { error?: string };
     if (!response.ok) return { ok: false, code: data.error ?? "server_error" };

@@ -24,12 +24,14 @@ reviewed, and this setup has no backups configured.
    | --- | --- |
    | `DATABASE_URL` | the pooler string from Supabase |
    | `SESSION_SECRET` | `openssl rand -hex 32` |
+   | `DATABASE_CA_CERT` | the PEM text of the Supabase CA certificate (Database Settings, SSL Configuration, in the Supabase dashboard) |
    | `PHONE_ENCRYPTION_KEY` | a second `openssl rand -hex 32`, kept safe |
    | `LLM_PROVIDER` | `fake` (or a real provider with its key) |
-   | `SPEECH_PROVIDER` | `fake` (or `elevenlabs` with its key) |
+   | `SPEECH_PROVIDER` | `fake` (or `azure` with its key and endpoint) |
 
    `APP_ORIGIN` is only needed for a custom domain; Vercel's own addresses are
-   accepted automatically.
+   accepted automatically. A preview that has its own hosted `DATABASE_URL` needs
+   `SESSION_SECRET` and `DATABASE_CA_CERT` too.
 3. Deploy. A production build applies the schema to the database before it
    builds. Preview builds never do, so keep previews on a separate database or
    leave `DATABASE_URL` set for Production only.
@@ -80,25 +82,84 @@ out-of-memory errors. With `SPEECH_PROVIDER=fake` the service can stay deployed
 and unused, and the app works normally. For real voice input without this risk
 use `SPEECH_PROVIDER=elevenlabs` with `ELEVENLABS_API_KEY`.
 
+## Demo data on the live site
+
+The live address can show a second, fictional database instead of the real one, with
+a banner on every page ("Demo mode: every patient, doctor and record on this site is
+fictional…"), and switch back. Use it for demonstrations, not for real patients.
+
+How it works. `DATA_MODE` is unset or `real` for the real data and `demo` for the
+demo data. In demo mode the app reads `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`
+and `DEMO_SESSION_SECRET` instead of `DATABASE_URL`, `PHONE_ENCRYPTION_KEY` and
+`SESSION_SECRET`. All three must be set, and a missing one stops the site rather than
+falling back to a real value: the demo rows are encrypted with the demo key, so a mixed
+set would write real data into the demo database or fail to read it. The real variables
+are never changed by the switch, which matters because the real encryption key cannot
+be read back from Vercel.
+
+One-time setup:
+
+1. Make a separate Supabase project for the demo data. It must never be the real one.
+2. Bring it to the current schema:
+   `DATABASE_URL='<demo pooler string>' npm run db:migrate`. A production build only
+   ever migrates the real database, so repeat this by hand after every new migration.
+3. Fill it with fictional data only. Run the filler with `DATABASE_URL`,
+   `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` all set to the demo values, because
+   rows are encrypted with the key present when they are written; rows written with
+   any other key cannot be read in demo mode. `npm run db:seed` and, once it is on
+   this branch, `scripts/demo-flood.ts` (it asks for `DEMO_FLOOD_CONFIRM`) both work
+   this way.
+4. Put its URL in `~/healthflow-demo.env` as `DATABASE_URL`, and its own
+   `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` in `~/healthflow-demo.keys.env`.
+5. `scripts/data-mode.sh setup` stores them on Vercel Production as the three `DEMO_*`
+   variables. Nothing changes on the live site yet.
+
+Switching:
+
+```sh
+scripts/data-mode.sh status      # which data the live site serves
+scripts/data-mode.sh demo        # demo data, banner on every page
+scripts/data-mode.sh real        # the real data again
+scripts/data-mode.sh demo --dry-run   # show the commands, change nothing
+```
+
+A switch sets `DATA_MODE` on Production and redeploys the current Production
+deployment, then waits until `/api/health` reports the new mode. Vercel applies a
+changed variable only to a new deployment, so it takes a few minutes.
+
+While the site is in demo mode:
+
+- Every visitor sees fictional data. Real accounts do not exist there, so real users
+  cannot sign in, and anything a visitor enters, including a booking or an intake,
+  goes to the demo database and is not seen by any real doctor.
+- Sessions do not carry over in either direction: people sign in again after a switch.
+- The demo database is not backed up and may be reset at any time.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `APP_ORIGIN` | Yes in production | The address browsers type. State-changing requests from other origins are refused; unset in production, all of them are (fails closed). |
-| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Unset, it falls back to the public constant `dev-only`: always set it. |
+| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Production refuses to hash without it. Outside production it falls back to the public constant `dev-only`. |
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts stored verification documents. Keep the old value or old ciphertext cannot be read. |
+| `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. Set by `scripts/data-mode.sh`, not by hand. |
+| `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
-| `VERIFICATION_DELIVERY` | No | `screen` (default): the 6-digit code is shown on the verify page, for testing. A real e-mail or SMS sender is not built yet. |
-| `PAYMENT_PROVIDER` | No | `fake` (default): a simulated pay button, no money moves. |
-| `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
-| `SPEECH_PROVIDER` | No | `fake` (default), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
+| `VERIFICATION_DELIVERY` | No | Off unless set. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
+| `PAYMENT_PROVIDER` | No | Off unless set. `fake` turns on the payment step with a simulated pay button; no money moves. Only appointments booked while it is on need paying for. |
+| `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
+| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
+| `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
+| `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
 
 Cameras and microphones work only over HTTPS or on `localhost`.
-| `DATABASE_CA_CERT` | No | PEM text of the database provider's CA. With it the certificate is verified; without it a hosted connection is encrypted but not verified. |
-| `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
+
+Commands run from your own machine (`admin:create`, `db:seed`, `db:migrate`) do not
+run as production, so they do not insist on the certificate. Set `DATABASE_CA_CERT`
+for them too when the database is hosted.
 
 ## The previous Arch server
 

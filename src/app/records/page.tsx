@@ -1,5 +1,5 @@
-import PrintButton from "@/components/PrintButton";
 import LifeLog from "@/components/LifeLog";
+import PrintButton from "@/components/PrintButton";
 import { translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { healthRecord } from "@/lib/server/records";
@@ -11,18 +11,17 @@ export default async function Records() {
   const user = await requirePage("patient");
   const locale = await getLocale();
   const t = translator(locale);
-  const records = await healthRecord(user.id);
+  const record = await healthRecord(user.id);
+  const empty = record.appointments.length === 0 && record.intakes.length === 0;
 
   return (
     <div className="wrap page medium">
       <div className="spread">
         <h1>{t("navRecords")}</h1>
-        <PrintButton label={t("print")} />
+        {!empty && <PrintButton label={t("print")} />}
       </div>
-      <p className="muted">{t("logLead")}</p>
-      <div className="stack panel-list">
-        <LifeLog entries={records} locale={locale} />
-      </div>
+      <p className="muted">{empty ? t("noRecords") : t("recordsLead")}</p>
+      <LifeLog record={record} locale={locale} />
     </div>
   );
 }

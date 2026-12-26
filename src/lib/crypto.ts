@@ -6,6 +6,7 @@ import {
   randomBytes,
   scryptSync,
 } from "node:crypto";
+import { dataConfig } from "@/db/config";
 
 const VERSION = "v1";
 
@@ -15,7 +16,7 @@ function keyFrom(secret: string): Buffer {
 }
 
 function secret(): string {
-  const value = process.env.PHONE_ENCRYPTION_KEY;
+  const value = dataConfig().encryptionKey;
   if (!value || value.length < 32) {
     throw new Error("PHONE_ENCRYPTION_KEY must be set to at least 32 characters");
   }
@@ -52,7 +53,11 @@ export function decryptString(payload: string): string {
 
 /** IPs are only ever stored as a keyed hash, for abuse investigation. */
 export function hashWithSessionSecret(value: string): string {
-  const key = process.env.SESSION_SECRET ?? "dev-only";
+  const configured = dataConfig().sessionSecret;
+  if (!configured && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required in production");
+  }
+  const key = configured || "dev-only";
   return createHmac("sha256", key).update(value, "utf8").digest("hex");
 }
 

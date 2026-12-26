@@ -1,6 +1,6 @@
 /*
  * The HealthFlow design: tokens, layout and components from the approved HTML
- * prototype. Light theme only. DM Sans is under the SIL Open Font License
+ * prototype. This file is the light theme; dark.css holds the dark one. DM Sans is under the SIL Open Font License
  * (public/fonts/DM-Sans-LICENSE.txt).
  */
 @font-face{font-family:DM;src:url(/fonts/dm-sans-400.woff) format("woff");font-weight:400;font-display:swap}
@@ -210,6 +210,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#129d91;box-sh
 
 .btn.danger:hover{background:#ffdddc}
 
+/* On an error notice the pale danger button has the notice's own colour, so it is solid there. */
+.error .btn.danger{background:#c0352b;color:#fff!important}
+
+.error .btn.danger:hover{background:#a52c23}
+
 .btn.mini{font-size:.9rem;min-height:38px;padding:8px 14px}
 
 .searchbox .btn{height:52px;padding-inline:32px;font-size:1.04rem}
@@ -238,7 +243,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#129d91;box-sh
 
 .service h3{font-size:clamp(1.08rem,1.5vw,1.28rem);color:var(--ink);letter-spacing:-.03em}
 
-.service p{color:#46596a;font-size:.925rem;margin-top:6px}
+.service p{color:#46596a;font-size:.925rem;margin-top:6px;max-width:66%}
 
 .service img{position:absolute;inset-inline-end:3%;bottom:10%;width:33%;height:80%;object-fit:contain;z-index:-1;transition:transform .35s}
 
@@ -699,7 +704,7 @@ nav{display:none}
 }
 
 @media(min-width:691px) and (max-width:1140px){.service h3{max-width:78%}
-.service p{max-width:71%}
+.service p{max-width:68%}
 .service .call{margin-top:auto;padding-top:14px}
 .service{justify-content:flex-start}
 }
@@ -799,19 +804,27 @@ button:focus:not(:focus-visible){outline:none}
 
 .step mark .excerpt{min-width:0;overflow-wrap:anywhere}
 
+/* A long answer beside it must not squeeze the label until its words break. */
+.step mark .small{overflow-wrap:break-word}
+
 .step mark button{flex:none;border-radius:6px;color:#78621f;padding:2px}
 
 .step mark button:hover{background:#f6db82;color:#452408}
 
 .step mark button .ic{height:16px;width:16px}
 
-.step .dict-actions{gap:8px;flex-wrap:wrap}
+.step .voice-box{display:flex;gap:16px;align-items:center}
 
-.step .dict-actions .btn{min-height:37px;padding:8px 12px}
+.step .voice-box textarea{flex:1;min-width:0}
 
-.step .dict-actions .more{font-size:.91rem}
+/* The Voice button stays on the right in right-to-left languages too. */
+[dir=rtl] .step .voice-box{flex-direction:row-reverse}
 
-.step .wordcount{margin-inline-start:auto;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
+.step .voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
+
+.step .voice-btn .ic{width:34px;height:34px}
+
+.step .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
 
 .step .consent{border-top:1px solid var(--line);padding-top:12px;font-size:.9rem}
 
@@ -823,7 +836,11 @@ button:focus:not(:focus-visible){outline:none}
 
 .step summary{color:var(--deep)}
 
-.step .speaking{color:#a02f25;background:#ffece9}
+/* The ring stays when reduced motion turns the pulse off. */
+.step .voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.step .voice-btn.speaking:hover{background:#a02f25}
+
+@keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 
 #speechConsent{display:grid;gap:10px}
 
@@ -868,7 +885,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step-head .tabrow button{padding:7px}
 
- .step .dict-actions .more{font-size:.85rem}
+ .step .voice-box{gap:12px}
+
+ .step .voice-btn{width:64px;height:64px}
 
  .step .transcript{min-height:142px}
 
@@ -890,6 +909,14 @@ button:focus:not(:focus-visible){outline:none}
 
 .ic.check{display:inline-block;vertical-align:middle}
 
+.btn.big{min-height:56px;padding:14px 26px;font-size:1.1rem}
+
+.page section.panel-list{margin-top:24px}
+
+.booked-banner{display:grid;gap:8px}
+
+.booked-banner h3{font-size:1.1rem}
+
 .step .hint:empty{display:none}
 
 #manualQuote{flex-wrap:wrap;gap:6px}
@@ -898,7 +925,7 @@ button:focus:not(:focus-visible){outline:none}
 
 #manualQuote .more{white-space:nowrap}
 
-@media(max-width:480px){.step .dict-actions{gap:10px}
+@media(max-width:480px){
 .sheet-actions button{white-space:normal}
 .step .wordcount{font-size:.79rem}
 }
@@ -950,3 +977,19 @@ nav.open a.active:after{display:none}
 .searchicon{display:none}
 .intake-page{background:#f5f9f9;border-radius:18px;border:1px solid var(--line);margin-top:18px}
 .page>.tools{flex-wrap:wrap;margin-bottom:16px}
+
+/* Shown while the site serves the fictional demo database. Printed too, so a printed demo record says so. */
+.demo-banner{background:var(--ink);color:#fff;border-bottom:3px solid var(--teal);padding:10px 20px;text-align:center;font-size:.92rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[dir=rtl] .demo-banner{line-height:1.8}
+
+/* Room for the light/dark button: tighter header gaps where the row would otherwise overflow. */
+@media(min-width:891px) and (max-width:1240px){.top{gap:20px}
+nav{gap:15px}
+.user{gap:8px}
+}
+@media(max-width:690px){.theme-toggle{width:28px}
+}
+@media(max-width:370px){.top{gap:3px}
+.user{gap:4px}
+.theme-toggle{width:24px}
+}

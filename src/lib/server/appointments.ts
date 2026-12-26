@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import {
@@ -11,15 +11,19 @@ import {
   type Role,
 } from "@/db/schema";
 import { clinicDayKey } from "@/lib/time";
+import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
-import { ownSubmission, redFlagFor } from "./reports";
+import { ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
+/** The call opens a little before the booked time. */
+export const JOIN_EARLY_MS = 10 * 60 * 1000;
+const PREVIEW_CHARS = 140;
 
 const CONFLICTS: Record<string, string> = {
   appointment_doctor_time_unique: "slot_taken",
@@ -107,6 +111,7 @@ export async function bookAppointment(
           submissionId: submissionId ?? null,
           startsAt: slot.startsAt,
           durationMinutes: slot.durationMinutes,
+          paymentDue: paymentsOn(),
         })
         .returning({ id: appointment.id });
       await notify(tx, {
@@ -204,6 +209,132 @@ export async function rescheduleAppointment(
   );
 }
 
+/**
+ * A report can be added while the appointment is open, holds none and the call has
+ * not opened. After that the doctor must review before joining, so a late report
+ * would block the call.
+ */
+export function canAddReport(
+  row: { status: AppointmentStatus; submissionId: string | null; startsAt: Date },
+  now: Date,
+): boolean {
+  return (
+    row.status === "confirmed" &&
+    row.submissionId === null &&
+    now.getTime() < row.startsAt.getTime() - JOIN_EARLY_MS
+  );
+}
+
+/** Puts the patient's own submitted report on one of their appointments. */
+export async function attachReport(
+  patientId: string,
+  appointmentId: string,
+  submissionId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
+  const submission = await ownSubmission(patientId, submissionId);
+  if (submission.status !== "submitted") throw new AppError("report_not_submitted", 409);
+  if (!isUuid(appointmentId)) throw new AppError("not_found", 404);
+
+  await explainingConflicts(() =>
+    db.transaction(async (tx) => {
+      const changed = await tx
+        .update(appointment)
+        .set({ submissionId: submission.id, updatedAt: new Date() })
+        .where(
+          and(
+            eq(appointment.id, appointmentId),
+            eq(appointment.patientId, patientId),
+            eq(appointment.status, "confirmed"),
+            isNull(appointment.submissionId),
+            gt(appointment.startsAt, new Date(now.getTime() + JOIN_EARLY_MS)),
+          ),
+        )
+        .returning({
+          doctorId: appointment.doctorId,
+          paymentDue: appointment.paymentDue,
+          paidAt: appointment.paidAt,
+        });
+
+      if (changed.length === 0) {
+        // The update cannot say which rule it broke, so read the row to explain.
+        const [row] = await tx
+          .select()
+          .from(appointment)
+          .where(
+            and(eq(appointment.id, appointmentId), eq(appointment.patientId, patientId)),
+          );
+        if (!row) throw new AppError("not_found", 404);
+        if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
+        if (row.submissionId === submission.id) return;
+        if (row.submissionId) throw new AppError("appointment_has_report", 409);
+        throw new AppError("too_late_to_add_report", 409);
+      }
+
+      // The doctor has to read it before joining, so tell them now, not at call time.
+      // An unpaid one they cannot open yet: the payment tells them instead.
+      if (!awaitsPayment(changed[0]!)) {
+        await notify(tx, {
+          userId: changed[0]!.doctorId,
+          kind: "report_attached",
+          appointmentId,
+        });
+      }
+      await appendAuditTx(tx, {
+        actorType: "patient",
+        actorId: patientId,
+        action: "appointment.report_attached",
+        subjectType: "appointment",
+        subjectId: appointmentId,
+        metadata: { submissionId: submission.id },
+      });
+    }),
+  );
+}
+
+/**
+ * The patient's own confirmed appointment that holds no report, and whether it still
+ * takes one. `open` is false once the call is about to open, so a page can say so
+ * instead of dropping it. Anything else, including a made-up id, is null.
+ */
+export async function appointmentForReport(
+  patientId: string,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<{ id: string; startsAt: Date; doctorName: string; open: boolean } | null> {
+  if (!isUuid(appointmentId)) return null;
+  const [row] = await db
+    .select({
+      id: appointment.id,
+      startsAt: appointment.startsAt,
+      status: appointment.status,
+      submissionId: appointment.submissionId,
+      doctorName: userAccount.fullName,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .where(and(eq(appointment.id, appointmentId), eq(appointment.patientId, patientId)));
+  if (!row || row.status !== "confirmed" || row.submissionId !== null) return null;
+  return {
+    id: row.id,
+    startsAt: row.startsAt,
+    doctorName: row.doctorName,
+    open: canAddReport(row, now),
+  };
+}
+
+/** The appointment the intake page may add answers to, or null for anything else. */
+export async function reportableAppointment(
+  patientId: string,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<{ id: string; startsAt: Date; doctorName: string } | null> {
+  const found = await appointmentForReport(patientId, appointmentId, now);
+  if (!found?.open) return null;
+  return { id: found.id, startsAt: found.startsAt, doctorName: found.doctorName };
+}
+
 export async function markMissed(
   doctorId: string,
   appointmentId: string,
@@ -238,6 +369,10 @@ export interface PatientAppointment {
   status: AppointmentStatus;
   submissionId: string | null;
   reviewed: boolean;
+  /** True while the patient can still send their symptom answers for it. */
+  canAddReport: boolean;
+  /** True while this visit has a fee the patient has not paid. */
+  awaitsPayment: boolean;
   doctorId: string;
   doctorName: string;
   specialty: string;
@@ -245,6 +380,7 @@ export interface PatientAppointment {
 
 export async function patientAppointments(
   patientId: string,
+  now: Date = new Date(),
 ): Promise<PatientAppointment[]> {
   const rows = await db
     .select({
@@ -254,6 +390,8 @@ export async function patientAppointments(
       status: appointment.status,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
       doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
@@ -263,9 +401,11 @@ export async function patientAppointments(
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
-  return rows.map(({ reviewedAt, ...row }) => ({
+  return rows.map(({ reviewedAt, paymentDue, paidAt, ...row }) => ({
     ...row,
     reviewed: reviewedAt !== null,
+    awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
+    canAddReport: canAddReport(row, now),
   }));
 }
 
@@ -285,6 +425,7 @@ export async function doctorAppointments(
       submissionId: appointment.submissionId,
       redFlagRuleId: symptomSubmission.redFlagRuleId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
       paidAt: appointment.paidAt,
     })
     .from(appointment)
@@ -299,14 +440,17 @@ export async function doctorAppointments(
     .orderBy(asc(appointment.startsAt));
   return rows
     .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
-    .map(({ submissionId, redFlagRuleId, reviewedAt, paidAt, ...row }) => ({
-      ...row,
-      paid: paidAt !== null,
+    .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
-      hasReport: paidAt !== null && submissionId !== null,
-      redFlag: paidAt !== null ? redFlagFor(redFlagRuleId) : null,
-      reviewed: paidAt !== null && reviewedAt !== null,
-    }));
+      const locked = awaitsPayment({ paymentDue, paidAt });
+      return {
+        ...row,
+        awaitsPayment: locked,
+        hasReport: !locked && submissionId !== null,
+        redFlag: locked ? null : redFlagFor(redFlagRuleId),
+        reviewed: !locked && reviewedAt !== null,
+      };
+    });
 }
 
 /** Who and when, for the person running the service: no clinical content. */
@@ -347,4 +491,23 @@ export async function attachableReport(patientId: string): Promise<string | null
     .orderBy(desc(symptomSubmission.submittedAt))
     .limit(1);
   return row?.id ?? null;
+}
+
+/** The saved, unused report as the patient will recognise it: when, and how it began. */
+export async function savedReportPreview(
+  patientId: string,
+): Promise<{ submissionId: string; submittedAt: Date; words: string } | null> {
+  const submissionId = await attachableReport(patientId);
+  if (!submissionId) return null;
+  const submission = await ownSubmission(patientId, submissionId);
+  const report = await patientReport(patientId, submissionId);
+  const first = (report.content.originalWords[0] ?? "").trim();
+  return {
+    submissionId,
+    submittedAt: submission.submittedAt ?? submission.createdAt,
+    words:
+      first.length > PREVIEW_CHARS
+        ? `${first.slice(0, PREVIEW_CHARS).trimEnd()}…`
+        : first,
+  };
 }

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { errorText, LANGUAGE_NAMES, translator } from "@/i18n/app";
 import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
@@ -18,19 +25,45 @@ import { fileToBase64, send } from "./request";
 
 /** A voice clip stops itself after two minutes (FR-07). */
 const MAX_RECORDING_MS = 120_000;
+/** The server gives up on a clip after 60 seconds; a lost connection never answers. */
+const MAX_TRANSCRIBE_MS = 75_000;
+const MAX_DESCRIPTION = 3000;
+const MAX_ANSWER = 1000;
+
+type VoiceState = "idle" | "starting" | "recording" | "transcribing" | "check";
+
+/** The appointment just booked, when the patient came here straight from booking. */
+export interface BookedAppointment {
+  id: string;
+  doctorName: string;
+  /** Formatted on the server: browsers and Node format some languages differently. */
+  when: string;
+}
+
+/** A report the patient finished earlier and has not sent anywhere yet. */
+export interface SavedReport {
+  submissionId: string;
+  /** Formatted on the server, like `BookedAppointment.when`. */
+  when: string;
+  words: string;
+}
 
 /** Describe, answer what is missing, then check the report. */
 export default function Intake({
   locale,
   initial,
   consented,
-  appointmentId,
+  initialStarted = null,
+  appointment = null,
+  saved = null,
 }: {
   locale: Locale;
   initial: Draft | null;
   consented: boolean;
-  /** The booked visit this description is for, when there is one. */
-  appointmentId?: string;
+  /** When `initial` was started, formatted on the server. */
+  initialStarted?: string | null;
+  appointment?: BookedAppointment | null;
+  saved?: SavedReport | null;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -40,10 +73,21 @@ export default function Intake({
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [voice, setVoice] = useState<"idle" | "recording" | "transcribing" | "check">(
-    "idle",
-  );
+  const [voice, setVoice] = useState<VoiceState>("idle");
+  const [voiceProblem, setVoiceProblem] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
+  const gone = useRef(false);
+  // Moving on now would lose the words still being spoken or written out.
+  const listening = voice !== "idle" && voice !== "check";
+
+  // Leaving the page turns the microphone off, and that clip is sent nowhere.
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
+    };
+  }, []);
 
   async function ensureConsent(): Promise<boolean> {
     if (consented) return true;
@@ -61,6 +105,7 @@ export default function Intake({
   ) {
     setBusy(true);
     setProblem("");
+    setVoiceProblem("");
     const result = await work();
     setBusy(false);
     if (!result.ok) {
@@ -70,13 +115,14 @@ export default function Intake({
       return false;
     }
     setDraft(result.data);
+    setVoice("idle");
     return true;
   }
 
   async function start() {
     setProblem("");
     if (!(await ensureConsent())) return;
-    await run(() => send<Draft>("/api/intake", { description, locale, appointmentId }));
+    await run(() => send<Draft>("/api/intake", { description, locale }));
   }
 
   async function reply(skip: boolean) {
@@ -87,42 +133,82 @@ export default function Intake({
     if (sent) setAnswer("");
   }
 
-  async function dictate() {
+  async function sendSaved() {
+    if (!appointment || !saved) return;
+    setBusy(true);
+    setProblem("");
+    // Permission may have been taken back since the answers were saved.
+    if (!(await ensureConsent())) return setBusy(false);
+    const result = await send(`/api/appointments/${appointment.id}/attach`, {
+      submissionId: saved.submissionId,
+    });
+    if (result.ok) {
+      // Stay busy until the page changes, so it cannot be sent twice.
+      router.push(`/appointments/${appointment.id}`);
+      return;
+    }
+    setBusy(false);
+    setProblem(errorText(locale, result.code));
+  }
+
+  /** Records a clip and adds what was said to the box `write` belongs to. */
+  async function dictate(write: Dispatch<SetStateAction<string>>) {
     if (voice === "recording") return recorder.current?.stop();
     setProblem("");
-    if (!(await ensureConsent())) return;
+    setVoiceProblem("");
+    // Set before the first wait, so a second press cannot start a second recording.
+    setVoice("starting");
+    if (!(await ensureConsent())) return setVoice("idle");
+    let stream: MediaStream | undefined;
+    const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const media = new MediaRecorder(stream);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (gone.current) return microphoneOff();
+      // Speech needs little: two minutes stays about 1 MB, well under the cap.
+      const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
       const chunks: Blob[] = [];
       const limit = window.setTimeout(() => media.stop(), MAX_RECORDING_MS);
       media.ondataavailable = (event) => chunks.push(event.data);
       media.onstop = async () => {
         window.clearTimeout(limit);
-        stream.getTracks().forEach((track) => track.stop());
+        microphoneOff();
+        if (gone.current) return;
         setVoice("transcribing");
         const clip = new Blob(chunks, { type: media.mimeType });
-        const result = await send<{ text: string }>("/api/intake/transcribe", {
-          audio: await fileToBase64(clip),
-          contentType: clip.type,
-          locale,
-        });
+        const result = await send<{ text: string }>(
+          "/api/intake/transcribe",
+          {
+            // An unreadable clip is refused by the server like any other bad one.
+            audio: await fileToBase64(clip).catch(() => ""),
+            contentType: clip.type,
+            locale,
+          },
+          "POST",
+          // Missing before Safari 16 and Chrome 103: those wait without a limit.
+          AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
+        );
         if (!result.ok) {
           setVoice("idle");
-          setProblem(errorText(locale, result.code));
+          setVoiceProblem(errorText(locale, result.code));
           return;
         }
-        setDescription((before) => [before, result.data.text].filter(Boolean).join(" "));
+        write((before) => [before, result.data.text].filter(Boolean).join(" "));
         setVoice("check");
       };
       recorder.current = media;
       media.start();
       setVoice("recording");
     } catch {
-      setProblem(t("micUnavailable"));
+      microphoneOff();
+      setVoice("idle");
+      setVoiceProblem(t("micUnavailable"));
     }
   }
 
+  // Only a draft picked up from an earlier visit to the page, not one begun just now.
+  const resumed = Boolean(
+    draft && initial && draft.submissionId === initial.submissionId && initialStarted,
+  );
   const emergency = draft?.redFlag?.severity === "emergency";
 
   return (
@@ -153,6 +239,52 @@ export default function Intake({
             )}
           </div>
         )}
+        {appointment && (
+          <div className="success booked-banner" role="status">
+            <h3>{t("booked")}</h3>
+            <p>
+              <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
+            </p>
+            <p>{t("bookedNextStep")}</p>
+            <div className="tools">
+              <Link className="btn outline" href="/appointments">
+                {t("skipForNow")}
+              </Link>
+              <span className="small">{t("skipForNowHint")}</span>
+            </div>
+          </div>
+        )}
+        {appointment && saved && (
+          <div className="panel stack saved-answers">
+            <h3>{t("savedAnswersTitle")}</h3>
+            <p className="small muted">
+              {t("savedOn")} {saved.when}
+            </p>
+            {saved.words && (
+              <p className="quote" dir="auto">
+                {saved.words}
+              </p>
+            )}
+            {!consented && (
+              <label className="check consent">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(event) => setAgreed(event.target.checked)}
+                />
+                <span>{t("consentLabel")}</span>
+              </label>
+            )}
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || listening}
+              onClick={sendSaved}
+            >
+              {busy ? t("working") : t("sendSavedAnswers")}
+            </button>
+          </div>
+        )}
         {problem && (
           <p className="error" role="alert">
             {problem}
@@ -161,36 +293,38 @@ export default function Intake({
 
         <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
           {draft ? (
-            <p className="quote" dir="auto">
-              {draft.description}
-            </p>
+            <>
+              {resumed && (
+                <p className="hint">
+                  {t("startedOn")} {initialStarted}
+                </p>
+              )}
+              <p className="quote" dir="auto">
+                {draft.description}
+              </p>
+            </>
           ) : (
             <>
-              <textarea
-                className="transcript"
-                dir="auto"
-                maxLength={3000}
-                value={description}
-                placeholder={t("describePlaceholder")}
-                aria-label={t("ownWords")}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-              <div className="row dict-actions">
-                <button
-                  type="button"
-                  className={voice === "recording" ? "btn speaking" : "btn alt"}
-                  disabled={busy || voice === "transcribing"}
-                  onClick={dictate}
-                >
-                  <Icon name="mic" />
-                  {voice === "recording" ? t("stopRecording") : t("dictate")}
-                </button>
-                <span className="wordcount">{description.length} / 3000</span>
-              </div>
-              <p className="hint" role="status">
-                {voice === "transcribing" ? t("transcribing") : ""}
-                {voice === "check" ? t("checkTranscript") : ""}
-              </p>
+              <VoiceInput
+                locale={locale}
+                state={voice}
+                disabled={busy}
+                length={description.length}
+                max={MAX_DESCRIPTION}
+                problem={voiceProblem}
+                onPress={() => dictate(setDescription)}
+              >
+                <textarea
+                  className="transcript"
+                  // "auto" turns an empty box, and its example text, left to right.
+                  dir={description ? "auto" : undefined}
+                  maxLength={MAX_DESCRIPTION}
+                  value={description}
+                  placeholder={t("describePlaceholder")}
+                  aria-label={t("ownWords")}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </VoiceInput>
               {!consented && (
                 <label className="check consent">
                   <input
@@ -225,30 +359,48 @@ export default function Intake({
           {draft?.question && (
             <form
               className="stack"
+              // A spoken answer can pass the limit; our own message is translated.
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void reply(false);
               }}
             >
               <p className="hint">{t("followUpHint")}</p>
-              <label className="field">
+              <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
-                <input
-                  dir="auto"
-                  maxLength={1000}
+              </label>
+              <VoiceInput
+                locale={locale}
+                state={voice}
+                disabled={busy}
+                length={answer.length}
+                max={MAX_ANSWER}
+                problem={voiceProblem}
+                onPress={() => dictate(setAnswer)}
+              >
+                <textarea
+                  id="follow-up-answer"
+                  dir={answer ? "auto" : undefined}
+                  rows={2}
+                  maxLength={MAX_ANSWER}
                   value={answer}
                   placeholder={t("answer")}
                   onChange={(event) => setAnswer(event.target.value)}
                 />
-              </label>
+              </VoiceInput>
               <div className="tools">
-                <button type="submit" className="btn" disabled={busy || !answer.trim()}>
+                <button
+                  type="submit"
+                  className="btn"
+                  disabled={busy || listening || !answer.trim()}
+                >
                   {busy ? t("working") : t("send")}
                 </button>
                 <button
                   type="button"
                   className="btn outline"
-                  disabled={busy}
+                  disabled={busy || listening}
                   onClick={() => reply(true)}
                 >
                   {t("skip")}
@@ -270,7 +422,7 @@ export default function Intake({
             <button
               type="button"
               className="btn"
-              disabled={busy || !description.trim() || voice === "recording"}
+              disabled={busy || listening || !description.trim()}
               onClick={start}
             >
               {busy ? t("working") : t("continue")}
@@ -280,9 +432,12 @@ export default function Intake({
               <button
                 type="button"
                 className="btn outline"
+                disabled={busy || listening}
                 onClick={() => {
                   setDraft(null);
+                  setAnswer("");
                   setVoice("idle");
+                  setVoiceProblem("");
                 }}
               >
                 {t("startAgain")}
@@ -290,7 +445,7 @@ export default function Intake({
               {draft.status === "ready" && (
                 <Link
                   className="btn"
-                  href={`/report/${draft.submissionId}${appointmentId ? `?appointment=${appointmentId}` : ""}`}
+                  href={`/report/${draft.submissionId}${appointment ? `?appointment=${appointment.id}` : ""}`}
                 >
                   {t("reviewDetails")}
                 </Link>
@@ -300,6 +455,59 @@ export default function Intake({
         </div>
       </div>
     </div>
+  );
+}
+
+/** A text box with the round Voice button on its right, and what is happening now. */
+function VoiceInput({
+  locale,
+  state,
+  disabled,
+  length,
+  max,
+  problem,
+  onPress,
+  children,
+}: {
+  locale: Locale;
+  state: VoiceState;
+  disabled: boolean;
+  length: number;
+  max: number;
+  problem: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const t = translator(locale);
+  const recording = state === "recording";
+  return (
+    <>
+      <div className="voice-box">
+        {children}
+        <button
+          type="button"
+          className={recording ? "btn voice-btn speaking" : "btn voice-btn"}
+          aria-label={recording ? t("stopRecording") : t("dictate")}
+          disabled={disabled || state === "starting" || state === "transcribing"}
+          onClick={onPress}
+        >
+          <Icon name={recording ? "stop" : "mic"} />
+        </button>
+      </div>
+      <span className="wordcount" dir="ltr">
+        {length} / {max}
+      </span>
+      <p className="hint" role="status">
+        {recording ? `${t("speakNow")} ${t("stopRecording")}` : ""}
+        {state === "transcribing" ? t("transcribing") : ""}
+        {state === "check" ? t("checkTranscript") : ""}
+      </p>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ import { appointmentReport, doctorsAppointment } from "@/lib/server/review";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
 import { getSlot, RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
+import { awaitsPayment } from "@/packages/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function Consultation({
   const { id } = await params;
   if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
   const row = await orNotFound(doctorsAppointment(user.id, id));
-  if (!row.paidAt) return <AwaitingPayment row={row} />;
+  if (awaitsPayment(row)) return <AwaitingPayment row={row} />;
   const report = await appointmentReport(user.id, id).catch((error: unknown) => {
     if (error instanceof AppError && error.code === "no_report") return null;
     throw error;

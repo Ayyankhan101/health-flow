@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { reportVersion, utterance } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
@@ -56,12 +56,74 @@ describe("consent", () => {
   });
 });
 
+describe("voice", () => {
+  const clip = { audio: "AAAA", contentType: "audio/webm;codecs=opus", locale: "ps" };
+  const hears = (text: string) => ({
+    id: "stub",
+    transcribe: vi.fn(async (_args: { contentType: string; language?: string }) => ({
+      languageCode: "pus",
+      text,
+    })),
+  });
+
+  it.each([
+    ["en", "eng"],
+    ["ur", "urd"],
+    ["roman_ur", "urd"],
+    ["ps", "pus"],
+  ])("listens for the language of a patient using %s", async (locale, language) => {
+    const patientId = await aConsentingPatient();
+    const speech = hears("سر درد");
+    expect(await transcribeClip(patientId, { ...clip, locale }, speech)).toEqual({
+      text: "سر درد",
+    });
+    expect(speech.transcribe.mock.calls[0]![0]).toMatchObject({
+      contentType: "audio/webm",
+      language,
+    });
+  });
+
+  it("logs which setting is wrong, and tells the patient to type", async () => {
+    const patientId = await aConsentingPatient();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("SPEECH_PROVIDER", "azzure");
+    try {
+      await expect(transcribeClip(patientId, clip)).rejects.toMatchObject({
+        code: "transcribe_failed",
+      });
+      expect(log.mock.calls.flat().join(" ")).toContain(
+        "Unknown SPEECH_PROVIDER: azzure",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      log.mockRestore();
+    }
+  });
+
+  it("says so when nothing was heard", async () => {
+    const patientId = await aConsentingPatient();
+    await expect(transcribeClip(patientId, clip, hears(" "))).rejects.toMatchObject({
+      code: "transcribe_failed",
+      status: 422,
+    });
+  });
+});
+
 describe("intake", () => {
   it("rejects an empty description", async () => {
     const patientId = await aConsentingPatient();
     await expect(
       startIntake(patientId, { description: "  ", locale: "en" }),
     ).rejects.toMatchObject({ code: "empty_description" });
+  });
+
+  it("tells a resumed draft when it was started", async () => {
+    const patientId = await aConsentingPatient();
+    const before = Date.now();
+    await startIntake(patientId, { description: DESCRIPTION, locale: "en" });
+    const draft = await currentDraft(patientId);
+    expect(Date.parse(draft!.startedAt)).toBeGreaterThanOrEqual(before - 2000);
+    expect(Date.parse(draft!.startedAt)).toBeLessThanOrEqual(Date.now() + 2000);
   });
 
   it("asks only for what is missing, lets the patient skip, then drafts the report", async () => {

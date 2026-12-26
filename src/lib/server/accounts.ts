@@ -22,6 +22,7 @@ import {
 } from "@/packages/tenancy";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
+import { verificationOn } from "./verification";
 
 export interface SessionUser {
   id: string;
@@ -32,7 +33,7 @@ export interface SessionUser {
   locale: StoredLocale;
   /** Doctors only. */
   verification: VerificationStatus | null;
-  /** The person has entered the code sent to their e-mail or mobile. */
+  /** The person has entered the code sent to their e-mail or mobile, or codes are off. */
   verified: boolean;
 }
 
@@ -192,6 +193,8 @@ const sessionUserColumns = {
   verifiedAt: userAccount.verifiedAt,
 };
 
+const isVerified = (verifiedAt: Date | null) => verifiedAt !== null || !verificationOn();
+
 function findByIdentifier(identifier: string) {
   const byEmail = identifier.includes("@");
   const value = byEmail ? normalizeEmail(identifier) : normalizeMobile(identifier);
@@ -252,7 +255,7 @@ export async function login(
   });
 
   const { passwordHash: _hash, active: _active, verifiedAt, ...user } = found;
-  return { token, user: { ...user, verified: verifiedAt !== null } };
+  return { token, user: { ...user, verified: isVerified(verifiedAt) } };
 }
 
 /** The signed-in person behind a token, sliding the idle timeout forward. */
@@ -294,7 +297,7 @@ export async function sessionUser(
       .set({ expiresAt: next })
       .where(eq(userSession.id, sessionId));
   }
-  return { ...user, verified: verifiedAt !== null };
+  return { ...user, verified: isVerified(verifiedAt) };
 }
 
 export async function logout(token: string): Promise<void> {

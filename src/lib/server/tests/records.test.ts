@@ -1,0 +1,195 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { db } from "@/db/client";
+import { auditEvent } from "@/db/schema";
+import { resetDatabase } from "@/db/testing";
+import {
+  attachReport,
+  bookAppointment,
+  cancelAppointment,
+  markMissed,
+} from "../appointments";
+import { grantConsent } from "../consent";
+import { finishConsultation } from "../consultation";
+import { startIntake } from "../intake";
+import { healthRecord, patientHistory } from "../records";
+import { saveReport } from "../reports";
+import { reviewReport } from "../review";
+import { aPatient, aSlot, anApprovedDoctor, hoursFromNow } from "./fixtures";
+
+beforeEach(async () => {
+  await resetDatabase();
+});
+
+const FULL =
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+
+async function anIntake(patientId: string, description: string, send = false) {
+  await grantConsent(patientId, { locale: "en" });
+  const draft = await startIntake(patientId, { description, locale: "en" });
+  if (send) await saveReport(patientId, draft.submissionId, {});
+  return draft.submissionId;
+}
+
+async function aBooking(patientId: string, doctorId: string, hours = 24) {
+  const slot = await aSlot(doctorId, hours);
+  return { slot, ...(await bookAppointment(patientId, { slotId: slot.id })) };
+}
+
+describe("the patient's health record", () => {
+  it("keeps every appointment, whatever became of it, newest first", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const cancelled = await aBooking(patientId, doctorId, 24);
+    await cancelAppointment({ id: patientId, role: "patient" }, cancelled.id);
+    const live = await aBooking(patientId, doctorId, 48);
+
+    const { appointments } = await healthRecord(patientId);
+    expect(appointments.map((entry) => [entry.appointmentId, entry.status])).toEqual([
+      [live.id, "confirmed"],
+      [cancelled.id, "cancelled"],
+    ]);
+  });
+
+  it("keeps every intake: sent, unfinished and replaced ones, with the patient's words", async () => {
+    const patientId = await aPatient();
+    const replaced = await anIntake(patientId, "I have a headache");
+    const sent = await anIntake(patientId, FULL, true);
+    const unfinished = await anIntake(patientId, "My back hurts");
+
+    const { intakes } = await healthRecord(patientId);
+    expect(intakes.map((entry) => [entry.submissionId, entry.status])).toEqual([
+      [unfinished, "in_progress"],
+      [sent, "submitted"],
+      [replaced, "discarded"],
+    ]);
+    expect(intakes[0]).toMatchObject({ report: null, words: "My back hurts" });
+    expect(intakes[1]!.report?.originalWords[0]).toContain("cough");
+    expect(intakes[1]!.submittedAt).toBeInstanceOf(Date);
+    expect(intakes[2]).toMatchObject({ report: null, words: "I have a headache" });
+  });
+
+  it("says a saved report was sent once any appointment has held it", async () => {
+    const patientId = await aPatient();
+    const booking = await aBooking(patientId, await anApprovedDoctor());
+    const submissionId = await anIntake(patientId, FULL, true);
+
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      status: "submitted",
+      sent: false,
+      live: false,
+    });
+    await attachReport(patientId, booking.id, submissionId);
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      sent: true,
+      live: true,
+    });
+
+    // The appointment goes away, but the report was still sent to a doctor.
+    await cancelAppointment({ id: patientId, role: "patient" }, booking.id);
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      sent: true,
+      live: false,
+    });
+  });
+
+  it("takes 'checked' from the appointment that holds the report now", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const first = await aBooking(patientId, doctorId, 24);
+    const submissionId = await anIntake(patientId, FULL, true);
+    await attachReport(patientId, first.id, submissionId);
+    await reviewReport(doctorId, first.id, {});
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({ reviewed: true });
+
+    // Cancelled: nobody holds it now, but a doctor did check it, so it is never "not sent".
+    await cancelAppointment({ id: patientId, role: "patient" }, first.id);
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      reviewed: true,
+      sent: true,
+      live: false,
+    });
+
+    // Held again by a new appointment: that one has not been checked yet.
+    const second = await aBooking(patientId, doctorId, 48);
+    await attachReport(patientId, second.id, submissionId);
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      reviewed: false,
+      sent: true,
+      live: true,
+    });
+  });
+
+  it("counts a missed appointment as having been sent the report", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const booking = await aBooking(patientId, doctorId, 24);
+    await attachReport(patientId, booking.id, await anIntake(patientId, FULL, true));
+    await markMissed(doctorId, booking.id, hoursFromNow(26));
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({
+      sent: true,
+      live: false,
+    });
+  });
+
+  it("says a report has not been checked until the doctor has checked it", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const booking = await aBooking(patientId, doctorId);
+    await attachReport(patientId, booking.id, await anIntake(patientId, FULL, true));
+
+    expect((await healthRecord(patientId)).intakes[0]).toMatchObject({ reviewed: false });
+    await reviewReport(doctorId, booking.id, {});
+    const { appointments, intakes } = await healthRecord(patientId);
+    expect(intakes[0]).toMatchObject({ reviewed: true });
+    expect(appointments[0]).toMatchObject({ reviewed: true, hasReport: true });
+  });
+
+  it("holds only this patient's own", async () => {
+    const patientId = await aPatient();
+    const stranger = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    await aBooking(stranger, doctorId);
+    await anIntake(stranger, FULL, true);
+
+    expect(await healthRecord(patientId)).toMatchObject({
+      appointments: [],
+      intakes: [],
+    });
+  });
+
+  it("records that the patient read it", async () => {
+    const patientId = await aPatient();
+    await healthRecord(patientId);
+    const events = (await db.select().from(auditEvent)).filter(
+      (event) => event.action === "record.viewed",
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ actorType: "patient", actorId: patientId });
+  });
+});
+
+describe("what a doctor sees of a patient's past", () => {
+  it("never includes drafts, cancelled appointments or reports nobody has checked", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const cancelled = await aBooking(patientId, await anApprovedDoctor(), 24);
+    await cancelAppointment({ id: patientId, role: "patient" }, cancelled.id);
+    const booking = await aBooking(patientId, doctorId, 48);
+    await anIntake(patientId, "My back hurts");
+    await attachReport(patientId, booking.id, await anIntake(patientId, FULL, true));
+    await anIntake(patientId, "I feel dizzy");
+
+    expect((await patientHistory(doctorId, patientId)).records).toEqual([]);
+
+    await reviewReport(doctorId, booking.id, {});
+    await finishConsultation(
+      doctorId,
+      booking.id,
+      { notes: "Seen." },
+      new Date(booking.slot.startsAt.getTime() + 20 * 60_000),
+    );
+    const { records } = await patientHistory(doctorId, patientId);
+    expect(records.map((entry) => entry.appointmentId)).toEqual([booking.id]);
+    expect(records[0]!.report?.originalWords[0]).toContain("cough");
+  });
+});

@@ -4,6 +4,9 @@ import { connectionOptions } from "../src/db/config";
 import { applyMigrations } from "../src/db/migrate";
 
 async function main() {
+  // Always the real database, whatever DATA_MODE says: a production build must never
+  // migrate the demo one. Bring the demo database up to date by hand, see
+  // docs/deployment.md ("Demo data on the live site").
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     console.error("DATABASE_URL is not set");

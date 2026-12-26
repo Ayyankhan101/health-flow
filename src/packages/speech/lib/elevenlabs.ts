@@ -7,19 +7,20 @@ export class ElevenLabsSpeechProvider implements SpeechProvider {
 
   constructor(private readonly config: ElevenLabsConfig) {
     this.baseUrl = config.baseUrl ?? "https://api.elevenlabs.io";
-    this.timeoutMs = config.timeoutMs ?? 15_000;
+    this.timeoutMs = config.timeoutMs ?? 55_000; // clips run up to two minutes; the route allows 60s
   }
 
   async transcribe(args: {
     audio: Uint8Array;
     contentType: string;
+    language?: string;
   }): Promise<TranscribeResult> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
-      // Scribe file API with no language_code: the model detects the
-      // language itself, same contract as the local sidecar.
+      // The patient's chosen language keeps Urdu from being read as Hindi, or
+      // Pashto as Persian. Without it the model detects the language itself.
       const form = new FormData();
       form.append(
         "file",
@@ -28,7 +29,8 @@ export class ElevenLabsSpeechProvider implements SpeechProvider {
         }),
         "answer.clip",
       );
-      form.append("model_id", "scribe_v1");
+      form.append("model_id", "scribe_v3");
+      if (args.language) form.append("language_code", args.language);
       form.append("tag_audio_events", "false");
 
       const response = await fetch(`${this.baseUrl}/v1/speech-to-text`, {

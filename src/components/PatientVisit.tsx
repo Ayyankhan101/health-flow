@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { specialtyLabel, translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound } from "@/lib/server/page";
@@ -24,6 +25,8 @@ export default async function PatientVisitPage({
   const locale = await getLocale();
   const t = translator(locale);
   const visit = await orNotFound(patientVisit(patientId, id));
+  // Nothing to pay: the appointments list already has every step of the visit.
+  if (!visit.hasFee) redirect("/appointments");
   const reached = STEPS.indexOf(visit.step);
   const labels = [t("stepDescribe"), t("stepPay"), t("stepSent")];
   const open = visit.status === "confirmed";

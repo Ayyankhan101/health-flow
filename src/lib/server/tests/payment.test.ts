@@ -1,10 +1,10 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent, payment } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { FakePaymentProvider } from "@/packages/payments";
-import { bookAppointment } from "../appointments";
+import { attachReport, bookAppointment, doctorAppointments } from "../appointments";
 import { callAccess } from "../call";
 import { finishConsultation } from "../consultation";
 import { listNotifications } from "../notifications";
@@ -15,6 +15,11 @@ import { aPatient, aSlot, aSubmittedReport, anApprovedDoctor } from "./fixtures"
 
 beforeEach(async () => {
   await resetDatabase();
+  vi.stubEnv("PAYMENT_PROVIDER", "fake");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 /** A booked visit; the patient has described the problem only when asked to. */
@@ -124,5 +129,67 @@ describe("what the doctor sees before payment", () => {
     expect(report.content.originalWords.length).toBeGreaterThan(0);
     const history = await patientHistory(doctorId, patientId);
     expect(history.patient.fullName).toBe("Amina Khan");
+  });
+});
+
+describe("telling the doctor about a report sent before payment", () => {
+  it("waits for the payment, so the notice never leads to a locked page", async () => {
+    const { patientId, doctorId, id } = await aVisit({ withReport: false });
+    await db
+      .update(appointment)
+      .set({ startsAt: new Date(Date.now() + 86_400_000) })
+      .where(eq(appointment.id, id));
+    await attachReport(patientId, id, await aSubmittedReport(patientId));
+    const kinds = async () => (await listNotifications(doctorId)).map((n) => n.kind);
+    expect(await kinds()).not.toContain("report_attached");
+
+    await pay(patientId, id);
+    expect(await kinds()).toContain("appointment_paid");
+  });
+});
+
+describe("with payment off", () => {
+  beforeEach(() => {
+    vi.stubEnv("PAYMENT_PROVIDER", "");
+  });
+
+  it("opens the report, the review and the history without a payment", async () => {
+    const { patientId, doctorId, id } = await aVisit();
+    expect((await appointmentReport(doctorId, id)).content.items.length).toBeGreaterThan(0);
+    await reviewReport(doctorId, id, {});
+    expect((await patientHistory(doctorId, patientId)).patient.fullName).toBe("Amina Khan");
+    expect((await doctorAppointments(doctorId))[0]).toMatchObject({
+      awaitsPayment: false,
+      hasReport: true,
+      reviewed: true,
+    });
+  });
+
+  it("takes no payment", async () => {
+    const { patientId, id } = await aVisit();
+    await expect(startPayment(patientId, id, provider)).rejects.toMatchObject({
+      code: "already_paid",
+    });
+    expect(await db.select().from(payment)).toHaveLength(0);
+  });
+
+  it("never locks those visits when payment is turned on later", async () => {
+    const { patientId, doctorId, id } = await aVisit();
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    await expect(appointmentReport(doctorId, id)).resolves.toBeTruthy();
+    await expect(patientHistory(doctorId, patientId)).resolves.toBeTruthy();
+    await expect(startPayment(patientId, id, provider)).rejects.toMatchObject({
+      code: "already_paid",
+    });
+  });
+
+  it("opens a visit booked while payment was on once payment is turned off", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const { doctorId, id } = await aVisit();
+    await expect(appointmentReport(doctorId, id)).rejects.toMatchObject({
+      code: "payment_required",
+    });
+    vi.stubEnv("PAYMENT_PROVIDER", "off");
+    await expect(appointmentReport(doctorId, id)).resolves.toBeTruthy();
   });
 });

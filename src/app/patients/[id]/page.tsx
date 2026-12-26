@@ -1,4 +1,4 @@
-import LifeLog from "@/components/LifeLog";
+import RecordCard from "@/components/RecordCard";
 import { orNotFound } from "@/lib/server/page";
 import { patientHistory } from "@/lib/server/records";
 import { requirePage } from "@/lib/server/session";
@@ -11,7 +11,7 @@ export default async function PatientHistory({
   params: Promise<{ id: string }>;
 }) {
   const user = await requirePage("doctor");
-  const { patient, log, shared } = await orNotFound(
+  const { patient, records, shared } = await orNotFound(
     patientHistory(user.id, (await params).id),
   );
 
@@ -20,10 +20,23 @@ export default async function PatientHistory({
       <h1>{patient.fullName}</h1>
       <p className="muted">
         {shared
-          ? "Lifelong log, newest first: every visit with every doctor, what they noted and prescribed, and each symptom report."
-          : "The patient has withdrawn consent to share earlier visits. Only your own visits with them are shown."}
+          ? "Completed visits with every doctor, newest first."
+          : "The patient has not agreed to share earlier visits. Only your own completed visits with them are shown."}
       </p>
-      <LifeLog entries={log} locale="en" viewer="doctor" />
+      <div className="stack">
+        {records.length === 0 ? (
+          <div className="empty">No completed visits yet.</div>
+        ) : (
+          records.map((entry) => (
+            <RecordCard
+              key={entry.appointmentId}
+              entry={entry}
+              locale="en"
+              audience="doctor"
+            />
+          ))
+        )}
+      </div>
     </div>
   );
 }

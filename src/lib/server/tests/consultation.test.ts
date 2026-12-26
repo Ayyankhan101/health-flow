@@ -8,17 +8,12 @@ import { grantConsent } from "../consent";
 import { finishConsultation, reissuePrescription } from "../consultation";
 import { startIntake } from "../intake";
 import { listNotifications } from "../notifications";
-import { healthRecord, patientHistory, type VisitEntry } from "../records";
+import { healthRecord, patientHistory } from "../records";
 import { saveReport } from "../reports";
 import { reviewReport } from "../review";
-import { aPatient, aSlot, anApprovedDoctor, payFor } from "./fixtures";
+import { aPatient, aSlot, anApprovedDoctor } from "./fixtures";
 
 const MINUTE = 60_000;
-
-async function theVisit(patientId: string) {
-  const log = await healthRecord(patientId);
-  return log.find((entry): entry is VisitEntry => entry.kind === "visit")!;
-}
 const ITEM = {
   medicine: "Test syrup",
   dose: "5 ml",
@@ -48,7 +43,6 @@ async function aBooking() {
     slotId: slot.id,
     submissionId: draft.submissionId,
   });
-  await payFor(patientId, id);
   const at = (minutes: number) => new Date(slot.startsAt.getTime() + minutes * MINUTE);
   return {
     id,
@@ -115,8 +109,14 @@ describe("finishing a consultation", () => {
   it("puts the report, notes and prescription on the patient's record", async () => {
     const { id, patientId, doctorId, at } = await aBooking();
     await reviewReport(doctorId, id, {});
-    const before = await theVisit(patientId);
-    expect(before).toMatchObject({ status: "confirmed", note: null, prescription: null });
+    const before = await healthRecord(patientId);
+    expect(before.appointments).toHaveLength(1);
+    expect(before.appointments[0]).toMatchObject({
+      appointmentId: id,
+      status: "confirmed",
+      note: null,
+      prescription: null,
+    });
 
     await finishConsultation(
       doctorId,
@@ -125,9 +125,10 @@ describe("finishing a consultation", () => {
       at(20),
     );
 
-    const entry = await theVisit(patientId);
+    const [entry] = (await healthRecord(patientId)).appointments;
     expect(entry).toMatchObject({
       appointmentId: id,
+      status: "completed",
       doctorName: "Dr Bilal",
       registrationNumber: "PMDC-7",
       patientName: "Amina Khan",
@@ -166,7 +167,7 @@ describe("finishing a consultation", () => {
     );
     await reissuePrescription(doctorId, id, [{ ...ITEM, dose: "10 ml" }]);
 
-    const entry = await theVisit(patientId);
+    const [entry] = (await healthRecord(patientId)).appointments;
     expect(entry!.prescription).toMatchObject({ version: 2, items: [{ dose: "10 ml" }] });
     expect(await db.select().from(prescription)).toHaveLength(2);
   });

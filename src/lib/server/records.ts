@@ -1,12 +1,16 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
   doctorProfile,
   symptomSubmission,
   userAccount,
+  utterance,
   type AppointmentStatus,
+  type SubmissionStatus,
 } from "@/db/schema";
+import { decryptString } from "@/lib/crypto";
+import { awaitsPayment } from "@/packages/payments";
 import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
 import { latestNote, latestPrescription } from "./consultation";
@@ -15,31 +19,9 @@ import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
 import { latestVersion, type ReportContent } from "./reports";
 
-/** The day the patient's log began: their account was created. */
-export interface AccountEntry {
-  kind: "account";
-  at: Date;
-}
-
-/** An AI symptom intake that was submitted but never attached to a booked visit. */
-export interface SymptomEntry {
-  kind: "symptoms";
-  at: Date;
-  submissionId: string;
-  appointmentId: null;
-  report: ReportContent;
-}
-
-/** One booked visit: who, when, what the patient reported, and what the doctor wrote. */
-export interface VisitEntry {
-  kind: "visit";
-  at: Date;
+export interface RecordEntry {
   appointmentId: string;
   startsAt: Date;
-  status: AppointmentStatus;
-  paid: boolean;
-  reviewed: boolean;
-  doctorId: string;
   doctorName: string;
   specialty: string;
   registrationNumber: string;
@@ -49,32 +31,25 @@ export interface VisitEntry {
   prescription: Awaited<ReturnType<typeof latestPrescription>>;
 }
 
-export type LogEntry = AccountEntry | SymptomEntry | VisitEntry;
-
-/** Who is reading: the patient themself, or a doctor (with or without the patient's sharing consent). */
-type Reader = { role: "patient" } | { role: "doctor"; doctorId: string; shared: boolean };
-
 /**
- * Everything on one patient's log, newest first. A doctor only ever sees visits that
- * were paid for (the report only reaches a doctor after payment), and sees other
- * doctors' visits only while the patient's consent to sharing stands.
+ * What a doctor reads of a patient's past: completed consultations, newest first,
+ * never one still waiting for payment. Other doctors' consultations are in it only
+ * while the patient's consent to sharing them stands.
  */
-async function buildLog(patientId: string, reader: Reader): Promise<LogEntry[]> {
-  const [account] = await db
-    .select({ fullName: userAccount.fullName, createdAt: userAccount.createdAt })
-    .from(userAccount)
-    .where(eq(userAccount.id, patientId));
-  if (!account) throw new AppError("not_found", 404);
-
-  const visitRows = await db
+async function entries(
+  patientId: string,
+  doctorId: string,
+  shared: boolean,
+): Promise<RecordEntry[]> {
+  const patient = await getPatientProfile(patientId);
+  const rows = await db
     .select({
       appointmentId: appointment.id,
       startsAt: appointment.startsAt,
-      status: appointment.status,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
       paidAt: appointment.paidAt,
-      doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
       registrationNumber: doctorProfile.registrationNumber,
@@ -85,81 +60,164 @@ async function buildLog(patientId: string, reader: Reader): Promise<LogEntry[]> 
     .where(
       and(
         eq(appointment.patientId, patientId),
-        reader.role === "doctor" ? isNotNull(appointment.paidAt) : undefined,
+        eq(appointment.status, "completed"),
+        shared ? undefined : eq(appointment.doctorId, doctorId),
       ),
     )
     .orderBy(desc(appointment.startsAt));
 
-  const visible = visitRows.filter(
-    (row) =>
-      reader.role === "patient" || reader.shared || row.doctorId === reader.doctorId,
-  );
-
-  const visits: VisitEntry[] = await Promise.all(
-    visible.map(async ({ submissionId, reviewedAt, paidAt, ...row }) => ({
+  const open = rows.filter((row) => !awaitsPayment(row));
+  return Promise.all(
+    open.map(async ({ submissionId, reviewedAt, paymentDue: _d, paidAt: _p, ...row }) => ({
       ...row,
-      kind: "visit" as const,
-      at: row.startsAt,
-      paid: paidAt !== null,
-      reviewed: reviewedAt !== null,
-      patientName: account.fullName,
-      report: submissionId
-        ? ((await latestVersion(db, submissionId))?.content ?? null)
-        : null,
+      patientName: patient.fullName,
+      report:
+        submissionId && reviewedAt
+          ? ((await latestVersion(db, submissionId))?.content ?? null)
+          : null,
       note: await latestNote(row.appointmentId),
       prescription: await latestPrescription(row.appointmentId),
     })),
   );
-
-  const alone =
-    reader.role === "patient" || reader.shared
-      ? await db
-          .select({
-            id: symptomSubmission.id,
-            at: sql<Date>`coalesce(${symptomSubmission.submittedAt}, ${symptomSubmission.createdAt})`,
-          })
-          .from(symptomSubmission)
-          .where(
-            and(
-              eq(symptomSubmission.patientId, patientId),
-              eq(symptomSubmission.status, "submitted"),
-              sql`not exists (
-                select 1 from ${appointment}
-                where ${appointment.submissionId} = ${symptomSubmission.id}
-              )`,
-            ),
-          )
-          .orderBy(asc(symptomSubmission.createdAt))
-      : [];
-  const symptoms: SymptomEntry[] = (
-    await Promise.all(
-      alone.map(async (row) => {
-        const latest = await latestVersion(db, row.id);
-        return latest
-          ? [
-              {
-                kind: "symptoms" as const,
-                at: new Date(row.at),
-                submissionId: row.id,
-                appointmentId: null,
-                report: latest.content,
-              },
-            ]
-          : [];
-      }),
-    )
-  ).flat();
-
-  return [
-    ...visits,
-    ...symptoms,
-    { kind: "account" as const, at: account.createdAt },
-  ].sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-/** The patient's own log: every intake and every visit since they joined. */
-export async function healthRecord(patientId: string): Promise<LogEntry[]> {
-  const log = await buildLog(patientId, { role: "patient" });
+/** One appointment on the patient's own record, whatever became of it. */
+export interface RecordAppointment extends RecordEntry {
+  status: AppointmentStatus;
+  hasReport: boolean;
+  reviewed: boolean;
+}
+
+/** One run through the intake, kept even when it was never finished or was replaced. */
+export interface RecordIntake {
+  submissionId: string;
+  status: SubmissionStatus;
+  startedAt: Date;
+  submittedAt: Date | null;
+  /** The latest report, if one was written. */
+  report: ReportContent | null;
+  /** The patient's own opening words, for an intake that has no report. */
+  words: string | null;
+  /** Some appointment has held the report, so a doctor was able to read it. */
+  sent: boolean;
+  /** A confirmed or completed appointment holds the report now. */
+  live: boolean;
+  /** The doctor of the appointment holding it now has checked it; with none, any doctor has. */
+  reviewed: boolean;
+}
+
+export interface PatientRecord {
+  /** The day the account was created: where the patient's log begins. */
+  joinedAt: Date;
+  appointments: RecordAppointment[];
+  intakes: RecordIntake[];
+}
+
+/** Every appointment the patient has had, with notes and medicines once completed. */
+async function appointmentList(patientId: string): Promise<RecordAppointment[]> {
+  const patient = await getPatientProfile(patientId);
+  const rows = await db
+    .select({
+      appointmentId: appointment.id,
+      startsAt: appointment.startsAt,
+      status: appointment.status,
+      submissionId: appointment.submissionId,
+      reviewedAt: appointment.reviewedAt,
+      doctorName: userAccount.fullName,
+      specialty: doctorProfile.specialty,
+      registrationNumber: doctorProfile.registrationNumber,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
+    .where(eq(appointment.patientId, patientId))
+    .orderBy(desc(appointment.startsAt));
+
+  return Promise.all(
+    rows.map(async ({ submissionId, reviewedAt, ...row }) => {
+      const completed = row.status === "completed";
+      return {
+        ...row,
+        patientName: patient.fullName,
+        hasReport: submissionId !== null,
+        reviewed: reviewedAt !== null,
+        report:
+          submissionId && reviewedAt
+            ? ((await latestVersion(db, submissionId))?.content ?? null)
+            : null,
+        note: completed ? await latestNote(row.appointmentId) : null,
+        prescription: completed ? await latestPrescription(row.appointmentId) : null,
+      };
+    }),
+  );
+}
+
+/** Every intake the patient has started, newest first. */
+async function intakeList(patientId: string): Promise<RecordIntake[]> {
+  const rows = await db
+    .select({
+      submissionId: symptomSubmission.id,
+      status: symptomSubmission.status,
+      startedAt: symptomSubmission.createdAt,
+      submittedAt: symptomSubmission.submittedAt,
+      // Plain names: drizzle drops table names inside a select of one table, which
+      // would make `id` here mean the appointment's.
+      reviewed: sql<boolean>`coalesce(
+        (select a.reviewed_at is not null from appointment a
+          where a.submission_id = symptom_submission.id
+            and a.status in ('confirmed', 'completed') limit 1),
+        exists (select 1 from appointment a
+          where a.submission_id = symptom_submission.id and a.reviewed_at is not null)
+      )`,
+      sent: sql<boolean>`exists (
+        select 1 from appointment a where a.submission_id = symptom_submission.id
+      )`,
+      live: sql<boolean>`exists (
+        select 1 from appointment a
+        where a.submission_id = symptom_submission.id
+          and a.status in ('confirmed', 'completed')
+      )`,
+    })
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.patientId, patientId))
+    .orderBy(desc(symptomSubmission.createdAt));
+
+  return Promise.all(
+    rows.map(async (row) => {
+      const report = (await latestVersion(db, row.submissionId))?.content ?? null;
+      const [first] = report
+        ? []
+        : await db
+            .select({ textCipher: utterance.textCipher })
+            .from(utterance)
+            .where(eq(utterance.submissionId, row.submissionId))
+            .orderBy(asc(utterance.seq))
+            .limit(1);
+      return {
+        ...row,
+        report,
+        words: first ? decryptString(first.textCipher) : null,
+      };
+    }),
+  );
+}
+
+/**
+ * Everything the patient has done on their account, from sign-up on: appointments
+ * of every status and every intake. Only the patient's own; a doctor reads
+ * `patientHistory` instead.
+ */
+export async function healthRecord(patientId: string): Promise<PatientRecord> {
+  const [account] = await db
+    .select({ joinedAt: userAccount.createdAt })
+    .from(userAccount)
+    .where(eq(userAccount.id, patientId));
+  if (!account) throw new AppError("not_found", 404);
+  const record = {
+    joinedAt: account.joinedAt,
+    appointments: await appointmentList(patientId),
+    intakes: await intakeList(patientId),
+  };
   await appendAudit({
     actorType: "patient",
     actorId: patientId,
@@ -167,41 +225,38 @@ export async function healthRecord(patientId: string): Promise<LogEntry[]> {
     subjectType: "user_account",
     subjectId: patientId,
   });
-  return log;
+  return record;
 }
 
 /**
- * A doctor reads a patient's log only while holding a paid appointment with them.
- * The earlier doctors, their prescriptions and assessments are included while the
- * patient's consent to sharing stands.
+ * A doctor reads a patient's past only while holding an appointment with them that
+ * is not waiting for payment.
  */
 export async function patientHistory(doctorId: string, patientId: string) {
   await assertApprovedDoctor(db, doctorId);
-  const [link] = isUuid(patientId)
+  const held = isUuid(patientId)
     ? await db
-        .select({ id: appointment.id })
+        .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
         .from(appointment)
         .where(
           and(
             eq(appointment.doctorId, doctorId),
             eq(appointment.patientId, patientId),
-            isNotNull(appointment.paidAt),
             inArray(appointment.status, ["confirmed", "completed"]),
           ),
         )
-        .limit(1)
     : [];
-  if (!link) throw new AppError("not_found", 404);
+  if (!held.some((row) => !awaitsPayment(row))) throw new AppError("not_found", 404);
 
   const shared = Boolean(await activeConsent(patientId));
-  const log = await buildLog(patientId, { role: "doctor", doctorId, shared });
+  const records = await entries(patientId, doctorId, shared);
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,
     action: "record.viewed",
     subjectType: "user_account",
     subjectId: patientId,
-    metadata: { entries: log.length, shared },
+    metadata: { entries: records.length, shared },
   });
-  return { patient: await getPatientProfile(patientId), log, shared };
+  return { patient: await getPatientProfile(patientId), records, shared };
 }

@@ -31,6 +31,8 @@ export const APP_COPY = {
     "تر اوسه نوی خبر نشته.",
   ),
   account: c("Account", "اکاؤنٹ", "Account", "حساب"),
+  darkMode: c("Dark mode", "ڈارک موڈ", "Dark mode", "تیاره بڼه"),
+  lightMode: c("Light mode", "لائٹ موڈ", "Light mode", "روښانه بڼه"),
   signIn: c("Sign in", "سائن ان", "Sign in", "ننوتل"),
   signOut: c("Sign out", "لاگ آؤٹ", "Sign out", "وتل"),
   register: c("Create account", "اکاؤنٹ بنائیں", "Account banayein", "حساب جوړ کړئ"),
@@ -46,6 +48,13 @@ export const APP_COPY = {
     "HealthFlow ہنگامی سروس نہیں ہے۔",
     "HealthFlow emergency service nahi hai.",
     "HealthFlow بیړنی خدمت نه دی.",
+  ),
+  // Shown on every page while DATA_MODE=demo.
+  demoBanner: c(
+    "Demo mode: every patient, doctor and record on this site is fictional. Do not enter real health information. Bookings here are not real consultations.",
+    "ڈیمو موڈ: اس سائٹ پر موجود تمام مریض، ڈاکٹر اور ریکارڈ فرضی ہیں۔ اپنی اصل صحت کی معلومات درج نہ کریں۔ یہاں کی بکنگز حقیقی مشورے نہیں ہیں۔",
+    "Demo mode: is site par tamam mareez, doctor aur record farzi hain. Apni asal sehat ki maloomat darj na karein. Yahan ki bookings asal mashware nahi hain.",
+    "ډیمو حالت: پدې سایټ کې ټول ناروغان، ډاکټران او ریکارډونه فرضي دي. خپل رښتینې روغتیایي معلومات مه ورکوئ. دلته بکنګونه رښتینې مشورې نه دي.",
   ),
 
   // Home
@@ -91,18 +100,23 @@ export const APP_COPY = {
   ),
   serviceVideoAction: c("Book now", "ابھی بک کریں", "Abhi book karein", "وخت ونیسئ"),
   serviceIntake: c(
-    "AI symptom intake",
-    "اے آئی سے علامات کا خلاصہ",
-    "AI se alamaat ka khulasa",
-    "د نښو لنډیز",
+    "Tell us your problem",
+    "اپنا مسئلہ بتائیں",
+    "Apna masla batayein",
+    "خپله ستونزه ووایاست",
   ),
   serviceIntakeLead: c(
-    "Prepare a report for your doctor",
-    "ڈاکٹر کے لیے رپورٹ بنائیں",
-    "Doctor ke liye report banayein",
-    "د ډاکټر لپاره راپور جوړ کړئ",
+    "So your doctor is ready before you talk",
+    "تاکہ ڈاکٹر بات سے پہلے تیار ہو",
+    "Taake doctor baat se pehle tayyar ho",
+    "ترڅو ډاکټر له خبرو مخکې چمتو وي",
   ),
-  serviceIntakeAction: c("Start intake", "شروع کریں", "Shuru karein", "پیل کړئ"),
+  serviceIntakeAction: c(
+    "Start now",
+    "ابھی شروع کریں",
+    "Abhi shuru karein",
+    "اوس پیل کړئ",
+  ),
   serviceRecordsLead: c(
     "Reports and prescriptions",
     "رپورٹس اور نسخے",
@@ -116,10 +130,10 @@ export const APP_COPY = {
     "ریکارډ وګورئ",
   ),
   browseSpecialty: c(
-    "Browse by specialty",
-    "شعبے کے لحاظ سے تلاش کریں",
-    "Shobay ke hisaab se dhoondein",
-    "د څانګې له مخې لټون",
+    "Find a doctor by type",
+    "ڈاکٹر کی قسم سے تلاش کریں",
+    "Doctor ki qism se dhoondein",
+    "د ډاکټر د ډول له مخې لټون",
   ),
   doctorsOnline: c(
     "Doctors available online",
@@ -144,7 +158,12 @@ export const APP_COPY = {
     "ښځینه ډاکټرانې",
   ),
   maleDoctors: c("Male doctors", "مرد ڈاکٹر", "Mard doctor", "نارینه ډاکټران"),
-  allSpecialties: c("All specialties", "تمام شعبے", "Tamam shobay", "ټولې څانګې"),
+  allSpecialties: c(
+    "All types of doctor",
+    "ڈاکٹروں کی تمام اقسام",
+    "Doctoron ki tamam aqsaam",
+    "د ډاکټرانو ټول ډولونه",
+  ),
   noDoctors: c(
     "No doctors match this search",
     "اس تلاش میں کوئی ڈاکٹر نہیں ملا",
@@ -166,14 +185,19 @@ export const APP_COPY = {
     "د ډاکټر پروفایل",
   ),
   verified: c("Verified", "تصدیق شدہ", "Tasdeeq shuda", "تایید شوی"),
-  qualifications: c("Qualifications", "تعلیمی قابلیت", "Taleemi qabliyat", "زده کړې"),
+  qualifications: c(
+    "Degrees and training",
+    "ڈگریاں اور تربیت",
+    "Degrian aur tarbiyat",
+    "ډګرۍ او روزنه",
+  ),
   experience: c("Experience", "تجربہ", "Tajurba", "تجربه"),
   languagesSpoken: c("Languages", "زبانیں", "Zabanein", "ژبې"),
   registrationNumber: c(
-    "Registration number",
-    "رجسٹریشن نمبر",
-    "Registration number",
-    "د راجسټریشن شمېره",
+    "Licence number",
+    "لائسنس نمبر",
+    "Licence number",
+    "د جواز شمېره",
   ),
   bookVisit: c("Book a visit", "وقت لیں", "Waqt lein", "وخت ونیسئ"),
   noOpenTimes: c(
@@ -200,20 +224,8 @@ export const APP_COPY = {
     "Naya waqt confirm karein",
     "نوی وخت تایید کړئ",
   ),
-  attachReport: c(
-    "Attach my submitted symptom report",
-    "میری جمع کرائی گئی رپورٹ ساتھ لگائیں",
-    "Meri jama karayi hui report saath lagayein",
-    "زما لیږل شوی راپور ورسره ونښلوئ",
-  ),
-  prepareReportFirst: c(
-    "Prepare a symptom report first",
-    "پہلے علامات کی رپورٹ بنائیں",
-    "Pehle alamaat ki report banayein",
-    "لومړی د نښو راپور جوړ کړئ",
-  ),
   booked: c(
-    "Your visit is booked.",
+    "Your appointment is booked.",
     "آپ کا وقت بک ہو گیا ہے۔",
     "Aap ka waqt book ho gaya hai.",
     "ستاسو وخت ونیول شو.",
@@ -226,12 +238,17 @@ export const APP_COPY = {
   ),
 
   // Intake
-  intakeTitle: c("Symptom intake", "علامات کا اندراج", "Alamaat ka indraj", "د نښو ثبت"),
+  intakeTitle: c(
+    "Tell us your problem",
+    "اپنا مسئلہ بتائیں",
+    "Apna masla batayein",
+    "خپله ستونزه ووایاست",
+  ),
   intakeLead: c(
-    "Tell us what is wrong in your own words. You can check and change everything before it is sent. This does not diagnose or suggest medicines.",
-    "اپنے الفاظ میں بتائیں کہ کیا مسئلہ ہے۔ بھیجنے سے پہلے آپ سب کچھ دیکھ اور بدل سکتے ہیں۔ یہ تشخیص یا دوا تجویز نہیں کرتا۔",
-    "Apne alfaz mein batayein ke kya masla hai. Bhejne se pehle aap sab kuch dekh aur badal sakte hain. Ye diagnosis ya dawa tajweez nahi karta.",
-    "په خپلو ټکو کې ووایاست چې څه ستونزه ده. له لیږلو مخکې هر څه کتلی او بدلولی شئ. دا تشخیص یا درمل نه وړاندیزوي.",
+    "Tell us what is wrong in your own words. You can read and change everything before it goes to your doctor. This does not tell you what illness you have or what medicine to take.",
+    "اپنے الفاظ میں بتائیں کہ کیا مسئلہ ہے۔ ڈاکٹر کو جانے سے پہلے آپ سب کچھ پڑھ اور بدل سکتے ہیں۔ یہ نہیں بتاتا کہ آپ کو کیا بیماری ہے یا کون سی دوا لینی ہے۔",
+    "Apne alfaz mein batayein ke kya masla hai. Doctor ko jaane se pehle aap sab kuch parh aur badal sakte hain. Ye nahi batata ke aap ko kya bimari hai ya kaun si dawa leni hai.",
+    "په خپلو ټکو ووایاست چې څه ستونزه ده. ډاکټر ته له تللو مخکې هر څه لوستلی او بدلولی شئ. دا نه وايي چې تاسو کومه ناروغي لرئ یا کوم درمل واخلئ.",
   ),
   ownWords: c(
     "What you told us",
@@ -239,21 +256,32 @@ export const APP_COPY = {
     "Aap ne humein kya bataya",
     "تاسو موږ ته څه وویل",
   ),
-  keyExcerpts: c("The key points", "اہم نکات", "Aham nukaat", "مهم ټکي"),
-  expandedSummary: c(
-    "Those points in detail",
-    "ان نکات کی تفصیل",
-    "In nukaat ki tafseel",
-    "د دې ټکو تفصیل",
+  keyExcerpts: c(
+    "What we picked from your words",
+    "آپ کی بات سے ہم نے یہ چنا",
+    "Aap ki baat se hum ne ye chuna",
+    "ستاسو له خبرو مو دا غوره کړل",
   ),
+  expandedSummary: c("Your summary", "آپ کا خلاصہ", "Aap ka khulasa", "ستاسو لنډیز"),
   describePlaceholder: c(
     "Example: I have had a headache for two days. I take no medicines.",
     "مثال: مجھے دو دن سے سر درد ہے۔ میں کوئی دوا نہیں لیتا۔",
     "Misaal: mujhe do din se sar dard hai. Main koi dawa nahi leta.",
     "بېلګه: له دوو ورځو راهیسې مې سر درد کوي. هېڅ درمل نه کاروم.",
   ),
-  dictate: c("Dictate", "بول کر لکھوائیں", "Bol kar likhwayein", "په غږ ولیکئ"),
-  stopRecording: c("Stop recording", "ریکارڈنگ روکیں", "Recording rokein", "ثبت ودروئ"),
+  dictate: c("Voice", "آواز", "Awaaz", "غږ"),
+  stopRecording: c(
+    "Listening… tap to stop",
+    "سن رہے ہیں… روکنے کے لیے دبائیں",
+    "Sun rahe hain… rokne ke liye dabayein",
+    "اورېدل کېږي… د درولو لپاره کېکاږئ",
+  ),
+  speakNow: c(
+    "The microphone is on. Speak now.",
+    "مائیک آن ہے۔ اب بولیں۔",
+    "Mic on hai. Ab bolein.",
+    "مایک چالان دی. اوس خبرې وکړئ.",
+  ),
   transcribing: c(
     "Turning your voice into text…",
     "آپ کی آواز تحریر میں بدلی جا رہی ہے…",
@@ -273,10 +301,10 @@ export const APP_COPY = {
     "مایکروفون نشته. مهرباني وکړئ ولیکئ.",
   ),
   consentLabel: c(
-    "I agree that HealthFlow may use AI to organise what I write or say into a report, share that report with the doctor I book once I have paid, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
-    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، ادائیگی کے بعد وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس میرے بعد میں منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
-    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, adaigi ke baad wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes mere baad mein chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
-    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي، له پیسو ورکولو وروسته هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
+    "I agree that HealthFlow may use AI to organise what I write or say into a report, share that report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
+    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس میرے بعد میں منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
+    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes mere baad mein chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
+    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي، هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
   ),
   continue: c("Continue", "آگے بڑھیں", "Aage barhein", "دوام ورکړئ"),
   working: c(
@@ -286,10 +314,10 @@ export const APP_COPY = {
     "مهرباني وکړئ انتظار وکړئ…",
   ),
   nothingPickedYet: c(
-    "Nothing picked out yet.",
-    "ابھی کچھ منتخب نہیں ہوا۔",
-    "Abhi kuch muntakhib nahi hua.",
-    "تر اوسه څه نه دي ټاکل شوي.",
+    "Nothing yet. The main points will show here.",
+    "ابھی کچھ نہیں۔ اہم باتیں یہاں نظر آئیں گی۔",
+    "Abhi kuch nahi. Aham baatein yahan nazar aayengi.",
+    "تر اوسه هېڅ نشته. مهمې خبرې به دلته ښکاره شي.",
   ),
   followUpHint: c(
     "A short question about something you did not mention.",
@@ -301,10 +329,10 @@ export const APP_COPY = {
   skip: c("Skip", "چھوڑ دیں", "Chhor dein", "پرېږدئ"),
   send: c("Send", "بھیجیں", "Bhejein", "ولیږئ"),
   reviewDetails: c(
-    "Review extracted details",
-    "نکالی گئی تفصیل دیکھیں",
-    "Nikali gayi tafseel dekhein",
-    "ایستل شوي معلومات وګورئ",
+    "Check your summary",
+    "اپنا خلاصہ دیکھیں",
+    "Apna khulasa dekhein",
+    "خپل لنډیز وګورئ",
   ),
   summaryWaiting: c(
     "Your summary appears here when the questions are done.",
@@ -313,6 +341,43 @@ export const APP_COPY = {
     "له پوښتنو وروسته به لنډیز دلته ښکاره شي.",
   ),
   startAgain: c("Start again", "دوبارہ شروع کریں", "Dobara shuru karein", "بیا پیل کړئ"),
+  skipForNow: c("Skip for now", "ابھی چھوڑ دیں", "Abhi chhor dein", "اوس یې پرېږدئ"),
+  skipForNowHint: c(
+    "You can add your answers later from Appointments.",
+    "آپ بعد میں اپائنٹمنٹس سے اپنے جوابات شامل کر سکتے ہیں۔",
+    "Aap baad mein Appointments se apne jawabat shamil kar sakte hain.",
+    "تاسو وروسته له لیدنو څخه خپل ځوابونه زیاتولی شئ.",
+  ),
+  bookedNextStep: c(
+    "Next, tell us your problem. It helps the doctor get ready for you.",
+    "اب اپنا مسئلہ بتائیں۔ اس سے ڈاکٹر آپ کے لیے تیار ہو جاتا ہے۔",
+    "Ab apna masla batayein. Is se doctor aap ke liye tayyar ho jata hai.",
+    "اوس خپله ستونزه ووایاست. دا ډاکټر ته مرسته کوي چې ستاسو لپاره چمتو شي.",
+  ),
+  startedOn: c(
+    "You started this on",
+    "شروع کرنے کی تاریخ:",
+    "Shuru karne ki tareekh:",
+    "د پیل نېټه:",
+  ),
+  savedAnswersTitle: c(
+    "You already have saved answers",
+    "آپ کے پاس پہلے سے محفوظ جوابات ہیں",
+    "Aap ke paas pehle se mehfooz jawabat hain",
+    "تاسو سره مخکې خوندي ځوابونه شته",
+  ),
+  savedOn: c(
+    "Saved on",
+    "محفوظ کرنے کی تاریخ:",
+    "Mehfooz karne ki tareekh:",
+    "د خوندي کولو نېټه:",
+  ),
+  sendSavedAnswers: c(
+    "Send my saved answers",
+    "میرے محفوظ جوابات بھیجیں",
+    "Mere mehfooz jawabat bhejein",
+    "زما خوندي ځوابونه ولیږئ",
+  ),
 
   // Report
   reportTitle: c(
@@ -321,11 +386,12 @@ export const APP_COPY = {
     "Aap ki alamaat ki report",
     "ستاسو د نښو راپور",
   ),
+  summaryTitle: c("Your summary", "آپ کا خلاصہ", "Aap ka khulasa", "ستاسو لنډیز"),
   reportLead: c(
-    "Check each line. Correct anything that is wrong, then submit. Your doctor sees your latest version.",
-    "ہر سطر دیکھیں۔ غلطی درست کریں، پھر جمع کرائیں۔ ڈاکٹر آپ کا تازہ ترین نسخہ دیکھے گا۔",
-    "Har line dekhein. Ghalti durust karein, phir submit karein. Doctor aap ka taaza version dekhega.",
-    "هره کرښه وګورئ. غلطي سمه کړئ، بیا یې ولیږئ. ډاکټر به ستاسو وروستۍ بڼه وویني.",
+    "Read each line. Fix anything that is wrong, then send it. Your doctor sees the latest version you sent.",
+    "ہر لائن پڑھیں۔ غلطی ہو تو ٹھیک کریں، پھر بھیج دیں۔ ڈاکٹر آپ کی آخری بھیجی ہوئی بات دیکھے گا۔",
+    "Har line parhein. Ghalti ho to theek karein, phir bhej dein. Doctor aap ki aakhri bheji hui baat dekhega.",
+    "هره کرښه ولولئ. غلطي وي نو سمه یې کړئ، بیا یې ولیږئ. ډاکټر به ستاسو وروستی لیږل شوی وویني.",
   ),
   missing: c("Missing", "موجود نہیں", "Maujood nahi", "نشته"),
   notSure: c(
@@ -340,12 +406,17 @@ export const APP_COPY = {
     "Aap ke alfaz se",
     "ستاسو له ټکو",
   ),
-  whatYouSaid: c("What you said", "آپ نے جو کہا", "Aap ne jo kaha", "تاسو چې څه وویل"),
   submitReport: c(
-    "Submit report",
-    "رپورٹ جمع کرائیں",
-    "Report submit karein",
-    "راپور ولیږئ",
+    "Send my answers",
+    "میرے جوابات بھیجیں",
+    "Mere jawabat bhejein",
+    "زما ځوابونه ولیږئ",
+  ),
+  saveAnswers: c(
+    "Save my answers",
+    "میرے جوابات محفوظ کریں",
+    "Mere jawabat mehfooz karein",
+    "زما ځوابونه خوندي کړئ",
   ),
   saveChanges: c(
     "Save changes",
@@ -354,16 +425,16 @@ export const APP_COPY = {
     "بدلونونه خوندي کړئ",
   ),
   submitted: c(
-    "Your report was submitted.",
-    "آپ کی رپورٹ جمع ہو گئی ہے۔",
-    "Aap ki report jama ho gayi hai.",
-    "ستاسو راپور ولیږل شو.",
+    "Your answers are saved.",
+    "آپ کے جوابات محفوظ ہو گئے ہیں۔",
+    "Aap ke jawabat mehfooz ho gaye hain.",
+    "ستاسو ځوابونه خوندي شول.",
   ),
   findDoctorWithReport: c(
-    "Book a doctor with this report",
-    "اس رپورٹ کے ساتھ ڈاکٹر بک کریں",
-    "Is report ke saath doctor book karein",
-    "په دې راپور ډاکټر ونیسئ",
+    "Book an appointment",
+    "اپائنٹمنٹ بک کریں",
+    "Appointment book karein",
+    "لیدنه ونیسئ",
   ),
 
   // Appointments and call
@@ -379,7 +450,13 @@ export const APP_COPY = {
   statusMissed: c("Missed", "رہ گئی", "Reh gayi", "پاتې شوې"),
   join: c("Join call", "کال میں شامل ہوں", "Call join karein", "کال ته ورشئ"),
   viewReport: c("View report", "رپورٹ دیکھیں", "Report dekhein", "راپور وګورئ"),
-  reschedule: c("Reschedule", "وقت بدلیں", "Waqt badlein", "وخت بدل کړئ"),
+  tellDoctorProblem: c(
+    "Tell the doctor your problem",
+    "ڈاکٹر کو اپنا مسئلہ بتائیں",
+    "Doctor ko apna masla batayein",
+    "ډاکټر ته خپله ستونزه ووایاست",
+  ),
+  reschedule: c("Change time", "وقت بدلیں", "Waqt badlein", "وخت بدل کړئ"),
   cancel: c(
     "Cancel visit",
     "اپائنٹمنٹ منسوخ کریں",
@@ -394,13 +471,13 @@ export const APP_COPY = {
   ),
   keep: c("Keep it", "رہنے دیں", "Rehne dein", "پرېږدئ"),
   notReviewed: c(
-    "Not yet reviewed by doctor",
+    "Not yet checked by a doctor",
     "ڈاکٹر نے ابھی نہیں دیکھا",
     "Doctor ne abhi nahi dekha",
     "ډاکټر لا نه دی کتلی",
   ),
   reviewed: c(
-    "Reviewed by doctor",
+    "Checked by a doctor",
     "ڈاکٹر نے دیکھ لیا",
     "Doctor ne dekh liya",
     "ډاکټر کتلی دی",
@@ -447,16 +524,16 @@ export const APP_COPY = {
 
   // Records
   recordsLead: c(
-    "Completed visits, with their report, notes and prescription.",
-    "مکمل شدہ اپائنٹمنٹس، ان کی رپورٹ، نوٹس اور نسخہ۔",
-    "Mukammal appointments, un ki report, notes aur nuskha.",
-    "بشپړې لیدنې، له راپور، یادښتونو او نسخې سره.",
+    "Everything about your care in one place: your appointments, what you told us, and notes and medicines from your doctor.",
+    "آپ کی صحت کی ہر چیز ایک جگہ: اپائنٹمنٹس، آپ کے بتائے ہوئے جوابات، اور ڈاکٹر کے نوٹس اور دوائیں۔",
+    "Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.",
+    "ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.",
   ),
   noRecords: c(
-    "Nothing here yet. Records appear after a completed visit.",
-    "ابھی کچھ نہیں۔ مکمل اپائنٹمنٹ کے بعد ریکارڈ یہاں آئے گا۔",
-    "Abhi kuch nahi. Mukammal appointment ke baad record yahan aayega.",
-    "تر اوسه هېڅ نشته. له بشپړې لیدنې وروسته ریکارډ دلته راځي.",
+    "Nothing here yet. Your appointments and answers will appear here.",
+    "ابھی کچھ نہیں۔ آپ کی اپائنٹمنٹس اور جوابات یہاں نظر آئیں گے۔",
+    "Abhi kuch nahi. Aap ki appointments aur jawabat yahan nazar aayenge.",
+    "تر اوسه هېڅ نشته. ستاسو لیدنې او ځوابونه به دلته ښکاره شي.",
   ),
   doctorNotes: c(
     "Doctor's notes",
@@ -465,22 +542,65 @@ export const APP_COPY = {
     "د ډاکټر یادښتونه",
   ),
   assessment: c(
-    "Doctor's assessment",
-    "ڈاکٹر کا جائزہ",
-    "Doctor ka jaiza",
-    "د ډاکټر ارزونه",
+    "What the doctor found",
+    "ڈاکٹر نے کیا دیکھا",
+    "Doctor ne kya dekha",
+    "ډاکټر څه وموندل",
   ),
-  followUp: c("Follow-up", "اگلی ہدایات", "Agli hidayaat", "وروستۍ لارښوونې"),
+  followUp: c(
+    "What to do next",
+    "آگے کیا کرنا ہے",
+    "Aage kya karna hai",
+    "وروسته څه کول",
+  ),
   prescription: c("Prescription", "نسخہ", "Nuskha", "نسخه"),
   medicine: c("Medicine", "دوا", "Dawa", "درمل"),
   dose: c("Dose", "مقدار", "Miqdar", "اندازه"),
-  frequency: c("Frequency", "کتنی بار", "Kitni baar", "څو ځله"),
-  duration: c("Duration", "مدت", "Muddat", "موده"),
+  frequency: c("How often", "کتنی بار", "Kitni baar", "څو ځله"),
+  duration: c("For how long", "کب تک", "Kab tak", "تر کومه وخته"),
   instructions: c("Instructions", "ہدایات", "Hidayaat", "لارښوونې"),
   patient: c("Patient", "مریض", "Mareez", "ناروغ"),
   doctor: c("Doctor", "ڈاکٹر", "Doctor", "ډاکټر"),
   date: c("Date", "تاریخ", "Tareekh", "نېټه"),
   print: c("Print", "پرنٹ کریں", "Print karein", "چاپ کړئ"),
+  recordsAnswers: c(
+    "What you told us",
+    "آپ نے جو بتایا",
+    "Aap ne jo bataya",
+    "تاسو چې څه ووې",
+  ),
+  answersNotFinished: c(
+    "Not finished",
+    "مکمل نہیں ہوئے",
+    "Mukammal nahi hue",
+    "بشپړ شوي نه دي",
+  ),
+  answersNotSent: c(
+    "Not sent yet",
+    "ابھی بھیجے نہیں گئے",
+    "Abhi bheje nahi gaye",
+    "تر اوسه نه دي لیږل شوي",
+  ),
+  answersSaved: c(
+    "Saved, not sent to a doctor yet",
+    "محفوظ ہیں، ڈاکٹر کو ابھی نہیں بھیجے",
+    "Mehfooz hain, doctor ko abhi nahi bheje",
+    "خوندي دي، ډاکټر ته تر اوسه نه دي لیږل شوي",
+  ),
+  answersSent: c(
+    "Sent to your doctor",
+    "ڈاکٹر کو بھیج دیے گئے",
+    "Doctor ko bhej diye gaye",
+    "ډاکټر ته ولیږل شول",
+  ),
+  answersReplaced: c(
+    "Replaced by newer answers",
+    "نئے جوابات نے جگہ لے لی",
+    "Naye jawabat ne jagah le li",
+    "نوي ځوابونو ځای ونیو",
+  ),
+  continueAnswers: c("Continue", "جاری رکھیں", "Jaari rakhein", "دوام ورکړئ"),
+  openAnswers: c("Open", "کھولیں", "Kholein", "پرانیځئ"),
 
   // Forms
   fullName: c("Full name", "پورا نام", "Poora naam", "بشپړ نوم"),
@@ -537,31 +657,37 @@ export const APP_COPY = {
   save: c("Save", "محفوظ کریں", "Mehfooz karein", "خوندي کړئ"),
   saved: c("Saved.", "محفوظ ہو گیا۔", "Mehfooz ho gaya.", "خوندي شو."),
   consentTitle: c(
-    "AI processing consent",
-    "اے آئی استعمال کی رضامندی",
-    "AI istemal ki razamandi",
-    "د AI د کارولو رضایت",
+    "Your permission to use AI",
+    "اے آئی کے استعمال کی آپ کی اجازت",
+    "AI ke istemal ki aap ki ijazat",
+    "د AI کارولو لپاره ستاسو اجازه",
   ),
   consentGiven: c(
-    "You have given consent.",
-    "آپ رضامندی دے چکے ہیں۔",
-    "Aap razamandi de chuke hain.",
-    "تاسو رضایت ورکړی دی.",
+    "You have given your permission.",
+    "آپ اجازت دے چکے ہیں۔",
+    "Aap ijazat de chuke hain.",
+    "تاسو اجازه ورکړې ده.",
   ),
   consentNotGiven: c(
-    "You have not given consent.",
-    "آپ نے رضامندی نہیں دی۔",
-    "Aap ne razamandi nahi di.",
-    "تاسو رضایت نه دی ورکړی.",
+    "You have not given your permission.",
+    "آپ نے اجازت نہیں دی۔",
+    "Aap ne ijazat nahi di.",
+    "تاسو اجازه نه ده ورکړې.",
   ),
   withdrawConsent: c(
-    "Withdraw consent",
-    "رضامندی واپس لیں",
-    "Razamandi wapas lein",
-    "رضایت بېرته واخلئ",
+    "Take back my permission",
+    "میری اجازت واپس لیں",
+    "Meri ijazat wapas lein",
+    "زما اجازه بېرته واخلئ",
   ),
 
   // Notifications
+  notice_report_attached: c(
+    "A patient sent their answers. Please read them before the call.",
+    "مریض نے اپنے جوابات بھیج دیے ہیں۔ کال سے پہلے پڑھ لیں۔",
+    "Mareez ne apne jawabat bhej diye hain. Call se pehle parh lein.",
+    "ناروغ خپل ځوابونه لیږلي دي. له کال مخکې یې ولولئ.",
+  ),
   notice_appointment_booked: c(
     "A visit was booked.",
     "اپائنٹمنٹ بک ہوئی۔",
@@ -585,6 +711,13 @@ export const APP_COPY = {
     "نسخہ آپ کے طبی ریکارڈ میں موجود ہے۔",
     "Nuskha aap ke tibbi record mein maujood hai.",
     "نسخه ستاسو په روغتیايي ریکارډ کې شته.",
+  ),
+  // For a notification kind this release has no wording for, e.g. one written by a newer release.
+  notice_other: c(
+    "You have a new update.",
+    "آپ کے لیے ایک نئی اطلاع ہے۔",
+    "Aap ke liye ek nayi ittila hai.",
+    "تاسو ته نوې خبرتیا شته.",
   ),
   notice_doctor_approved: c(
     "Your doctor account is verified.",
@@ -625,10 +758,10 @@ export const APP_COPY = {
     "تاسو دا نشئ کولای.",
   ),
   err_invalid_credentials: c(
-    "The details do not match an account.",
-    "تفصیل کسی اکاؤنٹ سے نہیں ملتی۔",
-    "Tafseel kisi account se nahi milti.",
-    "معلومات له هېڅ حساب سره سمون نه خوري.",
+    "Wrong email, mobile number or password. Please try again.",
+    "ای میل، موبائل نمبر یا پاس ورڈ غلط ہے۔ دوبارہ کوشش کریں۔",
+    "Email, mobile number ya password ghalat hai. Dobara koshish karein.",
+    "برېښنالیک، ګرځنده شمېره یا پټنوم غلط دی. بیا هڅه وکړئ.",
   ),
   err_account_disabled: c(
     "This account has been turned off.",
@@ -673,10 +806,10 @@ export const APP_COPY = {
     "په دې معلومات حساب له مخکې شته.",
   ),
   err_consent_required: c(
-    "Your consent is needed first.",
-    "پہلے آپ کی رضامندی ضروری ہے۔",
-    "Pehle aap ki razamandi zaroori hai.",
-    "لومړی ستاسو رضایت اړین دی.",
+    "We need your permission first.",
+    "پہلے آپ کی اجازت ضروری ہے۔",
+    "Pehle aap ki ijazat zaroori hai.",
+    "لومړی ستاسو اجازه اړینه ده.",
   ),
   err_rate_limited: c(
     "Too many attempts. Wait a minute and try again.",
@@ -685,10 +818,10 @@ export const APP_COPY = {
     "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
   ),
   err_empty_description: c(
-    "Write or dictate what is wrong.",
-    "لکھیں یا بول کر بتائیں کہ کیا مسئلہ ہے۔",
-    "Likhein ya bol kar batayein ke kya masla hai.",
-    "ولیکئ یا ووایاست چې څه ستونزه ده.",
+    "Type what is wrong, or press the Voice button and speak.",
+    "اپنا مسئلہ لکھیں، یا ’آواز‘ بٹن دبا کر بولیں۔",
+    "Apna masla likhein, ya ‘Awaaz’ button daba kar bolein.",
+    "خپله ستونزه ولیکئ، یا د ’غږ‘ تڼۍ ووهئ او ووایاست.",
   ),
   err_too_long: c(
     "That is too long. Please shorten it.",
@@ -715,10 +848,10 @@ export const APP_COPY = {
     "غږ په لیکنه وانه ووښت. مهرباني وکړئ ولیکئ.",
   ),
   err_already_reviewed: c(
-    "The doctor has reviewed this report, so it can no longer be changed.",
-    "ڈاکٹر رپورٹ دیکھ چکا ہے، اب تبدیلی نہیں ہو سکتی۔",
-    "Doctor report dekh chuka hai, ab tabdeeli nahi ho sakti.",
-    "ډاکټر راپور کتلی، اوس نه بدلېږي.",
+    "The doctor has already read this, so you cannot change it now.",
+    "ڈاکٹر یہ پڑھ چکا ہے، اب آپ اسے بدل نہیں سکتے۔",
+    "Doctor ye parh chuka hai, ab aap ise badal nahi sakte.",
+    "ډاکټر دا لوستلی، اوس یې نشئ بدلولی.",
   ),
   err_not_found: c(
     "That could not be found.",
@@ -751,19 +884,31 @@ export const APP_COPY = {
     "دا ډاکټر شتون نه لري.",
   ),
   err_report_already_attached: c(
-    "That report is already attached to another visit.",
-    "یہ رپورٹ دوسری اپائنٹمنٹ سے جڑی ہے۔",
-    "Ye report doosri appointment se juri hai.",
-    "دا راپور له بلې لیدنې سره تړلی دی.",
+    "Those answers are already with another appointment.",
+    "یہ جوابات دوسری اپائنٹمنٹ کے ساتھ جا چکے ہیں۔",
+    "Ye jawabat doosri appointment ke saath ja chuke hain.",
+    "دا ځوابونه له بلې لیدنې سره لیږل شوي.",
   ),
   err_report_not_submitted: c(
-    "Submit the report before attaching it.",
-    "لگانے سے پہلے رپورٹ جمع کرائیں۔",
-    "Lagane se pehle report submit karein.",
-    "له نښلولو مخکې راپور ولیږئ.",
+    "Send your answers first.",
+    "پہلے اپنے جوابات بھیجیں۔",
+    "Pehle apne jawabat bhejein.",
+    "لومړی خپل ځوابونه ولیږئ.",
+  ),
+  err_too_late_to_add_report: c(
+    "It is too close to your appointment to add answers now. Tell the doctor in the call instead.",
+    "اپائنٹمنٹ کا وقت قریب ہے، اب جوابات شامل نہیں ہو سکتے۔ کال میں ڈاکٹر کو خود بتا دیں۔",
+    "Appointment ka waqt qareeb hai, ab jawabat shamil nahi ho sakte. Call mein doctor ko khud bata dein.",
+    "د لیدنې وخت نژدې دی، اوس ځوابونه نشي زیاتیدای. په کال کې ډاکټر ته ووایاست.",
+  ),
+  err_appointment_has_report: c(
+    "This appointment already has answers sent to the doctor.",
+    "اس اپائنٹمنٹ کے جوابات ڈاکٹر کو پہلے ہی بھیجے جا چکے ہیں۔",
+    "Is appointment ke jawabat doctor ko pehle hi bheje ja chuke hain.",
+    "دې لیدنې ته ځوابونه مخکې له مخکې ډاکټر ته لیږل شوي دي.",
   ),
   err_not_confirmed: c(
-    "This visit is no longer open for that.",
+    "You cannot do that for this appointment any more.",
     "اس اپائنٹمنٹ پر اب یہ ممکن نہیں۔",
     "Is appointment par ab ye mumkin nahi.",
     "په دې لیدنه اوس دا ممکن نه دي.",
@@ -826,12 +971,6 @@ export const APP_COPY = {
     "جب تک HealthFlow کی آزمائش ہو رہی ہے، کوڈ یہیں دکھائے جاتے ہیں۔ بعد میں یہ آپ کے ای میل یا موبائل پر بھیجے جائیں گے۔",
     "Jab tak HealthFlow ki azmaish ho rahi hai, code yahin dikhaye jaate hain. Baad mein ye aap ke email ya mobile par bheje jayenge.",
     "ترڅو چې HealthFlow ازمول کیږي، کوډونه دلته ښودل کیږي. وروسته به ستاسو ایمیل یا موبایل ته ولیږل شي.",
-  ),
-  verifiedDone: c(
-    "Your contact is confirmed.",
-    "آپ کا رابطہ تصدیق ہو گیا ہے۔",
-    "Aap ka rabta tasdeeq ho gaya hai.",
-    "ستاسو اړیکه تایید شوه.",
   ),
   err_verification_required: c(
     "Please confirm your e-mail or mobile number first.",
@@ -907,14 +1046,12 @@ export const APP_COPY = {
     "Adaigi ke baad hi aap ki report doctor ko milti hai.",
     "ستاسو راپور یوازې له پیسو ورکولو وروسته ډاکټر ته رسیږي.",
   ),
-  paid: c("Paid", "ادا شدہ", "Ada shuda", "ورکړل شوي"),
   paidDone: c(
     "Paid. Your report has gone to your doctor.",
     "ادائیگی ہو گئی۔ آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی۔",
     "Adaigi ho gayi. Aap ki report doctor ko bhej di gayi.",
     "پیسې ورکړل شوې. ستاسو راپور ډاکټر ته ولېږل شو.",
   ),
-  unpaid: c("Not paid yet", "ابھی ادا نہیں ہوئی", "Abhi ada nahi hui", "تر اوسه نه دي ورکړل شوي"),
   notice_appointment_paid: c(
     "A visit was paid for. The patient's report is ready.",
     "ایک ملاقات کی ادائیگی ہو گئی۔ مریض کی رپورٹ تیار ہے۔",
@@ -998,35 +1135,11 @@ export const APP_COPY = {
   ),
 
   // The lifelong medical log
-  logLead: c(
-    "Your log starts the day you joined. Every symptom report and every visit is kept here, with the doctor, what they noted and what they prescribed.",
-    "آپ کا ریکارڈ اس دن سے شروع ہوتا ہے جب آپ شامل ہوئے۔ ہر علامات کی رپورٹ اور ہر ملاقات یہاں محفوظ ہے، ڈاکٹر، ان کے نوٹس اور نسخے کے ساتھ۔",
-    "Aap ka record us din se shuru hota hai jab aap shamil huay. Har alamaat ki report aur har mulaqat yahan mehfooz hai, doctor, un ke notes aur nuskhe ke saath.",
-    "ستاسو ریکارډ له هغې ورځې پیلیږي چې تاسو شامل شوئ. هره د نښو راپور او هره لیدنه دلته ساتل کیږي، له ډاکټر، د هغه یادښتونو او نسخې سره.",
-  ),
   logAccountCreated: c(
     "Account created. Your log starts here.",
     "اکاؤنٹ بنا۔ آپ کا ریکارڈ یہاں سے شروع ہوتا ہے۔",
     "Account bana. Aap ka record yahan se shuru hota hai.",
     "حساب جوړ شو. ستاسو ریکارډ له دې ځایه پیلیږي.",
-  ),
-  logSymptoms: c(
-    "Symptom report",
-    "علامات کی رپورٹ",
-    "Alamaat ki report",
-    "د نښو راپور",
-  ),
-  logNoReport: c(
-    "No symptom report was attached to this visit.",
-    "اس ملاقات کے ساتھ علامات کی کوئی رپورٹ نہیں تھی۔",
-    "Is mulaqat ke saath alamaat ki koi report nahi thi.",
-    "د دې لیدنې سره د نښو هېڅ راپور نه و.",
-  ),
-  logNoNote: c(
-    "No notes from the doctor yet.",
-    "ڈاکٹر کے نوٹس ابھی نہیں آئے۔",
-    "Doctor ke notes abhi nahi aaye.",
-    "د ډاکټر یادښتونه تر اوسه نشته.",
   ),
 } satisfies Record<string, Copy>;
 
@@ -1034,6 +1147,28 @@ export type CopyKey = keyof typeof APP_COPY;
 
 export function translator(locale: Locale) {
   return (key: CopyKey): string => APP_COPY[key][locale];
+}
+
+/** Who reads a record card. A doctor keeps the clinical wording, a patient gets plain words. */
+export type Audience = "patient" | "doctor";
+
+const DOCTOR_RECORD_WORDS: Partial<Record<CopyKey, string>> = {
+  assessment: "Doctor's assessment",
+  followUp: "Follow-up",
+  frequency: "Frequency",
+  duration: "Duration",
+  registrationNumber: "Registration number",
+};
+
+/** A label on a record card; the doctor's screen is English only and reads as it always did. */
+export function recordLabel(audience: Audience, locale: Locale, key: CopyKey): string {
+  return (audience === "doctor" && DOCTOR_RECORD_WORDS[key]) || APP_COPY[key][locale];
+}
+
+/** The wording for a stored notification kind. An unknown kind must not take the whole page down. */
+export function noticeKey(kind: string): CopyKey {
+  const key = `notice_${kind}`;
+  return key in APP_COPY ? (key as CopyKey) : "notice_other";
 }
 
 /** Messages for the refusals only doctors and admins can meet. */

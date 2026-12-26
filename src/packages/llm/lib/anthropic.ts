@@ -34,7 +34,6 @@ export class AnthropicLlmProvider implements LlmProvider {
         body: JSON.stringify({
           model: this.config.model,
           max_tokens: request.task === "extract_all" ? 1500 : 600,
-          temperature: 0,
           system: systemPromptFor(request),
           messages: [{ role: "user", content: buildExtractionUserMessage(request) }],
         }),

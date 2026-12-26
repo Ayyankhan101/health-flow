@@ -1,22 +1,34 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import {
+  attachReport,
   bookAppointment,
   doctorAppointments,
   rescheduleAppointment,
 } from "../appointments";
 import { grantConsent } from "../consent";
 import { startIntake } from "../intake";
-import { saveReport } from "../reports";
 import { patientVisit } from "../visit";
 import { appointmentReport } from "../review";
-import { aPatient, aSlot, anApprovedDoctor, payFor } from "./fixtures";
+import {
+  aPatient,
+  aSlot,
+  aSubmittedReport,
+  anApprovedDoctor,
+  describeFor,
+  payFor,
+} from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
+  vi.stubEnv("PAYMENT_PROVIDER", "fake");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 const WORDS =
@@ -36,26 +48,18 @@ const submissionOf = async (appointmentId: string) =>
     .submissionId;
 
 describe("describing the problem after booking", () => {
-  it("attaches the draft to the booked visit", async () => {
+  it("keeps answers off the visit until the patient sends them", async () => {
     const { patientId, appointmentId } = await aBookedVisit();
+    await startIntake(patientId, { description: WORDS, locale: "en" });
     expect(await submissionOf(appointmentId)).toBeNull();
 
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    expect(await submissionOf(appointmentId)).toBe(draft.submissionId);
+    const submissionId = await describeFor(patientId, appointmentId, WORDS);
+    expect(await submissionOf(appointmentId)).toBe(submissionId);
   });
 
-  it("takes the whole path: book, describe, submit, pay, then the doctor reads it", async () => {
+  it("takes the whole path: book, describe, send, pay, then the doctor reads it", async () => {
     const { patientId, doctorId, appointmentId } = await aBookedVisit();
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    await saveReport(patientId, draft.submissionId, {});
+    await describeFor(patientId, appointmentId, WORDS);
     await expect(appointmentReport(doctorId, appointmentId)).rejects.toMatchObject({
       code: "payment_required",
     });
@@ -65,42 +69,33 @@ describe("describing the problem after booking", () => {
     expect(report.content.originalWords).toEqual([WORDS]);
   });
 
-  it("replaces a draft that was never submitted when the patient starts again", async () => {
-    const { patientId, appointmentId } = await aBookedVisit();
-    const first = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
+  it("takes the same path without the pay step while payment is off", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "");
+    const { patientId, doctorId, appointmentId } = await aBookedVisit();
+    await describeFor(patientId, appointmentId, WORDS);
+    const report = await appointmentReport(doctorId, appointmentId);
+    expect(report.content.originalWords).toEqual([WORDS]);
+    expect(await patientVisit(patientId, appointmentId)).toMatchObject({
+      step: "sent",
+      hasFee: false,
     });
-    const second = await startIntake(patientId, {
-      description: `${WORDS} Also a sore throat.`,
-      locale: "en",
-      appointmentId,
-    });
-    expect(second.submissionId).not.toBe(first.submissionId);
-    expect(await submissionOf(appointmentId)).toBe(second.submissionId);
   });
 
-  it("keeps a submitted report on the visit instead of replacing it", async () => {
+  it("keeps the report on the visit instead of replacing it", async () => {
     const { patientId, appointmentId } = await aBookedVisit();
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    await saveReport(patientId, draft.submissionId, {});
+    const first = await describeFor(patientId, appointmentId, WORDS);
     await expect(
-      startIntake(patientId, { description: WORDS, locale: "en", appointmentId }),
-    ).rejects.toMatchObject({ code: "report_already_attached" });
-    expect(await submissionOf(appointmentId)).toBe(draft.submissionId);
+      describeFor(patientId, appointmentId, `${WORDS} Also a sore throat.`),
+    ).rejects.toMatchObject({ code: "appointment_has_report" });
+    expect(await submissionOf(appointmentId)).toBe(first);
   });
 
   it("will not attach to someone else's visit", async () => {
     const { appointmentId } = await aBookedVisit();
     const stranger = await aPatient("Stranger");
-    await grantConsent(stranger, { locale: "en" });
+    const submissionId = await aSubmittedReport(stranger);
     await expect(
-      startIntake(stranger, { description: WORDS, locale: "en", appointmentId }),
+      attachReport(stranger, appointmentId, submissionId),
     ).rejects.toMatchObject({ code: "not_found" });
   });
 });
@@ -113,17 +108,11 @@ describe("where a visit stands for the patient", () => {
       doctorName: expect.any(String),
     });
 
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    expect((await patientVisit(patientId, appointmentId)).step).toBe("describe");
-
-    await saveReport(patientId, draft.submissionId, {});
+    const submissionId = await describeFor(patientId, appointmentId, WORDS);
     expect(await patientVisit(patientId, appointmentId)).toMatchObject({
       step: "pay",
-      submissionId: draft.submissionId,
+      hasFee: true,
+      submissionId,
       fee: { amountMinor: expect.any(Number), currency: "PKR" },
     });
 
@@ -143,36 +132,26 @@ describe("where a visit stands for the patient", () => {
 describe("what a doctor's list shows before payment", () => {
   it("names the visit but nothing from the report until it is paid", async () => {
     const { patientId, doctorId, appointmentId } = await aBookedVisit();
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    await saveReport(patientId, draft.submissionId, {});
+    await describeFor(patientId, appointmentId, WORDS);
 
     const [before] = await doctorAppointments(doctorId);
     expect(before).toMatchObject({
       id: appointmentId,
-      paid: false,
+      awaitsPayment: true,
       hasReport: false,
       redFlag: null,
     });
 
     await payFor(patientId, appointmentId);
     const [after] = await doctorAppointments(doctorId);
-    expect(after).toMatchObject({ paid: true, hasReport: true });
+    expect(after).toMatchObject({ awaitsPayment: false, hasReport: true });
   });
 });
 
 describe("moving a paid visit", () => {
   it("keeps it paid, with its report, at the new time", async () => {
     const { patientId, doctorId, appointmentId } = await aBookedVisit();
-    const draft = await startIntake(patientId, {
-      description: WORDS,
-      locale: "en",
-      appointmentId,
-    });
-    await saveReport(patientId, draft.submissionId, {});
+    await describeFor(patientId, appointmentId, WORDS);
     await payFor(patientId, appointmentId);
 
     const later = await aSlot(doctorId, 72);

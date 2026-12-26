@@ -168,7 +168,8 @@ export const appointment = pgTable("appointment", {
   durationMinutes: integer("duration_minutes").notNull(),
   status: text("status").$type<AppointmentStatus>().notNull().default("confirmed"),
   reviewedAt: at("reviewed_at"),
-  /** Set when the visit is paid for; until then the doctor sees no clinical content. */
+  /** Booked while payment was on, so the doctor sees no clinical content until `paidAt`. */
+  paymentDue: boolean("payment_due").notNull().default(false),
   paidAt: at("paid_at"),
   completedAt: at("completed_at"),
   createdAt: createdAt(),

@@ -2,6 +2,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, payment, symptomSubmission } from "@/db/schema";
 import {
+  awaitsPayment,
   consultationFee,
   createPaymentProvider,
   type PaymentProvider,
@@ -32,11 +33,12 @@ async function ownAppointment(patientId: string, appointmentId: string) {
 export async function startPayment(
   patientId: string,
   appointmentId: string,
-  provider: PaymentProvider = createPaymentProvider(),
+  provider?: PaymentProvider,
 ): Promise<Checkout> {
   const row = await ownAppointment(patientId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
-  if (row.paidAt) throw new AppError("already_paid", 409);
+  // Also a visit that owes nothing, which is every visit while payment is off.
+  if (!awaitsPayment(row)) throw new AppError("already_paid", 409);
 
   const [submission] = row.submissionId
     ? await db
@@ -67,14 +69,15 @@ export async function startPayment(
     }
 
     const fee = consultationFee();
-    const checkout = await provider.createCheckout(fee);
+    const from = provider ?? createPaymentProvider();
+    const checkout = await from.createCheckout(fee);
     const [created] = await tx
       .insert(payment)
       .values({
         appointmentId: row.id,
         amountMinor: fee.amountMinor,
         currency: fee.currency,
-        provider: provider.name,
+        provider: from.name,
         providerReference: checkout.reference,
       })
       .returning({ id: payment.id });
@@ -157,7 +160,7 @@ export async function confirmPayment(
 export async function payForVisit(
   patientId: string,
   appointmentId: string,
-  provider: PaymentProvider = createPaymentProvider(),
+  provider?: PaymentProvider,
 ): Promise<void> {
   const { reference } = await startPayment(patientId, appointmentId, provider);
   await confirmPayment(patientId, reference, provider);

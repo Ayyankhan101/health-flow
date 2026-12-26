@@ -1,16 +1,22 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { registerPatient } from "../accounts";
+import { login, registerPatient, sessionUser } from "../accounts";
 import { bookAppointment } from "../appointments";
+import { grantConsent } from "../consent";
 import { startIntake } from "../intake";
 import { confirmVerification, issueVerification } from "../verification";
 import { aSlot, anApprovedDoctor, PASSWORD } from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
+  vi.stubEnv("VERIFICATION_DELIVERY", "screen");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 async function anUnverifiedPatient() {
@@ -125,5 +131,50 @@ describe("what an unverified patient cannot do", () => {
     await expect(bookAppointment(patientId, { slotId: slot.id })).resolves.toHaveProperty(
       "id",
     );
+  });
+});
+
+describe("with codes off", () => {
+  beforeEach(() => {
+    vi.stubEnv("VERIFICATION_DELIVERY", "");
+  });
+
+  it("lets a new patient book and describe the problem without a code", async () => {
+    const patientId = await anUnverifiedPatient();
+    const slot = await aSlot(await anApprovedDoctor());
+    await expect(bookAppointment(patientId, { slotId: slot.id })).resolves.toHaveProperty(
+      "id",
+    );
+    await grantConsent(patientId, { locale: "en" });
+    await expect(
+      startIntake(patientId, { description: "A cough for two days.", locale: "en" }),
+    ).resolves.toHaveProperty("submissionId");
+  });
+
+  it("does not send the patient to the code page, until codes are turned on", async () => {
+    await anUnverifiedPatient();
+    const { token, user } = await login({
+      identifier: "new@example.test",
+      password: PASSWORD,
+    });
+    expect(user.verified).toBe(true);
+    expect((await sessionUser(token))?.verified).toBe(true);
+    vi.stubEnv("VERIFICATION_DELIVERY", "screen");
+    expect((await sessionUser(token))?.verified).toBe(false);
+  });
+
+  it("issues no code", async () => {
+    const patientId = await anUnverifiedPatient();
+    await expect(issueVerification(patientId)).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("refuses a delivery that does not exist instead of skipping the check", async () => {
+    vi.stubEnv("VERIFICATION_DELIVERY", "sms");
+    const patientId = await anUnverifiedPatient();
+    await expect(issueVerification(patientId)).rejects.toThrow("not implemented");
+    const slot = await aSlot(await anApprovedDoctor());
+    await expect(bookAppointment(patientId, { slotId: slot.id })).rejects.toMatchObject({
+      code: "verification_required",
+    });
   });
 });
