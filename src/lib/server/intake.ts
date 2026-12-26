@@ -504,7 +504,7 @@ export async function answerFollowUp(
 export async function transcribeClip(
   patientId: string,
   input: { audio: string; contentType: string; locale: string },
-  speech: SpeechProvider = createSpeechProvider(),
+  speech?: SpeechProvider,
 ): Promise<{ text: string }> {
   await requireConsent(patientId);
   const limit = await consumeRateLimit(`transcribe:${patientId}`, 20, 60);
@@ -526,7 +526,8 @@ export async function transcribeClip(
 
   let heard: string;
   try {
-    const result = await speech.transcribe({
+    // Built here, so a wrong setting is logged by name like any other failure.
+    const result = await (speech ?? createSpeechProvider()).transcribe({
       audio: new Uint8Array(bytes),
       contentType,
       language: STT_LANGUAGE_CODE[locale],

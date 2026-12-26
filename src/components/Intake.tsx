@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -25,10 +26,12 @@ import { fileToBase64, send } from "./request";
 
 /** A voice clip stops itself after two minutes (FR-07). */
 const MAX_RECORDING_MS = 120_000;
+/** The server gives up on a clip after 60 seconds; a lost connection never answers. */
+const MAX_TRANSCRIBE_MS = 75_000;
 const MAX_DESCRIPTION = 3000;
 const MAX_ANSWER = 1000;
 
-type VoiceState = "idle" | "recording" | "transcribing" | "check";
+type VoiceState = "idle" | "starting" | "recording" | "transcribing" | "check";
 
 /** The appointment just booked, when the patient came here straight from booking. */
 export interface BookedAppointment {
@@ -72,9 +75,20 @@ export default function Intake({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [voice, setVoice] = useState<VoiceState>("idle");
+  const [voiceProblem, setVoiceProblem] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
+  const gone = useRef(false);
   // Moving on now would lose the words still being spoken or written out.
-  const listening = voice === "recording" || voice === "transcribing";
+  const listening = voice !== "idle" && voice !== "check";
+
+  // Leaving the page turns the microphone off, and that clip is sent nowhere.
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (recorder.current?.state === "recording") recorder.current.stop();
+    };
+  }, []);
 
   async function ensureConsent(): Promise<boolean> {
     if (consented) return true;
@@ -92,6 +106,7 @@ export default function Intake({
   ) {
     setBusy(true);
     setProblem("");
+    setVoiceProblem("");
     const result = await work();
     setBusy(false);
     if (!result.ok) {
@@ -141,9 +156,15 @@ export default function Intake({
   async function dictate(write: Dispatch<SetStateAction<string>>) {
     if (voice === "recording") return recorder.current?.stop();
     setProblem("");
-    if (!(await ensureConsent())) return;
+    setVoiceProblem("");
+    // Set before the first wait, so a second press cannot start a second recording.
+    setVoice("starting");
+    if (!(await ensureConsent())) return setVoice("idle");
+    let stream: MediaStream | undefined;
+    const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (gone.current) return microphoneOff();
       // Speech needs little: two minutes stays about 1 MB, well under the cap.
       const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
       const chunks: Blob[] = [];
@@ -151,17 +172,24 @@ export default function Intake({
       media.ondataavailable = (event) => chunks.push(event.data);
       media.onstop = async () => {
         window.clearTimeout(limit);
-        stream.getTracks().forEach((track) => track.stop());
+        microphoneOff();
+        if (gone.current) return;
         setVoice("transcribing");
         const clip = new Blob(chunks, { type: media.mimeType });
-        const result = await send<{ text: string }>("/api/intake/transcribe", {
-          audio: await fileToBase64(clip),
-          contentType: clip.type,
-          locale,
-        });
+        const result = await send<{ text: string }>(
+          "/api/intake/transcribe",
+          {
+            // An unreadable clip is refused by the server like any other bad one.
+            audio: await fileToBase64(clip).catch(() => ""),
+            contentType: clip.type,
+            locale,
+          },
+          "POST",
+          AbortSignal.timeout(MAX_TRANSCRIBE_MS),
+        );
         if (!result.ok) {
           setVoice("idle");
-          setProblem(errorText(locale, result.code));
+          setVoiceProblem(errorText(locale, result.code));
           return;
         }
         write((before) => [before, result.data.text].filter(Boolean).join(" "));
@@ -171,7 +199,9 @@ export default function Intake({
       media.start();
       setVoice("recording");
     } catch {
-      setProblem(t("micUnavailable"));
+      microphoneOff();
+      setVoice("idle");
+      setVoiceProblem(t("micUnavailable"));
     }
   }
 
@@ -245,7 +275,12 @@ export default function Intake({
                 <span>{t("consentLabel")}</span>
               </label>
             )}
-            <button type="button" className="btn" disabled={busy} onClick={sendSaved}>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || listening}
+              onClick={sendSaved}
+            >
               {busy ? t("working") : t("sendSavedAnswers")}
             </button>
           </div>
@@ -285,6 +320,7 @@ export default function Intake({
                 disabled={busy}
                 length={description.length}
                 max={MAX_DESCRIPTION}
+                problem={voiceProblem}
                 onPress={() => dictate(setDescription)}
               />
               {!consented && (
@@ -321,6 +357,8 @@ export default function Intake({
           {draft?.question && (
             <form
               className="stack"
+              // A spoken answer can pass the limit; our own message is translated.
+              noValidate
               onSubmit={(event) => {
                 event.preventDefault();
                 void reply(false);
@@ -344,6 +382,7 @@ export default function Intake({
                 disabled={busy}
                 length={answer.length}
                 max={MAX_ANSWER}
+                problem={voiceProblem}
                 onPress={() => dictate(setAnswer)}
               />
               <div className="tools">
@@ -392,7 +431,9 @@ export default function Intake({
                 disabled={busy || listening}
                 onClick={() => {
                   setDraft(null);
+                  setAnswer("");
                   setVoice("idle");
+                  setVoiceProblem("");
                 }}
               >
                 {t("startAgain")}
@@ -420,6 +461,7 @@ function VoiceInput({
   disabled,
   length,
   max,
+  problem,
   onPress,
 }: {
   locale: Locale;
@@ -427,6 +469,7 @@ function VoiceInput({
   disabled: boolean;
   length: number;
   max: number;
+  problem: string;
   onPress: () => void;
 }) {
   const t = translator(locale);
@@ -440,7 +483,7 @@ function VoiceInput({
           type="button"
           className={state === "recording" ? "btn speaking" : "btn"}
           dir={isRtl(locale) ? "rtl" : "ltr"}
-          disabled={disabled || state === "transcribing"}
+          disabled={disabled || state === "starting" || state === "transcribing"}
           onClick={onPress}
         >
           <Icon name="mic" />
@@ -452,6 +495,11 @@ function VoiceInput({
         {state === "transcribing" ? t("transcribing") : ""}
         {state === "check" ? t("checkTranscript") : ""}
       </p>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
     </>
   );
 }

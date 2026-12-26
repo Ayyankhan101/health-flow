@@ -16,6 +16,9 @@ export class AzureSpeechProvider implements SpeechProvider {
   private readonly url: string;
 
   constructor(private readonly config: AzureSpeechConfig) {
+    if (!URL.canParse(config.endpoint) || !config.endpoint.trim().startsWith("https://")) {
+      throw new Error("AZURE_SPEECH_ENDPOINT must start with https://");
+    }
     this.url = `${new URL(config.endpoint).origin}/speechtotext/transcriptions:transcribe?api-version=2025-10-15`;
   }
 

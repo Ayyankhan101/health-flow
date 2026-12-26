@@ -303,8 +303,8 @@ describe("Azure provider", () => {
   it("is chosen by the hosted settings, and needs its key and address", () => {
     const settings = {
       SPEECH_PROVIDER: "azure",
-      AZURE_SPEECH_KEY: "k\n",
-      AZURE_SPEECH_ENDPOINT: ` ${ENDPOINT}/\n`,
+      AZURE_SPEECH_KEY: "k",
+      AZURE_SPEECH_ENDPOINT: ENDPOINT,
     };
     expect(createSpeechProvider(settings).id).toBe("azure");
     expect(() => createSpeechProvider({ ...settings, AZURE_SPEECH_KEY: " " })).toThrow(
@@ -314,6 +314,31 @@ describe("Azure provider", () => {
       createSpeechProvider({ ...settings, AZURE_SPEECH_ENDPOINT: undefined }),
     ).toThrow("AZURE_SPEECH_ENDPOINT");
   });
+
+  it("sends the key without the stray line break of a pasted setting", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ combinedPhrases: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    await createSpeechProvider({
+      SPEECH_PROVIDER: "azure",
+      AZURE_SPEECH_KEY: " k\n",
+      AZURE_SPEECH_ENDPOINT: ` ${ENDPOINT}/\n`,
+    }).transcribe({ audio: new Uint8Array([1]), contentType: "audio/webm" });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["Ocp-Apim-Subscription-Key"]).toBe(
+      "k",
+    );
+  });
+
+  it.each(["eastus.api.cognitive.microsoft.com", "http://eastus.api.example", "eastus"])(
+    "names the setting to fix when the address is %s",
+    (endpoint) => {
+      expect(() => new AzureSpeechProvider({ apiKey: "k", endpoint })).toThrow(
+        "AZURE_SPEECH_ENDPOINT must start with https://",
+      );
+    },
+  );
 });
 
 describe("provider selection", () => {
