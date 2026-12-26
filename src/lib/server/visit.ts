@@ -3,7 +3,6 @@ import { db } from "@/db/client";
 import {
   appointment,
   doctorProfile,
-  symptomSubmission,
   userAccount,
   type AppointmentStatus,
 } from "@/db/schema";
@@ -13,14 +12,9 @@ import {
   paymentsOn,
   type Fee,
 } from "@/packages/payments";
+import { canAddReport } from "./appointments";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
-
-/**
- * Where a visit stands for the patient:
- * describe (tell us your symptoms and check the draft), pay, then sent (the doctor has it).
- */
-export type VisitStep = "describe" | "pay" | "sent";
 
 export interface PatientVisit {
   id: string;
@@ -30,8 +24,11 @@ export interface PatientVisit {
   startsAt: Date;
   durationMinutes: number;
   status: AppointmentStatus;
+  /** The report the patient sent for this visit, if any. */
   submissionId: string | null;
-  step: VisitStep;
+  /** True while the patient can still send one. */
+  canAddReport: boolean;
+  awaitsPayment: boolean;
   /** This visit has a fee, paid or not. Without one there is no pay step to show. */
   hasFee: boolean;
   fee: Fee;
@@ -41,6 +38,7 @@ export interface PatientVisit {
 export async function patientVisit(
   patientId: string,
   appointmentId: string,
+  now: Date = new Date(),
 ): Promise<PatientVisit> {
   const [row] = isUuid(appointmentId)
     ? await db
@@ -56,22 +54,20 @@ export async function patientVisit(
           submissionId: appointment.submissionId,
           paymentDue: appointment.paymentDue,
           paidAt: appointment.paidAt,
-          reportStatus: symptomSubmission.status,
         })
         .from(appointment)
         .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
         .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
-        .leftJoin(symptomSubmission, eq(symptomSubmission.id, appointment.submissionId))
         .where(eq(appointment.id, appointmentId))
     : [];
   if (!row || row.patientId !== patientId) throw new AppError("not_found", 404);
 
-  const { patientId: _owner, paymentDue, paidAt, reportStatus, ...visit } = row;
-  const step: VisitStep =
-    reportStatus !== "submitted"
-      ? "describe"
-      : awaitsPayment({ paymentDue, paidAt })
-        ? "pay"
-        : "sent";
-  return { ...visit, step, hasFee: paymentDue && paymentsOn(), fee: consultationFee() };
+  const { patientId: _owner, paymentDue, paidAt, ...visit } = row;
+  return {
+    ...visit,
+    canAddReport: canAddReport(row, now),
+    awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
+    hasFee: paymentDue && paymentsOn(),
+    fee: consultationFee(),
+  };
 }

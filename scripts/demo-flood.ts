@@ -11,7 +11,7 @@ import { confirmPayment, startPayment } from "../src/lib/server/payment";
 import { saveReport } from "../src/lib/server/reports";
 import { reviewReport } from "../src/lib/server/review";
 import { AppError } from "../src/lib/server/errors";
-import { FakePaymentProvider } from "../src/packages/payments";
+import { FakePaymentProvider, paymentsOn } from "../src/packages/payments";
 
 /**
  * Fills a DEMO database with fictional doctors, patients and visits so there is
@@ -199,6 +199,7 @@ function fail(message: string): never {
 const payments = new FakePaymentProvider();
 
 async function pay(patientId: string, appointmentId: string) {
+  if (!paymentsOn()) return;
   const checkout = await startPayment(patientId, appointmentId, payments);
   await confirmPayment(patientId, checkout.reference, payments);
 }
@@ -287,11 +288,11 @@ async function main() {
 
   const pool = getPool();
   const migrated = await pool.query(
-    "select 1 from information_schema.columns where table_name = 'user_account' and column_name = 'verified_at'",
+    "select 1 from information_schema.columns where table_name = 'appointment' and column_name = 'payment_due'",
   );
   if (migrated.rows.length === 0) {
     fail(
-      "This database is not at migration 0013. Run npm run db:migrate on the demo database first.",
+      "This database is not at migration 0014. Run npm run db:migrate on the demo database first.",
     );
   }
   const { rows: accounts } = await pool.query<{ email: string | null }>(

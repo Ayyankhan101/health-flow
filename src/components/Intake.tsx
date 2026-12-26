@@ -69,6 +69,7 @@ export default function Intake({
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [agreed, setAgreed] = useState(consented);
+  const [granted, setGranted] = useState(consented);
   const [description, setDescription] = useState(initial?.description ?? "");
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,13 +91,14 @@ export default function Intake({
   }, []);
 
   async function ensureConsent(): Promise<boolean> {
-    if (consented) return true;
+    if (granted) return true;
     if (!agreed) {
       setProblem(errorText(locale, "consent_required"));
       return false;
     }
     const result = await send("/api/consent", {});
-    if (!result.ok) setProblem(errorText(locale, result.code));
+    if (result.ok) setGranted(true);
+    else setProblem(errorText(locale, result.code));
     return result.ok;
   }
 
@@ -127,6 +129,9 @@ export default function Intake({
 
   async function reply(skip: boolean) {
     if (!draft) return;
+    setProblem("");
+    // A draft can be older than the current consent text, or the permission withdrawn.
+    if (!(await ensureConsent())) return;
     const sent = await run(() =>
       send<Draft>(`/api/intake/${draft.submissionId}`, { text: answer, skip }),
     );
@@ -210,6 +215,16 @@ export default function Intake({
     draft && initial && draft.submissionId === initial.submissionId && initialStarted,
   );
   const emergency = draft?.redFlag?.severity === "emergency";
+  const consentBox = !granted && (
+    <label className="check consent">
+      <input
+        type="checkbox"
+        checked={agreed}
+        onChange={(event) => setAgreed(event.target.checked)}
+      />
+      <span>{t("consentLabel")}</span>
+    </label>
+  );
 
   return (
     <div className="intake-page">
@@ -265,16 +280,7 @@ export default function Intake({
                 {saved.words}
               </p>
             )}
-            {!consented && (
-              <label className="check consent">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(event) => setAgreed(event.target.checked)}
-                />
-                <span>{t("consentLabel")}</span>
-              </label>
-            )}
+            {consentBox}
             <button
               type="button"
               className="btn"
@@ -325,18 +331,10 @@ export default function Intake({
                   onChange={(event) => setDescription(event.target.value)}
                 />
               </VoiceInput>
-              {!consented && (
-                <label className="check consent">
-                  <input
-                    type="checkbox"
-                    checked={agreed}
-                    onChange={(event) => setAgreed(event.target.checked)}
-                  />
-                  <span>{t("consentLabel")}</span>
-                </label>
-              )}
             </>
           )}
+          {/* A finished draft is sent from the report page, which asks there. */}
+          {draft?.status !== "ready" && consentBox}
         </Step>
 
         <Step number={2} title={t("keyExcerpts")}>

@@ -42,7 +42,7 @@ describe("createPaymentProvider", () => {
   it("makes the fake provider when asked, and refuses one that does not exist", () => {
     expect(createPaymentProvider({ PAYMENT_PROVIDER: "fake" }).name).toBe("fake");
     expect(() => createPaymentProvider({ PAYMENT_PROVIDER: "stripe" })).toThrow(
-      "not implemented",
+      "PAYMENT_PROVIDER",
     );
   });
 
@@ -74,7 +74,10 @@ describe("the payment gate", () => {
     expect(awaitsPayment({ ...due, paidAt: new Date() }, ON)).toBe(false);
   });
 
-  it("stays closed for a provider name that does not exist", () => {
-    expect(awaitsPayment(due, { PAYMENT_PROVIDER: "strpie" })).toBe(true);
+  it("refuses a value it does not know, so a typo cannot pick a side", () => {
+    for (const value of ["on", "true", "false", "0", "strpie"]) {
+      expect(() => paymentsOn({ PAYMENT_PROVIDER: value })).toThrow("PAYMENT_PROVIDER");
+      expect(() => awaitsPayment(due, { PAYMENT_PROVIDER: value })).toThrow();
+    }
   });
 });

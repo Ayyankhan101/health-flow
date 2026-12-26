@@ -186,7 +186,13 @@ export async function finishConsultation(
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(appointment)
-      .set({ status: "completed", completedAt: now, updatedAt: new Date() })
+      .set({
+        status: "completed",
+        completedAt: now,
+        updatedAt: new Date(),
+        // Finished while payment was off: it must not lock if payment comes back on.
+        ...(row.paidAt ? {} : { paymentDue: false }),
+      })
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);

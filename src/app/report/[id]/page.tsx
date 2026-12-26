@@ -3,6 +3,7 @@ import DraftBlocks from "@/components/DraftBlocks";
 import ReportForm from "@/components/ReportForm";
 import ReportLines from "@/components/ReportLines";
 import { translator } from "@/i18n/app";
+import { activeConsent } from "@/lib/server/consent";
 import { AppError } from "@/lib/server/errors";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound, queryUuid } from "@/lib/server/page";
@@ -42,6 +43,7 @@ export default async function Report({
     }),
   );
   const { content } = report;
+  const consent = await activeConsent(user.id);
 
   return (
     <div className="wrap page medium">
@@ -75,6 +77,7 @@ export default async function Report({
                   : t("saveAnswers")
             }
             savedLabel={t("submitted")}
+            askConsent={!consent}
             next={{ href: "/doctors", label: t("findDoctorWithReport") }}
             sendTo={
               appointmentId

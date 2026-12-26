@@ -7,7 +7,7 @@ import { login, registerPatient, sessionUser } from "../accounts";
 import { bookAppointment } from "../appointments";
 import { grantConsent } from "../consent";
 import { startIntake } from "../intake";
-import { confirmVerification, issueVerification } from "../verification";
+import { confirmVerification, issueVerification, verificationOn } from "../verification";
 import { aSlot, anApprovedDoctor, PASSWORD } from "./fixtures";
 
 beforeEach(async () => {
@@ -168,13 +168,11 @@ describe("with codes off", () => {
     await expect(issueVerification(patientId)).rejects.toMatchObject({ code: "not_found" });
   });
 
-  it("refuses a delivery that does not exist instead of skipping the check", async () => {
-    vi.stubEnv("VERIFICATION_DELIVERY", "sms");
-    const patientId = await anUnverifiedPatient();
-    await expect(issueVerification(patientId)).rejects.toThrow("not implemented");
-    const slot = await aSlot(await anApprovedDoctor());
-    await expect(bookAppointment(patientId, { slotId: slot.id })).rejects.toMatchObject({
-      code: "verification_required",
-    });
+  it("refuses a value it does not know, so a typo cannot lock patients out", () => {
+    for (const value of ["on", "true", "false", "sms"]) {
+      expect(() => verificationOn({ VERIFICATION_DELIVERY: value })).toThrow(
+        "VERIFICATION_DELIVERY",
+      );
+    }
   });
 });

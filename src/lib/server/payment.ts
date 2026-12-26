@@ -1,6 +1,6 @@
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, payment, symptomSubmission } from "@/db/schema";
+import { appointment, payment } from "@/db/schema";
 import {
   awaitsPayment,
   consultationFee,
@@ -26,9 +26,9 @@ async function ownAppointment(patientId: string, appointmentId: string) {
 }
 
 /**
- * Opens the checkout for a visit. The report comes first: nothing can be paid for
- * until the patient has submitted what they want the doctor to receive. Asking
- * again returns the same checkout instead of minting another.
+ * Opens the checkout for a visit. It does not wait for a symptom report: a report is
+ * optional and closes shortly before the call, and an unpaid visit cannot be joined.
+ * Asking again returns the same checkout instead of minting another.
  */
 export async function startPayment(
   patientId: string,
@@ -37,16 +37,9 @@ export async function startPayment(
 ): Promise<Checkout> {
   const row = await ownAppointment(patientId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
-  // Also a visit that owes nothing, which is every visit while payment is off.
-  if (!awaitsPayment(row)) throw new AppError("already_paid", 409);
-
-  const [submission] = row.submissionId
-    ? await db
-        .select({ status: symptomSubmission.status })
-        .from(symptomSubmission)
-        .where(eq(symptomSubmission.id, row.submissionId))
-    : [];
-  if (submission?.status !== "submitted") throw new AppError("draft_not_ready", 409);
+  if (row.paidAt) throw new AppError("already_paid", 409);
+  // Nothing is owed, which is every visit while payment is off.
+  if (!awaitsPayment(row)) throw new AppError("payment_not_found", 404);
 
   return db.transaction(async (tx) => {
     // Two taps on Pay wait here, and the second reads the first one's checkout.

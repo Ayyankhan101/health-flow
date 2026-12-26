@@ -22,28 +22,15 @@ function sameHash(a: string, b: string): boolean {
 
 type Env = Record<string, string | undefined>;
 
-const requestedDelivery = (env: Env) =>
-  (env.VERIFICATION_DELIVERY ?? "").trim().toLowerCase();
-
-/** Patients are asked for a code only once VERIFICATION_DELIVERY is set; unset, empty or "off" is off. */
-export function verificationOn(env: Env = process.env): boolean {
-  return !["", "off"].includes(requestedDelivery(env));
-}
-
 /**
- * How the code reaches the person. Only "screen" exists: the code is handed back
- * so the page can show it, which proves nothing about owning the address. A real
- * e-mail or SMS sender slots in here (VERIFICATION_DELIVERY=...) with no change to
- * the rest of the flow.
+ * Patients are asked for a code only once VERIFICATION_DELIVERY is set. Unset, empty
+ * or "off" is off. Anything unknown is refused, so a typo can never quietly pick a side.
  */
-function assertDelivery(env: Env): void {
-  if (!verificationOn(env)) throw new AppError("not_found", 404);
-  const requested = requestedDelivery(env);
-  if (requested !== "screen") {
-    throw new Error(
-      `VERIFICATION_DELIVERY=${requested} is not implemented; only "screen" is available`,
-    );
-  }
+export function verificationOn(env: Env = process.env): boolean {
+  const value = (env.VERIFICATION_DELIVERY ?? "").trim().toLowerCase();
+  if (value === "" || value === "off") return false;
+  if (value === "screen") return true;
+  throw new Error('VERIFICATION_DELIVERY must be "screen" or "off"');
 }
 
 async function unverifiedAccount(userId: string) {
@@ -61,7 +48,9 @@ export async function issueVerification(
   now: Date = new Date(),
   env: Env = process.env,
 ): Promise<{ code: string | null }> {
-  assertDelivery(env);
+  // Only "screen" exists: the code is handed back so the page can show it, which proves
+  // nothing about owning the address. A real e-mail or SMS sender slots in here.
+  if (!verificationOn(env)) throw new AppError("not_found", 404);
   await unverifiedAccount(userId);
   const limit = await consumeRateLimit(`verify:${userId}`, ISSUE_LIMIT, 15 * 60);
   if (!limit.allowed) throw new AppError("rate_limited", 429);

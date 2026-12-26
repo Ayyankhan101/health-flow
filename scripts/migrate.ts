@@ -2,6 +2,8 @@ import "dotenv/config";
 import { Client } from "pg";
 import { connectionOptions } from "../src/db/config";
 import { applyMigrations } from "../src/db/migrate";
+import { verificationOn } from "../src/lib/server/verification";
+import { paymentsOn } from "../src/packages/payments";
 
 async function main() {
   // Always the real database, whatever DATA_MODE says: a production build must never
@@ -12,6 +14,11 @@ async function main() {
     console.error("DATABASE_URL is not set");
     process.exit(1);
   }
+
+  // A production build runs this first, so a mistyped setting stops the build here
+  // instead of reaching patients.
+  verificationOn();
+  paymentsOn();
 
   const client = new Client(connectionOptions(connectionString));
   await client.connect();

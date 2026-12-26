@@ -302,8 +302,8 @@ export const APP_COPY = {
   ),
   consentLabel: c(
     "I agree that HealthFlow may use AI to organise what I write or say into a report, share that report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
-    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس میرے بعد میں منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
-    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes mere baad mein chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
+    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
+    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
     "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي، هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
   ),
   continue: c("Continue", "آگے بڑھیں", "Aage barhein", "دوام ورکړئ"),
@@ -1053,16 +1053,10 @@ export const APP_COPY = {
     "پیسې ورکړل شوې. ستاسو راپور ډاکټر ته ولېږل شو.",
   ),
   notice_appointment_paid: c(
-    "A visit was paid for. The patient's report is ready.",
-    "ایک ملاقات کی ادائیگی ہو گئی۔ مریض کی رپورٹ تیار ہے۔",
-    "Ek mulaqat ki adaigi ho gayi. Mareez ki report tayyar hai.",
-    "د یوې لیدنې پیسې ورکړل شوې. د ناروغ راپور چمتو دی.",
-  ),
-  err_draft_not_ready: c(
-    "Submit your symptom report first.",
-    "پہلے اپنی علامات کی رپورٹ جمع کرائیں۔",
-    "Pehle apni alamaat ki report jama karayein.",
-    "لومړی خپل د نښو راپور وسپارئ.",
+    "A visit was paid for.",
+    "ایک ملاقات کی ادائیگی ہو گئی۔",
+    "Ek mulaqat ki adaigi ho gayi.",
+    "د یوې لیدنې پیسې ورکړل شوې.",
   ),
   err_payment_required: c(
     "The patient has not paid yet.",

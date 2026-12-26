@@ -40,11 +40,17 @@ async function pay(patientId: string, appointmentId: string) {
 }
 
 describe("paying for a visit", () => {
-  it("needs the symptom report first", async () => {
-    const { patientId, id } = await aVisit({ withReport: false });
-    await expect(startPayment(patientId, id, provider)).rejects.toMatchObject({
-      code: "draft_not_ready",
-    });
+  it("can be done without a symptom report, which opens the call", async () => {
+    const { patientId, doctorId, id } = await aVisit({ withReport: false });
+    const join = () =>
+      callAccess(
+        { role: "doctor", verification: "approved", id: doctorId } as never,
+        id,
+        new Date(Date.now() + 3_600_000),
+      );
+    await expect(join()).rejects.toMatchObject({ code: "payment_required" });
+    await pay(patientId, id);
+    await expect(join()).resolves.toMatchObject({ appointmentId: id });
   });
 
   it("opens one checkout and returns the same one when asked again", async () => {
@@ -168,7 +174,7 @@ describe("with payment off", () => {
   it("takes no payment", async () => {
     const { patientId, id } = await aVisit();
     await expect(startPayment(patientId, id, provider)).rejects.toMatchObject({
-      code: "already_paid",
+      code: "payment_not_found",
     });
     expect(await db.select().from(payment)).toHaveLength(0);
   });
@@ -179,8 +185,23 @@ describe("with payment off", () => {
     await expect(appointmentReport(doctorId, id)).resolves.toBeTruthy();
     await expect(patientHistory(doctorId, patientId)).resolves.toBeTruthy();
     await expect(startPayment(patientId, id, provider)).rejects.toMatchObject({
-      code: "already_paid",
+      code: "payment_not_found",
     });
+  });
+
+  it("keeps a visit finished meanwhile open when payment comes back on", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const { patientId, doctorId, id } = await aVisit();
+    vi.stubEnv("PAYMENT_PROVIDER", "off");
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(
+      doctorId,
+      id,
+      { notes: "Seen." },
+      new Date(Date.now() + 3_600_000),
+    );
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    expect((await patientHistory(doctorId, patientId)).records).toHaveLength(1);
   });
 
   it("opens a visit booked while payment was on once payment is turned off", async () => {

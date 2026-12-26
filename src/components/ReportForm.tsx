@@ -22,6 +22,7 @@ export default function ReportForm({
   savedLabel,
   next,
   sendTo,
+  askConsent = false,
 }: {
   content: ReportContent;
   locale: Locale;
@@ -33,6 +34,8 @@ export default function ReportForm({
   next?: { href: string; label: string };
   /** The patient's appointment to send this report to once it is saved. */
   sendTo?: { appointmentId: string; submissionId: string };
+  /** The patient has not agreed to the current consent text yet, so ask here. */
+  askConsent?: boolean;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -42,11 +45,21 @@ export default function ReportForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setProblem("");
+    if (askConsent) {
+      const consent = agreed
+        ? await send("/api/consent", {})
+        : { ok: false as const, code: "consent_required" };
+      if (!consent.ok) {
+        setBusy(false);
+        return setProblem(errorText(locale, consent.code));
+      }
+    }
     const result = await send(saveUrl, { edits: values });
     if (!result.ok) {
       setBusy(false);
@@ -100,6 +113,16 @@ export default function ReportForm({
           </label>
         );
       })}
+      {askConsent && (
+        <label className="check consent">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(event) => setAgreed(event.target.checked)}
+          />
+          <span>{t("consentLabel")}</span>
+        </label>
+      )}
       {problem && (
         <p className="error" role="alert">
           {problem}

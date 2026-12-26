@@ -3,17 +3,15 @@ import { redirect } from "next/navigation";
 import { specialtyLabel, translator } from "@/i18n/app";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound } from "@/lib/server/page";
-import { patientVisit, type VisitStep } from "@/lib/server/visit";
+import { patientVisit } from "@/lib/server/visit";
 import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PayButton from "./PayButton";
 
-const STEPS: VisitStep[] = ["describe", "pay", "sent"];
-
 /**
- * The patient's side of one visit, after booking: describe the symptoms, check the
- * three-block draft, pay, and the doctor receives it.
+ * The patient's side of a visit that has a fee: describe the symptoms and pay, in
+ * either order. The doctor receives the report once both are done.
  */
 export default async function PatientVisitPage({
   patientId,
@@ -27,8 +25,14 @@ export default async function PatientVisitPage({
   const visit = await orNotFound(patientVisit(patientId, id));
   // Nothing to pay: the appointments list already has every step of the visit.
   if (!visit.hasFee) redirect("/appointments");
-  const reached = STEPS.indexOf(visit.step);
-  const labels = [t("stepDescribe"), t("stepPay"), t("stepSent")];
+  const described = visit.submissionId !== null;
+  const paid = !visit.awaitsPayment;
+  const steps = [
+    { label: t("stepBooked"), done: true },
+    { label: t("stepDescribe"), done: described },
+    { label: t("stepPay"), done: paid },
+    { label: t("stepSent"), done: described && paid },
+  ];
   const open = visit.status === "confirmed";
 
   return (
@@ -47,41 +51,41 @@ export default async function PatientVisitPage({
           {formatInClinicTime(visit.startsAt.toISOString(), locale)} · {t("pakistanTime")}
         </p>
         <ol className="stack">
-          <li>
-            <span className="tag">✓ {t("stepBooked")}</span>
-          </li>
-          {labels.map((label, index) => (
-            <li key={label}>
-              <span className={index < reached ? "tag" : index === reached ? "tag pending" : "tag off"}>
-                {index < reached || (index === reached && visit.step === "sent") ? "✓ " : ""}
-                {label}
+          {steps.map((step) => (
+            <li key={step.label}>
+              <span className={step.done ? "tag" : "tag pending"}>
+                {step.done ? "✓ " : ""}
+                {step.label}
               </span>
             </li>
           ))}
         </ol>
       </div>
 
-      {open && visit.step === "describe" && (
+      {visit.canAddReport && (
         <div className="panel stack">
           <h2>{t("stepDescribe")}</h2>
           <p className="muted">{t("intakeLead")}</p>
           <Link className="btn" href={`/intake?appointment=${visit.id}`}>
             {t("startDescribing")}
           </Link>
-          {visit.submissionId && (
-            <Link className="btn outline" href={`/report/${visit.submissionId}?appointment=${visit.id}`}>
-              {t("openDraft")}
-            </Link>
-          )}
         </div>
       )}
 
-      {open && visit.step === "pay" && visit.submissionId && (
+      {described && (
         <div className="panel stack">
           <h2>{t("stepReview")}</h2>
-          <Link className="btn outline" href={`/report/${visit.submissionId}?appointment=${visit.id}`}>
+          <Link
+            className="btn outline"
+            href={`/report/${visit.submissionId}?appointment=${visit.id}`}
+          >
             {t("openDraft")}
           </Link>
+        </div>
+      )}
+
+      {open && !paid && (
+        <div className="panel stack">
           <h2>{t("stepPay")}</h2>
           <p className="muted">{t("payFirst")}</p>
           <p>
@@ -94,16 +98,11 @@ export default async function PatientVisitPage({
         </div>
       )}
 
-      {visit.step === "sent" && (
+      {paid && (
         <div className="panel stack">
           <p className="success" role="status">
-            {t("paidDone")}
+            {t(described ? "paidDone" : "err_already_paid")}
           </p>
-          {visit.submissionId && (
-            <Link className="btn outline" href={`/report/${visit.submissionId}?appointment=${visit.id}`}>
-              {t("openDraft")}
-            </Link>
-          )}
           {open && (
             <Link className="btn" href={`/appointments/${visit.id}/call`}>
               <Icon name="video" />

@@ -12,21 +12,20 @@ export { FakePaymentProvider } from "./lib/fake";
 
 type Env = Record<string, string | undefined>;
 
-const requestedProvider = (env: Env) => (env.PAYMENT_PROVIDER ?? "").trim().toLowerCase();
-
-/** Payment is asked for only once PAYMENT_PROVIDER is set; unset, empty or "off" is off. */
+/**
+ * Payment is asked for only once PAYMENT_PROVIDER is set. Unset, empty or "off" is
+ * off. Anything unknown is refused, so a typo can never quietly pick a side.
+ */
 export function paymentsOn(env: Env = process.env): boolean {
-  return !["", "off"].includes(requestedProvider(env));
+  const value = (env.PAYMENT_PROVIDER ?? "").trim().toLowerCase();
+  if (value === "" || value === "off") return false;
+  if (value === "fake") return true;
+  throw new Error('PAYMENT_PROVIDER must be "fake" or "off"');
 }
 
 /** One switch for the provider, like createSpeechProvider. Only the fake one exists. */
 export function createPaymentProvider(env: Env = process.env): PaymentProvider {
-  const requested = requestedProvider(env);
-  if (requested !== "fake") {
-    throw new Error(
-      `PAYMENT_PROVIDER=${requested} is not implemented; only "fake" is available`,
-    );
-  }
+  if (!paymentsOn(env)) throw new Error("PAYMENT_PROVIDER is off");
   return new FakePaymentProvider();
 }
 

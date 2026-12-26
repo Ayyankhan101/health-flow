@@ -76,7 +76,7 @@ describe("describing the problem after booking", () => {
     const report = await appointmentReport(doctorId, appointmentId);
     expect(report.content.originalWords).toEqual([WORDS]);
     expect(await patientVisit(patientId, appointmentId)).toMatchObject({
-      step: "sent",
+      awaitsPayment: false,
       hasFee: false,
     });
   });
@@ -104,20 +104,23 @@ describe("where a visit stands for the patient", () => {
   it("moves from booked to describing, to checking, to paid", async () => {
     const { patientId, appointmentId } = await aBookedVisit();
     expect(await patientVisit(patientId, appointmentId)).toMatchObject({
-      step: "describe",
+      submissionId: null,
+      canAddReport: true,
+      awaitsPayment: true,
       doctorName: expect.any(String),
     });
 
     const submissionId = await describeFor(patientId, appointmentId, WORDS);
     expect(await patientVisit(patientId, appointmentId)).toMatchObject({
-      step: "pay",
       hasFee: true,
       submissionId,
+      canAddReport: false,
+      awaitsPayment: true,
       fee: { amountMinor: expect.any(Number), currency: "PKR" },
     });
 
     await payFor(patientId, appointmentId);
-    expect((await patientVisit(patientId, appointmentId)).step).toBe("sent");
+    expect((await patientVisit(patientId, appointmentId)).awaitsPayment).toBe(false);
   });
 
   it("is not found for anyone but the patient", async () => {
@@ -157,7 +160,7 @@ describe("moving a paid visit", () => {
     const later = await aSlot(doctorId, 72);
     await rescheduleAppointment(patientId, appointmentId, later.id);
 
-    expect((await patientVisit(patientId, appointmentId)).step).toBe("sent");
+    expect((await patientVisit(patientId, appointmentId)).awaitsPayment).toBe(false);
     const report = await appointmentReport(doctorId, appointmentId);
     expect(report.content.originalWords).toEqual([WORDS]);
   });
