@@ -524,16 +524,20 @@ export async function transcribeClip(
   }
   const locale = isLocale(input.locale) ? input.locale : "en";
 
+  let heard: string;
   try {
     const result = await speech.transcribe({
       audio: new Uint8Array(bytes),
       contentType,
       language: STT_LANGUAGE_CODE[locale],
     });
-    return { text: result.text };
+    heard = result.text.trim();
   } catch (error) {
     // The vendor's refusal only: never the clip or the words.
     console.error("transcribe failed:", error instanceof Error ? error.message : error);
     throw new AppError("transcribe_failed", 502);
   }
+  // Silence: say so, rather than ask the patient to check an empty box.
+  if (!heard) throw new AppError("transcribe_failed", 422);
+  return { text: heard };
 }

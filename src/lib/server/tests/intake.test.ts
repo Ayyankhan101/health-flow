@@ -56,6 +56,28 @@ describe("consent", () => {
   });
 });
 
+describe("voice", () => {
+  const clip = { audio: "AAAA", contentType: "audio/webm;codecs=opus", locale: "ps" };
+  const hears = (text: string) => ({
+    id: "stub",
+    transcribe: async () => ({ languageCode: "pus", text }),
+  });
+
+  it("returns what was heard", async () => {
+    const patientId = await aConsentingPatient();
+    expect(await transcribeClip(patientId, clip, hears("سر درد"))).toEqual({
+      text: "سر درد",
+    });
+  });
+
+  it("says so when nothing was heard", async () => {
+    const patientId = await aConsentingPatient();
+    await expect(transcribeClip(patientId, clip, hears(" "))).rejects.toMatchObject({
+      code: "transcribe_failed",
+    });
+  });
+});
+
 describe("intake", () => {
   it("rejects an empty description", async () => {
     const patientId = await aConsentingPatient();

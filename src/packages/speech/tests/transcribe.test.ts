@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  AzureSpeechProvider,
   createSpeechProvider,
   ElevenLabsSpeechProvider,
   FakeSpeechProvider,
@@ -207,7 +208,119 @@ describe("Groq provider", () => {
   });
 });
 
+describe("Azure provider", () => {
+  const ENDPOINT = "https://eastus.api.cognitive.microsoft.com";
+
+  async function sent({
+    language,
+    endpoint = ENDPOINT,
+    payload = { combinedPhrases: [{ text: " زه " }] },
+    status = 200,
+  }: {
+    language?: string;
+    endpoint?: string;
+    payload?: unknown;
+    status?: number;
+  } = {}) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(payload), { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new AzureSpeechProvider({
+      apiKey: "test-key",
+      endpoint,
+    }).transcribe({ audio: new Uint8Array([1]), contentType: "audio/webm", language });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const form = init.body as FormData;
+    return {
+      url,
+      headers: new Headers(init.headers),
+      clip: form.get("audio") as File,
+      definition: JSON.parse(String(form.get("definition"))) as unknown,
+      result,
+    };
+  }
+
+  it.each([ENDPOINT, `${ENDPOINT}/`, `${ENDPOINT}/sts/v1.0/issuetoken`])(
+    "posts to the transcription address when the setting is %s",
+    async (endpoint) => {
+      expect((await sent({ endpoint })).url).toBe(
+        `${ENDPOINT}/speechtotext/transcriptions:transcribe?api-version=2025-10-15`,
+      );
+    },
+  );
+
+  it("sends the clip with the key, and leaves the form's own header alone", async () => {
+    const { headers, clip } = await sent({ language: "pus" });
+    expect(headers.get("ocp-apim-subscription-key")).toBe("test-key");
+    expect(headers.has("content-type")).toBe(false);
+    expect(clip.size).toBe(1);
+    expect(clip.type).toBe("audio/webm");
+  });
+
+  it.each([
+    ["eng", "en-IN"],
+    ["urd", "ur-IN"],
+    ["pus", "ps-AF"],
+  ])("asks for %s as %s, with no words masked", async (language, locale) => {
+    expect((await sent({ language })).definition).toEqual({
+      locales: [locale],
+      profanityFilterMode: "None",
+    });
+  });
+
+  it("lets the vendor detect the language when none is given", async () => {
+    expect((await sent()).definition).toEqual({ profanityFilterMode: "None" });
+  });
+
+  it("returns the whole text with the patient's language", async () => {
+    expect((await sent({ language: "pus" })).result).toEqual({
+      languageCode: "pus",
+      text: "زه",
+    });
+  });
+
+  it.each([[[]], [[{ text: "" }]]])(
+    "reads a silent clip as empty text (%j)",
+    async (combinedPhrases) => {
+      const { result } = await sent({ language: "eng", payload: { combinedPhrases } });
+      expect(result.text).toBe("");
+    },
+  );
+
+  it("refuses an answer that has no transcript in it", async () => {
+    await expect(sent({ payload: {} })).rejects.toThrow("did not contain text");
+  });
+
+  it("reports a refusal by its status, never the key", async () => {
+    const error = (await sent({ status: 401, payload: { error: "denied" } }).catch(
+      (reason: unknown) => reason,
+    )) as Error;
+    expect(error.message).toContain("401");
+    expect(error.message).not.toContain("test-key");
+  });
+
+  it("is chosen by the hosted settings, and needs its key and address", () => {
+    const settings = {
+      SPEECH_PROVIDER: "azure",
+      AZURE_SPEECH_KEY: "k\n",
+      AZURE_SPEECH_ENDPOINT: ` ${ENDPOINT}/\n`,
+    };
+    expect(createSpeechProvider(settings).id).toBe("azure");
+    expect(() => createSpeechProvider({ ...settings, AZURE_SPEECH_KEY: " " })).toThrow(
+      "AZURE_SPEECH_KEY",
+    );
+    expect(() =>
+      createSpeechProvider({ ...settings, AZURE_SPEECH_ENDPOINT: undefined }),
+    ).toThrow("AZURE_SPEECH_ENDPOINT");
+  });
+});
+
 describe("provider selection", () => {
+  it("refuses a name it does not know instead of returning canned words", () => {
+    expect(() => createSpeechProvider({ SPEECH_PROVIDER: "azzure" })).toThrow("azzure");
+  });
+
   it("requires a sidecar URL for the local provider", () => {
     expect(() => createSpeechProvider({ SPEECH_PROVIDER: "local" })).toThrow();
   });
@@ -230,5 +343,7 @@ describe("provider selection", () => {
 
   it("stays fake when nothing is configured", () => {
     expect(createSpeechProvider({}).id).toBe("fake");
+    expect(createSpeechProvider({ SPEECH_PROVIDER: "" }).id).toBe("fake");
+    expect(createSpeechProvider({ SPEECH_PROVIDER: "fake" }).id).toBe("fake");
   });
 });
