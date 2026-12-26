@@ -13,7 +13,7 @@ export function isLocalDatabase(url: string): boolean {
 /**
  * A hosted database is always reached over TLS. Providers such as Supabase sign
  * with their own authority, so the certificate is only verified when that CA is
- * supplied in DATABASE_CA_CERT. An explicit `sslmode` in the URL wins.
+ * supplied in DATABASE_CA_CERT, which production requires. An explicit `sslmode` in the URL wins.
  */
 export function connectionOptions(
   url: string,
@@ -21,6 +21,9 @@ export function connectionOptions(
 ): { connectionString: string; ssl?: { ca?: string; rejectUnauthorized: boolean } } {
   if (isLocalDatabase(url) || /[?&]sslmode=/.test(url)) return { connectionString: url };
   const ca = env.DATABASE_CA_CERT?.replace(/\\n/g, "\n");
+  if (!ca && env.NODE_ENV === "production") {
+    throw new Error("DATABASE_CA_CERT is required in production for a hosted database");
+  }
   return {
     connectionString: url,
     ssl: ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false },

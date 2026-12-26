@@ -24,12 +24,14 @@ reviewed, and this setup has no backups configured.
    | --- | --- |
    | `DATABASE_URL` | the pooler string from Supabase |
    | `SESSION_SECRET` | `openssl rand -hex 32` |
+   | `DATABASE_CA_CERT` | the PEM text of the Supabase CA certificate (Database Settings, SSL Configuration, in the Supabase dashboard) |
    | `PHONE_ENCRYPTION_KEY` | a second `openssl rand -hex 32`, kept safe |
    | `LLM_PROVIDER` | `fake` (or a real provider with its key) |
    | `SPEECH_PROVIDER` | `fake` (or `azure` with its key and endpoint) |
 
    `APP_ORIGIN` is only needed for a custom domain; Vercel's own addresses are
-   accepted automatically.
+   accepted automatically. A preview that has its own hosted `DATABASE_URL` needs
+   `SESSION_SECRET` and `DATABASE_CA_CERT` too.
 3. Deploy. A production build applies the schema to the database before it
    builds. Preview builds never do, so keep previews on a separate database or
    leave `DATABASE_URL` set for Production only.
@@ -139,7 +141,7 @@ While the site is in demo mode:
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `APP_ORIGIN` | Yes in production | The address browsers type. State-changing requests from other origins are refused; unset in production, all of them are (fails closed). |
-| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Unset, it falls back to the public constant `dev-only`: always set it. |
+| `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Production refuses to hash without it. Outside production it falls back to the public constant `dev-only`. |
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts stored verification documents. Keep the old value or old ciphertext cannot be read. |
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. Set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
@@ -147,10 +149,14 @@ While the site is in demo mode:
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
 | `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
+| `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
+| `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
 
 Cameras and microphones work only over HTTPS or on `localhost`.
-| `DATABASE_CA_CERT` | No | PEM text of the database provider's CA. With it the certificate is verified; without it a hosted connection is encrypted but not verified. |
-| `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
+
+Commands run from your own machine (`admin:create`, `db:seed`, `db:migrate`) do not
+run as production, so they do not insist on the certificate. Set `DATABASE_CA_CERT`
+for them too when the database is hosted.
 
 ## The previous Arch server
 
