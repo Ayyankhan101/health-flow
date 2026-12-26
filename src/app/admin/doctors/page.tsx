@@ -84,6 +84,7 @@ export default async function AdminDoctors() {
                   url={`/api/admin/doctors/${doctor.id}`}
                   body={{ decision: "rejected" }}
                   ask={`Reject ${doctor.name}?`}
+                  noteLabel="Reason (the doctor will see this)"
                   className="btn danger"
                 >
                   Reject
@@ -94,6 +95,7 @@ export default async function AdminDoctors() {
                   url={`/api/admin/doctors/${doctor.id}`}
                   body={{ decision: "suspended" }}
                   ask={`Suspend ${doctor.name}?`}
+                  noteLabel="Reason (the doctor will see this)"
                   className="btn danger"
                 >
                   Suspend

@@ -276,12 +276,21 @@ export async function addDoctorDocument(
         contentCipher: encryptString(bytes.toString("base64")),
       })
       .returning({ id: doctorDocument.id });
+    // A new document answers a rejection, so it goes back to the administrator.
+    const resubmitted = await tx
+      .update(doctorProfile)
+      .set({ status: "pending" })
+      .where(
+        and(eq(doctorProfile.userId, doctorId), eq(doctorProfile.status, "rejected")),
+      )
+      .returning({ userId: doctorProfile.userId });
     await appendAuditTx(tx, {
       actorType: "doctor",
       actorId: doctorId,
       action: "doctor.document_added",
       subjectType: "doctor_document",
       subjectId: row!.id,
+      metadata: resubmitted.length > 0 ? { from: "rejected", to: "pending" } : {},
     });
   });
 }

@@ -201,9 +201,11 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
   return record;
 }
 
-/** A doctor reads a patient's past only while holding an appointment with them. */
-export async function patientHistory(doctorId: string, patientId: string) {
-  await assertApprovedDoctor(db, doctorId);
+/** A doctor may read a patient's history while they hold a visit that stands. */
+export async function canReadHistory(
+  doctorId: string,
+  patientId: string,
+): Promise<boolean> {
   const [link] = isUuid(patientId)
     ? await db
         .select({ id: appointment.id })
@@ -217,7 +219,15 @@ export async function patientHistory(doctorId: string, patientId: string) {
         )
         .limit(1)
     : [];
-  if (!link) throw new AppError("not_found", 404);
+  return Boolean(link);
+}
+
+/** A doctor reads a patient's past only while holding an appointment with them. */
+export async function patientHistory(doctorId: string, patientId: string) {
+  await assertApprovedDoctor(db, doctorId);
+  if (!(await canReadHistory(doctorId, patientId))) {
+    throw new AppError("not_found", 404);
+  }
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,

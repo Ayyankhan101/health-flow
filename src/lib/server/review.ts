@@ -19,6 +19,18 @@ export async function doctorsAppointment(doctorId: string, appointmentId: string
   return row;
 }
 
+/** The visit page shows clinical details even when no report is attached. */
+export async function auditVisitRead(doctorId: string, appointmentId: string) {
+  const row = await doctorsAppointment(doctorId, appointmentId);
+  await appendAudit({
+    actorType: "doctor",
+    actorId: doctorId,
+    action: "record.viewed",
+    subjectType: "appointment",
+    subjectId: row.id,
+  });
+}
+
 /** The report as it stands now, beside the AI's first draft. */
 export async function appointmentReport(doctorId: string, appointmentId: string) {
   const row = await doctorsAppointment(doctorId, appointmentId);

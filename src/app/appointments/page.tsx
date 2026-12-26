@@ -6,6 +6,7 @@ import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
 import type { AppointmentStatus } from "@/db/schema";
 import { errorText, specialtyLabel, translator, type CopyKey } from "@/i18n/app";
+import { verificationReason } from "@/lib/server/admin";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
@@ -133,6 +134,7 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
 async function DoctorList({ doctorId, query }: { doctorId: string; query: Query }) {
   const profile = await getOwnDoctorProfile(doctorId);
   if (profile.status !== "approved") {
+    const reason = await verificationReason(doctorId);
     return (
       <div className="wrap page medium" dir="ltr">
         <h1>Appointments</h1>
@@ -141,8 +143,15 @@ async function DoctorList({ doctorId, query }: { doctorId: string; query: Query 
           <p>
             {profile.status === "pending"
               ? "An administrator has to verify your documents before patients can book you."
-              : "Patients cannot book you. Contact the administrator."}
+              : profile.status === "rejected"
+                ? "Your application was not approved. Correct your details or upload a new document in your profile to send it back for review."
+                : "Your account is suspended, so patients cannot book you. Contact the administrator."}
           </p>
+          {reason && (
+            <p className="warn" dir="auto">
+              Reason: {reason}
+            </p>
+          )}
           <Link className="btn" href="/profile">
             Open my profile
           </Link>

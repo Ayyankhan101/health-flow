@@ -4,8 +4,9 @@ import ActionButton from "@/components/ActionButton";
 import ApiForm from "@/components/ApiForm";
 import DocumentUpload from "@/components/DocumentUpload";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
+import { verificationReason } from "@/lib/server/admin";
 import { activeConsent } from "@/lib/server/consent";
-import { getOwnDoctorProfile } from "@/lib/server/doctors";
+import { MAX_DOCUMENTS, getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 import { getPatientProfile } from "@/lib/server/profile";
 import { requirePage } from "@/lib/server/session";
@@ -117,16 +118,30 @@ async function PatientProfile({
 
 async function DoctorProfile({ doctorId }: { doctorId: string }) {
   const profile = await getOwnDoctorProfile(doctorId);
-  const locked = profile.status === "approved";
+  const approved = profile.status === "approved";
+  const locked = approved || profile.status === "suspended";
+  const reason = await verificationReason(doctorId);
 
   return (
     <div className="wrap page medium" dir="ltr">
       <h1>My profile</h1>
       <p>
-        <span className={locked ? "tag" : "tag pending"}>
+        <span className={approved ? "tag" : "tag pending"}>
           Verification: {profile.status}
         </span>
       </p>
+      {reason && (
+        <p className="warn" dir="auto">
+          Reason: {reason}
+        </p>
+      )}
+      {profile.status === "rejected" && (
+        <p>
+          {profile.documents.length < MAX_DOCUMENTS
+            ? "Correct your details or upload a new document below. Either one sends your application back for review."
+            : "You have reached the document limit. Correct your details and press Save to send your application back for review, or contact the administrator."}
+        </p>
+      )}
       <br />
       <ApiForm url="/api/doctor/profile" submitLabel="Save" savedLabel="Saved.">
         <div className="twocol form">

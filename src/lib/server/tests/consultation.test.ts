@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { prescription } from "@/db/schema";
+import { appointment, auditEvent, prescription } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { bookAppointment } from "../appointments";
 import { callAccess, readSignals, sendSignal } from "../call";
@@ -8,9 +9,9 @@ import { grantConsent } from "../consent";
 import { finishConsultation, reissuePrescription } from "../consultation";
 import { startIntake } from "../intake";
 import { listNotifications } from "../notifications";
-import { healthRecord, patientHistory } from "../records";
+import { canReadHistory, healthRecord, patientHistory } from "../records";
 import { saveReport } from "../reports";
-import { reviewReport } from "../review";
+import { auditVisitRead, reviewReport } from "../review";
 import { aPatient, aSlot, anApprovedDoctor } from "./fixtures";
 
 const MINUTE = 60_000;
@@ -182,5 +183,28 @@ describe("finishing a consultation", () => {
     ).rejects.toMatchObject({
       code: "not_found",
     });
+  });
+});
+
+describe("the doctor's visit page", () => {
+  it("records the read even when no report is attached", async () => {
+    const { id, doctorId } = await aBooking();
+    await auditVisitRead(doctorId, id);
+    const events = await db.select().from(auditEvent);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        action: "record.viewed",
+        actorId: doctorId,
+        subjectType: "appointment",
+        subjectId: id,
+      }),
+    );
+  });
+
+  it("offers the history only while the doctor may read it", async () => {
+    const { id, patientId, doctorId } = await aBooking();
+    expect(await canReadHistory(doctorId, patientId)).toBe(true);
+    await db.update(appointment).set({ status: "missed" }).where(eq(appointment.id, id));
+    expect(await canReadHistory(doctorId, patientId)).toBe(false);
   });
 });

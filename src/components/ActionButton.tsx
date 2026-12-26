@@ -14,6 +14,7 @@ export default function ActionButton({
   method = "POST",
   locale = "en",
   ask,
+  noteLabel,
   className = "btn",
   children,
 }: {
@@ -22,6 +23,8 @@ export default function ActionButton({
   method?: "POST" | "DELETE";
   locale?: Locale;
   ask?: string;
+  /** Adds an optional text box to the question, sent as `note`. Needs `ask`. */
+  noteLabel?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -30,12 +33,17 @@ export default function ActionButton({
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [note, setNote] = useState("");
 
   async function act() {
     setAsking(false);
     setBusy(true);
     setProblem("");
-    const result = await send(url, body, method);
+    const result = await send(
+      url,
+      noteLabel ? { ...(body as object), note } : body,
+      method,
+    );
     setBusy(false);
     if (!result.ok) return setProblem(errorText(locale, result.code));
     router.refresh();
@@ -58,6 +66,16 @@ export default function ActionButton({
       )}
       {asking && (
         <Modal title={ask!} closeLabel={t("close")} onClose={() => setAsking(false)}>
+          {noteLabel && (
+            <label className="field">
+              {noteLabel}
+              <textarea
+                maxLength={300}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+          )}
           <div className="tools end">
             <button
               type="button"
