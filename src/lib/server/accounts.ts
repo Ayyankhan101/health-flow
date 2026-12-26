@@ -22,6 +22,7 @@ import {
 } from "@/packages/tenancy";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
+import { verificationOn } from "./verification";
 
 export interface SessionUser {
   id: string;
@@ -32,6 +33,8 @@ export interface SessionUser {
   locale: StoredLocale;
   /** Doctors only. */
   verification: VerificationStatus | null;
+  /** The person has entered the code sent to their e-mail or mobile, or codes are off. */
+  verified: boolean;
 }
 
 export interface NewAccount {
@@ -94,7 +97,13 @@ async function insertAccount(
 ): Promise<string> {
   const [row] = await tx
     .insert(userAccount)
-    .values({ ...values, role, passwordHash })
+    .values({
+      ...values,
+      role,
+      passwordHash,
+      // Patients prove their contact; doctors are verified by an admin instead.
+      verifiedAt: role === "patient" ? null : new Date(),
+    })
     .returning({ id: userAccount.id });
   const userId = row!.id;
   await appendAuditTx(tx, {
@@ -181,7 +190,10 @@ const sessionUserColumns = {
   mobile: userAccount.mobile,
   locale: userAccount.locale,
   verification: doctorProfile.status,
+  verifiedAt: userAccount.verifiedAt,
 };
+
+const isVerified = (verifiedAt: Date | null) => verifiedAt !== null || !verificationOn();
 
 function findByIdentifier(identifier: string) {
   const byEmail = identifier.includes("@");
@@ -242,8 +254,8 @@ export async function login(
     metadata: { ipHash: input.ipHash ?? null },
   });
 
-  const { passwordHash: _hash, active: _active, ...user } = found;
-  return { token, user };
+  const { passwordHash: _hash, active: _active, verifiedAt, ...user } = found;
+  return { token, user: { ...user, verified: isVerified(verifiedAt) } };
 }
 
 /** The signed-in person behind a token, sliding the idle timeout forward. */
@@ -274,6 +286,7 @@ export async function sessionUser(
     signedInAt,
     expiresAt,
     revokedAt: _revoked,
+    verifiedAt,
     ...user
   } = row;
   const next = sessionExpiry(now, signedInAt);
@@ -284,7 +297,7 @@ export async function sessionUser(
       .set({ expiresAt: next })
       .where(eq(userSession.id, sessionId));
   }
-  return user;
+  return { ...user, verified: isVerified(verifiedAt) };
 }
 
 export async function logout(token: string): Promise<void> {

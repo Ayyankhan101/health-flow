@@ -24,6 +24,7 @@ export default function ReportForm({
   sendTo,
   askReason,
   version,
+  askConsent = false,
 }: {
   content: ReportContent;
   locale: Locale;
@@ -39,6 +40,8 @@ export default function ReportForm({
   askReason?: boolean;
   /** The report version on screen. A newer one replaces what is in the boxes. */
   version?: number;
+  /** The patient has not agreed to the current consent text yet, so ask here. */
+  askConsent?: boolean;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -55,11 +58,21 @@ export default function ReportForm({
     setValues(fromContent());
     setReasons({});
   }
+  const [agreed, setAgreed] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setProblem("");
+    if (askConsent) {
+      const consent = agreed
+        ? await send("/api/consent", {})
+        : { ok: false as const, code: "consent_required" };
+      if (!consent.ok) {
+        setBusy(false);
+        return setProblem(errorText(locale, consent.code));
+      }
+    }
     const changed = content.items
       .filter((item) => (values[item.slot] ?? "").trim() !== (item.value ?? ""))
       .map((item) => [item.slot, values[item.slot]]);
@@ -78,8 +91,9 @@ export default function ReportForm({
       const sent = await send(`/api/appointments/${sendTo.appointmentId}/attach`, {
         submissionId: sendTo.submissionId,
       });
-      // Stay busy until the page changes, so it cannot be sent twice.
-      if (sent.ok) return router.push("/appointments");
+      // Stay busy until the page changes, so it cannot be sent twice. That page asks
+      // for payment when one is due and is the appointments list otherwise.
+      if (sent.ok) return router.push(`/appointments/${sendTo.appointmentId}`);
       // The answers are saved; only sending them to this appointment was refused.
       setBusy(false);
       setProblem(errorText(locale, sent.code));
@@ -144,6 +158,16 @@ export default function ReportForm({
           </div>
         );
       })}
+      {askConsent && (
+        <label className="check consent">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(event) => setAgreed(event.target.checked)}
+          />
+          <span>{t("consentLabel")}</span>
+        </label>
+      )}
       {problem && (
         <p className="error" role="alert">
           {problem}

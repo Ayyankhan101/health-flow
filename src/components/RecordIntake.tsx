@@ -3,7 +3,7 @@ import { translator, type CopyKey } from "@/i18n/app";
 import type { RecordIntake as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
-import ReportLines from "./ReportLines";
+import DraftBlocks from "./DraftBlocks";
 
 const SHOWN_CHARS = 280;
 
@@ -40,12 +40,15 @@ export default function RecordIntake({
   return (
     <article className="panel stack">
       <div className="spread">
-        <p className="muted">
-          {formatInClinicTime(
-            (entry.submittedAt ?? entry.startedAt).toISOString(),
-            locale,
-          )}
-        </p>
+        <div>
+          <h2>{t("recordsAnswers")}</h2>
+          <p className="muted">
+            {formatInClinicTime(
+              (entry.submittedAt ?? entry.startedAt).toISOString(),
+              locale,
+            )}
+          </p>
+        </div>
         <span className="row">
           <span className={status.tag}>{t(status.key)}</span>
           {/* A doctor can only have checked it, or be about to, while an appointment holds it. */}
@@ -66,7 +69,7 @@ export default function RecordIntake({
       {entry.report && entry.status !== "in_progress" && (
         <details>
           <summary>{t("summaryTitle")}</summary>
-          <ReportLines content={entry.report} locale={locale} />
+          <DraftBlocks content={entry.report} locale={locale} />
         </details>
       )}
       {href && (

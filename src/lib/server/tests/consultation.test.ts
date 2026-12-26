@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent, prescription, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
@@ -235,5 +235,21 @@ describe("the warning flag in the doctor's appointment list", () => {
     await db.update(symptomSubmission).set({ redFlagRuleId: "chest_pain" });
     await doctorAppointments(doctorId, { status: "completed" });
     expect(await reads()).toEqual([]);
+  });
+});
+
+describe("a visit still waiting for payment", () => {
+  it("offers no history and logs no visit read", async () => {
+    const { id, patientId, doctorId } = await aBooking();
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    await db
+      .update(appointment)
+      .set({ paymentDue: true, paidAt: null })
+      .where(eq(appointment.id, id));
+    expect(await canReadHistory(doctorId, patientId)).toBe(false);
+    await expect(auditVisitRead(doctorId, id)).rejects.toMatchObject({
+      code: "payment_required",
+    });
+    vi.unstubAllEnvs();
   });
 });

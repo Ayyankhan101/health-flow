@@ -106,9 +106,8 @@ One-time setup:
 3. Fill it with fictional data only. Run the filler with `DATABASE_URL`,
    `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` all set to the demo values, because
    rows are encrypted with the key present when they are written; rows written with
-   any other key cannot be read in demo mode. `npm run db:seed` and, once it is on
-   this branch, `scripts/demo-flood.ts` (it asks for `DEMO_FLOOD_CONFIRM`) both work
-   this way.
+   any other key cannot be read in demo mode. `npm run db:seed` and
+   `scripts/demo-flood.ts` (it asks for `DEMO_FLOOD_CONFIRM`) both work this way.
 4. Put its URL in `~/healthflow-demo.env` as `DATABASE_URL`, and its own
    `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` in `~/healthflow-demo.keys.env`.
 5. `scripts/data-mode.sh setup` stores them on Vercel Production as the three `DEMO_*`
@@ -147,6 +146,9 @@ While the site is in demo mode:
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
+| `VERIFICATION_DELIVERY` | No | Off when unset or `off`; any other unknown value stops the build. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
+| `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the payment step with a simulated pay button; no money moves. Only appointments booked while it is on need paying for. |
+| `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
 | `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 | `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |

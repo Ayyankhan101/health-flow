@@ -17,7 +17,8 @@ export async function ensureMigrated(): Promise<void> {
 export async function resetDatabase(): Promise<void> {
   await ensureMigrated();
   await getPool().query(`
-    truncate rate_limit, audit_event, call_signal, notification, prescription,
+    truncate rate_limit, audit_event, call_signal, notification, prescription, payment,
+      contact_verification,
       consultation_note, appointment, report_version, slot_value, utterance,
       symptom_submission, consent_record, availability_slot, doctor_document,
       doctor_profile, patient_profile, user_session, user_account

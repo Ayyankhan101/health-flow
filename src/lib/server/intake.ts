@@ -34,6 +34,7 @@ import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
+import { assertVerified } from "./verification";
 import {
   ownSubmission,
   redFlagFor,
@@ -335,6 +336,7 @@ export async function startIntake(
   const text = typeof input.description === "string" ? input.description.trim() : "";
   if (!text) throw new AppError("empty_description");
   if (text.length > MAX_DESCRIPTION) throw new AppError("description_too_long");
+  await assertVerified(patientId);
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 

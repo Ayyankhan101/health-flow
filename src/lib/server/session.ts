@@ -38,5 +38,6 @@ export async function requirePage(...roles: Role[]): Promise<SessionUser> {
   const user = await currentUser();
   if (!user) redirect("/signin");
   if (roles.length > 0 && !roles.includes(user.role)) redirect(homePathFor(user.role));
+  if (user.role === "patient" && !user.verified) redirect("/verify");
   return user;
 }

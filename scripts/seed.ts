@@ -70,12 +70,16 @@ async function main() {
     email: "admin@example.test",
     password,
   });
-  await registerPatient({
+  const { userId: demoPatientId } = await registerPatient({
     fullName: "Demo Patient",
     email: "patient@example.test",
     password,
     locale: "en",
   });
+  // The demo patient skips the e-mail code so a logged-in demo takes one step; new sign-ups still verify.
+  await getPool().query("update user_account set verified_at = now() where id = $1", [
+    demoPatientId,
+  ]);
 
   const tomorrow = new Date();
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);

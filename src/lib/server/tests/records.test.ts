@@ -151,7 +151,10 @@ describe("the patient's health record", () => {
     await aBooking(stranger, doctorId);
     await anIntake(stranger, FULL, true);
 
-    expect(await healthRecord(patientId)).toEqual({ appointments: [], intakes: [] });
+    expect(await healthRecord(patientId)).toMatchObject({
+      appointments: [],
+      intakes: [],
+    });
   });
 
   it("records that the patient read it", async () => {

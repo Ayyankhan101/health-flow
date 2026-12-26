@@ -251,10 +251,10 @@ export const APP_COPY = {
     "په خپلو ټکو ووایاست چې څه ستونزه ده. ډاکټر ته له تللو مخکې هر څه لوستلی او بدلولی شئ. دا نه وايي چې تاسو کومه ناروغي لرئ یا کوم درمل واخلئ.",
   ),
   ownWords: c(
-    "In your own words",
-    "آپ کے اپنے الفاظ",
-    "Aap ke apne alfaz",
-    "ستاسو په خپلو ټکو",
+    "What you told us",
+    "آپ نے ہمیں کیا بتایا",
+    "Aap ne humein kya bataya",
+    "تاسو موږ ته څه وویل",
   ),
   keyExcerpts: c(
     "What we picked from your words",
@@ -301,10 +301,10 @@ export const APP_COPY = {
     "مایکروفون نشته. مهرباني وکړئ ولیکئ.",
   ),
   consentLabel: c(
-    "I agree that HealthFlow may use AI to organise what I write or say into a report, and may share that report with the doctor I book. I can withdraw this in my profile.",
-    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے اور وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
-    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de aur wo report mere chune hue doctor ko dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
-    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي او هغه راپور زما ټاکلي ډاکټر ته وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
+    "I agree that HealthFlow may use AI to organise what I write or say into a report, share that report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
+    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
+    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
+    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي، هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
   ),
   continue: c("Continue", "آگے بڑھیں", "Aage barhein", "دوام ورکړئ"),
   working: c(
@@ -406,7 +406,6 @@ export const APP_COPY = {
     "Aap ke alfaz se",
     "ستاسو له ټکو",
   ),
-  whatYouSaid: c("What you said", "آپ نے جو کہا", "Aap ne jo kaha", "تاسو چې څه وویل"),
   submitReport: c(
     "Send my answers",
     "میرے جوابات بھیجیں",
@@ -564,12 +563,6 @@ export const APP_COPY = {
   doctor: c("Doctor", "ڈاکٹر", "Doctor", "ډاکټر"),
   date: c("Date", "تاریخ", "Tareekh", "نېټه"),
   print: c("Print", "پرنٹ کریں", "Print karein", "چاپ کړئ"),
-  recordsAppointments: c(
-    "Your appointments",
-    "آپ کی اپائنٹمنٹس",
-    "Aap ki appointments",
-    "ستاسو لیدنې",
-  ),
   recordsAnswers: c(
     "What you told us",
     "آپ نے جو بتایا",
@@ -949,6 +942,198 @@ export const APP_COPY = {
     "تاریخ پیدائش دیکھیں۔",
     "Tareekh-e-paidaish check karein.",
     "د زېږېدو نېټه وګورئ.",
+  ),
+
+  // Contact verification
+  verifyTitle: c(
+    "Confirm your contact",
+    "اپنا رابطہ تصدیق کریں",
+    "Apna rabta tasdeeq karein",
+    "خپل اړیکه تایید کړئ",
+  ),
+  verifyLead: c(
+    "Enter the 6-digit code to confirm your e-mail or mobile number. You can book a doctor once this is done.",
+    "اپنے ای میل یا موبائل نمبر کی تصدیق کے لیے 6 ہندسوں کا کوڈ درج کریں۔ اس کے بعد آپ ڈاکٹر بُک کر سکیں گے۔",
+    "Apne email ya mobile number ki tasdeeq ke liye 6 hindson ka code darj karein. Is ke baad aap doctor book kar sakein ge.",
+    "د خپل ایمیل یا موبایل شمېرې د تایید لپاره ۶ عددي کوډ ولیکئ. له دې وروسته تاسو ډاکټر ټاکلی شئ.",
+  ),
+  sendCode: c("Send me a code", "مجھے کوڈ بھیجیں", "Mujhe code bhejein", "ماته کوډ راولېږئ"),
+  codeLabel: c("6-digit code", "6 ہندسوں کا کوڈ", "6 hindson ka code", "۶ عددي کوډ"),
+  confirm: c("Confirm", "تصدیق کریں", "Tasdeeq karein", "تایید کړئ"),
+  testModeCode: c(
+    "Test mode: your code is",
+    "ٹیسٹ موڈ: آپ کا کوڈ ہے",
+    "Test mode: aap ka code hai",
+    "ازمایښتي حالت: ستاسو کوډ دی",
+  ),
+  testModeNote: c(
+    "While HealthFlow is being tested, codes are shown here. Later they will be sent to your e-mail or mobile.",
+    "جب تک HealthFlow کی آزمائش ہو رہی ہے، کوڈ یہیں دکھائے جاتے ہیں۔ بعد میں یہ آپ کے ای میل یا موبائل پر بھیجے جائیں گے۔",
+    "Jab tak HealthFlow ki azmaish ho rahi hai, code yahin dikhaye jaate hain. Baad mein ye aap ke email ya mobile par bheje jayenge.",
+    "ترڅو چې HealthFlow ازمول کیږي، کوډونه دلته ښودل کیږي. وروسته به ستاسو ایمیل یا موبایل ته ولیږل شي.",
+  ),
+  err_verification_required: c(
+    "Please confirm your e-mail or mobile number first.",
+    "پہلے اپنے ای میل یا موبائل نمبر کی تصدیق کریں۔",
+    "Pehle apne email ya mobile number ki tasdeeq karein.",
+    "لومړی خپل ایمیل یا موبایل شمېره تایید کړئ.",
+  ),
+  err_invalid_code: c(
+    "That code is not right.",
+    "یہ کوڈ درست نہیں۔",
+    "Ye code durust nahi.",
+    "دا کوډ سم نه دی.",
+  ),
+  err_code_expired: c(
+    "That code has expired. Ask for a new one.",
+    "اس کوڈ کی مدت ختم ہو گئی۔ نیا کوڈ منگوائیں۔",
+    "Is code ki muddat khatam ho gayi. Naya code mangwayein.",
+    "دا کوډ پای ته ورسید. نوی کوډ وغواړئ.",
+  ),
+  err_too_many_attempts: c(
+    "Too many wrong tries. Ask for a new code.",
+    "بہت زیادہ غلط کوششیں۔ نیا کوڈ منگوائیں۔",
+    "Bohat zyada ghalat koshishein. Naya code mangwayein.",
+    "ډېرې غلطې هڅې. نوی کوډ وغواړئ.",
+  ),
+  err_already_verified: c(
+    "Your contact is already confirmed.",
+    "آپ کا رابطہ پہلے ہی تصدیق شدہ ہے۔",
+    "Aap ka rabta pehle hi tasdeeq shuda hai.",
+    "ستاسو اړیکه مخکې تایید شوې ده.",
+  ),
+
+  // The visit: book, describe, check, pay
+  visitTitle: c("Your visit", "آپ کی ملاقات", "Aap ki mulaqat", "ستاسو لیدنه"),
+  stepBooked: c("Booked", "بُک ہو گئی", "Book ho gayi", "ټاکل شوې"),
+  stepDescribe: c(
+    "Describe your symptoms",
+    "اپنی علامات بیان کریں",
+    "Apni alamaat bayan karein",
+    "خپلې نښې ووایئ",
+  ),
+  stepReview: c(
+    "Check your AI draft",
+    "اپنا اے آئی مسودہ دیکھیں",
+    "Apna AI musawwada dekhein",
+    "خپل AI مسوده وګورئ",
+  ),
+  stepPay: c("Pay", "ادائیگی کریں", "Adaigi karein", "پیسې ورکړئ"),
+  stepSent: c(
+    "Sent to your doctor",
+    "ڈاکٹر کو بھیج دیا گیا",
+    "Doctor ko bhej diya gaya",
+    "ډاکټر ته ولېږل شو",
+  ),
+  startDescribing: c(
+    "Describe your symptoms",
+    "علامات بیان کریں",
+    "Alamaat bayan karein",
+    "نښې ووایئ",
+  ),
+  openDraft: c("Open the draft", "مسودہ کھولیں", "Musawwada kholein", "مسوده پرانیزئ"),
+  payNow: c("Pay now", "ابھی ادائیگی کریں", "Abhi adaigi karein", "همدا اوس پیسې ورکړئ"),
+  payFee: c("Consultation fee", "مشورے کی فیس", "Mashwaray ki fees", "د مشورې فیس"),
+  payTestMode: c(
+    "Test mode: no real money is taken.",
+    "ٹیسٹ موڈ: کوئی حقیقی رقم نہیں لی جاتی۔",
+    "Test mode: koi haqeeqi raqam nahi li jaati.",
+    "ازمایښتي حالت: هېڅ ریښتینې پیسې نه اخیستل کیږي.",
+  ),
+  payFirst: c(
+    "Your doctor receives your report only after you pay.",
+    "ادائیگی کے بعد ہی آپ کی رپورٹ ڈاکٹر کو ملتی ہے۔",
+    "Adaigi ke baad hi aap ki report doctor ko milti hai.",
+    "ستاسو راپور یوازې له پیسو ورکولو وروسته ډاکټر ته رسیږي.",
+  ),
+  paidDone: c(
+    "Paid. Your report has gone to your doctor.",
+    "ادائیگی ہو گئی۔ آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی۔",
+    "Adaigi ho gayi. Aap ki report doctor ko bhej di gayi.",
+    "پیسې ورکړل شوې. ستاسو راپور ډاکټر ته ولېږل شو.",
+  ),
+  notice_appointment_paid: c(
+    "A visit was paid for.",
+    "ایک ملاقات کی ادائیگی ہو گئی۔",
+    "Ek mulaqat ki adaigi ho gayi.",
+    "د یوې لیدنې پیسې ورکړل شوې.",
+  ),
+  err_payment_required: c(
+    "The patient has not paid yet.",
+    "مریض نے ابھی ادائیگی نہیں کی۔",
+    "Mareez ne abhi adaigi nahi ki.",
+    "ناروغ تر اوسه پیسې نه دي ورکړي.",
+  ),
+  err_payment_failed: c(
+    "The payment did not go through. Please try again.",
+    "ادائیگی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+    "Adaigi nahi ho saki. Dobara koshish karein.",
+    "تادیه ونه شوه. بیا هڅه وکړئ.",
+  ),
+  err_already_paid: c(
+    "This visit is already paid.",
+    "اس ملاقات کی ادائیگی ہو چکی ہے۔",
+    "Is mulaqat ki adaigi ho chuki hai.",
+    "د دې لیدنې پیسې مخکې ورکړل شوې دي.",
+  ),
+  err_payment_not_found: c(
+    "That payment was not found.",
+    "یہ ادائیگی نہیں ملی۔",
+    "Ye adaigi nahi mili.",
+    "دا تادیه ونه موندل شوه.",
+  ),
+
+  // The three blocks of the AI draft
+  blockWordsTitle: c(
+    "1. What you told us",
+    "1. آپ نے ہمیں کیا بتایا",
+    "1. Aap ne humein kya bataya",
+    "1. تاسو موږ ته څه وویل",
+  ),
+  blockWordsHint: c(
+    "Your words, exactly as you wrote or said them.",
+    "آپ کے الفاظ، بالکل ویسے جیسے آپ نے لکھے یا کہے۔",
+    "Aap ke alfaaz, bilkul waise jaise aap ne likhe ya kahe.",
+    "ستاسو خبرې، په همغه ډول چې تاسو ولیکلې یا وویلې.",
+  ),
+  blockPointsTitle: c(
+    "2. The key points",
+    "2. اہم نکات",
+    "2. Aham nukaat",
+    "2. مهم ټکي",
+  ),
+  blockPointsHint: c(
+    "Only what you reported, picked out of your words.",
+    "صرف وہ جو آپ نے بتایا، آپ کے الفاظ میں سے چنا گیا۔",
+    "Sirf wo jo aap ne bataya, aap ke alfaaz mein se chuna gaya.",
+    "یوازې هغه چې تاسو ویلي، ستاسو له خبرو څخه ټاکل شوي.",
+  ),
+  blockDetailTitle: c(
+    "3. Those points in detail",
+    "3. ان نکات کی تفصیل",
+    "3. In nukaat ki tafseel",
+    "3. د دې ټکو تفصیل",
+  ),
+  blockDetailHint: c(
+    "Each point with the words it came from. Nothing here is a diagnosis.",
+    "ہر نکتہ ان الفاظ کے ساتھ جن سے لیا گیا۔ اس میں کوئی تشخیص نہیں۔",
+    "Har nukta un alfaaz ke saath jin se liya gaya. Is mein koi tashkhees nahi.",
+    "هر ټکی د هغو خبرو سره چې له هغو اخیستل شوی. دلته هېڅ تشخیص نشته.",
+  ),
+  notMentioned: c("Not mentioned", "ذکر نہیں کیا", "Zikr nahi kiya", "نه دی یاد شوی"),
+  checkAndCorrect: c(
+    "Check and correct",
+    "دیکھیں اور درست کریں",
+    "Dekhein aur durust karein",
+    "وګورئ او سم یې کړئ",
+  ),
+
+  // The lifelong medical log
+  logAccountCreated: c(
+    "Account created. Your log starts here.",
+    "اکاؤنٹ بنا۔ آپ کا ریکارڈ یہاں سے شروع ہوتا ہے۔",
+    "Account bana. Aap ka record yahan se shuru hota hai.",
+    "حساب جوړ شو. ستاسو ریکارډ له دې ځایه پیلیږي.",
   ),
 } satisfies Record<string, Copy>;
 

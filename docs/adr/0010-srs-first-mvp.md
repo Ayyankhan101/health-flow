@@ -1,6 +1,6 @@
 # 0010. The SRS First MVP replaces the invitation-based pilot
 
-Date: 2026-12-17. Supersedes 0003, 0008 and 0009. Amends 0007 and 0004.
+Date: 2026-12-17. Supersedes 0003, 0008 and 0009. Amends 0007 and 0004. Verification and prepayment were later added back as optional steps by [0012](./0012-patient-journey.md).
 
 ## Decision
 

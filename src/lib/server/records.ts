@@ -10,7 +10,9 @@ import {
   type SubmissionStatus,
 } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
+import { awaitsPayment } from "@/packages/payments";
 import { appendAudit } from "./audit";
+import { activeConsent } from "./consent";
 import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
@@ -34,8 +36,16 @@ async function recordedReport(submissionId: string): Promise<ReportContent | nul
   return latest ? withoutCorrections(latest.content) : null;
 }
 
-/** The health record is a view of completed consultations, newest first. */
-async function entries(patientId: string): Promise<RecordEntry[]> {
+/**
+ * What a doctor reads of a patient's past: completed consultations, newest first,
+ * never one still waiting for payment. Other doctors' consultations are in it only
+ * while the patient's consent to sharing them stands.
+ */
+async function entries(
+  patientId: string,
+  doctorId: string,
+  shared: boolean,
+): Promise<RecordEntry[]> {
   const patient = await getPatientProfile(patientId);
   const rows = await db
     .select({
@@ -43,6 +53,8 @@ async function entries(patientId: string): Promise<RecordEntry[]> {
       startsAt: appointment.startsAt,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
       registrationNumber: doctorProfile.registrationNumber,
@@ -50,17 +62,26 @@ async function entries(patientId: string): Promise<RecordEntry[]> {
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
-    .where(and(eq(appointment.patientId, patientId), eq(appointment.status, "completed")))
+    .where(
+      and(
+        eq(appointment.patientId, patientId),
+        eq(appointment.status, "completed"),
+        shared ? undefined : eq(appointment.doctorId, doctorId),
+      ),
+    )
     .orderBy(desc(appointment.startsAt));
 
+  const open = rows.filter((row) => !awaitsPayment(row));
   return Promise.all(
-    rows.map(async ({ submissionId, reviewedAt, ...row }) => ({
-      ...row,
-      patientName: patient.fullName,
-      report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
-      note: await latestNote(row.appointmentId),
-      prescription: await latestPrescription(row.appointmentId),
-    })),
+    open.map(
+      async ({ submissionId, reviewedAt, paymentDue: _d, paidAt: _p, ...row }) => ({
+        ...row,
+        patientName: patient.fullName,
+        report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
+        note: await latestNote(row.appointmentId),
+        prescription: await latestPrescription(row.appointmentId),
+      }),
+    ),
   );
 }
 
@@ -90,6 +111,8 @@ export interface RecordIntake {
 }
 
 export interface PatientRecord {
+  /** The day the account was created: where the patient's log begins. */
+  joinedAt: Date;
   appointments: RecordAppointment[];
   intakes: RecordIntake[];
 }
@@ -186,7 +209,13 @@ async function intakeList(patientId: string): Promise<RecordIntake[]> {
  * `patientHistory` instead.
  */
 export async function healthRecord(patientId: string): Promise<PatientRecord> {
+  const [account] = await db
+    .select({ joinedAt: userAccount.createdAt })
+    .from(userAccount)
+    .where(eq(userAccount.id, patientId));
+  if (!account) throw new AppError("not_found", 404);
   const record = {
+    joinedAt: account.joinedAt,
     appointments: await appointmentList(patientId),
     intakes: await intakeList(patientId),
   };
@@ -200,14 +229,17 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
   return record;
 }
 
-/** A doctor may read a patient's history while they hold a visit that stands. */
+/**
+ * A doctor may read a patient's history while they hold a visit with them that
+ * stands and is not waiting for payment.
+ */
 export async function canReadHistory(
   doctorId: string,
   patientId: string,
 ): Promise<boolean> {
-  const [link] = isUuid(patientId)
+  const held = isUuid(patientId)
     ? await db
-        .select({ id: appointment.id })
+        .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
         .from(appointment)
         .where(
           and(
@@ -216,9 +248,8 @@ export async function canReadHistory(
             inArray(appointment.status, ["confirmed", "completed"]),
           ),
         )
-        .limit(1)
     : [];
-  return Boolean(link);
+  return held.some((row) => !awaitsPayment(row));
 }
 
 /** A doctor reads a patient's past only while holding an appointment with them. */
@@ -227,15 +258,15 @@ export async function patientHistory(doctorId: string, patientId: string) {
   if (!(await canReadHistory(doctorId, patientId))) {
     throw new AppError("not_found", 404);
   }
+  const shared = Boolean(await activeConsent(patientId));
+  const records = await entries(patientId, doctorId, shared);
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,
     action: "record.viewed",
     subjectType: "user_account",
     subjectId: patientId,
+    metadata: { entries: records.length, shared },
   });
-  return {
-    patient: await getPatientProfile(patientId),
-    records: await entries(patientId),
-  };
+  return { patient: await getPatientProfile(patientId), records, shared };
 }

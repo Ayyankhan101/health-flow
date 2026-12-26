@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, reportVersion } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
+import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
@@ -25,9 +26,20 @@ export async function doctorsAppointment(doctorId: string, appointmentId: string
   return row;
 }
 
+/**
+ * An appointment this doctor holds that is not waiting for payment. Everything the
+ * patient wrote or the doctor records goes through here: until payment the doctor
+ * has the time slot and nothing else.
+ */
+export async function paidAppointment(doctorId: string, appointmentId: string) {
+  const row = await doctorsAppointment(doctorId, appointmentId);
+  if (awaitsPayment(row)) throw new AppError("payment_required", 402);
+  return row;
+}
+
 /** The visit page shows clinical details even when no report is attached. */
 export async function auditVisitRead(doctorId: string, appointmentId: string) {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,
@@ -39,7 +51,7 @@ export async function auditVisitRead(doctorId: string, appointmentId: string) {
 
 /** The report as it stands now, beside the AI's first draft. */
 export async function appointmentReport(doctorId: string, appointmentId: string) {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   const latest = row.submissionId ? await latestVersion(db, row.submissionId) : null;
   if (!latest) throw new AppError("no_report", 404);
   const [first] = await db
@@ -75,7 +87,7 @@ export async function reviewReport(
   /** The version the doctor was reading, so a newer one is never signed off unseen. */
   seenVersion?: number,
 ): Promise<void> {
-  const row = await doctorsAppointment(doctorId, appointmentId);
+  const row = await paidAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_confirmed", 409);
   const { submissionId } = row;
   if (!submissionId) throw new AppError("no_report", 404);

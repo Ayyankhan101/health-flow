@@ -2,7 +2,7 @@ import { recordLabel, specialtyLabel, translator, type Audience } from "@/i18n/a
 import type { RecordEntry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
-import ReportLines from "./ReportLines";
+import DraftBlocks from "./DraftBlocks";
 
 /**
  * One completed visit: reviewed report, notes and prescription. A doctor reads it
@@ -88,7 +88,7 @@ export default function RecordCard({
       {entry.report && (
         <details>
           <summary>{t("reportTitle")}</summary>
-          <ReportLines content={entry.report} locale={locale} />
+          <DraftBlocks content={entry.report} locale={locale} viewer={audience} />
         </details>
       )}
     </article>

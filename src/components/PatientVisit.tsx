@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { specialtyLabel, translator } from "@/i18n/app";
+import { getLocale } from "@/lib/server/locale";
+import { orNotFound } from "@/lib/server/page";
+import { patientVisit } from "@/lib/server/visit";
+import { formatInClinicTime } from "@/lib/time";
+import Avatar from "./Avatar";
+import Icon from "./Icon";
+import PayButton from "./PayButton";
+
+/**
+ * The patient's side of a visit that has a fee: describe the symptoms and pay, in
+ * either order. The doctor receives the report once both are done.
+ */
+export default async function PatientVisitPage({
+  patientId,
+  id,
+}: {
+  patientId: string;
+  id: string;
+}) {
+  const locale = await getLocale();
+  const t = translator(locale);
+  const visit = await orNotFound(patientVisit(patientId, id));
+  // Nothing to pay: the appointments list already has every step of the visit.
+  if (!visit.hasFee) redirect("/appointments");
+  const described = visit.submissionId !== null;
+  const paid = !visit.awaitsPayment;
+  const steps = [
+    { label: t("stepBooked"), done: true },
+    { label: t("stepDescribe"), done: described },
+    { label: t("stepPay"), done: paid },
+    { label: t("stepSent"), done: described && paid },
+  ];
+  const open = visit.status === "confirmed";
+
+  return (
+    <div className="wrap page medium">
+      <h1>{t("visitTitle")}</h1>
+      <div className="panel stack">
+        <div className="person">
+          <Avatar name={visit.doctorName} />
+          <span>
+            <h2>{visit.doctorName}</h2>
+            <span className="muted">{specialtyLabel(visit.specialty, locale)}</span>
+          </span>
+        </div>
+        <p className="row">
+          <Icon name="calendar" />
+          {formatInClinicTime(visit.startsAt.toISOString(), locale)} · {t("pakistanTime")}
+        </p>
+        <ol className="stack">
+          {steps.map((step) => (
+            <li key={step.label}>
+              <span className={step.done ? "tag" : "tag pending"}>
+                {step.done ? "✓ " : ""}
+                {step.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {visit.canAddReport && (
+        <div className="panel stack">
+          <h2>{t("stepDescribe")}</h2>
+          <p className="muted">{t("intakeLead")}</p>
+          <Link className="btn" href={`/intake?appointment=${visit.id}`}>
+            {t("startDescribing")}
+          </Link>
+        </div>
+      )}
+
+      {described && (
+        <div className="panel stack">
+          <h2>{t("stepReview")}</h2>
+          <Link
+            className="btn outline"
+            href={`/report/${visit.submissionId}?appointment=${visit.id}`}
+          >
+            {t("openDraft")}
+          </Link>
+        </div>
+      )}
+
+      {open && !paid && (
+        <div className="panel stack">
+          <h2>{t("stepPay")}</h2>
+          <p className="muted">{t("payFirst")}</p>
+          <p>
+            {t("payFee")}:{" "}
+            <strong dir="ltr">
+              {visit.fee.currency} {(visit.fee.amountMinor / 100).toLocaleString("en")}
+            </strong>
+          </p>
+          <PayButton appointmentId={visit.id} locale={locale} />
+        </div>
+      )}
+
+      {paid && (
+        <div className="panel stack">
+          <p className="success" role="status">
+            {t(described ? "paidDone" : "err_already_paid")}
+          </p>
+          {open && (
+            <Link className="btn" href={`/appointments/${visit.id}/call`}>
+              <Icon name="video" />
+              {t("join")}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

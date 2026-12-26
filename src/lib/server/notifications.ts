@@ -5,6 +5,7 @@ import type { Tx } from "./audit";
 
 export type NotificationKind =
   | "appointment_booked"
+  | "appointment_paid"
   | "appointment_cancelled"
   | "appointment_rescheduled"
   | "report_attached"
