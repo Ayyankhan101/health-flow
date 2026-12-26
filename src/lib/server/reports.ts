@@ -88,6 +88,23 @@ export async function latestVersion(executor: Tx | typeof db, submissionId: stri
   return { row, content: JSON.parse(decryptString(row.contentCipher)) as ReportContent };
 }
 
+/**
+ * Makes saves of one report take turns: without it a patient's save and a doctor's
+ * review can each build on the version the other is replacing. Take it first.
+ */
+export async function lockReport(tx: Tx, submissionId: string) {
+  const [row] = await tx
+    .select({
+      status: symptomSubmission.status,
+      submittedAt: symptomSubmission.submittedAt,
+    })
+    .from(symptomSubmission)
+    .where(eq(symptomSubmission.id, submissionId))
+    .for("no key update");
+  if (!row) throw new AppError("not_found", 404);
+  return row;
+}
+
 /** Versions are only ever added: nothing a report said before is overwritten. */
 export async function writeVersion(
   tx: Tx,
@@ -201,11 +218,13 @@ export async function saveReport(
 ): Promise<void> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
-  if (submission.status !== "ready" && submission.status !== "submitted") {
-    throw new AppError("not_ready", 409);
-  }
 
   await db.transaction(async (tx) => {
+    // Read under the lock: the draft can be discarded while this save waits.
+    const current = await lockReport(tx, submission.id);
+    if (current.status !== "ready" && current.status !== "submitted") {
+      throw new AppError("not_ready", 409);
+    }
     const [reviewed] = await tx
       .select({ id: appointment.id })
       .from(appointment)
@@ -227,7 +246,7 @@ export async function saveReport(
       .set({
         status: "submitted",
         redFlagRuleId: content.redFlag?.ruleId ?? null,
-        submittedAt: submission.submittedAt ?? new Date(),
+        submittedAt: current.submittedAt ?? new Date(),
         updatedAt: new Date(),
       })
       .where(eq(symptomSubmission.id, submission.id));

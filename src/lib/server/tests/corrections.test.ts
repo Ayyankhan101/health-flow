@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "@/db/client";
+import { db, getPool } from "@/db/client";
 import { auditEvent, reportVersion } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { decryptString } from "@/lib/crypto";
@@ -42,6 +42,29 @@ async function versions(submissionId: string): Promise<ReportContent[]> {
     .where(eq(reportVersion.submissionId, submissionId))
     .orderBy(asc(reportVersion.version));
   return rows.map((row) => JSON.parse(decryptString(row.contentCipher)));
+}
+
+/**
+ * Starts two saves so that both are in flight at once: the audit lock is held, so
+ * the first stops just before committing while the second starts.
+ */
+async function overlapping(first: () => Promise<void>, second: () => Promise<void>) {
+  const gate = await getPool().connect();
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+  try {
+    await gate.query("begin");
+    await gate.query("select pg_advisory_xact_lock(918273645)");
+    const a = first();
+    a.catch(() => {});
+    await pause();
+    const b = second();
+    b.catch(() => {});
+    await pause();
+    await gate.query("commit");
+    return await Promise.allSettled([a, b]);
+  } finally {
+    gate.release();
+  }
 }
 
 const line = (content: ReportContent, slot: string) =>
@@ -152,5 +175,49 @@ describe("a doctor's correction to a report", () => {
       expect(sent).toContain(VALUE);
       expect(sent).not.toContain(REASON);
     }
+  });
+});
+
+describe("a patient's save and a doctor's review at the same moment", () => {
+  it("does not let the patient overwrite a review that got there first", async () => {
+    const { id, patientId, doctorId, submissionId } = await aVisit();
+    const [review, save] = await overlapping(
+      () => reviewReport(doctorId, id, { duration: VALUE }, { duration: REASON }),
+      () => saveReport(patientId, submissionId, { duration: "5 days" }),
+    );
+    expect(review.status).toBe("fulfilled");
+    expect(save).toMatchObject({ reason: { code: "already_reviewed" } });
+    expect(line((await versions(submissionId)).at(-1)!, "duration").value).toBe(VALUE);
+  });
+
+  it("does not bring back a draft discarded while the patient was saving", async () => {
+    const { patientId, submissionId } = await aVisit();
+    const other = await getPool().connect();
+    try {
+      await other.query("begin");
+      await other.query(
+        "update symptom_submission set status = 'discarded' where id = $1",
+        [submissionId],
+      );
+      const save = saveReport(patientId, submissionId, { duration: "5 days" });
+      save.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await other.query("commit");
+      await expect(save).rejects.toMatchObject({ code: "not_ready" });
+    } finally {
+      other.release();
+    }
+  });
+
+  it("does not sign off over a patient's edit that got there first", async () => {
+    const { id, patientId, doctorId, submissionId } = await aVisit();
+    const opened = (await appointmentReport(doctorId, id)).version;
+    const [save, review] = await overlapping(
+      () => saveReport(patientId, submissionId, { duration: "5 days" }),
+      () => reviewReport(doctorId, id, {}, {}, opened),
+    );
+    expect(save.status).toBe("fulfilled");
+    expect(review).toMatchObject({ reason: { code: "report_changed" } });
+    expect(line((await versions(submissionId)).at(-1)!, "duration").value).toBe("5 days");
   });
 });

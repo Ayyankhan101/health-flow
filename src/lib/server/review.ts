@@ -7,7 +7,13 @@ import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
-import { applyEdits, latestVersion, writeVersion, type ReportContent } from "./reports";
+import {
+  applyEdits,
+  latestVersion,
+  lockReport,
+  writeVersion,
+  type ReportContent,
+} from "./reports";
 
 /** An appointment this doctor holds; a cancelled one opens nothing. */
 export async function doctorsAppointment(doctorId: string, appointmentId: string) {
@@ -75,6 +81,7 @@ export async function reviewReport(
   if (!submissionId) throw new AppError("no_report", 404);
 
   await db.transaction(async (tx) => {
+    await lockReport(tx, submissionId);
     const latest = await latestVersion(tx, submissionId);
     if (!latest) throw new AppError("no_report", 404);
     if (seenVersion !== undefined && seenVersion !== latest.row.version) {
