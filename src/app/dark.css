@@ -89,7 +89,7 @@
 :root[data-theme=dark] .step mark button:hover{background:#66501a;color:#fff}
 :root[data-theme=dark] .packet .s3{background:#1c1c33;border-color:#38345c}
 :root[data-theme=dark] .packet .s2{background:#2a2416;border-color:#4d4222}
-:root[data-theme=dark] .step .dict-actions .btn.speaking{background:#c0352b}
+:root[data-theme=dark] .step .voice-btn.speaking{background:#c0352b}
 :root[data-theme=dark] .sheet-actions{background:var(--paper);border-color:var(--line)}
 
 }

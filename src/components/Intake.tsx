@@ -16,7 +16,6 @@ import type { Draft } from "@/lib/server/intake";
 import {
   EMERGENCY_COPY,
   getSlot,
-  isRtl,
   LOCALES,
   URGENT_COPY,
   type Locale,
@@ -306,15 +305,6 @@ export default function Intake({
             </>
           ) : (
             <>
-              <textarea
-                className="transcript"
-                dir="auto"
-                maxLength={MAX_DESCRIPTION}
-                value={description}
-                placeholder={t("describePlaceholder")}
-                aria-label={t("ownWords")}
-                onChange={(event) => setDescription(event.target.value)}
-              />
               <VoiceInput
                 locale={locale}
                 state={voice}
@@ -323,7 +313,18 @@ export default function Intake({
                 max={MAX_DESCRIPTION}
                 problem={voiceProblem}
                 onPress={() => dictate(setDescription)}
-              />
+              >
+                <textarea
+                  className="transcript"
+                  // "auto" turns an empty box, and its example text, left to right.
+                  dir={description ? "auto" : undefined}
+                  maxLength={MAX_DESCRIPTION}
+                  value={description}
+                  placeholder={t("describePlaceholder")}
+                  aria-label={t("ownWords")}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </VoiceInput>
               {!consented && (
                 <label className="check consent">
                   <input
@@ -366,16 +367,8 @@ export default function Intake({
               }}
             >
               <p className="hint">{t("followUpHint")}</p>
-              <label className="field">
+              <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
-                <textarea
-                  dir="auto"
-                  rows={2}
-                  maxLength={MAX_ANSWER}
-                  value={answer}
-                  placeholder={t("answer")}
-                  onChange={(event) => setAnswer(event.target.value)}
-                />
               </label>
               <VoiceInput
                 locale={locale}
@@ -385,7 +378,17 @@ export default function Intake({
                 max={MAX_ANSWER}
                 problem={voiceProblem}
                 onPress={() => dictate(setAnswer)}
-              />
+              >
+                <textarea
+                  id="follow-up-answer"
+                  dir={answer ? "auto" : undefined}
+                  rows={2}
+                  maxLength={MAX_ANSWER}
+                  value={answer}
+                  placeholder={t("answer")}
+                  onChange={(event) => setAnswer(event.target.value)}
+                />
+              </VoiceInput>
               <div className="tools">
                 <button
                   type="submit"
@@ -455,7 +458,7 @@ export default function Intake({
   );
 }
 
-/** The Voice button under a text box, with its counter and what is happening now. */
+/** A text box with the round Voice button on its right, and what is happening now. */
 function VoiceInput({
   locale,
   state,
@@ -464,6 +467,7 @@ function VoiceInput({
   max,
   problem,
   onPress,
+  children,
 }: {
   locale: Locale;
   state: VoiceState;
@@ -472,27 +476,29 @@ function VoiceInput({
   max: number;
   problem: string;
   onPress: () => void;
+  children: ReactNode;
 }) {
   const t = translator(locale);
+  const recording = state === "recording";
   return (
     <>
-      <div className="row dict-actions">
-        <span className="wordcount">
-          {length} / {max}
-        </span>
+      <div className="voice-box">
+        {children}
         <button
           type="button"
-          className={state === "recording" ? "btn speaking" : "btn"}
-          dir={isRtl(locale) ? "rtl" : "ltr"}
+          className={recording ? "btn voice-btn speaking" : "btn voice-btn"}
+          aria-label={recording ? t("stopRecording") : t("dictate")}
           disabled={disabled || state === "starting" || state === "transcribing"}
           onClick={onPress}
         >
-          <Icon name="mic" />
-          {state === "recording" ? t("stopRecording") : t("dictate")}
+          <Icon name={recording ? "stop" : "mic"} />
         </button>
       </div>
+      <span className="wordcount" dir="ltr">
+        {length} / {max}
+      </span>
       <p className="hint" role="status">
-        {state === "recording" ? t("speakNow") : ""}
+        {recording ? `${t("speakNow")} ${t("stopRecording")}` : ""}
         {state === "transcribing" ? t("transcribing") : ""}
         {state === "check" ? t("checkTranscript") : ""}
       </p>
