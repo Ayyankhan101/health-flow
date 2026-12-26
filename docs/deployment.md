@@ -26,7 +26,7 @@ reviewed, and this setup has no backups configured.
    | `SESSION_SECRET` | `openssl rand -hex 32` |
    | `PHONE_ENCRYPTION_KEY` | a second `openssl rand -hex 32`, kept safe |
    | `LLM_PROVIDER` | `fake` (or a real provider with its key) |
-   | `SPEECH_PROVIDER` | `fake` (or `elevenlabs` with its key) |
+   | `SPEECH_PROVIDER` | `fake` (or `azure` with its key and endpoint) |
 
    `APP_ORIGIN` is only needed for a custom domain; Vercel's own addresses are
    accepted automatically.
@@ -145,7 +145,7 @@ While the site is in demo mode:
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
-| `SPEECH_PROVIDER` | No | `fake` (default), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
+| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 
 Cameras and microphones work only over HTTPS or on `localhost`.
