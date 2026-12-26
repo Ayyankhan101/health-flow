@@ -19,6 +19,7 @@ import { isUuid } from "./doctors";
 import { AppError } from "./errors";
 
 export const MAX_FIELD = 2000;
+export const MAX_REASON = 500;
 
 export interface RedFlag {
   ruleId: string;
@@ -33,6 +34,8 @@ export interface ReportEntry {
   status: "provided" | "not_provided";
   verified: boolean;
   by: ReportKind;
+  /** A doctor's latest correction to this line. Never sent to the patient. */
+  correction?: { from: string | null; reason: string };
 }
 
 export interface ReportContent {
@@ -107,11 +110,23 @@ export async function writeVersion(
   return row!;
 }
 
-/** Applies a person's corrections; an unchanged field keeps its origin. */
+/** The report as the patient may have it: without the doctor's reasons. */
+export function withoutCorrections(content: ReportContent): ReportContent {
+  return {
+    ...content,
+    items: content.items.map(({ correction: _correction, ...item }) => item),
+  };
+}
+
+/**
+ * Applies a person's corrections; an unchanged field keeps its origin. A doctor
+ * gives a reason for every line they change.
+ */
 export function applyEdits(
   content: ReportContent,
   edits: Record<string, unknown>,
   by: ReportKind,
+  reasons: Record<string, unknown> = {},
 ): ReportContent {
   const known = new Set<string>(content.items.map((item) => item.slot));
   for (const [slot, value] of Object.entries(edits)) {
@@ -125,7 +140,16 @@ export function applyEdits(
     if (typeof raw !== "string") return item;
     const value = raw.trim();
     if (value === (item.value ?? "")) return item;
+    let correction: ReportEntry["correction"];
+    if (by === "doctor") {
+      const given = reasons[item.slot];
+      const reason = typeof given === "string" ? given.trim() : "";
+      if (!reason) throw new AppError("reason_required");
+      if (reason.length > MAX_REASON) throw new AppError("answer_too_long");
+      correction = { from: item.value, reason };
+    }
     return {
+      ...(correction && { correction }),
       slot: item.slot,
       value: value || null,
       quote: null,
@@ -165,7 +189,7 @@ export async function patientReport(
     version: latest.row.version,
     kind: latest.row.kind,
     createdAt: latest.row.createdAt,
-    content: latest.content,
+    content: withoutCorrections(latest.content),
   };
 }
 

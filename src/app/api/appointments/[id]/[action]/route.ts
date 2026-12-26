@@ -40,7 +40,13 @@ const ACTIONS: Record<string, { roles: Role[]; run: Run }> = {
   review: {
     roles: ["doctor"],
     run: (user, id, data) =>
-      reviewReport(user.id, id, (data.edits ?? {}) as Record<string, unknown>),
+      reviewReport(
+        user.id,
+        id,
+        (data.edits ?? {}) as Record<string, unknown>,
+        (data.reasons ?? {}) as Record<string, unknown>,
+        typeof data.version === "number" ? data.version : -1,
+      ),
   },
   finish: {
     roles: ["doctor"],

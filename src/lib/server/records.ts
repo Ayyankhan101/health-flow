@@ -15,7 +15,7 @@ import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
-import { latestVersion, type ReportContent } from "./reports";
+import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
   appointmentId: string;
@@ -27,6 +27,11 @@ export interface RecordEntry {
   report: ReportContent | null;
   note: Awaited<ReturnType<typeof latestNote>>;
   prescription: Awaited<ReturnType<typeof latestPrescription>>;
+}
+
+async function recordedReport(submissionId: string): Promise<ReportContent | null> {
+  const latest = await latestVersion(db, submissionId);
+  return latest ? withoutCorrections(latest.content) : null;
 }
 
 /** The health record is a view of completed consultations, newest first. */
@@ -52,10 +57,7 @@ async function entries(patientId: string): Promise<RecordEntry[]> {
     rows.map(async ({ submissionId, reviewedAt, ...row }) => ({
       ...row,
       patientName: patient.fullName,
-      report:
-        submissionId && reviewedAt
-          ? ((await latestVersion(db, submissionId))?.content ?? null)
-          : null,
+      report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
       note: await latestNote(row.appointmentId),
       prescription: await latestPrescription(row.appointmentId),
     })),
@@ -120,10 +122,7 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
         patientName: patient.fullName,
         hasReport: submissionId !== null,
         reviewed: reviewedAt !== null,
-        report:
-          submissionId && reviewedAt
-            ? ((await latestVersion(db, submissionId))?.content ?? null)
-            : null,
+        report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
         note: completed ? await latestNote(row.appointmentId) : null,
         prescription: completed ? await latestPrescription(row.appointmentId) : null,
       };
@@ -163,7 +162,7 @@ async function intakeList(patientId: string): Promise<RecordIntake[]> {
 
   return Promise.all(
     rows.map(async (row) => {
-      const report = (await latestVersion(db, row.submissionId))?.content ?? null;
+      const report = await recordedReport(row.submissionId);
       const [first] = report
         ? []
         : await db

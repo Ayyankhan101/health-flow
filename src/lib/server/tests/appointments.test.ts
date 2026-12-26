@@ -178,7 +178,12 @@ describe("doctor review", () => {
 
   it("keeps the AI draft beside the doctor's edit and locks the patient out", async () => {
     const { id, doctorId, patientId, submissionId } = await aBooking();
-    await reviewReport(doctorId, id, { duration: "3 days on questioning" });
+    await reviewReport(
+      doctorId,
+      id,
+      { duration: "3 days on questioning" },
+      { duration: "Asked again during the visit" },
+    );
 
     const report = await appointmentReport(doctorId, id);
     const value = (content: typeof report.content) =>

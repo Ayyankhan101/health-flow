@@ -65,6 +65,9 @@ export async function reviewReport(
   doctorId: string,
   appointmentId: string,
   edits: Record<string, unknown>,
+  reasons?: Record<string, unknown>,
+  /** The version the doctor was reading, so a newer one is never signed off unseen. */
+  seenVersion?: number,
 ): Promise<void> {
   const row = await doctorsAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_confirmed", 409);
@@ -74,7 +77,14 @@ export async function reviewReport(
   await db.transaction(async (tx) => {
     const latest = await latestVersion(tx, submissionId);
     if (!latest) throw new AppError("no_report", 404);
-    const content = applyEdits(latest.content, edits, "doctor");
+    if (seenVersion !== undefined && seenVersion !== latest.row.version) {
+      throw new AppError("report_changed", 409);
+    }
+    const content = applyEdits(latest.content, edits, "doctor", reasons);
+    // Line names only: values and reasons are clinical and stay encrypted.
+    const corrected = content.items
+      .filter((item, index) => item !== latest.content.items[index])
+      .map((item) => item.slot);
     const version = await writeVersion(tx, submissionId, "doctor", doctorId, content);
     await tx
       .update(appointment)
@@ -86,7 +96,7 @@ export async function reviewReport(
       action: "report.reviewed",
       subjectType: "symptom_submission",
       subjectId: submissionId,
-      metadata: { version: version.version },
+      metadata: { version: version.version, corrected },
     });
   });
 }

@@ -133,6 +133,8 @@ export default async function Consultation({
                 saveUrl={`/api/appointments/${row.id}/review`}
                 saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
                 savedLabel="Report reviewed."
+                askReason
+                version={report.version}
               />
             )}
             <details>

@@ -22,6 +22,8 @@ export default function ReportForm({
   savedLabel,
   next,
   sendTo,
+  askReason,
+  version,
 }: {
   content: ReportContent;
   locale: Locale;
@@ -33,23 +35,43 @@ export default function ReportForm({
   next?: { href: string; label: string };
   /** The patient's appointment to send this report to once it is saved. */
   sendTo?: { appointmentId: string; submissionId: string };
+  /** The doctor's form: each changed line needs a reason, and only those are sent. */
+  askReason?: boolean;
+  /** The report version on screen. A newer one replaces what is in the boxes. */
+  version?: number;
 }) {
   const t = translator(locale);
   const router = useRouter();
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(content.items.map((item) => [item.slot, item.value ?? ""])),
-  );
+  const fromContent = () =>
+    Object.fromEntries(content.items.map((item) => [item.slot, item.value ?? ""]));
+  const [values, setValues] = useState<Record<string, string>>(fromContent);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState(false);
+  const [shown, setShown] = useState(version);
+  if (version !== shown) {
+    setShown(version);
+    setValues(fromContent());
+    setReasons({});
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setProblem("");
-    const result = await send(saveUrl, { edits: values });
+    const changed = content.items
+      .filter((item) => (values[item.slot] ?? "").trim() !== (item.value ?? ""))
+      .map((item) => [item.slot, values[item.slot]]);
+    const result = await send(
+      saveUrl,
+      askReason
+        ? { edits: Object.fromEntries(changed), reasons, version }
+        : { edits: values },
+    );
     if (!result.ok) {
       setBusy(false);
+      if (result.code === "report_changed") router.refresh();
       return setProblem(errorText(locale, result.code));
     }
     if (sendTo) {
@@ -72,31 +94,54 @@ export default function ReportForm({
     <form className="stack" onSubmit={submit}>
       {content.items.map((item) => {
         const edited = values[item.slot] !== (item.value ?? "");
+        const corrected = (values[item.slot] ?? "").trim() !== (item.value ?? "");
         return (
-          <label key={item.slot} className="field line-item">
-            <span className="row">
-              {getSlot(item.slot)?.label[locale] ?? item.slot}
-              {!values[item.slot] && <span className="tag off">{t("missing")}</span>}
-              {item.value && !item.verified && !edited && (
-                <span className="tag pending">{t("notSure")}</span>
-              )}
-            </span>
-            <textarea
-              rows={2}
-              dir="auto"
-              maxLength={2000}
-              value={values[item.slot]}
-              onChange={(event) => {
-                setSaved(false);
-                setValues({ ...values, [item.slot]: event.target.value });
-              }}
-            />
-            {item.quote && !edited && (
-              <span className="small muted" dir="auto">
-                {quoteLabel ?? t("fromYourWords")}: “{item.quote}”
+          <div key={item.slot} className="line-item">
+            <label className="field">
+              <span className="row">
+                {getSlot(item.slot)?.label[locale] ?? item.slot}
+                {!values[item.slot] && <span className="tag off">{t("missing")}</span>}
+                {item.value && !item.verified && !edited && (
+                  <span className="tag pending">{t("notSure")}</span>
+                )}
               </span>
+              <textarea
+                rows={2}
+                dir="auto"
+                maxLength={2000}
+                value={values[item.slot]}
+                onChange={(event) => {
+                  setSaved(false);
+                  setValues({ ...values, [item.slot]: event.target.value });
+                }}
+              />
+              {item.quote && !edited && (
+                <span className="small muted" dir="auto">
+                  {quoteLabel ?? t("fromYourWords")}: “{item.quote}”
+                </span>
+              )}
+            </label>
+            {askReason && item.correction && !corrected && (
+              <p className="small muted" dir="auto">
+                Corrected from “{item.correction.from ?? "nothing"}”. Reason:{" "}
+                {item.correction.reason}
+              </p>
             )}
-          </label>
+            {askReason && corrected && (
+              <label className="field">
+                Reason for this correction
+                <input
+                  required
+                  maxLength={500}
+                  dir="auto"
+                  value={reasons[item.slot] ?? ""}
+                  onChange={(event) =>
+                    setReasons({ ...reasons, [item.slot]: event.target.value })
+                  }
+                />
+              </label>
+            )}
+          </div>
         );
       })}
       {problem && (
