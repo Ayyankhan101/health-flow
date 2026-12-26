@@ -185,7 +185,8 @@ export default function Intake({
             locale,
           },
           "POST",
-          AbortSignal.timeout(MAX_TRANSCRIBE_MS),
+          // Missing before Safari 16 and Chrome 103: those wait without a limit.
+          AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
         );
         if (!result.ok) {
           setVoice("idle");
