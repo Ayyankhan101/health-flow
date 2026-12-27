@@ -1,0 +1,328 @@
+/** What the doctor's and the administrator's screens allow and refuse. Patients' work is set up directly. */
+import "./env";
+import { expect, test, type Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { appointment, rateLimit } from "@/db/schema";
+import { errorText } from "@/i18n/app";
+import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
+
+// Complete enough that the interview asks nothing more.
+const WORDS =
+  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+
+test.beforeEach(async () => {
+  await db.delete(rateLimit);
+});
+
+/** Presses a button that asks first, and answers yes. */
+async function confirm(
+  page: Page,
+  scope: ReturnType<Page["getByRole"]>,
+  button: string,
+  question: string,
+  reason?: string,
+) {
+  await scope.getByRole("button", { name: button, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: question });
+  if (reason) await dialog.getByRole("textbox").fill(reason);
+  await dialog.getByRole("button", { name: button, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+async function upload(page: Page, name: string) {
+  await page.getByLabel(/Add a document/).setInputFiles({
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 licence"),
+  });
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toBeVisible();
+}
+
+test("a doctor applies, is rejected, resubmits, is approved and opens times", async ({
+  page,
+  browser,
+}) => {
+  const tag = Date.now().toString(36);
+  const name = `Dr. Applicant ${tag}`;
+  await page.goto("/join");
+  await page.getByLabel(t("fullName")).fill(name);
+  await page.getByLabel(t("email")).fill(`apply-${tag}@example.test`);
+  await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Specialty").selectOption("General Physician");
+  await page.getByLabel("City").fill("Peshawar");
+  await page.getByLabel("Qualifications").fill("MBBS");
+  await page.getByLabel("PMDC registration number").fill(`E2E-${tag}`);
+  await page.getByLabel("Languages spoken").fill("English");
+  await page.getByLabel("Years of experience").fill("4");
+  await page.getByRole("button", { name: t("register") }).click();
+  await expect(page.getByText("Verification: pending")).toBeVisible();
+
+  await page.goto("/availability");
+  await expect(
+    page.getByText("You can open times once an administrator has verified you."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open these times" })).toHaveCount(0);
+  await page.goto("/profile");
+  await upload(page, "licence.pdf");
+
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, (await anAdmin()).email, "/admin");
+  await admin.goto("/admin/doctors");
+  const card = admin.getByRole("article").filter({ hasText: name });
+  await expect(card).toContainText(`E2E-${tag}`);
+  const href = await card.getByRole("link", { name: "licence.pdf" }).getAttribute("href");
+  expect((await admin.request.get(href!)).status()).toBe(200);
+  await confirm(admin, card, "Reject", `Reject ${name}?`, "The scan is unreadable.");
+  await expect(card).toContainText("rejected");
+
+  await page.reload();
+  await expect(page.getByText("Reason: The scan is unreadable.")).toBeVisible();
+  await upload(page, "clearer.pdf");
+  await expect(page.getByText("Verification: pending")).toBeVisible();
+
+  await admin.reload();
+  await confirm(admin, card, "Approve", `Approve ${name}?`);
+  await expect(card).toContainText("approved");
+
+  await page.reload();
+  await expect(page.getByLabel("Specialty")).toBeDisabled();
+  await expect(page.getByLabel("Qualifications")).toBeDisabled();
+  await page.goto("/availability");
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+  await page.getByLabel("Date").fill(tomorrow);
+  await page.getByLabel("First time (PKT)").fill("10:00");
+  await page.getByLabel("Visits in a row").fill("2");
+  await page.getByRole("button", { name: "Open these times" }).click();
+  const remove = page.getByRole("button", { name: "Remove" });
+  await expect(remove).toHaveCount(2);
+  await remove.first().click();
+  await expect(remove).toHaveCount(1);
+});
+
+test("a suspended doctor is told why and can open no times", async ({
+  page,
+  browser,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/appointments");
+
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, (await anAdmin()).email, "/admin");
+  await admin.goto("/admin/doctors");
+  const card = admin.getByRole("article").filter({ hasText: doctor.name });
+  await confirm(
+    admin,
+    card,
+    "Suspend",
+    `Suspend ${doctor.name}?`,
+    "Licence has expired.",
+  );
+  await expect(card).toContainText("suspended");
+  await admin.goto("/admin/appointments");
+  await expect(admin.getByRole("row").filter({ hasText: visit.name })).toContainText(
+    /cancelled/i,
+  );
+
+  await page.reload();
+  await expect(page.getByText("Reason: Licence has expired.")).toBeVisible();
+  await page.goto("/availability");
+  await expect(
+    page.getByText("You can open times once an administrator has verified you."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open these times" })).toHaveCount(0);
+});
+
+test("a doctor reviews a report, holds the visit and records it", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/appointments");
+  await page
+    .getByRole("row")
+    .filter({ hasText: visit.name })
+    .getByRole("link", { name: "Open" })
+    .click();
+  await expect(page.getByRole("heading", { name: visit.name })).toBeVisible();
+  // What the other tests look for is really on the treating doctor's page.
+  await expect(page.locator("body")).toContainText("ZQSYMPTOM");
+
+  // A changed line is not saved until it has a reason.
+  const report = page.locator("form").first();
+  await report.getByRole("textbox").first().fill("Headache, mostly in the evening");
+  const reason = report.getByLabel("Reason for this correction");
+  await report.getByRole("button", { name: "Mark as reviewed" }).click();
+  await expect(reason).toBeFocused();
+  await expect(page.getByText("Report reviewed.")).toHaveCount(0);
+  await reason.fill("Clarified on reading");
+  await report.getByRole("button", { name: "Mark as reviewed" }).click();
+  await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
+
+  // The call opens ten minutes before the booked time, so bring the time to now.
+  await db
+    .update(appointment)
+    .set({ startsAt: new Date() })
+    .where(eq(appointment.id, visit.id));
+  await page.reload();
+  await expect(report.getByRole("textbox").first()).toHaveValue(
+    "Headache, mostly in the evening",
+  );
+  await expect(report.getByText("Reason: Clarified on reading")).toBeVisible();
+  await page.getByRole("link", { name: "Join the call" }).click();
+  await page.getByRole("button", { name: t("joinCall") }).click();
+  await page.getByRole("button", { name: t("leaveCall") }).click();
+  await expect(page).toHaveURL(new RegExp(`/appointments/${visit.id}$`));
+
+  await page.getByLabel("Consultation notes").fill("Rest and drink water.");
+  await page.getByRole("button", { name: "Add a medicine" }).click();
+  await page.getByLabel("Medicine", { exact: true }).fill("Sample tablet");
+  await page.getByLabel("Dose").fill("1");
+  await page.getByLabel("Frequency").fill("daily");
+  await page.getByLabel("Duration", { exact: true }).fill("2 days");
+  await page.getByRole("button", { name: "Complete the consultation" }).click();
+
+  await page.getByLabel("Consultation notes").fill("Rest, and return if it lasts.");
+  await page.getByRole("button", { name: "Save corrected notes" }).click();
+  await expect(page.getByText("Notes saved.")).toBeVisible();
+  await page.getByLabel("Dose").fill("2");
+  await page.getByRole("button", { name: "Issue updated prescription" }).click();
+  await expect(page.getByText("Prescription issued.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Patient history" }).click();
+  await expect(page).toHaveURL(new RegExp(`/patients/${visit.patientId}$`));
+  await expect(page.getByText("Rest, and return if it lasts.")).toBeVisible();
+  await expect(page.getByText("Rest and drink water.")).toHaveCount(0);
+  const medicine = page.getByRole("row").filter({ hasText: "Sample tablet" });
+  await expect(medicine.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+});
+
+test("the call stays shut until the report is reviewed", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await db
+    .update(appointment)
+    .set({ startsAt: new Date() })
+    .where(eq(appointment.id, visit.id));
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/appointments");
+  await page.goto(`/appointments/${visit.id}/call`);
+  await expect(page.getByText(errorText("en", "report_not_reviewed"))).toBeVisible();
+  await expect(page.getByRole("button", { name: t("joinCall") })).toHaveCount(0);
+});
+
+test("a doctor sees a warning flag, marks a visit missed and cancels another", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const gone = await aVisit(doctor.id, WORDS);
+  // A warning sign in the patient's own words raises the flag.
+  const next = await aVisit(doctor.id, `${WORDS} I have chest pain.`);
+  await db
+    .update(appointment)
+    .set({ startsAt: new Date(Date.now() - 3 * 60 * 60_000) })
+    .where(eq(appointment.id, gone.id));
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/appointments");
+  const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+  await expect(row(next.name)).toContainText("Warning flag");
+  await expect(row(gone.name)).not.toContainText("Warning flag");
+
+  await row(next.name).getByRole("link", { name: "Open" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Warning flag" })).toBeVisible();
+  await confirm(page, page.getByRole("main"), "Cancel visit", "Cancel this visit?");
+
+  await page.goto(`/appointments/${gone.id}`);
+  await confirm(
+    page,
+    page.getByRole("main"),
+    "Mark missed",
+    "Mark this visit as missed?",
+  );
+
+  await page.goto("/appointments");
+  await expect(row(next.name)).toContainText(/cancelled/i);
+  await expect(row(gone.name)).toContainText(/missed/i);
+});
+
+test("an unpaid visit shows the doctor none of what the patient wrote", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS, { paid: false });
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/appointments");
+  const row = page.getByRole("row").filter({ hasText: visit.name });
+  await expect(row).toContainText("Awaiting payment");
+
+  const sent = await (await page.request.get(`/appointments/${visit.id}`)).text();
+  expect(sent).toContain("Awaiting payment");
+  expect(sent).not.toContain("ZQSYMPTOM");
+});
+
+test("an administrator manages visits and accounts without clinical content", async ({
+  page,
+  browser,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, (await anAdmin()).email, "/admin");
+  await expect(page.getByRole("link", { name: /^\d+\s*Confirmed$/ })).toBeVisible();
+
+  for (const path of ["/admin", "/admin/doctors", "/admin/patients"]) {
+    const sent = await (await page.request.get(path)).text();
+    expect(sent, path).not.toContain("ZQSYMPTOM");
+  }
+  const listed = await (await page.request.get("/admin/appointments")).text();
+  expect(listed).toContain(visit.name);
+  expect(listed).not.toContain("ZQSYMPTOM");
+  for (const path of [`/appointments/${visit.id}`, `/patients/${visit.patientId}`]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/\/admin$/);
+  }
+
+  await page.goto("/admin/appointments");
+  const booking = page.getByRole("row").filter({ hasText: visit.name });
+  await confirm(page, booking, "Cancel", "Cancel this visit?");
+  await expect(booking).toContainText("cancelled");
+
+  await page.goto("/admin/patients");
+  const account = page.getByRole("row").filter({ hasText: visit.name });
+  await confirm(page, account, "Deactivate", `Deactivate ${visit.name}?`);
+  await expect(account).toContainText("Deactivated");
+
+  const patient = await (await browser.newContext()).newPage();
+  await signIn(patient, visit.email);
+  await expect(
+    patient.getByRole("alert").filter({ hasText: errorText("en", "account_disabled") }),
+  ).toBeVisible();
+  await expect(patient).toHaveURL(/\/signin$/);
+
+  await confirm(page, account, "Reactivate", `Reactivate ${visit.name}?`);
+  await expect(account).toContainText("Active");
+  await signIn(patient, visit.email);
+  await expect(patient).not.toHaveURL(/\/signin$/);
+});
+
+test("staff pages turn other people away", async ({ page, browser }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/signin$/);
+  await signIn(page, visit.email);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  for (const path of ["/admin", "/admin/doctors", "/availability"]) {
+    await page.goto(path);
+    await expect(page, path).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  }
+
+  const other = await aDoctor();
+  const theirs = await (await browser.newContext()).newPage();
+  await signIn(theirs, other.email, "/dashboard");
+  await theirs.goto("/admin");
+  await expect(theirs).toHaveURL(/\/dashboard$/);
+  const opened = await theirs.goto(`/appointments/${visit.id}`);
+  expect(opened!.status()).toBe(404);
+});
