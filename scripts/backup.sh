@@ -93,7 +93,16 @@ fi
   -o "-c listen_addresses='' -c unix_socket_directories='$WORK'" start >/dev/null
 COPY="host=$WORK user=postgres dbname=postgres"
 "$BIN/psql" "$COPY" -Xq -c 'drop schema public cascade'
-"$BIN/pg_restore" --dbname="$COPY" --no-owner --no-privileges --exit-on-error "$PART"
+# Supabase marks columns with a setting of its own, which any other Postgres refuses.
+# It means nothing outside Supabase, so the definitions are restored without it.
+definitions() {
+  "$BIN/pg_restore" --section="$1" --no-owner --no-privileges --file=- "$PART" |
+    sed -E '/^ALTER TABLE .* SET \(pg_attver=[0-9]+\);$/d' |
+    "$BIN/psql" "$COPY" -X -q -v ON_ERROR_STOP=1 >/dev/null
+}
+definitions pre-data
+"$BIN/pg_restore" --dbname="$COPY" --section=data --no-owner --no-privileges --exit-on-error "$PART"
+definitions post-data
 "$BIN/psql" "$COPY" -X -At -v ON_ERROR_STOP=1 -c "$COUNTS" >"$WORK/after"
 
 if [ ! -s "$WORK/before" ] || ! diff "$WORK/before" "$WORK/after"; then

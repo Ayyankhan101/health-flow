@@ -150,6 +150,8 @@ the hosted server; point `POSTGRES_BIN` at them if they are not on the path.
   real patients use the site. Nothing runs it for you.
 - Keep that database's `PHONE_ENCRYPTION_KEY` somewhere safe that is not beside the dump.
   A dump cannot be read without it.
+- To restore a Supabase dump into any other Postgres, leave out the `pg_attver` settings
+  the way the script does; `pg_restore` alone stops at the first table.
 - Never put a dump in this repository or in a GitHub artifact: the repository is public.
 - Delete old dumps. They still hold patients who removed their account since.
 
