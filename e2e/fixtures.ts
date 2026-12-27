@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { translator } from "@/i18n/app";
+import { contactIndex } from "@/lib/crypto";
 import { createAdmin, registerDoctor } from "@/lib/server/accounts";
 import { decideDoctor } from "@/lib/server/admin";
 import { addDoctorDocument, addSlots } from "@/lib/server/doctors";
@@ -75,7 +76,7 @@ export async function registerAndVerify(page: Page) {
   const [account] = await db
     .select({ id: userAccount.id })
     .from(userAccount)
-    .where(eq(userAccount.email, email));
+    .where(eq(userAccount.emailIndex, contactIndex(email)));
   return account!.id;
 }
 

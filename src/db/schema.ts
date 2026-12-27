@@ -2,7 +2,6 @@ import {
   bigint,
   bigserial,
   boolean,
-  date,
   integer,
   jsonb,
   pgTable,
@@ -12,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { openedText, sealedJson, sealedText } from "./sealed";
 
 /** Mirrors migrations/0011_srs_mvp.sql; the SQL owns constraints and indexes. */
 
@@ -31,9 +31,13 @@ export type CallSignalKind = "join" | "offer" | "answer" | "ice" | "leave";
 export const userAccount = pgTable("user_account", {
   id: id(),
   role: text("role").$type<Role>().notNull(),
-  fullName: text("full_name").notNull(),
-  email: text("email"),
-  mobile: text("mobile"),
+  /** Sealed for a patient; write it through `storedContact`. */
+  fullName: openedText("full_name").notNull(),
+  email: sealedText("email"),
+  mobile: sealedText("mobile"),
+  /** `contactIndex` of the e-mail and mobile: how an account is found. */
+  emailIndex: text("email_index"),
+  mobileIndex: text("mobile_index"),
   passwordHash: text("password_hash").notNull(),
   locale: text("locale").$type<StoredLocale>().notNull().default("en"),
   active: boolean("active").notNull().default(true),
@@ -63,8 +67,8 @@ export const userSession = pgTable("user_session", {
 
 export const patientProfile = pgTable("patient_profile", {
   userId: uuid("user_id").primaryKey(),
-  dateOfBirth: date("date_of_birth"),
-  gender: text("gender").$type<Gender>(),
+  dateOfBirth: sealedText("date_of_birth"),
+  gender: sealedText("gender").$type<Gender>(),
   knownConditionsCipher: text("known_conditions_cipher"),
 });
 
@@ -120,7 +124,7 @@ export const symptomSubmission = pgTable("symptom_submission", {
   status: text("status").$type<SubmissionStatus>().notNull().default("in_progress"),
   currentQuestionId: text("current_question_id"),
   askedQuestionIds: jsonb("asked_question_ids").$type<string[]>().notNull().default([]),
-  redFlagRuleId: text("red_flag_rule_id"),
+  redFlagRuleId: sealedText("red_flag_rule_id"),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
   submittedAt: at("submitted_at"),
@@ -222,7 +226,8 @@ export const callSignal = pgTable("call_signal", {
   appointmentId: uuid("appointment_id").notNull(),
   senderId: uuid("sender_id").notNull(),
   kind: text("kind").$type<CallSignalKind>().notNull(),
-  payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+  /** Sealed: connection offers carry the callers' IP addresses. */
+  payload: sealedJson("payload").notNull(),
   createdAt: createdAt(),
 });
 

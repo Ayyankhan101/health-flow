@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   doctorProfile,
@@ -9,6 +9,7 @@ import {
   type StoredLocale,
   type VerificationStatus,
 } from "@/db/schema";
+import { contactIndex, encryptString, isSealed } from "@/lib/crypto";
 import {
   createToken,
   hashPassword,
@@ -68,6 +69,7 @@ export function contactValues(input: {
   mobile?: string;
 }) {
   const fullName = required(input.fullName, "invalid_name", 120);
+  if (isSealed(fullName)) throw new AppError("invalid_name");
   const email = input.email?.trim() ? normalizeEmail(input.email) : null;
   if (email && (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     throw new AppError("invalid_email");
@@ -79,6 +81,45 @@ export function contactValues(input: {
   }
   if (!email && !mobile) throw new AppError("contact_required");
   return { fullName, email, mobile };
+}
+
+type Contact = ReturnType<typeof contactValues>;
+
+/** The columns that hold a person's name and contacts, as they are stored. */
+export function storedContact(role: Role, contact: Contact) {
+  const { fullName, email, mobile } = contact;
+  return {
+    // Patients search doctors by name, so only a patient's is sealed.
+    fullName: role === "patient" ? encryptString(fullName) : fullName,
+    email,
+    mobile,
+    emailIndex: email && contactIndex(email),
+    mobileIndex: mobile && contactIndex(mobile),
+  };
+}
+
+/** The account with this e-mail or mobile, including a row not sealed yet. */
+function holds({ email, mobile }: { email?: string | null; mobile?: string | null }) {
+  return or(
+    email ? eq(userAccount.emailIndex, contactIndex(email)) : undefined,
+    email ? sql`${userAccount.email} = ${email}` : undefined,
+    mobile ? eq(userAccount.mobileIndex, contactIndex(mobile)) : undefined,
+    mobile ? sql`${userAccount.mobile} = ${mobile}` : undefined,
+  );
+}
+
+/** The unique indexes settle a race; this also sees rows that are not sealed yet. */
+export async function assertContactFree(
+  tx: Tx,
+  contact: Contact,
+  exceptId?: string,
+): Promise<void> {
+  const [taken] = await tx
+    .select({ id: userAccount.id })
+    .from(userAccount)
+    .where(and(holds(contact), exceptId ? ne(userAccount.id, exceptId) : undefined))
+    .limit(1);
+  if (taken) throw new AppError("duplicate_account", 409);
 }
 
 function accountValues(input: NewAccount) {
@@ -95,10 +136,12 @@ async function insertAccount(
   values: ReturnType<typeof accountValues>,
   passwordHash: string,
 ): Promise<string> {
+  await assertContactFree(tx, values);
   const [row] = await tx
     .insert(userAccount)
     .values({
-      ...values,
+      ...storedContact(role, values),
+      locale: values.locale,
       role,
       passwordHash,
       // Patients prove their contact; doctors are verified by an admin instead.
@@ -207,7 +250,7 @@ function findByIdentifier(identifier: string) {
     })
     .from(userAccount)
     .leftJoin(doctorProfile, eq(doctorProfile.userId, userAccount.id))
-    .where(eq(byEmail ? userAccount.email : userAccount.mobile, value))
+    .where(holds(byEmail ? { email: value } : { mobile: value }))
     .limit(1);
 }
 

@@ -41,7 +41,8 @@ export function encryptString(plain: string): string {
 
 export function decryptString(payload: string): string {
   const [version, ivPart, tagPart, cipherPart] = payload.split(":");
-  if (version !== VERSION || !ivPart || !tagPart || !cipherPart) {
+  // An empty text has an empty cipher part.
+  if (version !== VERSION || !ivPart || !tagPart || cipherPart === undefined) {
     throw new Error("Unsupported encrypted payload");
   }
 
@@ -55,6 +56,22 @@ export function decryptString(payload: string): string {
     decipher.update(Buffer.from(cipherPart, "base64url")),
     decipher.final(),
   ]).toString("utf8");
+}
+
+/** Whether a stored text came from `encryptString`. */
+export function isSealed(stored: string): boolean {
+  return stored.startsWith(`${VERSION}:`);
+}
+
+/**
+ * Finds an account by e-mail or mobile without storing either in a readable form. The
+ * encryption of a value differs every time; this is the same every time, and useless
+ * without the key. It comes from the encryption key, so a new SESSION_SECRET signs
+ * people out but never locks them out.
+ */
+export function contactIndex(contact: string): string {
+  const key = createHmac("sha256", keyFrom(secret())).update("contact-index-v1").digest();
+  return createHmac("sha256", key).update(contact, "utf8").digest("hex");
 }
 
 /** IPs are only ever stored as a keyed hash, for abuse investigation. */

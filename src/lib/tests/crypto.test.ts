@@ -12,7 +12,7 @@ vi.mock("node:crypto", async (importOriginal) => {
   };
 });
 
-import { decryptString, encryptString } from "../crypto";
+import { contactIndex, decryptString, encryptString } from "../crypto";
 
 const KEY = "unit-test-key-0123456789-abcdefghijklmnop";
 const OTHER_KEY = "another-test-key-9876543210-zyxwvutsrqpo";
@@ -57,5 +57,30 @@ describe("encryptString and decryptString", () => {
   it("refuses a short secret", () => {
     process.env.PHONE_ENCRYPTION_KEY = "too short";
     expect(() => encryptString("x")).toThrow("at least 32 characters");
+  });
+
+  it("round-trips an empty text", () => {
+    expect(decryptString(encryptString(""))).toBe("");
+  });
+
+  it("refuses a text that was changed or cut short", () => {
+    const stored = encryptString("private");
+    expect(() => decryptString(stored.slice(0, stored.lastIndexOf(":")))).toThrow();
+    expect(() => decryptString(`${stored}AA`)).toThrow();
+  });
+});
+
+describe("contactIndex", () => {
+  it("is the same every time for one contact and one key, and hides the contact", () => {
+    const index = contactIndex("person@example.test");
+    expect(contactIndex("person@example.test")).toBe(index);
+    expect(contactIndex("other@example.test")).not.toBe(index);
+    expect(index).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("depends on the encryption key", () => {
+    const index = contactIndex("person@example.test");
+    process.env.PHONE_ENCRYPTION_KEY = OTHER_KEY;
+    expect(contactIndex("person@example.test")).not.toBe(index);
   });
 });
