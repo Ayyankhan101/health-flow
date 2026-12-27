@@ -9,41 +9,16 @@ export const dynamic = "force-dynamic";
 const when = (time: Date | null) => (time ? formatInClinicTime(time.toISOString()) : "—");
 
 /** The people who booked this doctor, and nobody else's patients. */
-export default async function MyPatients({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string | string[] }>;
-}) {
+export default async function MyPatients() {
   const user = await requirePage("doctor");
-  const { q } = await searchParams;
-  const needle = typeof q === "string" ? q.trim() : "";
-  const patients = (await orNotFound(doctorPatients(user.id))).filter((patient) =>
-    patient.name.toLowerCase().includes(needle.toLowerCase()),
-  );
+  const patients = await orNotFound(doctorPatients(user.id));
 
   return (
     <div className="wrap page" dir="ltr">
       <h1>My patients</h1>
       <p className="muted">People with an appointment with you, coming or completed.</p>
-      <form className="row filters tools" action="/patients">
-        <input
-          type="search"
-          name="q"
-          defaultValue={needle}
-          placeholder="Name"
-          aria-label="Name"
-        />
-        <button type="submit" className="btn">
-          Search
-        </button>
-        <Link className="more" href="/patients">
-          Clear
-        </Link>
-      </form>
       {patients.length === 0 ? (
-        <div className="empty">
-          {needle ? "No patient matches." : "Nobody has booked you yet."}
-        </div>
+        <div className="empty">Nobody has booked you yet.</div>
       ) : (
         <div className="panel scroll">
           <table>

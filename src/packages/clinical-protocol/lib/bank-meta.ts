@@ -28,7 +28,7 @@ export const CONTENT_REVIEW: {
     "are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. " +
     "Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; " +
     "that rewrite did not touch the question bank or the red-flag copy. " +
-    "The account-removal strings (added 2026-12-27) are UNREVIEWED in all four locales.",
+    "The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales.",
 };
 
 export function isLocaleReviewed(locale: Locale): boolean {

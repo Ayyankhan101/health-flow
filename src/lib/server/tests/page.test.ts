@@ -17,6 +17,6 @@ describe("a page an unverified doctor may not open", () => {
   it("sends them to the screen that explains their status", async () => {
     await expect(
       orNotFound(Promise.reject(new AppError("doctor_not_approved", 403))),
-    ).rejects.toMatchObject({ digest: expect.stringContaining(";/appointments;") });
+    ).rejects.toMatchObject({ digest: expect.stringContaining(";/dashboard;") });
   });
 });

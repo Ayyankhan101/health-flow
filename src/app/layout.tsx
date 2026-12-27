@@ -29,7 +29,7 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     width: "device-width",
     initialScale: 1,
-    themeColor: dark ? "#0e1a1d" : "#008678",
+    themeColor: dark ? "#0e1a1d" : "#008375",
     colorScheme: dark ? "dark" : "only light",
   };
 }

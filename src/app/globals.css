@@ -6,7 +6,7 @@
 @font-face{font-family:DM;src:url(/fonts/dm-sans-400.woff) format("woff");font-weight:400;font-display:swap}
 @font-face{font-family:DM;src:url(/fonts/dm-sans-700.woff) format("woff");font-weight:700;font-display:swap}
 
-:root{color-scheme:light;color-scheme:only light;--paper:#fff;--profile-ink:#202c2a;--profile-muted:#485d59;--profile-accent:#00695e;--ink:#102b43;--muted:#50677a;--teal:#008678;--deep:#006b61;--mist:#e7f8f4;--line:#dce7ea;--lite:#f5f9fa;--purple:#6454bc;--red:#b43837;--max:1200px;--shadow:0 12px 38px #13374d1a}
+:root{color-scheme:light;color-scheme:only light;--paper:#fff;--profile-ink:#202c2a;--profile-muted:#485d59;--profile-accent:#00695e;--ink:#102b43;--muted:#50677a;--teal:#008375;--deep:#006b61;--mist:#e7f8f4;--line:#dce7ea;--lite:#f5f9fa;--purple:#6454bc;--red:#b43837;--max:1200px;--shadow:0 12px 38px #13374d1a}
 
 *{box-sizing:border-box}
 
@@ -948,6 +948,11 @@ a.option{width:100%;justify-content:start;gap:8px;align-items:center;padding:11p
 .medium{max-width:860px}
 .page .panel.stack{margin-top:20px}
 .scroll{overflow-x:auto}
+/* On a phone the table scrolls inside its panel; squeezed, it broke words into letters. */
+.panel.scroll table{min-width:600px}
+.panel.scroll :is(.tag,.btn){white-space:nowrap}
+.page .stats .panel{margin-top:0}
+.page section>h2+:is(.panel,.empty){margin-top:12px}
 table{border-collapse:collapse;width:100%;font-size:.93rem}
 th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 th{font-size:.85rem;color:var(--muted);font-weight:700}

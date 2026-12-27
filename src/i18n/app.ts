@@ -514,6 +514,12 @@ export const APP_COPY = {
     "Camera on ya off",
     "کمره چالانه یا بنده",
   ),
+  callFailed: c(
+    "The call could not connect. Check your internet, then leave the call and join again.",
+    "کال نہیں جڑ سکی۔ اپنا انٹرنیٹ دیکھیں، پھر کال چھوڑ کر دوبارہ شامل ہوں۔",
+    "Call connect nahi ho saki. Apna internet check karein, phir call chhor kar dobara shamil hon.",
+    "کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا کال پرېږدئ او له سره ورګډ شئ.",
+  ),
   leaveCall: c("Leave call", "کال چھوڑیں", "Call chhorein", "کال پرېږدئ"),
   noMedia: c(
     "Camera or microphone access was refused.",
