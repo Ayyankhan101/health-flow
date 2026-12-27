@@ -4,26 +4,19 @@ import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
+import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
-import { errorText, specialtyLabel, translator, type CopyKey } from "@/i18n/app";
-import { verificationReason } from "@/lib/server/admin";
+import { errorText, specialtyLabel, translator } from "@/i18n/app";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 import { requirePage } from "@/lib/server/session";
-import { formatInClinicTime } from "@/lib/time";
+import { clinicDay, formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
-  confirmed: { key: "statusConfirmed", tag: "tag" },
-  completed: { key: "statusCompleted", tag: "tag" },
-  cancelled: { key: "statusCancelled", tag: "tag off" },
-  missed: { key: "statusMissed", tag: "tag pending" },
-};
-
-type Query = { status?: string; day?: string };
+type Query = { status?: string | string[]; day?: string | string[] };
 
 export default async function Appointments({
   searchParams,
@@ -137,38 +130,13 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
 }
 
 async function DoctorList({ doctorId, query }: { doctorId: string; query: Query }) {
-  const profile = await getOwnDoctorProfile(doctorId);
-  if (profile.status !== "approved") {
-    const reason = await verificationReason(doctorId);
-    return (
-      <div className="wrap page medium" dir="ltr">
-        <h1>Appointments</h1>
-        <div className="panel stack">
-          <span className="tag pending">Verification: {profile.status}</span>
-          <p>
-            {profile.status === "pending"
-              ? "An administrator has to verify your documents before patients can book you."
-              : profile.status === "rejected"
-                ? "Your application was not approved. Correct your details or upload a new document in your profile to send it back for review."
-                : "Your account is suspended, so patients cannot book you. Contact the administrator."}
-          </p>
-          {reason && (
-            <p className="warn" dir="auto">
-              Reason: {reason}
-            </p>
-          )}
-          <Link className="btn" href="/profile">
-            Open my profile
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // The dashboard explains why a doctor cannot consult yet.
+  if ((await getOwnDoctorProfile(doctorId)).status !== "approved") redirect("/dashboard");
 
   const status = (Object.keys(STATUS) as AppointmentStatus[]).find(
     (key) => key === query.status,
   );
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(query.day ?? "") ? query.day : undefined;
+  const day = clinicDay(query.day);
   const rows = await doctorAppointments(doctorId, { status, day });
 
   return (
@@ -193,47 +161,7 @@ async function DoctorList({ doctorId, query }: { doctorId: string; query: Query 
       {rows.length === 0 ? (
         <div className="empty">No appointments match.</div>
       ) : (
-        <div className="panel scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Time (PKT)</th>
-                <th>Patient</th>
-                <th>Status</th>
-                <th>Report</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td>{formatInClinicTime(row.startsAt.toISOString())}</td>
-                  <td>{row.patientName}</td>
-                  <td>
-                    <span className={STATUS[row.status].tag}>{row.status}</span>
-                  </td>
-                  <td>
-                    {row.redFlag && <span className="tag pending">Warning flag</span>}{" "}
-                    {row.awaitsPayment
-                      ? "Awaiting payment"
-                      : row.hasReport
-                        ? row.reviewed
-                          ? "Reviewed"
-                          : "Not yet reviewed"
-                        : "None"}
-                  </td>
-                  <td>
-                    {row.status !== "cancelled" && (
-                      <Link className="btn mini alt" href={`/appointments/${row.id}`}>
-                        Open
-                      </Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <VisitTable rows={rows} />
       )}
     </div>
   );

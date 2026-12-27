@@ -3,7 +3,7 @@
 ## Vercel + Supabase (for testing)
 
 Use test data only. Translations, intake wording and consent text are not yet
-reviewed, and this setup has no backups configured.
+reviewed, and nothing makes backups by itself: see [Backups](#backups).
 
 ### 1. Supabase
 
@@ -134,6 +134,61 @@ While the site is in demo mode:
 - Sessions do not carry over in either direction: people sign in again after a switch.
 - The demo database is not backed up and may be reset at any time.
 
+## Backups
+
+```sh
+DATABASE_URL='<session pooler string, port 5432>' \
+DATABASE_CA_CERT="$(cat <the Supabase CA certificate>)" bash scripts/backup.sh
+```
+
+This writes a dump to `~/HealthflowBackups` (or `HEALTHFLOW_BACKUP_DIR`), restores it
+into a throwaway Postgres on your machine and compares the row count of every table. It
+keeps the file only if they match. The local Postgres tools must be at least as new as
+the hosted server; point `POSTGRES_BIN` at them if they are not on the path.
+
+- Run it before every migration of a database with real data, and on a schedule once
+  real patients use the site. Nothing runs it for you.
+- Keep that database's `PHONE_ENCRYPTION_KEY` somewhere safe that is not beside the dump.
+  A dump cannot be read without it.
+- To restore a Supabase dump into any other Postgres, leave out the `pg_attver` settings
+  the way the script does; `pg_restore` alone stops at the first table.
+- Never put a dump in this repository or in a GitHub artifact: the repository is public.
+- Delete old dumps. They still hold patients who removed their account since.
+
+## Monitoring
+
+`.github/workflows/health.yml` asks `/api/health` every 30 minutes and fails when the
+site or its database does not answer; GitHub then sends an e-mail. It does nothing until
+the repository variable `HEALTH_URL` holds the full address of `/api/health`. GitHub may
+start a scheduled run late, and stops the schedule after 60 days without a commit.
+
+## Sealing the rows of an earlier release
+
+[ADR-0013](./adr/0013-sealed-details-and-account-removal.md) encrypts names and contacts.
+The new release reads both plain and sealed rows, so the site works before this step, but
+rows written earlier stay in plain text until you run it. Do each database in this order:
+
+1. Back it up with `scripts/backup.sh`.
+2. Apply migration `0015`. A production build does this for the real database. For the
+   demo database, run `npm run db:migrate` by hand **before** the deployment, because the
+   new release cannot sign anybody in without the new columns. The older release keeps
+   working with them.
+3. Deploy the new release and sign in once. **From here on, do not use Vercel's Instant
+   Rollback to a release from before ADR-0013.** Everything written since is encrypted:
+   an older release cannot sign those people in, and it erases a red flag without an
+   error when the patient answers the next question. Fix forward, or restore the backup
+   together with the older release.
+4. Try the sealing, then do it. Set `DATABASE_URL` and `PHONE_ENCRYPTION_KEY` of the same
+   database:
+
+   ```sh
+   npm run db:seal            # counts the rows, changes nothing
+   npm run db:seal -- --yes   # encrypts them
+   ```
+
+   It stops without changing anything if the key does not open what is already stored.
+5. Sign in again as a patient, a doctor and an admin.
+
 ## Environment variables
 
 In production the server refuses to start, and a Vercel production build fails,
@@ -156,7 +211,7 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `APP_ORIGIN` | Yes in production | The address browsers type. State-changing requests from other origins are refused; unset in production, all of them are (fails closed). |
 | `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Production refuses to hash without it. Outside production it falls back to the public constant `dev-only`. |
-| `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts stored verification documents. Keep the old value or old ciphertext cannot be read. |
+| `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts names, contacts, clinical text and stored verification documents, and finds an account at sign-in. Never change it: old rows could not be read and nobody could sign in. |
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. Set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |

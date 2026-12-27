@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { translator } from "@/i18n/app";
+import { contactIndex } from "@/lib/crypto";
 import { createAdmin, registerDoctor } from "@/lib/server/accounts";
 import { decideDoctor } from "@/lib/server/admin";
 import { addDoctorDocument, addSlots } from "@/lib/server/doctors";
@@ -18,18 +19,25 @@ export const PASSWORD = "e2e-only-password";
 
 const unique = () => randomUUID().slice(0, 8);
 
+export async function anAdmin() {
+  const email = `admin-${unique()}@example.test`;
+  const { userId: id } = await createAdmin({
+    fullName: "Browser Admin",
+    email,
+    password: PASSWORD,
+  });
+  return { id, email };
+}
+
 /** An approved doctor with three open times tomorrow, from 10:00 in Pakistan. */
 export async function aDoctor() {
   const tag = unique();
   const name = `Dr. Browser ${tag}`;
-  const { userId: adminId } = await createAdmin({
-    fullName: "Browser Admin",
-    email: `admin-${tag}@example.test`,
-    password: PASSWORD,
-  });
+  const email = `doctor-${tag}@example.test`;
+  const { id: adminId } = await anAdmin();
   const { userId: id } = await registerDoctor({
     fullName: name,
-    email: `doctor-${tag}@example.test`,
+    email,
     password: PASSWORD,
     specialty: "General Physician",
     city: "Peshawar",
@@ -50,14 +58,26 @@ export async function aDoctor() {
   startsAt.setUTCDate(startsAt.getUTCDate() + 1);
   startsAt.setUTCHours(5, 0, 0, 0);
   await addSlots(id, { startsAt, durationMinutes: 20, count: 3 });
-  return { id, name };
+  return { id, name, email };
+}
+
+/** Signs in through the form and waits for the page that role lands on. */
+export async function signIn(page: Page, email: string, home: string) {
+  await page.goto("/signin");
+  await page.getByLabel(t("emailOrMobile")).fill(email);
+  await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
+  await page
+    .locator("form")
+    .getByRole("button", { name: t("signIn") })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${home}$`));
 }
 
 /** Registers through the form and stops at the code screen. */
-export async function register(page: Page) {
+export async function register(page: Page, name = "Browser Patient") {
   const email = `patient-${unique()}@example.test`;
   await page.goto("/register");
-  await page.getByLabel(t("fullName")).fill("Browser Patient");
+  await page.getByLabel(t("fullName")).fill(name);
   await page.getByLabel(t("email")).fill(email);
   await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: t("register") }).click();
@@ -65,8 +85,8 @@ export async function register(page: Page) {
   return email;
 }
 
-export async function registerAndVerify(page: Page) {
-  const email = await register(page);
+export async function registerAndVerify(page: Page, name?: string) {
+  const email = await register(page, name);
   await page.getByRole("button", { name: t("sendCode") }).click();
   const code = await page.getByRole("status").locator("strong").innerText();
   await page.getByLabel(t("codeLabel")).fill(code);
@@ -75,7 +95,7 @@ export async function registerAndVerify(page: Page) {
   const [account] = await db
     .select({ id: userAccount.id })
     .from(userAccount)
-    .where(eq(userAccount.email, email));
+    .where(eq(userAccount.emailIndex, contactIndex(email)));
   return account!.id;
 }
 

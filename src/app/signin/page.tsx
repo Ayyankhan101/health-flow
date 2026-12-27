@@ -7,7 +7,11 @@ import { homePathFor } from "@/packages/tenancy";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignIn() {
+export default async function SignIn({
+  searchParams,
+}: {
+  searchParams: Promise<{ removed?: string }>;
+}) {
   const user = await currentUser();
   if (user) redirect(homePathFor(user.role));
   const locale = await getLocale();
@@ -17,6 +21,11 @@ export default async function SignIn() {
     <div className="wrap page narrow">
       <h1>{t("signIn")}</h1>
       <br />
+      {(await searchParams).removed && (
+        <p className="success" role="status">
+          {t("accountRemoved")}
+        </p>
+      )}
       <AuthForm mode="signin" locale={locale} />
     </div>
   );

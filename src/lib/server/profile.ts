@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { patientProfile, userAccount, type Gender } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
-import { contactValues } from "./accounts";
+import { assertContactFree, contactValues, storedContact } from "./accounts";
 import { appendAuditTx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
 
@@ -82,7 +82,11 @@ export async function updatePatientProfile(
 
   try {
     await db.transaction(async (tx) => {
-      await tx.update(userAccount).set(contact).where(eq(userAccount.id, patientId));
+      await assertContactFree(tx, contact, patientId);
+      await tx
+        .update(userAccount)
+        .set(storedContact("patient", contact))
+        .where(eq(userAccount.id, patientId));
       await tx
         .insert(patientProfile)
         .values({ userId: patientId, ...details })

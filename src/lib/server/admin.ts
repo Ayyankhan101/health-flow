@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -8,16 +8,26 @@ import {
   userAccount,
   type VerificationStatus,
 } from "@/db/schema";
-import { decryptString } from "@/lib/crypto";
-import { appendAudit, appendAuditTx } from "./audit";
+import { decryptString, encryptString } from "@/lib/crypto";
+import { clinicDayKey } from "@/lib/time";
+import { normalizeMobile } from "@/packages/tenancy";
+import { onClinicDay } from "./appointments";
+import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 
 /** Admins see accounts and documents, never clinical content. */
 
-export async function listDoctorApplications(status?: VerificationStatus) {
-  const rows = await db
+const MAX_ROWS = 200;
+
+/** Doctors of one standing or all, searched by name, registration number, specialty or city. */
+export async function listDoctorApplications(
+  filter: { status?: VerificationStatus; q?: string } = {},
+) {
+  const { status } = filter;
+  const needle = filter.q?.trim().toLowerCase() ?? "";
+  const found = await db
     .select({
       id: userAccount.id,
       name: userAccount.fullName,
@@ -36,6 +46,13 @@ export async function listDoctorApplications(status?: VerificationStatus) {
     .innerJoin(userAccount, eq(userAccount.id, doctorProfile.userId))
     .where(status ? eq(doctorProfile.status, status) : undefined)
     .orderBy(desc(userAccount.createdAt));
+  const rows = found
+    .filter((row) =>
+      [row.name, row.registrationNumber, row.specialty, row.city].some((value) =>
+        value.toLowerCase().includes(needle),
+      ),
+    )
+    .slice(0, MAX_ROWS);
 
   const documents = rows.length
     ? await db
@@ -119,26 +136,34 @@ export async function decideDoctor(
     await notify(tx, { userId: doctorId, kind: `doctor_${decision}` });
 
     // A doctor who may no longer consult cannot keep patients waiting.
-    if (decision === "approved") return;
-    const cancelled = await tx
-      .update(appointment)
-      .set({ status: "cancelled", updatedAt: new Date() })
-      .where(
-        and(
-          eq(appointment.doctorId, doctorId),
-          eq(appointment.status, "confirmed"),
-          gt(appointment.startsAt, new Date()),
-        ),
-      )
-      .returning({ id: appointment.id, patientId: appointment.patientId });
-    for (const row of cancelled) {
-      await notify(tx, {
-        userId: row.patientId,
-        kind: "appointment_cancelled",
-        appointmentId: row.id,
-      });
-    }
+    if (decision !== "approved") await cancelComing(tx, "doctor", doctorId);
   });
+}
+
+/** Cancels what this person has not started yet, and tells the other side of each. */
+async function cancelComing(tx: Tx, side: "doctor" | "patient", id: string) {
+  const cancelled = await tx
+    .update(appointment)
+    .set({ status: "cancelled", updatedAt: new Date() })
+    .where(
+      and(
+        eq(side === "doctor" ? appointment.doctorId : appointment.patientId, id),
+        eq(appointment.status, "confirmed"),
+        gt(appointment.startsAt, new Date()),
+      ),
+    )
+    .returning({
+      id: appointment.id,
+      patientId: appointment.patientId,
+      doctorId: appointment.doctorId,
+    });
+  for (const row of cancelled) {
+    await notify(tx, {
+      userId: side === "doctor" ? row.patientId : row.doctorId,
+      kind: "appointment_cancelled",
+      appointmentId: row.id,
+    });
+  }
 }
 
 /** Why the doctor's account is rejected or suspended, as the administrator wrote it. */
@@ -164,8 +189,31 @@ export async function verificationReason(doctorId: string): Promise<string | nul
   return typeof note === "string" ? note : null;
 }
 
-export function listPatients() {
-  return db
+/** Enough to tell two people apart on a call, and not enough to contact them. */
+const masked = {
+  email: (email: string | null) => email && email.replace(/^(.)[^@]*/u, "$1•••"),
+  mobile: (mobile: string | null) => mobile && `•••${mobile.slice(-4)}`,
+};
+
+const SEARCH = "patient-search:";
+
+/** A search for a patient names a person, so it goes into the address encrypted. */
+export const sealSearch = (q: string) => encryptString(SEARCH + q.slice(0, 200));
+
+/** The search in an address, or nothing when `sealSearch` did not write it. */
+export function openSearch(sealed: unknown): string {
+  if (typeof sealed !== "string") return "";
+  try {
+    const opened = decryptString(sealed);
+    return opened.startsWith(SEARCH) ? opened.slice(SEARCH.length) : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Patients by part of a name, or by a whole e-mail address or mobile number. */
+export async function listPatients(filter: { q?: string; active?: boolean } = {}) {
+  const rows = await db
     .select({
       id: userAccount.id,
       name: userAccount.fullName,
@@ -175,9 +223,30 @@ export function listPatients() {
       createdAt: userAccount.createdAt,
     })
     .from(userAccount)
-    .where(eq(userAccount.role, "patient"))
-    .orderBy(desc(userAccount.createdAt))
-    .limit(500);
+    .where(
+      and(
+        eq(userAccount.role, "patient"),
+        filter.active === undefined ? undefined : eq(userAccount.active, filter.active),
+      ),
+    )
+    .orderBy(desc(userAccount.createdAt));
+  // Names are encrypted, so the database cannot search them. Opening every row takes
+  // tens of milliseconds at ten thousand patients; past that, store a search index.
+  const needle = filter.q?.trim().toLowerCase() ?? "";
+  const mobile = normalizeMobile(needle);
+  return rows
+    .filter(
+      (row) =>
+        row.name.toLowerCase().includes(needle) ||
+        row.email === needle ||
+        (mobile !== null && row.mobile === mobile),
+    )
+    .slice(0, MAX_ROWS)
+    .map((row) => ({
+      ...row,
+      email: masked.email(row.email),
+      mobile: masked.mobile(row.mobile),
+    }));
 }
 
 export async function setPatientActive(
@@ -200,14 +269,24 @@ export async function setPatientActive(
       subjectType: "user_account",
       subjectId: patientId,
     });
+    // Nobody could join these, and the doctor's time would stay taken.
+    if (!active) await cancelComing(tx, "patient", patientId);
   });
 }
 
-export async function activityCounts() {
+export async function activityCounts(now: Date = new Date()) {
   const accounts = await db
     .select({ role: userAccount.role, total: count() })
     .from(userAccount)
     .groupBy(userAccount.role);
+  const deactivatedPatients = await db.$count(
+    userAccount,
+    and(eq(userAccount.role, "patient"), eq(userAccount.active, false)),
+  );
+  const today = await db.$count(
+    appointment,
+    and(onClinicDay(clinicDayKey(now)), ne(appointment.status, "cancelled")),
+  );
   const doctors = await db
     .select({ status: doctorProfile.status, total: count() })
     .from(doctorProfile)
@@ -222,6 +301,8 @@ export async function activityCounts() {
 
   return {
     patients: of(accounts, "role", "patient"),
+    deactivatedPatients,
+    today,
     approvedDoctors: of(doctors, "status", "approved"),
     pendingDoctors: of(doctors, "status", "pending"),
     confirmed: of(appointments, "status", "confirmed"),

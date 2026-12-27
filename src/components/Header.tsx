@@ -48,7 +48,9 @@ export default function Header({
   const nav: NavItem[] =
     user?.role === "doctor"
       ? [
+          { href: "/dashboard", label: "Dashboard" },
           { href: "/appointments", label: "Appointments" },
+          { href: "/patients", label: "Patients" },
           { href: "/availability", label: "Availability" },
           { href: "/profile", label: "My profile" },
         ]

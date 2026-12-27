@@ -1,19 +1,58 @@
+import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
-import { listPatients } from "@/lib/server/admin";
+import AdminFilters, { oneOf } from "@/components/AdminFilters";
+import { listPatients, openSearch, sealSearch } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPatients() {
+const ACCOUNT = ["active", "deactivated"] as const;
+
+async function search(form: FormData) {
+  "use server";
   await requirePage("admin");
-  const patients = await listPatients();
+  const query = new URLSearchParams();
+  const q = String(form.get("q") ?? "").trim();
+  if (q) query.set("q", sealSearch(q));
+  const account = oneOf(String(form.get("account")), ACCOUNT);
+  if (account) query.set("account", account);
+  redirect(`/admin/patients?${query}`);
+}
+
+export default async function AdminPatients({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; account?: string | string[] }>;
+}) {
+  await requirePage("admin");
+  const query = await searchParams;
+  const q = openSearch(query.q);
+  const account = oneOf(query.account, ACCOUNT);
+  const patients = await listPatients({
+    q,
+    active: account && account === "active",
+  });
 
   return (
     <div className="wrap page" dir="ltr">
       <h1>Patients</h1>
-      <br />
-      <div className="panel scroll">
+      <p className="muted">
+        Accounts only. Search by name, or by a complete e-mail address or mobile number.
+      </p>
+      <AdminFilters
+        action="/admin/patients"
+        submit={search}
+        search={{ label: "Name, e-mail or mobile", value: q }}
+        choice={{
+          name: "account",
+          all: "Every account",
+          options: ACCOUNT,
+          value: account,
+        }}
+      />
+      {patients.length === 0 && <div className="empty">No patient matches.</div>}
+      <div className="panel scroll" hidden={patients.length === 0}>
         <table>
           <thead>
             <tr>
@@ -39,7 +78,11 @@ export default async function AdminPatients() {
                   <ActionButton
                     url={`/api/admin/patients/${patient.id}`}
                     body={{ active: !patient.active }}
-                    ask={`${patient.active ? "Deactivate" : "Reactivate"} ${patient.name}?`}
+                    ask={
+                      patient.active
+                        ? `Deactivate ${patient.name}? Their coming appointments are cancelled and the doctors are told.`
+                        : `Reactivate ${patient.name}?`
+                    }
                     className={patient.active ? "btn mini danger" : "btn mini alt"}
                   >
                     {patient.active ? "Deactivate" : "Reactivate"}

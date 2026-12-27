@@ -1,5 +1,5 @@
-import { getPool } from "../src/db/client";
-import type { StoredLocale } from "../src/db/schema";
+import { db, getPool } from "../src/db/client";
+import { userAccount, type StoredLocale } from "../src/db/schema";
 import { createAdmin, registerDoctor, registerPatient } from "../src/lib/server/accounts";
 import { decideDoctor } from "../src/lib/server/admin";
 import { bookAppointment, cancelAppointment } from "../src/lib/server/appointments";
@@ -288,16 +288,14 @@ async function main() {
 
   const pool = getPool();
   const migrated = await pool.query(
-    "select 1 from information_schema.columns where table_name = 'appointment' and column_name = 'payment_due'",
+    "select 1 from information_schema.columns where table_name = 'user_account' and column_name = 'email_index'",
   );
   if (migrated.rows.length === 0) {
     fail(
-      "This database is not at migration 0014. Run npm run db:migrate on the demo database first.",
+      "This database is not at migration 0015. Run npm run db:migrate on the demo database first.",
     );
   }
-  const { rows: accounts } = await pool.query<{ email: string | null }>(
-    "select email from user_account",
-  );
+  const accounts = await db.select({ email: userAccount.email }).from(userAccount);
   if (accounts.some((row) => !row.email?.endsWith(`@${DOMAIN}`))) {
     fail(
       "This database has accounts outside the demo domain, so it may hold real people. Nothing was written.",

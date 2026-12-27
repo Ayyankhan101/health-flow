@@ -90,7 +90,13 @@ export default function VideoCall({
       if (remote.current) remote.current.srcObject = event.streams[0] ?? null;
     };
     connection.onconnectionstatechange = () => {
-      if (connection.connectionState === "connected") setState("connected");
+      if (connection.connectionState === "connected") {
+        setProblem("");
+        setState("connected");
+      } else if (connection.connectionState === "failed") {
+        setProblem(t("callFailed"));
+        setState("waiting");
+      }
     };
     peer.current = connection;
     return connection;

@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, getPool } from "@/db/client";
-import { auditEvent, doctorDocument } from "@/db/schema";
+import { auditEvent, doctorDocument, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { login, sessionUser } from "../accounts";
 import {
@@ -259,15 +260,17 @@ describe("account control", () => {
     await aPatient();
     const adminId = await anAdmin();
     const patientId = await aPatient();
-    const { listPatients } = await import("../admin");
-    const patient = (await listPatients()).find((row) => row.id === patientId)!;
-    const { token } = await login({ identifier: patient.email!, password: PASSWORD });
+    const [patient] = await db
+      .select()
+      .from(userAccount)
+      .where(eq(userAccount.id, patientId));
+    const { token } = await login({ identifier: patient!.email!, password: PASSWORD });
 
     await setPatientActive(adminId, patientId, false);
     expect(await sessionUser(token)).toBeNull();
     await setPatientActive(adminId, patientId, true);
     await expect(
-      login({ identifier: patient.email!, password: PASSWORD }),
+      login({ identifier: patient!.email!, password: PASSWORD }),
     ).resolves.toBeTruthy();
   });
 

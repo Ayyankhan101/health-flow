@@ -400,7 +400,6 @@ export async function startIntake(
         action: "intake.started",
         subjectType: "symptom_submission",
         subjectId: row!.id,
-        metadata: { redFlag: redFlag?.ruleId ?? null },
       });
       return row!.id;
     })

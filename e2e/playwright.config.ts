@@ -24,7 +24,12 @@ export default defineConfig({
     permissions: ["camera", "microphone"],
     launchOptions: {
       executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-      args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+      args: [
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+        // Both ends of a call are on this machine, whatever its network allows.
+        "--allow-loopback-in-peer-connection",
+      ],
     },
   },
   webServer: {

@@ -42,6 +42,15 @@ function noonOf(dayKey: string): Date {
   return new Date(`${dayKey}T12:00:00+05:00`);
 }
 
+/** A day typed into the address bar: kept only when it is a real "YYYY-MM-DD". */
+export function clinicDay(value: string | string[] | undefined): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const noon = noonOf(value);
+  return !Number.isNaN(noon.getTime()) && clinicDayKey(noon) === value
+    ? value
+    : undefined;
+}
+
 export function addClinicDays(dayKey: string, days: number): string {
   return clinicDayKey(new Date(noonOf(dayKey).getTime() + days * 86_400_000));
 }
@@ -65,4 +74,3 @@ export function clinicClock(value: string | Date, locale = "en-GB"): string {
     timeZone: CLINIC_TIME_ZONE,
   });
 }
-

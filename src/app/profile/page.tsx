@@ -112,6 +112,31 @@ async function PatientProfile({
           </Link>
         )}
       </div>
+      <details className="panel">
+        <summary>{t("removeAccount")}</summary>
+        <p className="warn">{t("removeAccountBody")}</p>
+        <br />
+        <ApiForm
+          url="/api/profile"
+          method="DELETE"
+          locale={locale}
+          submitLabel={t("removeAccount")}
+          savedLabel={t("accountRemoved")}
+          doneHref="/signin?removed=1"
+          submitClass="btn danger"
+          className="stack"
+        >
+          <label className="field">
+            {t("password")}
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+        </ApiForm>
+      </details>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, rateLimit, symptomSubmission, userAccount } from "@/db/schema";
 import { errorText, translator } from "@/i18n/app";
+import { contactIndex } from "@/lib/crypto";
 import { finishConsultation } from "@/lib/server/consultation";
 import { appointmentReport, reviewReport } from "@/lib/server/review";
 import { EMERGENCY_COPY } from "@/packages/clinical-protocol";
@@ -148,7 +149,7 @@ test("an unverified patient cannot book", async ({ page }) => {
     .select({ id: appointment.id })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.patientId))
-    .where(eq(userAccount.email, email));
+    .where(eq(userAccount.emailIndex, contactIndex(email)));
   expect(held).toEqual([]);
 });
 

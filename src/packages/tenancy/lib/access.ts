@@ -16,5 +16,5 @@ export function canPractise(actor: Actor): boolean {
 
 export function homePathFor(role: Role): string {
   if (role === "admin") return "/admin";
-  return role === "doctor" ? "/appointments" : "/";
+  return role === "doctor" ? "/dashboard" : "/";
 }
