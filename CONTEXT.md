@@ -13,7 +13,7 @@ A clinician with an account. Only an approved doctor can be booked, consult or p
 _Avoid_: Provider, user
 
 **Admin**:
-A person who approves doctors and manages accounts and appointments. An admin does not see clinical content.
+A person who approves doctors and manages accounts and appointments. An admin does not see clinical content, and sees a patient's contact only in masked form.
 _Avoid_: Superuser, clinic manager
 
 **Verification**:
@@ -100,6 +100,18 @@ _Avoid_: Chart, EMR, medical log
 
 **Verified contact**:
 A patient has confirmed, with a 6-digit code, the e-mail address or mobile number they registered with. Needed before booking or an intake once `VERIFICATION_DELIVERY` is set; off by default.
+
+**Sealed**:
+Encrypted before it is stored and opened only by the app. It covers everything that identifies a patient or describes their health.
+_Avoid_: Hashed, protected
+
+**Removed account**:
+A patient deleted their own account, and everything stored about them went with it. It cannot be undone.
+_Avoid_: Deactivated, closed
+
+**Deactivated account**:
+An admin stopped an account from signing in. Its records stay, and the admin can reactivate it.
+_Avoid_: Removed, deleted
 
 **Payment gate**:
 Nothing of an appointment's content reaches the doctor until it is paid. It applies to appointments booked while `PAYMENT_PROVIDER` is set; off by default.
