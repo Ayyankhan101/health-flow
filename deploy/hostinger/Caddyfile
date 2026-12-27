@@ -1,0 +1,13 @@
+__DOMAIN__ {
+	encode zstd gzip
+	# Documents and voice clips are at most 3 MB before encoding.
+	request_body {
+		max_size 5MB
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3055 {
+		# The sign-in limits count by this address, so a client's own value is replaced.
+		header_up X-Forwarded-For {remote_host}
+		header_up -X-Real-IP
+	}
+}
