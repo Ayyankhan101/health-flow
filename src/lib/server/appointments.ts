@@ -141,6 +141,7 @@ export async function cancelAppointment(
     (actor.role === "patient" && row.patientId === actor.id) ||
     (actor.role === "doctor" && row.doctorId === actor.id);
   if (!involved) throw new AppError("not_found", 404);
+  if (actor.role === "doctor") await assertApprovedDoctor(db, actor.id);
 
   await db.transaction(async (tx) => {
     const changed = await tx
@@ -342,6 +343,7 @@ export async function markMissed(
 ): Promise<void> {
   const row = await findAppointment(appointmentId);
   if (row.doctorId !== doctorId) throw new AppError("not_found", 404);
+  await assertApprovedDoctor(db, doctorId);
   if (row.startsAt.getTime() + row.durationMinutes * 60_000 > now.getTime()) {
     throw new AppError("not_over_yet", 409);
   }
@@ -443,11 +445,13 @@ export async function doctorAppointments(
     .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
       const locked = awaitsPayment({ paymentDue, paidAt });
+      // A missed or cancelled visit opens nothing the patient reported.
+      const stands = row.status === "confirmed" || row.status === "completed";
       return {
         ...row,
         awaitsPayment: locked,
         hasReport: !locked && submissionId !== null,
-        redFlag: locked ? null : redFlagFor(redFlagRuleId),
+        redFlag: !locked && stands ? redFlagFor(redFlagRuleId) : null,
         reviewed: !locked && reviewedAt !== null,
       };
     });
