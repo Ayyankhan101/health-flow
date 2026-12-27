@@ -37,9 +37,19 @@ export async function paidAppointment(doctorId: string, appointmentId: string) {
   return row;
 }
 
+/**
+ * A paid visit whose clinical content this doctor may still read. A missed visit
+ * gives no standing: its report may by now be another doctor's to edit.
+ */
+async function readableAppointment(doctorId: string, appointmentId: string) {
+  const row = await paidAppointment(doctorId, appointmentId);
+  if (row.status === "missed") throw new AppError("not_found", 404);
+  return row;
+}
+
 /** The visit page shows clinical details even when no report is attached. */
 export async function auditVisitRead(doctorId: string, appointmentId: string) {
-  const row = await paidAppointment(doctorId, appointmentId);
+  const row = await readableAppointment(doctorId, appointmentId);
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,
@@ -51,15 +61,21 @@ export async function auditVisitRead(doctorId: string, appointmentId: string) {
 
 /** The report as it stands now, beside the AI's first draft. */
 export async function appointmentReport(doctorId: string, appointmentId: string) {
-  const row = await paidAppointment(doctorId, appointmentId);
+  const row = await readableAppointment(doctorId, appointmentId);
   const latest = row.submissionId ? await latestVersion(db, row.submissionId) : null;
   if (!latest) throw new AppError("no_report", 404);
-  const [first] = await db
-    .select({ contentCipher: reportVersion.contentCipher })
+  const versions = await db
+    .select({
+      authorId: reportVersion.authorId,
+      contentCipher: reportVersion.contentCipher,
+    })
     .from(reportVersion)
     .where(eq(reportVersion.submissionId, row.submissionId!))
-    .orderBy(asc(reportVersion.version))
-    .limit(1);
+    .orderBy(asc(reportVersion.version));
+  const history = versions.map((version) => ({
+    authorId: version.authorId,
+    content: JSON.parse(decryptString(version.contentCipher)) as ReportContent,
+  }));
   await appendAudit({
     actorType: "doctor",
     actorId: doctorId,
@@ -73,8 +89,35 @@ export async function appointmentReport(doctorId: string, appointmentId: string)
     reviewed: row.reviewedAt !== null,
     reviewedAt: row.reviewedAt,
     version: latest.row.version,
-    content: latest.content,
-    original: JSON.parse(decryptString(first!.contentCipher)) as ReportContent,
+    content: withOwnCorrections(latest.content, history, doctorId),
+    original: history[0]!.content,
+  };
+}
+
+/**
+ * Keeps only the correction reasons this doctor wrote. A correction is carried
+ * into later versions, so its author is whoever wrote the first version with it.
+ */
+function withOwnCorrections(
+  content: ReportContent,
+  history: { authorId: string | null; content: ReportContent }[],
+  doctorId: string,
+): ReportContent {
+  return {
+    ...content,
+    items: content.items.map((item) => {
+      if (!item.correction) return item;
+      const written = JSON.stringify(item.correction);
+      const first = history.find((version) =>
+        version.content.items.some(
+          (other) =>
+            other.slot === item.slot && JSON.stringify(other.correction) === written,
+        ),
+      );
+      if (first?.authorId === doctorId) return item;
+      const { correction: _correction, ...rest } = item;
+      return rest;
+    }),
   };
 }
 

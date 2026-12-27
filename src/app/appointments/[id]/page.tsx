@@ -33,6 +33,7 @@ export default async function Consultation({
   const { id } = await params;
   if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
   const row = await orNotFound(doctorsAppointment(user.id, id));
+  if (row.status === "missed") return <MissedVisit row={row} />;
   if (awaitsPayment(row)) return <AwaitingPayment row={row} />;
   const report = await appointmentReport(user.id, id).catch((error: unknown) => {
     if (error instanceof AppError && error.code === "no_report") return null;
@@ -128,20 +129,16 @@ export default async function Consultation({
                   .join(", ")}
               </p>
             )}
-            {row.status === "missed" ? (
-              <ReportLines content={report.content} locale="en" />
-            ) : (
-              <ReportForm
-                content={report.content}
-                locale="en"
-                quoteLabel="From the patient's words"
-                saveUrl={`/api/appointments/${row.id}/review`}
-                saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
-                savedLabel="Report reviewed."
-                askReason
-                version={report.version}
-              />
-            )}
+            <ReportForm
+              content={report.content}
+              locale="en"
+              quoteLabel="From the patient's words"
+              saveUrl={`/api/appointments/${row.id}/review`}
+              saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
+              savedLabel="Report reviewed."
+              askReason
+              version={report.version}
+            />
             <details open>
               <summary>The patient&apos;s three-block draft</summary>
               <DraftBlocks content={report.content} locale="en" viewer="doctor" />
@@ -169,6 +166,21 @@ export default async function Consultation({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A missed visit keeps its time on record and opens nothing of the patient's. */
+function MissedVisit({ row }: { row: { startsAt: Date; status: string } }) {
+  return (
+    <div className="wrap page medium" dir="ltr">
+      <h1>Missed visit</h1>
+      <p className="muted">
+        {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
+      </p>
+      <div className="panel">
+        <p className="quiet">The patient&apos;s report is closed for a missed visit.</p>
+      </div>
     </div>
   );
 }
