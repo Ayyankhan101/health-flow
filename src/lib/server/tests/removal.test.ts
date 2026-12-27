@@ -137,6 +137,22 @@ describe("removing a patient's account", () => {
     expect((await freeSlots(doctorId)).map((slot) => slot.id)).toContain(mine.nextSlot);
   });
 
+  it("tells the doctor when the call is already under way", async () => {
+    const doctorId = await anApprovedDoctor();
+    const patientId = await aPatient();
+    const slot = await aSlot(doctorId, 1);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await db
+      .update(appointment)
+      .set({ startsAt: new Date(Date.now() - 5 * 60_000) })
+      .where(eq(appointment.id, id));
+    await db.delete(notification);
+    await removePatientAccount(patientId, PASSWORD);
+    expect(await db.select().from(notification)).toMatchObject([
+      { userId: doctorId, kind: "patient_removed" },
+    ]);
+  });
+
   it("records that it happened without saying who the person was", async () => {
     const patientId = await aPatient();
     await removePatientAccount(patientId, PASSWORD);

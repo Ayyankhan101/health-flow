@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { verifyPassword } from "@/packages/tenancy";
 import { appendAuditTx } from "./audit";
+import { OVERRUN_MS } from "./call";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 import { consumeRateLimit } from "./rate-limit";
@@ -39,6 +40,7 @@ export async function removePatientAccount(
       throw new AppError("wrong_password", 403);
     }
 
+    const callsStillOpen = new Date(Date.now() - OVERRUN_MS).toISOString();
     const waiting = await tx
       .select({ doctorId: appointment.doctorId })
       .from(appointment)
@@ -46,7 +48,8 @@ export async function removePatientAccount(
         and(
           eq(appointment.patientId, patientId),
           eq(appointment.status, "confirmed"),
-          gt(appointment.startsAt, new Date()),
+          // Until the call closes, so a doctor on the call is told too.
+          sql`${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' > ${callsStillOpen}::timestamptz`,
         ),
       );
     // Without the appointment's id, or the notice would be deleted with it.

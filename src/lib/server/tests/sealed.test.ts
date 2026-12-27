@@ -2,7 +2,8 @@
  * What is encrypted at rest. The raw rows are read with plain SQL on purpose: the
  * schema opens sealed columns, so a query through it would not show what is stored.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPool } from "@/db/client";
 import { resetDatabase } from "@/db/testing";
 import { createAdmin, login, registerPatient } from "../accounts";
@@ -143,7 +144,7 @@ describe("a doctor", () => {
 
   it("cannot take a name that reads as a sealed value", async () => {
     await expect(
-      anApprovedDoctor({ fullName: "v1:aaaa:bbbb:cccc" }),
+      anApprovedDoctor({ fullName: `v1:${"a".repeat(16)}:${"b".repeat(22)}:cc` }),
     ).rejects.toMatchObject({ code: "invalid_name" });
   });
 });
@@ -192,6 +193,11 @@ describe("rows an earlier release stored in plain text", () => {
       [userId],
     );
 
+    // A trial run counts the same rows and changes none of them.
+    const before = await everythingStored();
+    expect(await sealExisting({ dryRun: true })).toMatchObject({ accounts: 2 });
+    expect(await everythingStored()).toBe(before);
+
     expect(await sealExisting()).toEqual({
       accounts: 2,
       profiles: 1,
@@ -224,5 +230,28 @@ describe("rows an earlier release stored in plain text", () => {
       submissions: 0,
       signals: 0,
     });
+  });
+
+  it("are left alone when the key is not the one this database was written with", async () => {
+    const userId = await aPatient();
+    await grantConsent(userId, { locale: "en" });
+    await startIntake(userId, { description: "a cough", locale: "en" });
+    await storedInPlain(userId);
+    const before = await everythingStored();
+    vi.stubEnv("PHONE_ENCRYPTION_KEY", "another-key-that-is-long-enough-to-pass");
+    await expect(sealExisting()).rejects.toThrow(/PHONE_ENCRYPTION_KEY/);
+    vi.unstubAllEnvs();
+    expect(await everythingStored()).toBe(before);
+  });
+});
+
+describe("queries on sealed columns", () => {
+  it("never compare, search or sort by the column, which would quietly find nothing", () => {
+    const sealed =
+      /\b(?:eq|ne|inArray|like|ilike|gt|lt|asc|desc)\(\s*(?:(?:userAccount|patient|doctor)\.(?:email|mobile)|patientProfile\.(?:dateOfBirth|gender)|symptomSubmission\.redFlagRuleId)\b/;
+    const guilty = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !file.includes("tests"))
+      .filter((file) => sealed.test(readFileSync(`src/${file}`, "utf8")));
+    expect(guilty).toEqual([]);
   });
 });

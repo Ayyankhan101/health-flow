@@ -61,9 +61,13 @@ export function decryptString(payload: string): string {
   ]).toString("utf8");
 }
 
+/** The shape `encryptString` writes: also a pattern Postgres understands. */
+export const SEALED = `^${VERSION}:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{22}:`;
+const sealedShape = new RegExp(SEALED);
+
 /** Whether a stored text came from `encryptString`. */
 export function isSealed(stored: string): boolean {
-  return stored.startsWith(`${VERSION}:`);
+  return sealedShape.test(stored);
 }
 
 /**
