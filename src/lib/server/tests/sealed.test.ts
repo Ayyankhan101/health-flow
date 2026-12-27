@@ -178,7 +178,9 @@ describe("rows an earlier release stored in plain text", () => {
     );
     await grantConsent(userId, { locale: "en" });
     await startIntake(userId, { description: "a cough", locale: "en" });
-    await getPool().query("update symptom_submission set red_flag_rule_id = 'chest_pain'");
+    await getPool().query(
+      "update symptom_submission set red_flag_rule_id = 'chest_pain'",
+    );
     await getPool().query(
       `insert into appointment (id, patient_id, doctor_id, starts_at, duration_minutes)
        values ('00000000-0000-4000-8000-000000000001', $1, $2, now(), 30)`,

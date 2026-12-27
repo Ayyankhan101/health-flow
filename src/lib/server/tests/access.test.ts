@@ -224,6 +224,7 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["intake/transcribe", "POST", transcribeRoute.POST, {}, ["patient"]],
   ["notifications", "POST", notificationsRoute.POST, {}, ["patient", "doctor", "admin"]],
   ["profile", "PUT", profileRoute.PUT, {}, ["patient"]],
+  ["profile", "DELETE", profileRoute.DELETE, {}, ["patient"]],
   ["reports/[id]", "POST", reportRoute.POST, {}, ["patient"]],
   ["verification", "POST", verificationRoute.POST, {}, ["patient"]],
 ];

@@ -27,7 +27,8 @@ export const CONTENT_REVIEW: {
     "The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) " +
     "are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. " +
     "Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; " +
-    "that rewrite did not touch the question bank or the red-flag copy.",
+    "that rewrite did not touch the question bank or the red-flag copy. " +
+    "The account-removal strings (added 2026-12-27) are UNREVIEWED in all four locales.",
 };
 
 export function isLocaleReviewed(locale: Locale): boolean {

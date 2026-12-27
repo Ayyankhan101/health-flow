@@ -34,9 +34,12 @@ export function encryptString(plain: string): string {
   const cipher = createCipheriv("aes-256-gcm", keyFrom(secret()), iv);
   const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return [VERSION, iv.toString("base64url"), tag.toString("base64url"), ciphertext.toString("base64url")].join(
-    ":",
-  );
+  return [
+    VERSION,
+    iv.toString("base64url"),
+    tag.toString("base64url"),
+    ciphertext.toString("base64url"),
+  ].join(":");
 }
 
 export function decryptString(payload: string): string {

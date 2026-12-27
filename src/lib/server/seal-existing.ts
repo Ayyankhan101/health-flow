@@ -50,7 +50,10 @@ export function sealExisting() {
     }
 
     const submissions = await tx
-      .select({ id: symptomSubmission.id, redFlagRuleId: symptomSubmission.redFlagRuleId })
+      .select({
+        id: symptomSubmission.id,
+        redFlagRuleId: symptomSubmission.redFlagRuleId,
+      })
       .from(symptomSubmission)
       .where(inPlain(symptomSubmission.redFlagRuleId))
       .for("update");

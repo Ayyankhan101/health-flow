@@ -14,15 +14,20 @@ export default function ApiForm({
   submitLabel,
   savedLabel,
   transform,
+  doneHref,
+  submitClass = "btn",
   className = "panel stack",
   children,
 }: {
   url: string;
-  method?: "POST" | "PUT";
+  method?: "POST" | "PUT" | "DELETE";
   locale?: Locale;
   submitLabel: string;
   savedLabel: string;
   transform?: (data: Record<string, string>) => unknown;
+  /** Leaves for this address once saved, dropping every page kept in memory. */
+  doneHref?: string;
+  submitClass?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -42,6 +47,7 @@ export default function ApiForm({
     setProblem("");
     setSaved(false);
     const result = await send(url, transform ? transform(data) : data, method);
+    if (result.ok && doneHref) return window.location.assign(doneHref);
     setBusy(false);
     if (!result.ok) return setProblem(errorText(locale, result.code));
     setSaved(true);
@@ -61,7 +67,7 @@ export default function ApiForm({
           {savedLabel}
         </p>
       )}
-      <button type="submit" className="btn" disabled={busy}>
+      <button type="submit" className={submitClass} disabled={busy}>
         {busy ? t("working") : submitLabel}
       </button>
     </form>

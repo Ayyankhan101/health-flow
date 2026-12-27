@@ -680,8 +680,32 @@ export const APP_COPY = {
     "Meri ijazat wapas lein",
     "زما اجازه بېرته واخلئ",
   ),
+  removeAccount: c(
+    "Remove my account",
+    "میرا اکاؤنٹ ختم کریں",
+    "Mera account khatam karein",
+    "زما حساب ړنګ کړئ",
+  ),
+  removeAccountBody: c(
+    "This deletes your profile, answers, reports, visits, doctors' notes and prescriptions for good. Coming visits are cancelled and the doctor is told. You cannot undo this. Print anything you want to keep first.",
+    "اس سے آپ کا پروفائل، جوابات، رپورٹس، اپائنٹمنٹس، ڈاکٹروں کے نوٹس اور نسخے ہمیشہ کے لیے مٹ جائیں گے۔ آنے والی اپائنٹمنٹس منسوخ ہوں گی اور ڈاکٹر کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ جو رکھنا چاہیں پہلے پرنٹ کر لیں۔",
+    "Is se aap ka profile, jawabat, reports, appointments, doctors ke notes aur nuskhe hamesha ke liye mit jayenge. Aane wali appointments cancel hongi aur doctor ko bata diya jayega. Ye wapas nahi ho sakta. Jo rakhna chahein pehle print kar lein.",
+    "دا به ستاسو پروفایل، ځوابونه، راپورونه، لیدنې، د ډاکټرانو یادښتونه او نسخې د تل لپاره ړنګې کړي. راتلونکې لیدنې به لغوه شي او ډاکټر ته به وویل شي. دا بېرته نه شي کېدای. هغه څه چې ساتل یې غواړئ لومړی چاپ کړئ.",
+  ),
+  accountRemoved: c(
+    "Your account and everything in it was deleted.",
+    "آپ کا اکاؤنٹ اور اس میں موجود سب کچھ مٹا دیا گیا۔",
+    "Aap ka account aur us mein maujood sab kuch mita diya gaya.",
+    "ستاسو حساب او په هغه کې هر څه ړنګ شول.",
+  ),
 
   // Notifications
+  notice_patient_removed: c(
+    "A patient deleted their account. Their visit with you was cancelled and the time is free again.",
+    "ایک مریض نے اپنا اکاؤنٹ مٹا دیا۔ آپ کے ساتھ ان کی اپائنٹمنٹ منسوخ ہو گئی اور وقت پھر خالی ہے۔",
+    "Ek mareez ne apna account mita diya. Aap ke saath un ki appointment cancel ho gayi aur waqt phir khali hai.",
+    "یوه ناروغ خپل حساب ړنګ کړ. له تاسو سره یې لیدنه لغوه شوه او وخت بیا خالي دی.",
+  ),
   notice_report_attached: c(
     "A patient sent their answers. Please read them before the call.",
     "مریض نے اپنے جوابات بھیج دیے ہیں۔ کال سے پہلے پڑھ لیں۔",
@@ -762,6 +786,12 @@ export const APP_COPY = {
     "ای میل، موبائل نمبر یا پاس ورڈ غلط ہے۔ دوبارہ کوشش کریں۔",
     "Email, mobile number ya password ghalat hai. Dobara koshish karein.",
     "برېښنالیک، ګرځنده شمېره یا پټنوم غلط دی. بیا هڅه وکړئ.",
+  ),
+  err_wrong_password: c(
+    "That password is not right.",
+    "یہ پاس ورڈ درست نہیں۔",
+    "Ye password durust nahi.",
+    "دا پټنوم سم نه دی.",
   ),
   err_account_disabled: c(
     "This account has been turned off.",
