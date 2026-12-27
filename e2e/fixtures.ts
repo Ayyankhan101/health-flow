@@ -1,0 +1,119 @@
+/**
+ * The doctor and administrator's side is done through server functions: their
+ * screens have their own suite. Each test makes its own people.
+ */
+import "./env";
+import { expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { userAccount } from "@/db/schema";
+import { translator } from "@/i18n/app";
+import { createAdmin, registerDoctor } from "@/lib/server/accounts";
+import { decideDoctor } from "@/lib/server/admin";
+import { addDoctorDocument, addSlots } from "@/lib/server/doctors";
+
+export const t = translator("en");
+export const PASSWORD = "e2e-only-password";
+
+const unique = () => randomUUID().slice(0, 8);
+
+/** An approved doctor with three open times tomorrow, from 10:00 in Pakistan. */
+export async function aDoctor() {
+  const tag = unique();
+  const name = `Dr. Browser ${tag}`;
+  const { userId: adminId } = await createAdmin({
+    fullName: "Browser Admin",
+    email: `admin-${tag}@example.test`,
+    password: PASSWORD,
+  });
+  const { userId: id } = await registerDoctor({
+    fullName: name,
+    email: `doctor-${tag}@example.test`,
+    password: PASSWORD,
+    specialty: "General Physician",
+    city: "Peshawar",
+    qualifications: "MBBS",
+    registrationNumber: `E2E-${tag}`,
+    languages: "English",
+    yearsExperience: 5,
+    gender: "female",
+    locale: "en",
+  });
+  await addDoctorDocument(id, {
+    filename: "licence.pdf",
+    contentType: "application/pdf",
+    data: Buffer.from("%PDF-1.4 licence").toString("base64"),
+  });
+  await decideDoctor(adminId, id, "approved");
+  const startsAt = new Date();
+  startsAt.setUTCDate(startsAt.getUTCDate() + 1);
+  startsAt.setUTCHours(5, 0, 0, 0);
+  await addSlots(id, { startsAt, durationMinutes: 20, count: 3 });
+  return { id, name };
+}
+
+/** Registers through the form and stops at the code screen. */
+export async function register(page: Page) {
+  const email = `patient-${unique()}@example.test`;
+  await page.goto("/register");
+  await page.getByLabel(t("fullName")).fill("Browser Patient");
+  await page.getByLabel(t("email")).fill(email);
+  await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: t("register") }).click();
+  await expect(page).toHaveURL(/\/verify$/);
+  return email;
+}
+
+export async function registerAndVerify(page: Page) {
+  const email = await register(page);
+  await page.getByRole("button", { name: t("sendCode") }).click();
+  const code = await page.getByRole("status").locator("strong").innerText();
+  await page.getByLabel(t("codeLabel")).fill(code);
+  await page.getByRole("button", { name: t("confirm"), exact: true }).click();
+  await expect(page).toHaveURL(/\/doctors$/);
+  const [account] = await db
+    .select({ id: userAccount.id })
+    .from(userAccount)
+    .where(eq(userAccount.email, email));
+  return account!.id;
+}
+
+/** Opens the time picker from the doctor's card and chooses the first free time. */
+export async function chooseTime(page: Page, doctorName: string) {
+  await page.goto(`/doctors?q=${encodeURIComponent(doctorName)}`);
+  await page
+    .getByRole("article")
+    .filter({ hasText: doctorName })
+    .getByRole("button", { name: t("bookVisit") })
+    .click();
+  const picker = page.getByRole("dialog", { name: t("chooseTime") });
+  await picker
+    .getByRole("button", { name: /^\d{1,2}:\d{2}/ })
+    .first()
+    .click();
+  return picker;
+}
+
+/** Books, and returns the new appointment's id from the intake address. */
+export async function book(page: Page, doctorName: string) {
+  const picker = await chooseTime(page, doctorName);
+  await picker.getByRole("button", { name: t("confirmBooking") }).click();
+  await expect(page).toHaveURL(/\/intake\?appointment=/);
+  return new URL(page.url()).searchParams.get("appointment")!;
+}
+
+/** Skips every follow-up question until the report can be checked. */
+export async function finishQuestions(page: Page) {
+  const review = page.getByRole("link", { name: t("reviewDetails") });
+  const skip = page.getByRole("button", { name: t("skip"), exact: true });
+  for (let question = 0; question < 20; question += 1) {
+    await expect(review.or(skip)).toBeVisible();
+    if (await review.isVisible()) return review;
+    const answered = page.waitForResponse((r) => /\/api\/intake\//.test(r.url()));
+    await skip.click();
+    await answered;
+    await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
+  }
+  throw new Error("The questions did not end.");
+}

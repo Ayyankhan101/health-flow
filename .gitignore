@@ -24,6 +24,7 @@ pics/before/
 pics/after/
 .impeccable/live/
 test-results/
+playwright-report/
 
 # misc
 .DS_Store
