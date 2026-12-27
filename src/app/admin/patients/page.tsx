@@ -1,12 +1,24 @@
+import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import AdminFilters, { oneOf } from "@/components/AdminFilters";
-import { listPatients } from "@/lib/server/admin";
+import { listPatients, openSearch, sealSearch } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
 const ACCOUNT = ["active", "deactivated"] as const;
+
+async function search(form: FormData) {
+  "use server";
+  await requirePage("admin");
+  const query = new URLSearchParams();
+  const q = String(form.get("q") ?? "").trim();
+  if (q) query.set("q", sealSearch(q));
+  const account = oneOf(String(form.get("account")), ACCOUNT);
+  if (account) query.set("account", account);
+  redirect(`/admin/patients?${query}`);
+}
 
 export default async function AdminPatients({
   searchParams,
@@ -15,7 +27,7 @@ export default async function AdminPatients({
 }) {
   await requirePage("admin");
   const query = await searchParams;
-  const q = typeof query.q === "string" ? query.q : "";
+  const q = openSearch(query.q);
   const account = oneOf(query.account, ACCOUNT);
   const patients = await listPatients({
     q,
@@ -30,6 +42,7 @@ export default async function AdminPatients({
       </p>
       <AdminFilters
         action="/admin/patients"
+        submit={search}
         search={{ label: "Name, e-mail or mobile", value: q }}
         choice={{
           name: "account",

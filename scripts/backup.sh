@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Back up a hosted database to this machine, then prove the file can be restored.
 #
-#   DATABASE_URL='<session pooler string, port 5432>' bash scripts/backup.sh
+#   DATABASE_URL='<session pooler string, port 5432>' \
+#   DATABASE_CA_CERT="$(cat <the provider's CA certificate>)" bash scripts/backup.sh
 #
 # The dump is restored into a throwaway Postgres that is deleted afterwards, and
 # every table must hold as many rows as it did in the hosted database. Names,
@@ -25,22 +26,21 @@ case "$(cd "$DEST" && pwd -P)/" in
 esac
 
 FILE="$DEST/healthflow-$(date -u +%Y%m%dT%H%M%SZ).dump"
+export PART="$FILE.part"
 WORK="$(mktemp -d /tmp/hf-restore.XXXXXX)"
 cleanup() {
   "$BIN/pg_ctl" -D "$WORK/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf "$WORK"
+  rm -f "$PART"
 }
 trap cleanup EXIT
 
 # One "table count" line for each table of the app.
-counts() {
-  "$BIN/psql" "$1" -X -v ON_ERROR_STOP=1 -At -c "
-    select table_name || ' ' || (xpath('/row/n/text()', query_to_xml(
-      format('select count(*) as n from public.%I', table_name), false, true, '')))[1]
-    from information_schema.tables
-    where table_schema = 'public' and table_type = 'BASE TABLE'
-    order by 1"
-}
+COUNTS="select table_name || ' ' || (xpath('/row/n/text()', query_to_xml(
+    format('select count(*) as n from public.%I', table_name), false, true, '')))[1]
+  from information_schema.tables
+  where table_schema = 'public' and table_type = 'BASE TABLE'
+  order by 1;"
 
 # Passwords stay out of the process list: the connection string is read from the
 # environment by a service file only this user can open.
@@ -57,29 +57,49 @@ lines = {
     "user": unquote(url.username or ""),
     "password": unquote(url.password or ""),
     "dbname": url.path.lstrip("/"),
-    "sslmode": "prefer" if local else "require",
+    "sslmode": "prefer" if local else "verify-full",
 }
+if not local:
+    ca = os.environ.get("DATABASE_CA_CERT", "").replace("\\n", "\n")
+    if not ca:
+        sys.exit("Set DATABASE_CA_CERT, so that the server can be verified.")
+    lines["sslrootcert"] = sys.argv[1] + ".pem"
+    with open(lines["sslrootcert"], "w") as file:
+        file.write(ca)
 with open(sys.argv[1], "w") as file:
     file.write("[source]\n" + "".join(f"{k}={v}\n" for k, v in lines.items() if v != ""))
 PY
 
-"$BIN/pg_dump" "service=source" --format=custom --schema=public --no-owner --no-privileges \
-  --file="$FILE.part"
-counts "service=source" >"$WORK/before"
+# The rows are counted in the very snapshot that is dumped, so people may keep
+# using the site meanwhile.
+export WORK BIN
+"$BIN/psql" "service=source" -X -q -At -v ON_ERROR_STOP=1 <<SQL
+begin isolation level repeatable read read only;
+select pg_export_snapshot() as snapshot \gset
+\setenv SNAPSHOT :snapshot
+\o $WORK/before
+$COUNTS
+\o
+\! "\$BIN/pg_dump" service=source --snapshot="\$SNAPSHOT" --format=custom --schema=public --no-owner --no-privileges --file="\$PART" && touch "\$WORK/dumped"
+commit;
+SQL
+if [ ! -e "$WORK/dumped" ]; then
+  echo "The dump failed, so nothing was kept." >&2
+  exit 1
+fi
 
 "$BIN/initdb" -D "$WORK/data" -U postgres -A trust >/dev/null
 "$BIN/pg_ctl" -D "$WORK/data" -w -l "$WORK/log" \
   -o "-c listen_addresses='' -c unix_socket_directories='$WORK'" start >/dev/null
 COPY="host=$WORK user=postgres dbname=postgres"
 "$BIN/psql" "$COPY" -Xq -c 'drop schema public cascade'
-"$BIN/pg_restore" --dbname="$COPY" --no-owner --no-privileges --exit-on-error "$FILE.part"
-counts "$COPY" >"$WORK/after"
+"$BIN/pg_restore" --dbname="$COPY" --no-owner --no-privileges --exit-on-error "$PART"
+"$BIN/psql" "$COPY" -X -At -v ON_ERROR_STOP=1 -c "$COUNTS" >"$WORK/after"
 
 if [ ! -s "$WORK/before" ] || ! diff "$WORK/before" "$WORK/after"; then
-  echo "The restored copy does not match (or somebody wrote during the backup). Run it again." >&2
-  rm -f "$FILE.part"
+  echo "The restored copy does not match, so it was not kept." >&2
   exit 1
 fi
-mv "$FILE.part" "$FILE"
+mv "$PART" "$FILE"
 echo "Backed up and restored: $(wc -l <"$WORK/after" | tr -d ' ') tables, $(awk '{n += $2} END {print n}' "$WORK/after") rows"
 echo "$FILE"

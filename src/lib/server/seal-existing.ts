@@ -62,7 +62,7 @@ export async function sealExisting({ dryRun = false } = {}) {
           and(eq(userAccount.role, "patient"), inPlain(userAccount.fullName)),
         ),
       )
-      .for("update");
+      .for("no key update");
     for (const { id, role, ...contact } of accounts) {
       await tx
         .update(userAccount)
@@ -74,7 +74,7 @@ export async function sealExisting({ dryRun = false } = {}) {
       .select()
       .from(patientProfile)
       .where(or(inPlain(patientProfile.dateOfBirth), inPlain(patientProfile.gender)))
-      .for("update");
+      .for("no key update");
     for (const { userId, dateOfBirth, gender } of profiles) {
       await tx
         .update(patientProfile)
@@ -89,7 +89,7 @@ export async function sealExisting({ dryRun = false } = {}) {
       })
       .from(symptomSubmission)
       .where(inPlain(symptomSubmission.redFlagRuleId))
-      .for("update");
+      .for("no key update");
     for (const { id, redFlagRuleId } of submissions) {
       await tx
         .update(symptomSubmission)
@@ -101,7 +101,7 @@ export async function sealExisting({ dryRun = false } = {}) {
       .select({ id: callSignal.id, payload: callSignal.payload })
       .from(callSignal)
       .where(sql`jsonb_typeof(${callSignal.payload}) = 'object'`)
-      .for("update");
+      .for("no key update");
     for (const { id, payload } of signals) {
       await tx.update(callSignal).set({ payload }).where(eq(callSignal.id, id));
     }

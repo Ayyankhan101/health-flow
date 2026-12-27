@@ -1,7 +1,15 @@
 import { customType } from "drizzle-orm/pg-core";
 import { decryptString, encryptString, isSealed } from "@/lib/crypto";
 
-const open = (stored: string) => (isSealed(stored) ? decryptString(stored) : stored);
+/**
+ * Encryption keeps the length of a text, and a gender or a red flag rule can be told by
+ * its length alone, so short values are filled up. No text in Postgres can hold a NUL.
+ */
+const FILLED = 32;
+const seal = (plain: string) => encryptString(plain.padEnd(FILLED, "\0"));
+
+const open = (stored: string) =>
+  isSealed(stored) ? decryptString(stored).replace(/\0+$/, "") : stored;
 
 /**
  * Text encrypted before it is stored and opened when it is read. A value stored before
@@ -10,7 +18,7 @@ const open = (stored: string) => (isSealed(stored) ? decryptString(stored) : sto
  */
 export const sealedText = customType<{ data: string; driverData: string }>({
   dataType: () => "text",
-  toDriver: encryptString,
+  toDriver: seal,
   fromDriver: open,
 });
 

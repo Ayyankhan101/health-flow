@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
-import { hashToken } from "@/packages/tenancy";
+import { contactIndex } from "@/lib/crypto";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -10,6 +10,7 @@ export interface RateLimitResult {
 
 export const LOGIN_IP_LIMIT = 10;
 export const LOGIN_ACCOUNT_LIMIT = 20;
+const KEPT_MS = 24 * 60 * 60 * 1000;
 
 /** Fixed-window counter keyed by IP hash or account. */
 export async function consumeRateLimit(
@@ -42,12 +43,18 @@ export async function consumeLoginRateLimits(
   ipHash: string,
   identifier: string,
 ): Promise<RateLimitResult> {
+  // Who tried to sign in is not kept for longer than it can matter.
+  await db
+    .delete(rateLimit)
+    .where(lt(rateLimit.windowStart, new Date(Date.now() - KEPT_MS)));
+
   const byIp = await consumeRateLimit(`login:${ipHash}`, LOGIN_IP_LIMIT, 60);
   if (!byIp.allowed) return { allowed: false, remaining: byIp.remaining };
 
   const folded = identifier.toLowerCase().replace(/[\s\-()]/g, "");
   const byAccount = await consumeRateLimit(
-    `login-account:${hashToken(folded)}`,
+    // Keyed: a plain hash of a mobile number is found by trying every number.
+    `login-account:${contactIndex(folded)}`,
     LOGIN_ACCOUNT_LIMIT,
     60,
   );

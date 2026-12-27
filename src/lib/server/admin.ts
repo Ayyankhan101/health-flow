@@ -8,7 +8,7 @@ import {
   userAccount,
   type VerificationStatus,
 } from "@/db/schema";
-import { decryptString } from "@/lib/crypto";
+import { decryptString, encryptString } from "@/lib/crypto";
 import { clinicDayKey } from "@/lib/time";
 import { normalizeMobile } from "@/packages/tenancy";
 import { onClinicDay } from "./appointments";
@@ -194,6 +194,22 @@ const masked = {
   email: (email: string | null) => email && email.replace(/^(.)[^@]*/u, "$1•••"),
   mobile: (mobile: string | null) => mobile && `•••${mobile.slice(-4)}`,
 };
+
+const SEARCH = "patient-search:";
+
+/** A search for a patient names a person, so it goes into the address encrypted. */
+export const sealSearch = (q: string) => encryptString(SEARCH + q.slice(0, 200));
+
+/** The search in an address, or nothing when `sealSearch` did not write it. */
+export function openSearch(sealed: unknown): string {
+  if (typeof sealed !== "string") return "";
+  try {
+    const opened = decryptString(sealed);
+    return opened.startsWith(SEARCH) ? opened.slice(SEARCH.length) : "";
+  } catch {
+    return "";
+  }
+}
 
 /** Patients by part of a name, or by a whole e-mail address or mobile number. */
 export async function listPatients(filter: { q?: string; active?: boolean } = {}) {

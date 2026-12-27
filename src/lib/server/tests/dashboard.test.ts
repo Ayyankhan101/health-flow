@@ -4,12 +4,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { appointment, notification, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { encryptString } from "@/lib/crypto";
 import { clinicDayKey } from "@/lib/time";
 import { login, registerPatient } from "../accounts";
 import {
   activityCounts,
   listDoctorApplications,
   listPatients,
+  openSearch,
+  sealSearch,
   setPatientActive,
 } from "../admin";
 import { adminAppointments, bookAppointment, cancelAppointment } from "../appointments";
@@ -143,6 +146,16 @@ describe("an administrator's lists", () => {
       expect(await listPatients({ q }), q).toEqual([]);
     }
     expect(await listPatients()).toHaveLength(2);
+  });
+
+  it("keep a search for a patient unreadable in the address", () => {
+    const address = sealSearch("zarmina@example.test");
+    expect(address).not.toContain("zarmina");
+    expect(openSearch(address)).toBe("zarmina@example.test");
+    // Nor can the address be used to open something else that is encrypted.
+    for (const other of [encryptString("a stored name"), "zarmina", "", undefined]) {
+      expect(openSearch(other)).toBe("");
+    }
   });
 
   it("show a patient's contact details masked", async () => {

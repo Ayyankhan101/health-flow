@@ -95,6 +95,18 @@ describe("a patient's stored details", () => {
     });
   });
 
+  it("do not give a short value away by the length of what is stored", async () => {
+    const { userId } = await register();
+    const lengths = new Set<number>();
+    for (const gender of ["male", "female", "other", "undisclosed"]) {
+      await updatePatientProfile(userId, { ...PERSON, gender });
+      expect((await getPatientProfile(userId)).gender).toBe(gender);
+      const { rows } = await getPool().query("select gender from patient_profile");
+      lengths.add(rows[0].gender.length);
+    }
+    expect(lengths.size).toBe(1);
+  });
+
   it("still sign the person in by e-mail and by mobile", async () => {
     await register();
     for (const identifier of [" Zarmina@Example.TEST ", "0300-1234567"]) {

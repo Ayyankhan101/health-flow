@@ -29,7 +29,7 @@ export async function removePatientAccount(
   if (!limit.allowed) throw new AppError("rate_limited", 429);
 
   await db.transaction(async (tx) => {
-    // Holding the account row stops a booking or an answer arriving halfway through.
+    // Holding the account row stops a booking or a new intake arriving halfway through.
     const [account] = await tx
       .select({ passwordHash: userAccount.passwordHash })
       .from(userAccount)

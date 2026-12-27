@@ -137,7 +137,8 @@ While the site is in demo mode:
 ## Backups
 
 ```sh
-DATABASE_URL='<session pooler string, port 5432>' bash scripts/backup.sh
+DATABASE_URL='<session pooler string, port 5432>' \
+DATABASE_CA_CERT="$(cat <the Supabase CA certificate>)" bash scripts/backup.sh
 ```
 
 This writes a dump to `~/HealthflowBackups` (or `HEALTHFLOW_BACKUP_DIR`), restores it
@@ -170,7 +171,11 @@ rows written earlier stay in plain text until you run it. Do each database in th
    demo database, run `npm run db:migrate` by hand **before** the deployment, because the
    new release cannot sign anybody in without the new columns. The older release keeps
    working with them.
-3. Deploy the new release and sign in once.
+3. Deploy the new release and sign in once. **From here on, do not use Vercel's Instant
+   Rollback to a release from before ADR-0013.** Everything written since is encrypted:
+   an older release cannot sign those people in, and it erases a red flag without an
+   error when the patient answers the next question. Fix forward, or restore the backup
+   together with the older release.
 4. Try the sealing, then do it. Set `DATABASE_URL` and `PHONE_ENCRYPTION_KEY` of the same
    database:
 
@@ -181,10 +186,6 @@ rows written earlier stay in plain text until you run it. Do each database in th
 
    It stops without changing anything if the key does not open what is already stored.
 5. Sign in again as a patient, a doctor and an admin.
-
-After step 4, do not use Vercel's Instant Rollback to a release from before ADR-0013:
-nobody could sign in, and red flags would not be shown. Fix forward, or restore the backup
-together with the older release.
 
 ## Environment variables
 

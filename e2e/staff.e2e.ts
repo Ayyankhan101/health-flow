@@ -224,6 +224,10 @@ test("an administrator finds a patient, stops the account and sees nothing clini
   const row = page.getByRole("row").filter({ hasText: name });
   await expect(row).toContainText("p•••@example.test");
   await expect(page.getByRole("table")).not.toContainText(email);
+  // The search itself stays out of the address, and so out of logs and the history.
+  await expect(page).toHaveURL(/\?q=/);
+  expect(decodeURIComponent(page.url())).not.toContain(email.split("@")[0]);
+  await expect(page.getByRole("searchbox")).toHaveValue(email);
 
   await row.getByRole("button", { name: "Deactivate" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
