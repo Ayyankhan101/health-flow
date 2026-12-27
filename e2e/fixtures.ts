@@ -9,9 +9,14 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { translator } from "@/i18n/app";
-import { createAdmin, registerDoctor } from "@/lib/server/accounts";
+import { createAdmin, registerDoctor, registerPatient } from "@/lib/server/accounts";
 import { decideDoctor } from "@/lib/server/admin";
-import { addDoctorDocument, addSlots } from "@/lib/server/doctors";
+import { bookAppointment } from "@/lib/server/appointments";
+import { grantConsent } from "@/lib/server/consent";
+import { addDoctorDocument, addSlots, freeSlots } from "@/lib/server/doctors";
+import { startIntake } from "@/lib/server/intake";
+import { payForVisit } from "@/lib/server/payment";
+import { saveReport } from "@/lib/server/reports";
 
 export const t = translator("en");
 export const PASSWORD = "e2e-only-password";
@@ -50,7 +55,47 @@ export async function aDoctor() {
   startsAt.setUTCDate(startsAt.getUTCDate() + 1);
   startsAt.setUTCHours(5, 0, 0, 0);
   await addSlots(id, { startsAt, durationMinutes: 20, count: 3 });
-  return { id, name };
+  return { id, name, email: `doctor-${tag}@example.test` };
+}
+
+export async function anAdmin() {
+  const email = `admin-${unique()}@example.test`;
+  await createAdmin({ fullName: "Browser Admin", email, password: PASSWORD });
+  return { email };
+}
+
+/** A verified patient with a submitted report, booked with this doctor. */
+export async function aVisit(doctorId: string, words: string, { paid = true } = {}) {
+  const tag = unique();
+  const name = `Patient ${tag}`;
+  const email = `visit-${tag}@example.test`;
+  const { userId: patientId } = await registerPatient({
+    fullName: name,
+    email,
+    password: PASSWORD,
+    locale: "en",
+  });
+  await db
+    .update(userAccount)
+    .set({ verifiedAt: new Date() })
+    .where(eq(userAccount.id, patientId));
+  await grantConsent(patientId, { locale: "en" });
+  const { submissionId } = await startIntake(patientId, {
+    description: words,
+    locale: "en",
+  });
+  await saveReport(patientId, submissionId, {});
+  const [slot] = await freeSlots(doctorId);
+  const { id } = await bookAppointment(patientId, { slotId: slot!.id, submissionId });
+  if (paid) await payForVisit(patientId, id);
+  return { id, patientId, name, email };
+}
+
+export async function signIn(page: Page, email: string) {
+  await page.goto("/signin");
+  await page.getByLabel(t("emailOrMobile")).fill(email);
+  await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: t("signIn") }).click();
 }
 
 /** Registers through the form and stops at the code screen. */
