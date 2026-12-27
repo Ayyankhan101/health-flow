@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLINIC_TIME_ZONE,
   addClinicDays,
+  clinicDay,
   clinicClock,
   formatClinicDay,
   formatInClinicTime,
@@ -47,8 +48,24 @@ describe("booking calendar", () => {
   });
 
   it("formats a day key without drifting into the neighbouring day", () => {
-    expect(formatClinicDay("2026-12-17", "en", { weekday: "short", day: "numeric" })).toMatch(
-      /Thu.*17|17.*Thu/,
-    );
+    expect(
+      formatClinicDay("2026-12-17", "en", { weekday: "short", day: "numeric" }),
+    ).toMatch(/Thu.*17|17.*Thu/);
+  });
+});
+
+describe("a day from the address bar", () => {
+  it("is kept only when it is one real day", () => {
+    expect(clinicDay("2026-12-27")).toBe("2026-12-27");
+    for (const value of [
+      undefined,
+      "",
+      "27/12/2026",
+      "2026-02-31",
+      "2026-13-45",
+      ["a"],
+    ]) {
+      expect(clinicDay(value), String(value)).toBeUndefined();
+    }
   });
 });

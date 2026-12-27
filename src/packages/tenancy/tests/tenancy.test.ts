@@ -96,7 +96,7 @@ describe("access rules", () => {
 
   it("sends each role to its own screens", () => {
     expect(homePathFor("patient")).toBe("/");
-    expect(homePathFor("doctor")).toBe("/appointments");
+    expect(homePathFor("doctor")).toBe("/dashboard");
     expect(homePathFor("admin")).toBe("/admin");
   });
 

@@ -1,12 +1,22 @@
 import ActionButton from "@/components/ActionButton";
+import AdminFilters, { oneOf } from "@/components/AdminFilters";
 import { listDoctorApplications } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminDoctors() {
+const STANDING = ["pending", "approved", "rejected", "suspended"] as const;
+
+export default async function AdminDoctors({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; status?: string | string[] }>;
+}) {
   await requirePage("admin");
-  const doctors = await listDoctorApplications();
+  const query = await searchParams;
+  const q = typeof query.q === "string" ? query.q : "";
+  const status = oneOf(query.status, STANDING);
+  const doctors = await listDoctorApplications({ q, status });
 
   return (
     <div className="wrap page medium" dir="ltr">
@@ -14,9 +24,21 @@ export default async function AdminDoctors() {
       <p className="muted">
         Check the documents and the registration number before approving.
       </p>
+      <AdminFilters
+        action="/admin/doctors"
+        search={{ label: "Name, registration number, specialty or city", value: q }}
+        choice={{
+          name: "status",
+          all: "Every status",
+          options: STANDING,
+          value: status,
+        }}
+      />
       <div className="stack">
         {doctors.length === 0 && (
-          <div className="empty">No doctor has registered yet.</div>
+          <div className="empty">
+            {q || status ? "No doctor matches." : "No doctor has registered yet."}
+          </div>
         )}
         {doctors.map((doctor) => (
           <article key={doctor.id} className="panel stack">

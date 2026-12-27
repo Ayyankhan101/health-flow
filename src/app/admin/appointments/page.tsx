@@ -1,19 +1,40 @@
 import ActionButton from "@/components/ActionButton";
+import AdminFilters, { oneOf } from "@/components/AdminFilters";
 import { adminAppointments } from "@/lib/server/appointments";
 import { requirePage } from "@/lib/server/session";
-import { formatInClinicTime } from "@/lib/time";
+import { clinicDay, formatInClinicTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminAppointments() {
+const STATUSES = ["confirmed", "completed", "cancelled", "missed"] as const;
+
+export default async function AdminAppointments({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string | string[]; day?: string | string[] }>;
+}) {
   await requirePage("admin");
-  const rows = await adminAppointments();
+  const query = await searchParams;
+  const status = oneOf(query.status, STATUSES);
+  const day = clinicDay(query.day);
+  const rows = await adminAppointments({ status, day });
 
   return (
     <div className="wrap page" dir="ltr">
       <h1>Appointments</h1>
       <p className="muted">Times and names only. Clinical content is never shown here.</p>
-      <div className="panel scroll">
+      <AdminFilters
+        action="/admin/appointments"
+        day={{ value: day }}
+        choice={{
+          name: "status",
+          all: "Every status",
+          options: STATUSES,
+          value: status,
+        }}
+      />
+      {rows.length === 0 && <div className="empty">No appointments match.</div>}
+      <div className="panel scroll" hidden={rows.length === 0}>
         <table>
           <thead>
             <tr>

@@ -12,7 +12,7 @@ export async function orNotFound<T>(work: Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof AppError && error.status === 404) notFound();
     if (error instanceof AppError && error.code === "doctor_not_approved") {
-      redirect("/appointments");
+      redirect("/dashboard");
     }
     throw error;
   }

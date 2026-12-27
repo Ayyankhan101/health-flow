@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import {
@@ -470,8 +470,19 @@ export async function doctorAppointments(
   return shown;
 }
 
+/** Appointments that start on this day in Pakistan. */
+export function onClinicDay(day: string) {
+  const start = new Date(`${day}T00:00:00+05:00`);
+  return and(
+    gte(appointment.startsAt, start),
+    lt(appointment.startsAt, new Date(start.getTime() + 24 * 60 * 60_000)),
+  );
+}
+
 /** Who and when, for the person running the service: no clinical content. */
-export function adminAppointments() {
+export function adminAppointments(
+  filter: { status?: AppointmentStatus; day?: string } = {},
+) {
   const patient = alias(userAccount, "patient");
   const doctor = alias(userAccount, "doctor");
   return db
@@ -485,6 +496,12 @@ export function adminAppointments() {
     .from(appointment)
     .innerJoin(patient, eq(patient.id, appointment.patientId))
     .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
+    .where(
+      and(
+        filter.status ? eq(appointment.status, filter.status) : undefined,
+        filter.day ? onClinicDay(filter.day) : undefined,
+      ),
+    )
     .orderBy(desc(appointment.startsAt))
     .limit(200);
 }

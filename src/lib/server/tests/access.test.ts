@@ -733,7 +733,7 @@ describe("pages", () => {
   it("refuse the wrong person and the wrong role", async () => {
     const world = await aWorld();
     const { token, live, past, patientA } = world;
-    const HOME = { patientA: "to /", patientB: "to /", doctorA: "to /appointments" };
+    const HOME = { patientA: "to /", patientB: "to /", doctorA: "to /dashboard" };
     const cases: [string, keyof World["token"], string, string, string][] = [
       ...["admin/", "admin/doctors/", "admin/patients/", "admin/appointments/"].flatMap(
         (path) =>
@@ -748,13 +748,17 @@ describe("pages", () => {
       ["appointments/[id]/call/", "doctorB", live.id, "not found", "call"],
       ["appointments/[id]/call/", "admin", live.id, "to /admin", "call"],
       ["report/[id]/", "patientB", past.submissionId, "not found", "report"],
-      ["report/[id]/", "doctorA", past.submissionId, "to /appointments", "report"],
+      ["report/[id]/", "doctorA", past.submissionId, "to /dashboard", "report"],
       ["report/[id]/", "admin", past.submissionId, "to /admin", "report"],
       ["patients/[id]/", "doctorB", patientA, "not found", "history"],
       ["patients/[id]/", "patientB", patientA, "to /", "history"],
       ["patients/[id]/", "admin", patientA, "to /admin", "history"],
-      ["records/", "doctorA", "", "to /appointments", "records"],
+      ["records/", "doctorA", "", "to /dashboard", "records"],
       ["records/", "admin", "", "to /admin", "records"],
+      ["dashboard/", "patientA", "", "to /", "dashboard"],
+      ["dashboard/", "admin", "", "to /admin", "dashboard"],
+      ["patients/", "patientA", "", "to /", "patients"],
+      ["patients/", "admin", "", "to /admin", "patients"],
       ["availability/", "patientA", "", "to /", "availability"],
       ["availability/", "admin", "", "to /admin", "availability"],
     ];
@@ -772,6 +776,10 @@ describe("pages", () => {
     expect(await open(token.doctorA, "appointments/[id]/", live.id)).toBe("shown");
     expect(await open(token.patientA, "report/[id]/", past.submissionId)).toBe("shown");
     expect(await open(token.doctorA, "patients/[id]/", patientA)).toBe("shown");
-    expect(await open(token.admin, "admin/patients/")).toBe("shown");
+    expect(await open(token.doctorA, "dashboard/")).toBe("shown");
+    expect(await open(token.doctorA, "patients/")).toBe("shown");
+    for (const path of ["", "doctors/", "patients/", "appointments/"]) {
+      expect(await open(token.admin, `admin/${path}`), path).toBe("shown");
+    }
   });
 });
