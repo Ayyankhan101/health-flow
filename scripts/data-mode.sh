@@ -213,7 +213,7 @@ setup() {
   session=$(read_value "$keysfile" SESSION_SECRET)
   [ -n "$url" ] || die "no DATABASE_URL in $envfile"
   [ "${#key}" -ge 32 ] || die "no PHONE_ENCRYPTION_KEY of 32 characters or more in $keysfile"
-  [ -n "$session" ] || die "no SESSION_SECRET in $keysfile"
+  [ "${#session}" -ge 32 ] || die "no SESSION_SECRET of 32 characters or more in $keysfile"
 
   # Show where it points, without the password, and refuse anything that is not the demo database.
   rest=${url#*://}

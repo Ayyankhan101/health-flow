@@ -35,7 +35,7 @@ echo "==> install, build, migrate"
 # class names reuses the previous stylesheet and the new classes silently do not
 # exist on the server (found 2026-11-25). Only the cache goes; the running build
 # in .next stays up until the restart below.
-ssh "$HOST" "cd $REMOTE && rm -rf .next/cache && npm ci --no-audit --no-fund && npm run build && npm run db:migrate"
+ssh "$HOST" "cd $REMOTE && rm -rf .next/cache && npm ci --no-audit --no-fund && NODE_ENV=production npm run check:env && npm run build && npm run db:migrate"
 
 echo "==> restart"
 ssh "$HOST" "sudo -n systemctl restart healthflow.service && sleep 3 && systemctl is-active healthflow.service"

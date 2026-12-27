@@ -1,6 +1,8 @@
 # Single-server production: Postgres on the same Arch box, reached over HTTP by IP
 
-Status: accepted
+Status: accepted for a server of one's own. The live site now also deploys to
+Vercel with a hosted database (see [deployment.md](../deployment.md)), where
+traffic is HTTPS and `COOKIE_SECURE=0` is refused at start.
 
 Production runs on a personal Arch Linux server: the app and a local
 PostgreSQL 18 cluster live on the same machine (`/srv/healthflow`, systemd
@@ -27,8 +29,9 @@ development, tests and production — only the host of the cluster changed.
 - `COOKIE_SECURE=0` makes the session cookie plain and the session cookie
   name falls back to `hf_session` — `__Host-` requires `Secure`, so
   `sessionCookieName()` and `sessionCookieSecure()` move together
-  (`src/lib/server/auth.ts`, test invariant in
-  `src/lib/server/tests/auth-session.test.ts`).
+  (`src/lib/server/http.ts`, tested in `src/lib/tests/startup-check.test.ts`).
+- The app refuses to start in production without both secrets, a database URL
+  and `APP_ORIGIN` (`src/lib/startup-check.ts`).
 - TLS (and with it `COOKIE_SECURE=1` and the `__Host-` prefix) is a later
   step: put Caddy or nginx in front, set `APP_ORIGIN=https://…`, flip
   `COOKIE_SECURE` back on, restart.
