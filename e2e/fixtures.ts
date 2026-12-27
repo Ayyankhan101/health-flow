@@ -10,9 +10,14 @@ import { db } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { translator } from "@/i18n/app";
 import { contactIndex } from "@/lib/crypto";
-import { createAdmin, registerDoctor } from "@/lib/server/accounts";
+import { createAdmin, registerDoctor, registerPatient } from "@/lib/server/accounts";
 import { decideDoctor } from "@/lib/server/admin";
-import { addDoctorDocument, addSlots } from "@/lib/server/doctors";
+import { bookAppointment } from "@/lib/server/appointments";
+import { grantConsent } from "@/lib/server/consent";
+import { addDoctorDocument, addSlots, freeSlots } from "@/lib/server/doctors";
+import { startIntake } from "@/lib/server/intake";
+import { payForVisit } from "@/lib/server/payment";
+import { saveReport } from "@/lib/server/reports";
 
 export const t = translator("en");
 export const PASSWORD = "e2e-only-password";
@@ -61,8 +66,35 @@ export async function aDoctor() {
   return { id, name, email };
 }
 
-/** Signs in through the form and waits for the page that role lands on. */
-export async function signIn(page: Page, email: string, home: string) {
+/** A verified patient with a submitted report, booked with this doctor. */
+export async function aVisit(doctorId: string, words: string, { paid = true } = {}) {
+  const tag = unique();
+  const name = `Patient ${tag}`;
+  const email = `visit-${tag}@example.test`;
+  const { userId: patientId } = await registerPatient({
+    fullName: name,
+    email,
+    password: PASSWORD,
+    locale: "en",
+  });
+  await db
+    .update(userAccount)
+    .set({ verifiedAt: new Date() })
+    .where(eq(userAccount.id, patientId));
+  await grantConsent(patientId, { locale: "en" });
+  const { submissionId } = await startIntake(patientId, {
+    description: words,
+    locale: "en",
+  });
+  await saveReport(patientId, submissionId, {});
+  const [slot] = await freeSlots(doctorId);
+  const { id } = await bookAppointment(patientId, { slotId: slot!.id, submissionId });
+  if (paid) await payForVisit(patientId, id);
+  return { id, patientId, name, email };
+}
+
+/** Signs in through the form. With `home`, waits for the page that role lands on. */
+export async function signIn(page: Page, email: string, home?: string) {
   await page.goto("/signin");
   await page.getByLabel(t("emailOrMobile")).fill(email);
   await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
@@ -70,7 +102,7 @@ export async function signIn(page: Page, email: string, home: string) {
     .locator("form")
     .getByRole("button", { name: t("signIn") })
     .click();
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
+  if (home) await expect(page).toHaveURL(new RegExp(`${home}$`));
 }
 
 /** Registers through the form and stops at the code screen. */
