@@ -40,6 +40,7 @@ Follow [docs/deployment.md](./docs/deployment.md).
 | `npm run dev` | Dev server on port 3055 |
 | `npm run check` | typecheck, boundary lint and unit tests |
 | `npm run build` | production build |
+| `npm run test:e2e` | browser tests of the last build; needs `E2E_DATABASE_URL` (see `e2e/playwright.config.ts`) |
 | `npm run db:migrate` / `db:seed` / `db:reset` | schema and development data |
 | `npm run admin:create` | create an administrator (see `scripts/create-admin.ts`) |
 | `npm run review:sheet` | clinician sign-off sheet, written to `docs/` |

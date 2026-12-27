@@ -66,3 +66,25 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      # The browser tests drive the build above and empty a database of their own.
+      - name: Create the browser test database
+        run: |
+          PGPASSWORD=postgres createdb -h 127.0.0.1 -U postgres healthflow_e2e
+          DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/healthflow_e2e npm run db:migrate
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/healthflow_e2e
+
+      - name: Keep the traces of a failed browser test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-traces
+          path: test-results/
+          if-no-files-found: ignore
