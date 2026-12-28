@@ -269,9 +269,9 @@ describe("ExactAnswerLlmProvider output guard", () => {
         updates: [{ slot: "current_medicines", value, quote }],
       });
     for (const utterance of ["Nahi", "جی نہیں۔", "هو", "ji"]) {
-      const result = await new ExactAnswerLlmProvider(
-        elsewhere("No", utterance),
-      ).extract(textRequest(utterance));
+      const result = await new ExactAnswerLlmProvider(elsewhere("No", utterance)).extract(
+        textRequest(utterance),
+      );
       expect(result.updates, utterance).toEqual([
         { slot: "allergies", value: utterance, quote: utterance },
       ]);

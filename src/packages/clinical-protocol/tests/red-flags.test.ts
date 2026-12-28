@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RED_FLAG_RULES, emergencyRuleCount, evaluateRedFlags } from "../index";
+import {
+  LOCALES,
+  RED_FLAG_RULES,
+  emergencyRuleCount,
+  evaluateRedFlags,
+  evaluateRedFlagsAnyLanguage,
+} from "../index";
 
 describe("red flag rules", () => {
   it("keeps the emergency rule set pinned until a reviewed version replaces it", () => {
@@ -58,6 +64,63 @@ describe("red flag rules", () => {
     expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe(
       "breathless_at_rest",
     );
+  });
+
+  it.each([
+    ["Urdu but", "مجھے بخار نہیں ہے لیکن سینے میں درد ہے", "ur"],
+    ["Urdu but, second word", "بخار نہیں ہے مگر سینے میں درد ہے", "ur"],
+    ["Urdu and", "بخار نہیں ہے اور سینے میں درد ہے", "ur"],
+    ["Urdu or, after not knowing", "پتہ نہیں گیس ہے یا سینے میں درد", "ur"],
+    ["Urdu question mark", "کیا یہ ٹھیک نہیں؟ سینے میں درد ہے", "ur"],
+    ["Pashto but", "تبه نه لرم خو په سینه کې درد لرم", "ps"],
+    ["Pashto but, second word", "تبه نه لرم مګر په سینه کې درد لرم", "ps"],
+    ["Pashto but, before nine", "تبه نه لرم خو نهه ورځې په سینه کې درد لرم", "ps"],
+    ["Pashto and", "تبه نشته او په سینه کې درد لرم", "ps"],
+    ["Pashto or, after not knowing", "نه پوهیږم چې ګاز دی یا په سینه کې درد", "ps"],
+    ["Roman Urdu but", "bukhar nahi hai lekin seene mein dard hai", "roman_ur"],
+  ] as const)("ends the reach of a no where the sentence turns: %s", (_, text, locale) => {
+    expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
+  });
+
+  it.each([
+    ["neither nor", "نہ سینے میں درد ہے اور نہ بخار", "ur"],
+    ["or inside another word", "کبھی نہیں آیا سینے میں درد", "ur"],
+    ["Pashto but, used to stress the no", "په سینه کې درد خو نشته", "ps"],
+    ["the same with another no", "په سینه کې درد خو نه لرم", "ps"],
+  ] as const)("still ignores a denied symptom: %s", (_, text, locale) => {
+    expect(evaluateRedFlags(text, locale)).toBeNull();
+  });
+
+  it("does not read a seizure in everyday words that contain one", () => {
+    for (const text of [
+      "Chalne ke dauran hoti hai",
+      "khane ke dauraan",
+      "dauraniya do din",
+      "It benefits from rest",
+    ]) {
+      expect(evaluateRedFlagsAnyLanguage(text, "roman_ur"), text).toBeNull();
+    }
+    for (const text of [
+      "kal daura para tha",
+      "khane ke dauran daura para",
+      "mirgi ka daurah",
+      "He had fits last night",
+    ]) {
+      expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")?.id, text).toBe("seizure");
+    }
+    expect(evaluateRedFlags("Chalne ke dauran seene mein dard", "roman_ur")?.id).toBe(
+      "chest_pain",
+    );
+  });
+
+  it("raises every warning phrase when it is all that was said", () => {
+    const silent = RED_FLAG_RULES.flatMap((rule) =>
+      LOCALES.flatMap((locale) =>
+        (rule.keywords[locale] ?? []).filter((phrase) => !evaluateRedFlags(phrase, locale)),
+      ),
+    );
+    // Cut in two at the "and". Which pairs of facts are an emergency is for a doctor.
+    expect(silent).toEqual(["pregnant and bleeding"]);
   });
 
   it("still escalates when the negation is on another line", () => {

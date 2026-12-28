@@ -161,7 +161,22 @@ const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
   ps: ["نه", "نشته", "هیڅ"],
 };
 
-const CLAUSE_SPLIT = /[.,;:!?،۔]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
+/**
+ * Whole words only, in every script: `\b` knows Latin letters only. Call it inside a
+ * function. Phones before iOS 16.4 cannot read `(?<!`, and every page loads this file.
+ */
+const wholeWord = (words: string) =>
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:${words})(?![\\p{L}\\p{M}\\p{N}])`;
+
+/** But, and, or: where a sentence turns, a "no" said before no longer counts. */
+const TURNS = [
+  ...["but", "however", "and", "or", "lekin", "magar", "aur", "ya"],
+  ...["لیکن", "مگر", "اور", "یا", "مګر", "او"],
+];
+
+// Everyday words that contain a warning word: "dauran" (during) and "dauraniya"
+// (duration) hold "daura", "benefits" holds "fits".
+const LOOKALIKES = /\b(?:dauraa?n[a-z]*|[a-z]+fits)\b/g;
 
 export function normalizeText(text: string): string {
   return text
@@ -173,14 +188,20 @@ export function normalizeText(text: string): string {
 }
 
 /**
- * Whole words only, in every script. The Urdu word for "month" contains the one
- * for "no", and a month of chest pain must still raise the warning. `\b` knows
- * Latin letters only, so the edges are spelled out.
+ * The Urdu word for "month" contains the one for "no", and a month of chest pain
+ * must still raise the warning.
  */
 function mentionsWord(haystack: string, word: string): boolean {
-  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${word}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(
-    haystack,
-  );
+  return new RegExp(wholeWord(word), "u").test(haystack);
+}
+
+/** The parts of a text that a "no" can reach within. */
+function clausesOf(text: string): string[] {
+  // The Pashto "but" also stresses a no: "درد خو نشته", there is no pain.
+  const turns = [...TURNS, `خو(?!\\s+${wholeWord("نه|نشته")})`].join("|");
+  return normalizeText(text)
+    .replace(LOOKALIKES, (word) => "x".repeat(word.length))
+    .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}`, "gu"));
 }
 
 /**
@@ -222,9 +243,7 @@ export function evaluateRedFlags(
 ): RedFlagRule | null {
   // The whole text, because a line break can fall inside the words, and each line
   // alone, because a "no" on one line must not silence the others.
-  const clauses = [text, ...text.split(/[\r\n]+/)]
-    .flatMap((part) => normalizeText(part).split(CLAUSE_SPLIT))
-    .filter(Boolean);
+  const clauses = [text, ...text.split(/[\r\n]+/)].flatMap(clausesOf).filter(Boolean);
   const ordered = [...RED_FLAG_RULES].sort((a, b) =>
     a.severity === b.severity ? 0 : a.severity === "emergency" ? -1 : 1,
   );
