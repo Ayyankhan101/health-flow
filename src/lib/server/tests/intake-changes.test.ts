@@ -147,6 +147,31 @@ describe("changing an answer before it is saved", () => {
     expect(next.question?.slot).toBe("severity");
   });
 
+  it("keeps a symptom the same words mentioned, because nothing would ask for it", async () => {
+    const patientId = await aPatientWhoConsented();
+    const words = "two weeks, and I vomit at night";
+    const model = reads(
+      COMPLAINT_READ,
+      [
+        { slot: "duration", value: "2 weeks", quote: "two weeks" },
+        { slot: "associated_symptoms", value: "Vomiting at night", quote: words },
+      ],
+      [{ slot: "duration", value: "3 weeks", quote: "three weeks" }],
+    );
+    const { submissionId } = await begin(patientId, COMPLAINT, model);
+    await answerFollowUp(patientId, submissionId, { text: words }, model);
+
+    const reopened = await changeAnswer(patientId, submissionId, "duration");
+    expect(line(reopened, "duration")?.status).toBe("not_provided");
+    expect(line(reopened, "associated_symptoms")?.value).toBe("Vomiting at night");
+    expect(reopened.summary.originalWords).toEqual([COMPLAINT, words]);
+
+    // Once that line is changed as well, nothing rests on the words any more.
+    await answerFollowUp(patientId, submissionId, { text: "three weeks" }, model);
+    const both = await changeAnswer(patientId, submissionId, "associated_symptoms");
+    expect(both.summary.originalWords).toEqual([COMPLAINT, "three weeks"]);
+  });
+
   it("starts the question afresh when it had been asked twice", async () => {
     const patientId = await aPatientWhoConsented();
     const sweat: Updates = [
@@ -295,6 +320,28 @@ describe("editing the first words", () => {
     });
     expect(await rowsOf(old.submissionId)).toEqual(NOTHING);
     expect(fresh.summary.originalWords).toEqual(["I have a headache"]);
+  });
+
+  it("keeps a warning the old words raised, and passes on the more serious one", async () => {
+    const patientId = await aPatientWhoConsented();
+    const rewrite = (description: string, replaces: string) =>
+      startIntake(patientId, { description, locale: "en", replaces });
+    const urgent = await begin(patientId, "I have a very high fever");
+    expect(urgent.redFlag?.severity).toBe("urgent");
+    const still = await rewrite("I have a cough", urgent.submissionId);
+    expect(still.redFlag).toEqual(urgent.redFlag);
+    expect(still.status).toBe("in_progress");
+
+    const worse = await rewrite("I have chest pain", still.submissionId);
+    expect(worse.redFlag?.ruleId).toBe("chest_pain");
+    const last = await rewrite("I have a very high fever", worse.submissionId);
+    expect(last.redFlag).toEqual(worse.redFlag);
+    expect(last.status).toBe("ready");
+    expect(last.summary.redFlag).toEqual(worse.redFlag);
+
+    // Removing the draft is how a patient starts without it.
+    await removeDraft(patientId, last.submissionId);
+    expect((await begin(patientId, "I have a cough")).redFlag).toBeNull();
   });
 
   it("does not remove answers that were saved meanwhile, or another patient's", async () => {

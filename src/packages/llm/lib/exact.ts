@@ -6,6 +6,19 @@ import type { ExtractionRequest, LlmProvider } from "./types";
 const SKIP_PHRASE =
   /^(skip|no idea|i don'?t know|don'?t know|not sure|nahi pata|maloom nahi|نہیں پتہ|نه پوهیږم)/i;
 
+// Yes and No in the four languages, as whole words. Many questions have the same
+// short answer, so an equal value is no copy when the patient did say yes or no.
+const PLAIN_ANSWERS = [
+  {
+    value: /^(no|none|nothing|never|not yet|not any)\.?$/,
+    said: /(?<![\p{L}\p{M}])(no|not|none|never|nothing|[a-z]+n['’]t|na|nah|nai|nahi|nahin|نہیں|نہ|نه|نشته|هیڅ)(?![\p{L}\p{M}])/u,
+  },
+  {
+    value: /^yes\.?$/,
+    said: /(?<![\p{L}\p{M}])(yes|yeah|ji|jee|haan|han|ہاں|جی|هو)(?![\p{L}\p{M}])/u,
+  },
+];
+
 /**
  * Guards around whichever model is configured:
  *
@@ -39,12 +52,19 @@ function norm(value: unknown): string {
     .toLowerCase();
 }
 
-function guardOutput(request: ExtractionRequest, inbound: ExtractionResult): ExtractionResult {
+function guardOutput(
+  request: ExtractionRequest,
+  inbound: ExtractionResult,
+): ExtractionResult {
   // A skip the patient did not ask for is an answer the model misread. (The
   // Skip button never reaches the model, so this only sees typed or spoken text.)
   const misreadSkip =
-    inbound.intent === "skip" && request.utterance.trim() && !SKIP_PHRASE.test(request.utterance.trim());
-  const result: ExtractionResult = misreadSkip ? { intent: "answer", updates: [] } : inbound;
+    inbound.intent === "skip" &&
+    request.utterance.trim() &&
+    !SKIP_PHRASE.test(request.utterance.trim());
+  const result: ExtractionResult = misreadSkip
+    ? { intent: "answer", updates: [] }
+    : inbound;
   if (result.intent !== "answer") return result;
 
   const utterance = norm(request.utterance);
@@ -54,15 +74,26 @@ function guardOutput(request: ExtractionRequest, inbound: ExtractionResult): Ext
   // The same slot read again is not such a copy: it tells the caller that the
   // patient spoke about that, and not about the question.
   const updates = result.updates.filter((update) => {
-    const value = norm(Array.isArray(update.value) ? update.value.join(", ") : update.value);
+    const value = norm(
+      Array.isArray(update.value) ? update.value.join(", ") : update.value,
+    );
     if (value.length === 0) return false;
     const copied = request.alreadyProvided.some(
       (entry) => entry.slot !== update.slot && norm(entry.value) === value,
     );
-    return !(copied && !utterance.includes(value));
+    const said =
+      utterance.includes(value) ||
+      PLAIN_ANSWERS.some(
+        (plain) => plain.value.test(value) && plain.said.test(utterance),
+      );
+    return !copied || said;
   });
 
-  if (updates.length === 0 && request.question.kind === "text" && request.utterance.trim()) {
+  if (
+    updates.length === 0 &&
+    request.question.kind === "text" &&
+    request.utterance.trim()
+  ) {
     const text = request.utterance.trim();
     return {
       intent: "answer",

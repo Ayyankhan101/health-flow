@@ -122,8 +122,8 @@ describe("answers in the health record", () => {
 });
 
 describe("the finished summary", () => {
-  const nobody = { doctorName: null, sent: false, reviewed: false };
-  const withDoctor = { doctorName: "Dr. Bilal", sent: true, reviewed: false };
+  const nobody = { doctorName: null, sent: false, awaitsPayment: false, reviewed: false };
+  const withDoctor = { ...nobody, doctorName: "Dr. Bilal", sent: true };
   const page = (props: Partial<Parameters<typeof PatientReport>[0]> = {}) =>
     renderToStaticMarkup(
       createElement(PatientReport, {
@@ -177,6 +177,15 @@ describe("the finished summary", () => {
     expect(html).toContain(`disabled="">${t("sendChanges")}`);
     expect(html).not.toContain(t("removeDraft"));
     expect(page()).toContain(t("removeDraft"));
+  });
+
+  it("is not called sent while the doctor cannot open it, because it is not paid", () => {
+    const html = page({ holder: { ...withDoctor, awaitsPayment: true } });
+    expect(html).toContain(t("answersSaved"));
+    expect(html).toContain("Dr. Bilal");
+    expect(html).toContain(t("saveChanges"));
+    expect(html).not.toContain(t("answersSent"));
+    expect(html).not.toContain(t("sendChanges"));
   });
 
   it("can only be read once a doctor has checked it, or a newer one took its place", () => {

@@ -38,6 +38,21 @@ describe("red flag rules", () => {
     expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe("breathless_at_rest");
   });
 
+  it("still escalates when the negation is on another line", () => {
+    expect(evaluateRedFlags("No fever\nchest pain on the stairs", "en")?.id).toBe(
+      "chest_pain",
+    );
+    expect(evaluateRedFlags("نہیں\nسینے میں درد", "ur")?.id).toBe("chest_pain");
+    expect(evaluateRedFlags("سینے میں درد\nنہیں", "ur")?.id).toBe("chest_pain");
+  });
+
+  it("still escalates when a line break falls inside the words", () => {
+    expect(evaluateRedFlags("Since morning I have chest\npain", "en")?.id).toBe(
+      "chest_pain",
+    );
+    expect(evaluateRedFlags("سینے میں\nدرد ہے", "ur")?.id).toBe("chest_pain");
+  });
+
   it("escalates self-harm language in Roman Urdu and Pashto", () => {
     expect(evaluateRedFlags("mujhe khudkushi ke khayal aate hain", "roman_ur")?.id).toBe(
       "suicidal_ideation",

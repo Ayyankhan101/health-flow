@@ -114,6 +114,8 @@ export function assembleReport(input: AssembleInput): ReportDraft {
       const answer = state.answers[question.slot];
       const slot = getSlot(question.slot);
       if (!slot) continue;
+      // Nobody asked it, so its silence says nothing about the patient.
+      if (question.retired && answer?.status !== "provided") continue;
 
       const label = slot.label[locale];
       if (!answer) {

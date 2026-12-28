@@ -1110,7 +1110,12 @@ export const APP_COPY = {
     "Apne email ya mobile number ki tasdeeq ke liye 6 hindson ka code darj karein. Is ke baad aap doctor book kar sakein ge.",
     "د خپل ایمیل یا موبایل شمېرې د تایید لپاره ۶ عددي کوډ ولیکئ. له دې وروسته تاسو ډاکټر ټاکلی شئ.",
   ),
-  sendCode: c("Send me a code", "مجھے کوڈ بھیجیں", "Mujhe code bhejein", "ماته کوډ راولېږئ"),
+  sendCode: c(
+    "Send me a code",
+    "مجھے کوڈ بھیجیں",
+    "Mujhe code bhejein",
+    "ماته کوډ راولېږئ",
+  ),
   codeLabel: c("6-digit code", "6 ہندسوں کا کوڈ", "6 hindson ka code", "۶ عددي کوډ"),
   confirm: c("Confirm", "تصدیق کریں", "Tasdeeq karein", "تایید کړئ"),
   testModeCode: c(
@@ -1166,10 +1171,10 @@ export const APP_COPY = {
     "خپلې نښې ووایئ",
   ),
   stepReview: c(
-    "Check your AI draft",
-    "اپنا اے آئی مسودہ دیکھیں",
-    "Apna AI musawwada dekhein",
-    "خپل AI مسوده وګورئ",
+    "Check your summary",
+    "اپنا خلاصہ دیکھیں",
+    "Apna khulasa dekhein",
+    "خپل لنډیز وګورئ",
   ),
   stepPay: c("Pay", "ادائیگی کریں", "Adaigi karein", "پیسې ورکړئ"),
   stepSent: c(
@@ -1184,7 +1189,7 @@ export const APP_COPY = {
     "Alamaat bayan karein",
     "نښې ووایئ",
   ),
-  openDraft: c("Open the draft", "مسودہ کھولیں", "Musawwada kholein", "مسوده پرانیزئ"),
+  openDraft: c("Open the summary", "خلاصہ کھولیں", "Khulasa kholein", "لنډیز پرانیزئ"),
   payNow: c("Pay now", "ابھی ادائیگی کریں", "Abhi adaigi karein", "همدا اوس پیسې ورکړئ"),
   payFee: c("Consultation fee", "مشورے کی فیس", "Mashwaray ki fees", "د مشورې فیس"),
   payTestMode: c(

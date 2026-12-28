@@ -53,6 +53,7 @@ export interface SavedReport {
 export default function Intake({
   locale,
   initial,
+  loadedAt = 0,
   consented,
   initialStarted = null,
   appointment = null,
@@ -60,6 +61,8 @@ export default function Intake({
 }: {
   locale: Locale;
   initial: Draft | null;
+  /** When the server read `initial`. A new value means that it was read again. */
+  loadedAt?: number;
   consented: boolean;
   /** When `initial` was started, formatted on the server. */
   initialStarted?: string | null;
@@ -85,8 +88,9 @@ export default function Intake({
   const describing = !draft || rewriting;
 
   // Another tab changed the draft: take over what the server sends instead of it.
-  const [outdated, setOutdated] = useState<{ page: Draft | null } | null>(null);
-  if (outdated && initial !== outdated.page) {
+  // Compared by load, because a draft removed there leaves nothing to compare.
+  const [outdated, setOutdated] = useState<number | null>(null);
+  if (outdated !== null && loadedAt !== outdated) {
     setOutdated(null);
     setDraft(initial);
     setDescription(initial?.description ?? "");
@@ -119,7 +123,7 @@ export default function Intake({
       setProblem(errorText(locale, result.code));
       // Not while describing: loading the draft again would drop the words typed.
       if (!describing && OUTDATED.includes(result.code)) {
-        setOutdated({ page: initial });
+        setOutdated(loadedAt);
         router.refresh();
       }
       return;

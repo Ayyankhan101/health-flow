@@ -170,15 +170,17 @@ function extractionRequest(
         label: choice.label[locale],
       })),
     },
-    allowedSlots: getTemplate(state.templateId)!.questions.map((entry) => ({
-      key: entry.slot,
-      kind: getSlot(entry.slot)!.kind,
-      asks: entry.text.en,
-      options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
-        value: option.value,
-        label: option.label[locale],
+    allowedSlots: getTemplate(state.templateId)!
+      .questions.filter((entry) => !entry.retired || entry.id === question.id)
+      .map((entry) => ({
+        key: entry.slot,
+        kind: getSlot(entry.slot)!.kind,
+        asks: entry.text.en,
+        options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.label[locale],
+        })),
       })),
-    })),
     alreadyProvided: Object.values(state.answers)
       .filter((answer) => answer.status === "provided")
       .map((answer) => ({ slot: answer.slot, value: String(answer.value) })),
@@ -413,7 +415,7 @@ export async function startIntake(
     appointmentId?: string;
     /** The type of doctor the patient picked, used when there is no visit. */
     specialty?: string;
-    /** The draft whose first words the patient rewrote. Nothing of it is kept. */
+    /** The draft whose first words the patient rewrote. Only its warning is kept. */
     replaces?: string;
   },
   provider: LlmProvider = createLlmProvider(),
@@ -444,11 +446,9 @@ export async function startIntake(
   });
   state = verbatim(state, opening, text, utteranceId);
 
-  const redFlag = redFlagFor(
+  const raised = redFlagFor(
     evaluateRedFlagsAnyLanguage(text, locale, Object.values(state.answers))?.id ?? null,
   );
-  const question =
-    redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
 
   const submissionId = await db
     .transaction(async (tx) => {
@@ -458,14 +458,20 @@ export async function startIntake(
       );
       // Only while it is still a draft: it can have been saved in another tab.
       const [old] = await tx
-        .select({ id: symptomSubmission.id })
+        .select({ id: symptomSubmission.id, ruleId: symptomSubmission.redFlagRuleId })
         .from(symptomSubmission)
         .where(open)
         .for("update");
+      let redFlag = raised;
       if (old && old.id === input.replaces) {
+        // Rewriting the words does not take back the warning they raised.
+        const before = redFlagFor(old.ruleId);
+        if (before && raised?.severity !== "emergency") redFlag = before;
         await deleteSubmissions(tx, eq(symptomSubmission.id, old.id));
         await auditRemoval(tx, patientId, old.id);
       }
+      const question =
+        redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
       await tx
         .update(symptomSubmission)
         .set({ status: "discarded", updatedAt: new Date() })

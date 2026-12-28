@@ -61,6 +61,24 @@ describe("the warning check when a summary is saved", () => {
     const { content } = await patientReport(patientId, draft.submissionId);
     expect(content.redFlag?.ruleId).toBe("persistent_vomiting");
   });
+
+  it("is not silenced by a No on an earlier line", async () => {
+    const patientId = await aPatient();
+    await grantConsent(patientId, { locale: "en" });
+    let draft = await startIntake(patientId, {
+      description: "I have a cough for 2 days, it is 3/10. No allergies.",
+      locale: "en",
+      specialty: "General Physician",
+    });
+    while (draft.question) {
+      draft = await answerFollowUp(patientId, draft.submissionId, { text: "No" });
+    }
+    expect(draft.redFlag).toBeNull();
+    const saved = await saveReport(patientId, draft.submissionId, {
+      gp_better_or_worse: "I get chest pain when I climb stairs",
+    });
+    expect(saved.redFlag).toEqual({ ruleId: "chest_pain", severity: "emergency" });
+  });
 });
 
 describe("telling the doctor that a sent summary changed", () => {
@@ -97,6 +115,7 @@ describe("who has the summary", () => {
     expect(await reportHolder(patientId, unsent)).toEqual({
       doctorName: null,
       sent: false,
+      awaitsPayment: false,
       reviewed: false,
     });
 
@@ -105,10 +124,24 @@ describe("who has the summary", () => {
     expect(await holder()).toEqual({
       doctorName: "Dr Bilal",
       sent: true,
+      awaitsPayment: false,
       reviewed: false,
     });
     await reviewReport(sent.doctorId, sent.id, {});
     expect(await holder()).toMatchObject({ reviewed: true });
+  });
+
+  it("says so while the doctor cannot open it, because the visit is not paid", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const { patientId, submissionId, id } = await aSentReport();
+    expect(await reportHolder(patientId, submissionId)).toMatchObject({
+      doctorName: "Dr Bilal",
+      awaitsPayment: true,
+    });
+    await payFor(patientId, id);
+    expect(await reportHolder(patientId, submissionId)).toMatchObject({
+      awaitsPayment: false,
+    });
   });
 
   it("names no doctor after the visit is cancelled, but stays sent", async () => {
@@ -117,6 +150,7 @@ describe("who has the summary", () => {
     expect(await reportHolder(patientId, submissionId)).toEqual({
       doctorName: null,
       sent: true,
+      awaitsPayment: false,
       reviewed: false,
     });
   });

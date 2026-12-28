@@ -66,7 +66,7 @@ export function candidateQuestions(state: EngineState): QuestionDefinition[] {
   const template = getTemplate(state.templateId);
   if (!template) return [];
   return template.questions
-    .filter((question) => state.answers[question.slot] === undefined)
+    .filter((question) => !question.retired && state.answers[question.slot] === undefined)
     .filter((question) => !state.askedQuestionIds.includes(question.id))
     .filter((question) => askIfSatisfied(question, state.answers))
     .sort((a, b) => a.priority - b.priority);
@@ -89,10 +89,7 @@ function groundedQuote(quote: string | undefined, utterance: string): boolean {
   return strip(utterance).includes(normalizedQuote);
 }
 
-function normalizeValue(
-  slot: SlotKey,
-  value: SlotAnswer["value"],
-): SlotAnswer["value"] {
+function normalizeValue(slot: SlotKey, value: SlotAnswer["value"]): SlotAnswer["value"] {
   const slotDefinition = getSlot(slot);
   if (value === null) return null;
 
@@ -220,7 +217,8 @@ export function isComplete(state: EngineState): boolean {
 }
 
 export function answeredCount(state: EngineState): number {
-  return Object.values(state.answers).filter((answer) => answer.status === "provided").length;
+  return Object.values(state.answers).filter((answer) => answer.status === "provided")
+    .length;
 }
 
 export function progress(state: EngineState): { answered: number; total: number } {
@@ -233,7 +231,9 @@ export function progress(state: EngineState): { answered: number; total: number 
       state.askedQuestionIds.includes(question.id) ||
       askIfSatisfied(question, state.answers),
   );
-  const answered = counted.filter((question) => state.answers[question.slot] !== undefined).length;
+  const answered = counted.filter(
+    (question) => state.answers[question.slot] !== undefined,
+  ).length;
   return { answered, total: counted.length };
 }
 
@@ -248,13 +248,14 @@ export interface StepBackResult {
 /**
  * Re-opens one question so the patient can answer it again (this also undoes a
  * Skip). The words behind the old answer go with it, and so does everything else
- * they had filled. But when they also answer another question that was asked, they
- * stay, and only this line is forgotten: that question would never be asked again.
+ * they had filled. But when they also filled a line that would not be asked again,
+ * because it was asked already or never is, they stay and only this line is
+ * forgotten. The other line would be lost without the patient knowing.
  */
 export function reopenQuestion(state: EngineState, questionId: string): StepBackResult {
-  const questions = getTemplate(state.templateId)?.questions ?? [];
-  const question = questions.find((entry) => entry.id === questionId);
-  if (state.status !== "in_progress" || !question) {
+  const template = getTemplate(state.templateId);
+  const question = template?.questions.find((entry) => entry.id === questionId);
+  if (state.status !== "in_progress" || !template || !question) {
     return { state, questionId: null, removedSlots: [] };
   }
 
@@ -265,8 +266,10 @@ export function reopenQuestion(state: EngineState, questionId: string): StepBack
     .filter((answer) => source && answer.sourceUtteranceId === source)
     .map((answer) => answer.slot)
     .filter((slot) => slot !== question.slot);
-  const wordsStay = questions.some(
-    (entry) => sameWords.includes(entry.slot) && stillAsked.includes(entry.id),
+  const wordsStay = template.questions.some(
+    (entry) =>
+      sameWords.includes(entry.slot) &&
+      (stillAsked.includes(entry.id) || !template.completionSlots.includes(entry.slot)),
   );
   const removedSlots: SlotKey[] = [question.slot, ...(wordsStay ? [] : sameWords)];
 

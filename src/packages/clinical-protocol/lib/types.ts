@@ -125,6 +125,8 @@ export interface QuestionDefinition {
   choices?: readonly ChoiceOption[];
   /** Safety question: answered before the interview may finish. */
   required: boolean;
+  /** No longer asked. Kept for drafts that were open when it was replaced. */
+  retired?: boolean;
 }
 
 export interface TemplateDefinition {

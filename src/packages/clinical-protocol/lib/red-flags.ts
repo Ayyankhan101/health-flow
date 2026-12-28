@@ -158,7 +158,7 @@ const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
 };
 
 const CLAUSE_SPLIT =
-  /[.,;:!?،۔\n]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
+  /[.,;:!?،۔]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
 
 export function normalizeText(text: string): string {
   return text
@@ -219,14 +219,17 @@ export function evaluateRedFlags(
   locale: Locale,
   answers: readonly SlotAnswer[] = [],
 ): RedFlagRule | null {
-  const normalized = normalizeText(text);
+  // The whole text, because a line break can fall inside the words, and each line
+  // alone, because a "no" on one line must not silence the others.
+  const clauses = [text, ...text.split(/[\r\n]+/)]
+    .flatMap((part) => normalizeText(part).split(CLAUSE_SPLIT))
+    .filter(Boolean);
   const ordered = [...RED_FLAG_RULES].sort((a, b) =>
     a.severity === b.severity ? 0 : a.severity === "emergency" ? -1 : 1,
   );
 
   for (const rule of ordered) {
     const keywords = rule.keywords[locale] ?? [];
-    const clauses = normalized.split(CLAUSE_SPLIT).filter(Boolean);
     for (const keyword of keywords) {
       const needle = normalizeText(keyword);
       if (!needle) continue;

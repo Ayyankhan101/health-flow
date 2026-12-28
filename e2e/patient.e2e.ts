@@ -217,6 +217,27 @@ test("a second tab does not answer a question twice", async ({ page }) => {
   await expect(page.locator("body")).not.toContainText("Three weeks");
 });
 
+test("a tab lets go of a draft that was removed in another one", async ({ page }) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  await expect(page.locator("#follow-up-answer")).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/intake");
+  await other.getByRole("button", { name: t("removeDraft") }).click();
+  await other
+    .getByRole("dialog", { name: t("removeDraftAsk") })
+    .getByRole("button", { name: t("removeDraft") })
+    .click();
+  await expect(other.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+
+  await page.locator("#follow-up-answer").fill("Three weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+  await expect(page.locator("#follow-up-answer")).toHaveCount(0);
+});
+
 test("emergency words show the warning and numbers to call", async ({ page }) => {
   await registerAndVerify(page);
   await page.goto("/intake");

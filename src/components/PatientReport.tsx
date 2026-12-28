@@ -195,7 +195,9 @@ export default function PatientReport({
     );
   };
 
-  const saveLabel = holder.doctorName
+  // A doctor gets the answers of a visit with a fee once it is paid.
+  const delivered = holder.doctorName !== null && !holder.awaitsPayment;
+  const saveLabel = delivered
     ? t("sendChanges")
     : sendTo
       ? t("sendTo").replace("{doctor}", sendTo.doctorName)
@@ -209,7 +211,9 @@ export default function PatientReport({
     <div className="stack">
       {holder.doctorName && (
         <p className="row tools">
-          <span className="tag">{t("answersSent")}</span>
+          <span className={delivered ? "tag" : "tag pending"}>
+            {t(delivered ? "answersSent" : "answersSaved")}
+          </span>
           <b>{holder.doctorName}</b>
         </p>
       )}
@@ -229,7 +233,7 @@ export default function PatientReport({
       )}
       {saved && !problem && (
         <p className="success" role="status">
-          {t(holder.doctorName ? "changesSent" : "submitted")}
+          {t(delivered ? "changesSent" : "submitted")}
         </p>
       )}
       <div className="tools">

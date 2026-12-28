@@ -519,11 +519,12 @@ const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.m
     completionSlots: [...COMMON_SLOTS, ...asked.map((question) => question.key)],
     questions: [
       ...COMMON_TEMPLATE.questions,
-      ...asked.map((question, index) => ({
+      ...set.questions.map((question, index) => ({
         id: `intake.${question.key}`,
         slot: question.key,
         priority: 200 + index,
         required: false,
+        retired: question.retired,
         text: question.text,
       })),
     ],

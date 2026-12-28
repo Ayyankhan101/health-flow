@@ -243,6 +243,8 @@ export interface ReportHolder {
   doctorName: string | null;
   /** Some visit has held it, even one cancelled since, so it cannot be removed. */
   sent: boolean;
+  /** That doctor cannot open it before the visit is paid. */
+  awaitsPayment: boolean;
   /** A doctor has checked it, so it cannot be changed. */
   reviewed: boolean;
 }
@@ -256,6 +258,8 @@ export async function reportHolder(
       doctorName: userAccount.fullName,
       status: appointment.status,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
     })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
@@ -271,6 +275,7 @@ export async function reportHolder(
   return {
     doctorName: live?.doctorName ?? null,
     sent: rows.length > 0,
+    awaitsPayment: Boolean(live && awaitsPayment(live)),
     reviewed: rows.some((row) => row.reviewedAt !== null),
   };
 }

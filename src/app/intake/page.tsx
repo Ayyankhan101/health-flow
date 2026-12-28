@@ -38,6 +38,7 @@ export default async function IntakePage({
       <Intake
         locale={locale}
         initial={draft}
+        loadedAt={Date.now()}
         initialStarted={draft ? formatInClinicTime(draft.startedAt, locale) : null}
         consented={Boolean(consent)}
         appointment={
