@@ -27,7 +27,7 @@ const HAPPENS = wordSet(
   "ho hota hoti hote hua hui hue raha rahi rahe ata aata ati aati aya aaya ayi aayi",
   "mehsoos mahsoos",
   "ہو ہوتا ہوتی ہوتے ہوا ہوئی ہوئے رہا رہی رہے آتا آتی آیا آئی محسوس",
-  "کېږي کيږي کیږي شوی",
+  "کېږي کيږي کیږي شوی شوې",
 );
 /** More verbs of a denial: "daura nahi para", "khudkushi nahi karna chahta". */
 const DOES = wordSet(
@@ -43,9 +43,9 @@ const STRESS = wordSet(
 const SMALL = new Set([
   ...STRESS,
   ...wordSet(
-    "kabhi kuch ab abhi aaj mujhe mujhko mera mere",
-    "کبھی کچھ اب ابھی آج مجھے میرا میرے",
-    "اوس نن کله زه ما مې زما",
+    "kabhi kuch ab abhi aaj tak mujhe mujhko mera mere",
+    "کبھی کچھ اب ابھی آج تک مجھے میرا میرے",
+    "اوس نن کله هیڅکله زه ما مې زما یې",
   ),
 ]);
 /** "Dard ki koi shikayat nahi": no complaint of pain. */
@@ -54,9 +54,14 @@ const ABOUT = wordSet(
   "کی کا شکایت خیال تکلیف مسئلہ وغیرہ",
 );
 const POLITE = wordSet(
-  "ji jee sahab sahib sir madam yaar bhai doctor alhamdulillah allah ka shukar",
-  "جی صاحب ڈاکٹر بھائی الحمدللہ اللہ کا شکر",
-  "صاحب ډاکټر الحمدلله",
+  "ji jee sahab sahib sir madam yaar bhai doctor alhamdulillah allah ka shukar shukriya",
+  "جی صاحب ڈاکٹر بھائی الحمدللہ اللہ کا شکر شکریہ",
+  "صاحب صیب ډاکټر الحمدلله مننه",
+);
+/** Behind "nahi hota": to me, in my life, since childhood, at this time. */
+const TRAILING = wordSet(
+  "ko main mein se zindagi bachpan filhal is waqt",
+  "کو میں سے زندگی بچپن فی الحال اس وقت",
 );
 /** These say that it is there: "dard nahi hai kam", the pain is not less. */
 const STAYS = wordSet(
@@ -82,28 +87,42 @@ const OTHER = [
   // Not in "khansi se hota hai": then the symptom comes with the cough.
   `(?:${[
     "khansi|khaansi|zukam|nazla|bukhar|chakkar|ulti|ghabrahat|gas",
+    "jalan|thakan|thakawat|kamzori",
     "کھانسی|زکام|نزلہ|بخار|چکر|الٹی|گھبراہٹ|گیس|ټوخی|تبه",
+    "جلن|تھکن|تھکاوٹ|کمزوری",
   ].join("|")})(?! (?:se|ke|ki|mein|par|سے|کے|کی|میں|پر)(?: |$))`,
+  // Only with a "no" of its own: "dard hai nahi neend aati" is about the sleep.
+  "(?:neend|bhook)(?= (?:bhi )?nah)|(?:نیند|بھوک)(?= (?:بھی )?نہیں)",
   "pet|sar|kamar|gala|gale|پیٹ|سر|کمر|گلا|گلے|د ګېډې|د سر",
-  "(?:theek|thik) (?:hoon|hun|hu|hai)|ٹھیک (?:ہوں|ہے)",
+  "(?:theek|thik) (?:hoon|hun|hu|hai|ho gay[ai])|ٹھیک (?:ہوں|ہے)|ښه یم",
 ].join("|");
 const LITTLE = "thora|thori|thoda|thodi|halka|halki|تھوڑا|تھوڑی|ہلکا|ہلکی|لږ";
 /** Symptoms that are about the amount: a little fever is no "tez bukhar". */
 const MUCH = /^(?:tez|zyada|bohat|تیز|زیادہ|بہت|لوړه|ډېره)/;
-/** "Chalne se hota hai": it comes with walking. */
-const COMES = "(?:se|par|mein|waqt|baad|سے|پر|میں|وقت|بعد) (?:hot[aie]|ہوتا|ہوتی|ہوتے)";
+/** "Chalne se hota hai": it comes with walking. "Kabhi kabhi hota hai": sometimes. */
+const COMES = [
+  `(?:${[
+    "se|par|mein|waqt|baad|ko|hue|tab|to|toh|kabhi kabhi|kabhi kabhar",
+    "سے|پر|میں|وقت|بعد|کو|ہوئے|تب|تو|کبھی کبھی|کبھی کبھار",
+  ].join("|")}) (?:hot[aie]|ho jat[aie]|ہوتا|ہوتی|ہوتے|ہو جاتا|ہو جاتی)`,
+  "کله کله کېږي",
+].join("|");
 
 const ENGLISH_NO = [
   "no|nor|neither|never|denies|denied",
   // "Never without pain" has it always.
-  "(?<!(?:\\b(?:no|not|never)|n['’]t)\\b[^.,;]*)without",
+  "without(?<!(?:\\b(?:no|not|never)|n['’]t)\\b[^.,;]{0,60}without)",
 ].join("|");
+/** Not any word that ends so: "constant" and "patient" deny nothing. */
+const ENGLISH_NOT = "(?:do|does|did|have|has|had|is|was|are|were)n['’]?t";
 /** What can stand between an English "no" and its symptom. */
 const ENGLISH_LINKS = [
   "any|a|an|have|has|had|having|got|get|getting|feel|felt|feeling|been|ever|really",
   "experienced|experiencing|suffered|suffering|from|with|of|sign|signs|symptom|symptoms",
   "history|complaint|complaints|complaining|problem|problems|known|current|more",
-  "recent|recently|currently|associated|family|like|such as|other symptoms?",
+  "recent|recently|currently|associated|family|like|such as|other symptoms?|episodes?",
+  "previous|prior|past|further|epileptic|febrile|reported|kind|type|sort|issues?",
+  "suffer|experience|face|facing|notice|noticed|report|reports|reporting",
 ].join("|");
 /** Not "appetite" or "breath": "no appetite" is a complaint, and denies nothing. */
 const ENGLISH_COMPLAINTS = [
@@ -114,9 +133,11 @@ const ENGLISH_COMPLAINTS = [
   "palpitations|fainting|fatigue|tiredness|chills|seizure|seizures|fits|convulsions",
   "chest|stomach|abdominal|back|joint|throat|sore|heart|attack|disease|stroke|diabetes",
   "asthma|pressure|high|heavy|severe|burning|in|on|the|one|side|feet|legs?|arms?|face",
+  "facial (?:droop|drooping|weakness)|slurred speech",
 ].join("|");
 const ENGLISH_LATER = [
-  "like (?:this|that)|before (?:today|this|that|now)|until|till|unless",
+  "like (?:this|that)|before (?:today|tonight|yesterday|last|this|that|now)",
+  "until|till|unless|(?:this|so) (?:bad|severe|strong)",
   "improving|easing|settling|going away|getting (?:better|less)",
   "(?:only|except) (?:when|if|on|with|after|during|while|at)",
 ].join("|");
@@ -133,7 +154,19 @@ const TURNS = [
   ...["but", "however", "and", "or", "lekin", "magar", "aur", "ya"],
   ...["لیکن", "مگر", "اور", "یا", "مګر"],
   // "Nahi bas khansi hai": no, only a cough.
-  ...["bas", "sirf", "balke", "balki", "balkay", "بس", "صرف", "بلکہ", "بلکې", "یوازې"],
+  ...[
+    "bas",
+    "bus",
+    "sirf",
+    "balke",
+    "balki",
+    "balkay",
+    "بس",
+    "صرف",
+    "بلکہ",
+    "بلکې",
+    "یوازې",
+  ],
   // "And nor" goes on with the same denial.
   "او(?! نه )",
 ];
@@ -154,8 +187,10 @@ export function normalizeText(text: string): string {
 /** "No fever, cough or chest pain" denies all three, so each one gets its own "no". */
 function repeatNo(line: string): string {
   const listed = `(?:${ENGLISH_LINKS}|${ENGLISH_COMPLAINTS})`;
+  // With an Urdu verb the "or" is the Urdu "and": "no fever or chest pain hai".
+  const urdu = "(?!.*\\b(?:hai|hain|ho|hota|hoti|raha|rahi)\\b)";
   const list = new RegExp(
-    `(?:\\b(?:${ENGLISH_NO}|not)|n['’]?t) (?:(?:${listed}|or|nor),? )+(?:or|nor) (?=${listed}\\b)`,
+    `\\b(?:${ENGLISH_NO}|not|${ENGLISH_NOT}) (?:(?:${listed}|or|nor),? )+(?:or|nor) (?=${listed}\\b)${urdu}`,
     "g",
   );
   return line.replace(list, (part) => part.replace(/,? (?:or|nor) |, /g, ", no "));
@@ -167,10 +202,11 @@ export function clausesOf(text: string): string[] {
     ...TURNS,
     // The Pashto "but" also stresses a no: "درد خو نشته", there is no pain.
     `خو(?!\\s+${wholeWord("نه|نشته|هیڅ")})`,
-    // "I am not well I have chest pain", but not "I do not think I have".
-    "(?<!think )i (?:have|get|feel|am having)",
-    "i['’](?:m having|ve got)",
   ].join("|");
+  // "I am not well I have chest pain" is cut before "I have", and keeps these words. Not
+  // "I do not think I have" or "but now I have it".
+  const states =
+    "(?<![\\p{L}\\p{M}\\p{N}]|think |now |today )(?=i(?: (?:have|get|feel|am having)|['’](?:m having|ve got))\\b)";
   return (
     text
       .split(/[\r\n]+/)
@@ -179,7 +215,7 @@ export function clausesOf(text: string): string[] {
       .map((line) => repeatNo(line.replace(/ ?: ?(?=(?:no|none|not)\b)/g, " ")))
       .join("\n")
       .replace(LOOKALIKES, (word) => "x".repeat(word.length))
-      .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}`, "gu"))
+      .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}|${states}`, "gu"))
   );
 }
 
@@ -205,11 +241,12 @@ function deniedBehind(after: string): boolean {
   // A no can be said twice: "هیڅ نشته", none at all.
   const rest = words.slice(at + 1 + Number(NO.has(words[at + 1] ?? "")));
   if (saidToBe) return rest.every(inAny(SMALL, POLITE));
+  if (has(rest.join(" "), COMES)) return false;
   if (IS_NOW.has(rest[0] ?? "")) {
     const next = rest.slice(1).find((word) => !SMALL.has(word)) ?? "";
-    return !STAYS.has(next) && !has(next, LITTLE) && !has(after, COMES);
+    return !STAYS.has(next) && !has(next, LITTLE);
   }
-  return rest.every(inAny(SMALL, HAPPENS, DOES, IS, POLITE));
+  return rest.every(inAny(SMALL, HAPPENS, DOES, IS, POLITE, TRAILING));
 }
 
 /** "Na dard hai na bukhar", "kabhi nahi hua dard", but not "bukhar nahi dard hai". */
@@ -240,16 +277,16 @@ function deniedBefore(before: string[], after: string[]): boolean {
 
 /** "No chest pain", "I don't really have any", "chest pain: none". */
 function deniedInEnglish(before: string, after: string): boolean {
-  if (/^ (?:is |was )?(?:no|none|not (?:at all|there|present)) ?$/.test(after)) {
-    return true;
-  }
+  if (/^ (?:is |was )?(?:none|not (?:at all|there|present)) ?$/.test(after)) return true;
+  // As an answer only. In "I have chest pain, no?" it asks to agree.
+  if (/^ no ?$/.test(after) && before.trim() === "") return true;
   const links = `(?: (?:${ENGLISH_LINKS}))`;
   const think = `(?: think i have${links}*)`;
   // "Don't have any", but not "can't get chest pain to go away".
   const no = [
     `\\b(?:${ENGLISH_NO})${links}*`,
     `(?<!can )\\bnot(?:${think}|${links}*)`,
-    `\\b(?:do|does|did|have|has|had|is|was)n['’]?t(?:${think}|${links}+)`,
+    `\\b${ENGLISH_NOT}(?:${think}|${links}+)`,
   ].join("|");
   return new RegExp(`(?:${no}) ?$`).test(before);
 }
@@ -260,10 +297,13 @@ function cameBack(parts: string[]): boolean {
   return (
     parts.some((part) => {
       const words = wordsOf(part);
-      const now = words.findIndex((word) => has(word, NOW));
-      const since = now === -1 ? [] : words.slice(now + 1);
-      return since.every(again) && since.some(inAny(HAPPENS, DOES, IS));
-    }) || new RegExp(`^ (?:[^ ]+ ){1,3}${COMES}`).test(parts[1] ?? "")
+      return words.some((word, at) => {
+        const since = words.slice(at + 1);
+        return (
+          has(word, NOW) && since.every(again) && since.some(inAny(HAPPENS, DOES, IS))
+        );
+      });
+    }) || new RegExp(`^ (?:[^ ]+ ){0,3}(?:${COMES})`).test(parts[1] ?? "")
   );
 }
 
@@ -293,12 +333,13 @@ export function isDenied(
   }
   if (locale === "en") {
     const later = `^[^,]*\\b(?:${ENGLISH_LATER})\\b|^[^,]*, ?(?:only|except) (?:when|if)\\b`;
-    if (new RegExp(later).test(line)) return false;
-    if (
-      /\b(?:now|today) (?:i do|i have it|it (?:is|has) (?:back|started))\b/.test(line)
-    ) {
-      return false;
-    }
+    const comes = [
+      "(?:now|today) (?:i do(?! not)|i have it|it (?:is |has )?(?:back|started|there))\\b",
+      "now there is ?(?:,|$)|only sometimes ?(?:,|$)|i had it\\b",
+      "(?:when|if) i [^,]*\\bit (?:comes|starts|happens)\\b",
+      "it (?:comes|starts|happens) (?:when|if)\\b",
+    ].join("|");
+    if (new RegExp(`${later}|\\b(?:${comes})`).test(line)) return false;
     if (deniedInEnglish(before, after)) return true;
   }
   const own = upTo(line, MUCH.test(symptom) ? `${OTHER}|${LITTLE}` : OTHER).split(",");

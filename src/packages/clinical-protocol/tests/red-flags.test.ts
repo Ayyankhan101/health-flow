@@ -215,6 +215,15 @@ describe("red flag rules", () => {
     "I've never had such bad chest pain",
     "I didn't have chest pain until this morning",
     "I didn't have any chest pain before but now I do",
+    "I didn't have chest pain before but now I have it",
+    "There was no chest pain before, now there is",
+    "No chest pain earlier, now it started",
+    "I have never felt chest pain this bad",
+    "My son never had a seizure before yesterday",
+    "No chest pain right now but I had it last night",
+    "seene mein dard abhi nahi hai kal raat hua tha",
+    "seene mein dard nahi hai ab kal hua tha",
+    "سینے میں درد ابھی نہیں ہے کل رات ہوا تھا",
   ])("raises the warning when the symptom is new or worse than ever: %s", (text) => {
     expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).not.toBeNull();
   });
@@ -227,6 +236,18 @@ describe("red flag rules", () => {
     "د سینې درد نه لرم کله چې ګرځم بیا لرم",
     "I don't get chest pain at rest only when I climb stairs",
     "seene mein dard nahi hai thora sa hai",
+    "seene mein dard nahi hai kabhi kabhi hota hai",
+    "seene mein dard nahi hota kabhi kabhi hota hai",
+    "seene mein dard nahi hai raat ko hota hai",
+    "seene mein dard abhi nahi hai lekin raat ko hota hai",
+    "seene mein dard nahi hai bas jab chalta hoon tab hota hai",
+    "seene mein dard nahi hai jab chalta hoon to hota hai",
+    "سینے میں درد نہیں ہے کبھی کبھی ہوتا ہے",
+    "د سینې درد اوس نشته خو کله کله کېږي",
+    "No chest pain at rest but when I walk it comes",
+    "No chest pain when resting, it comes when I walk",
+    "seene mein dard nahi hai sirf seedhiyan chadhte hue hota hai",
+    "I don't have chest pain all the time, only sometimes",
   ])("raises the warning when the symptom comes at some times only: %s", (text) => {
     expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")?.id).toBe("chest_pain");
   });
@@ -256,6 +277,14 @@ describe("red flag rules", () => {
     "no signs of chest pain improving",
     "never without chest pain",
     "not a day without fever or chest pain",
+    // "Constant" and "patient" end like "don't".
+    "I feel constant pressure or chest pain",
+    "I get frequent cough or chest pain",
+    "Patient has fever or chest pain",
+    "I have chest pain no",
+    "I am having chest pain no",
+    "no fever or chest pain hai",
+    "seene mein dard hai nahi neend aati",
     "seene mein dard nahi gaya",
     "seene mein dard hai bas neend nahi aati",
     "zyada khoon nahi ruk raha",
@@ -308,6 +337,29 @@ describe("red flag rules", () => {
     "نه تبه لرم نه د سینې درد",
     "نه تبه لرم او نه د سینې درد",
     "تشنج نه دی شوی",
+    // With more words behind the verb.
+    "seene mein dard nahi hota neend nahi aati",
+    "seene mein dard nahi ho raha jalan ho rahi hai",
+    "seene mein dard nahi hota thakawat hoti hai",
+    "seene mein dard nahi hota main theek hoon",
+    "seene mein dard nahi hota mere ko",
+    "seene mein dard nahi hua ab tak",
+    "seene mein dard nahi hota abhi tak",
+    "seene mein dard bilkul nahi hota shukriya",
+    "seene mein dard nahi hua kabhi zindagi mein",
+    "seene mein dard nahi hota hai bus khansi hai",
+    "daura nahi para kabhi bachpan se",
+    "seene mein dard nahi ho raha filhal",
+    "seene mein dard nahi ho raha is waqt",
+    "سینے میں درد نہیں ہو رہا اس وقت",
+    "سینے میں درد نہیں ہوتا نیند نہیں آتی",
+    "سینے میں درد نہیں ہو رہا جلن ہو رہی ہے",
+    "سینے میں درد نہیں ہوتا شکریہ",
+    "د سینې درد نه لرم مننه",
+    "د سینې درد نه لرم ډاکټر صیب",
+    "د سینې درد هیڅکله نه دی شوی",
+    "د سینې درد نشته ښه یم",
+    "ماشوم ته مرګۍ نه ده شوې",
   ])("raises none for an everyday denial: %s", (text) => {
     expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).toBeNull();
   });
@@ -345,8 +397,32 @@ describe("red flag rules", () => {
     "No family history of seizures",
     "No swelling of the feet or chest pain",
     "No loss of appetite, weakness or chest pain",
+    "Fever: no, chest pain: no",
+    "No previous seizures",
+    "No prior seizures",
+    "No past history of seizures",
+    "No epileptic seizures",
+    "No episodes of chest pain",
+    "Denies any episodes of chest pain",
+    "No reported chest pain",
+    "Does not report chest pain",
+    "No facial drooping or slurred speech",
+    "I do not suffer from chest pain",
+    "I never experience chest pain",
+    "I do not have any kind of chest pain",
+    "I'm not facing any chest pain",
+    "Never noticed chest pain",
+    "No chest pain, now there is a cough",
+    "No chest pain I have a cough only when I lie down",
   ])("raises none for an English denial: %s", (text) => {
     expect(evaluateRedFlagsAnyLanguage(text, "en")).toBeNull();
+  });
+
+  // A description may be 3,000 characters long, and the server waits for this.
+  it("reads the longest text a patient can send in a moment", () => {
+    const start = performance.now();
+    evaluateRedFlagsAnyLanguage("without chest pain ".repeat(526), "en");
+    expect(performance.now() - start).toBeLessThan(300);
   });
 
   it("reads a no with its own line only, as in a report with a line for each answer", () => {
