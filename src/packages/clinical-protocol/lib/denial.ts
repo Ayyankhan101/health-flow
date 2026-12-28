@@ -336,6 +336,7 @@ export function isDenied(
     const comes = [
       "(?:now|today) (?:i do(?! not)|i have it|it (?:is |has )?(?:back|started|there))\\b",
       "now there is ?(?:,|$)|only sometimes ?(?:,|$)|i had it\\b",
+      "only (?:walking|running|climbing|working|exercising|lying|sleeping)\\b",
       "(?:when|if) i [^,]*\\bit (?:comes|starts|happens)\\b",
       "it (?:comes|starts|happens) (?:when|if)\\b",
     ].join("|");

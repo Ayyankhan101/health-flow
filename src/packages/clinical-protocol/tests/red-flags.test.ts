@@ -246,6 +246,7 @@ describe("red flag rules", () => {
     "د سینې درد اوس نشته خو کله کله کېږي",
     "No chest pain at rest but when I walk it comes",
     "No chest pain when resting, it comes when I walk",
+    "I don't get chest pain sitting, only walking",
     "seene mein dard nahi hai sirf seedhiyan chadhte hue hota hai",
     "I don't have chest pain all the time, only sometimes",
   ])("raises the warning when the symptom comes at some times only: %s", (text) => {
@@ -413,6 +414,7 @@ describe("red flag rules", () => {
     "I'm not facing any chest pain",
     "Never noticed chest pain",
     "No chest pain, now there is a cough",
+    "No chest pain, only coughing",
     "No chest pain I have a cough only when I lie down",
   ])("raises none for an English denial: %s", (text) => {
     expect(evaluateRedFlagsAnyLanguage(text, "en")).toBeNull();
