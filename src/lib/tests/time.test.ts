@@ -22,12 +22,35 @@ describe("clinic time", () => {
 
   it("renders the Karachi date, not the UTC one", () => {
     // 20:30 UTC on the 25th is already the 26th in Karachi.
-    expect(formatInClinicTime("2026-11-25T20:30:00Z")).toContain("26");
+    expect(formatInClinicTime("2026-11-25T20:30:00Z")).toMatch(/\b26\b/);
+  });
+
+  it("names the year, because a health record is kept for years", () => {
+    for (const locale of ["en", "en-GB", "ur", "roman_ur"]) {
+      expect(formatInClinicTime("2025-11-25T10:00:00Z", locale), locale).toContain(
+        "2025",
+      );
+    }
+    expect(formatInClinicTime("2025-11-25T10:00:00Z", "ps")).toContain("۲۰۲۵");
   });
 
   it("falls back to English dates for the Roman Urdu product locale", () => {
     expect(() => formatInClinicTime("2026-11-25T10:00:00Z", "roman_ur")).not.toThrow();
     expect(formatInClinicTime("2026-11-25T10:00:00Z", "roman_ur")).toContain("15:00");
+  });
+
+  it("keeps to the calendar used in Pakistan, also in Pashto", () => {
+    // Plain Pashto is read as Afghanistan's, where this is the 4th of another month.
+    const digits = (text: string) =>
+      text.replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+    for (const locale of ["en", "ur", "roman_ur", "ps"]) {
+      const shown = digits(formatInClinicTime("2026-11-25T10:00:00Z", locale));
+      expect(shown, locale).toContain("25");
+      const month = digits(
+        formatClinicDay("2026-11-25", locale, { month: "long", year: "numeric" }),
+      );
+      expect(month, locale).toContain("2026");
+    }
   });
 
   it("compares calendar days in Karachi", () => {
