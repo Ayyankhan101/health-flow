@@ -22,7 +22,7 @@ export default function ReportForm({
   content: ReportContent;
   saveUrl: string;
   saveLabel: string;
-  /** The report version on screen. A newer one replaces what is in the boxes. */
+  /** The report version on screen. A newer one replaces the lines that it changed. */
   version: number;
 }) {
   const router = useRouter();
@@ -33,11 +33,17 @@ export default function ReportForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState(false);
-  const [shown, setShown] = useState(version);
-  if (version !== shown) {
-    setShown(version);
-    setValues(fromContent());
-    setReasons({});
+  const [shown, setShown] = useState({ version, lines: fromContent() });
+  if (version !== shown.version) {
+    const lines = fromContent();
+    // What is being written stays, except on a line that was itself changed.
+    const kept = (from: Record<string, string>) =>
+      Object.fromEntries(
+        Object.entries(from).filter(([slot]) => lines[slot] === shown.lines[slot]),
+      );
+    setShown({ version, lines });
+    setValues({ ...lines, ...kept(values) });
+    setReasons(kept(reasons));
   }
 
   async function submit(event: FormEvent) {
