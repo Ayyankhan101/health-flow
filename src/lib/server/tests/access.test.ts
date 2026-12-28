@@ -63,7 +63,7 @@ vi.mock("next/headers", () => ({
 }));
 
 const SYMPTOMS =
-  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 /** Nothing with one of these may reach the wrong person. */
 const MARKERS = ["ZQSYMPTOM", "ZQCONDITION", "ZQNOTE", "ZQMEDICINE", "ZQREASON"];
 

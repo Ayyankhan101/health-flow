@@ -207,7 +207,7 @@ async function pay(patientId: string, appointmentId: string) {
 /** A patient's consented, submitted report. */
 async function submittedReport(patient: Patient): Promise<string> {
   const draft = await startIntake(patient.id, {
-    description: `I have ${pick(COMPLAINTS)} for ${between(1, 9)} days, it is ${between(1, 5)}/10. I am taking nothing new. No allergies.`,
+    description: `I have ${pick(COMPLAINTS)} for ${between(1, 9)} days, it is ${between(1, 5)}/10. I am taking nothing new. No allergies. I have not seen a doctor.`,
     locale: patient.locale,
   });
   await saveReport(patient.id, draft.submissionId, {});

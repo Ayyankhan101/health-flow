@@ -1,3 +1,4 @@
+import type { SpecialtyName } from "./specialty-questions";
 import type { Locale } from "./types";
 
 /**
@@ -5,7 +6,7 @@ import type { Locale } from "./types";
  * clinician; the pilot gate is that every locale used with real patients has a
  * reviewer and a date.
  */
-export const BANK_VERSION = "2026.10-pilot.1";
+export const BANK_VERSION = "2026.12-pilot.2";
 
 export const CONTENT_REVIEW: {
   bankVersion: string;
@@ -14,7 +15,8 @@ export const CONTENT_REVIEW: {
   reviewedLocales: readonly Locale[];
   note: string;
 } = {
-  bankVersion: BANK_VERSION,
+  // The version that was signed off, not the current one.
+  bankVersion: "2026.10-pilot.1",
   reviewedBy: "Dr. Sara Malik",
   reviewedAt: "2026-10-24",
   reviewedLocales: ["en", "ur", "roman_ur"],
@@ -28,7 +30,36 @@ export const CONTENT_REVIEW: {
     "are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. " +
     "Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; " +
     "that rewrite did not touch the question bank or the red-flag copy. " +
-    "The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales.",
+    "The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. " +
+    "The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; " +
+    "SPECIALTY_REVIEW records the sign-off for each field.",
+};
+
+interface SpecialtyReview {
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewedLocales: readonly Locale[];
+}
+
+const UNREVIEWED: SpecialtyReview = {
+  reviewedBy: null,
+  reviewedAt: null,
+  reviewedLocales: [],
+};
+
+/**
+ * Sign-off for the five questions of each field. Fill in a field only when a
+ * doctor of that field has checked its page of the review sheet.
+ */
+export const SPECIALTY_REVIEW: Record<SpecialtyName, SpecialtyReview> = {
+  "General Physician": UNREVIEWED,
+  Dermatologist: UNREVIEWED,
+  Gynecologist: UNREVIEWED,
+  Pediatrician: UNREVIEWED,
+  Cardiologist: UNREVIEWED,
+  Dentist: UNREVIEWED,
+  Neurologist: UNREVIEWED,
+  Gastroenterologist: UNREVIEWED,
 };
 
 export function isLocaleReviewed(locale: Locale): boolean {

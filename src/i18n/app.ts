@@ -263,6 +263,18 @@ export const APP_COPY = {
     "ستاسو له خبرو مو دا غوره کړل",
   ),
   expandedSummary: c("Your summary", "آپ کا خلاصہ", "Aap ka khulasa", "ستاسو لنډیز"),
+  doctorType: c(
+    "Which type of doctor do you need?",
+    "آپ کو کس قسم کے ڈاکٹر کی ضرورت ہے؟",
+    "Aap ko kis qism ke doctor ki zaroorat hai?",
+    "تاسو کوم ډول ډاکټر ته اړتیا لرئ؟",
+  ),
+  questionsFor: c(
+    "Questions for:",
+    "سوالات برائے:",
+    "Sawalat baraye:",
+    "پوښتنې د دې لپاره:",
+  ),
   describePlaceholder: c(
     "Example: I have had a headache for two days. I take no medicines.",
     "مثال: مجھے دو دن سے سر درد ہے۔ میں کوئی دوا نہیں لیتا۔",

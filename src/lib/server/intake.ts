@@ -9,12 +9,15 @@ import {
   findUnsafeContent,
   getSlot,
   getTemplate,
+  intakeTemplateFor,
   isLocale,
   type ExtractionResult,
   type Locale,
   type QuestionDefinition,
   type SlotAnswer,
   type SlotKey,
+  type SpecialtyName,
+  type TemplateDefinition,
 } from "@/packages/clinical-protocol";
 import { applyTurn, initialState, type EngineState } from "@/packages/interview-engine";
 import {
@@ -30,6 +33,7 @@ import {
   createSpeechProvider,
   type SpeechProvider,
 } from "@/packages/speech";
+import { appointmentForReport } from "./appointments";
 import { appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
@@ -43,7 +47,6 @@ import {
   type ReportContent,
 } from "./reports";
 
-const TEMPLATE_ID = "intake";
 export const MAX_DESCRIPTION = 3000;
 export const MAX_ANSWER = 1000;
 // Sent as base64 JSON; Vercel refuses request bodies over 4.5 MB.
@@ -64,7 +67,11 @@ export interface Draft {
   /** When the patient began, as an ISO time: the draft reaches the browser as JSON. */
   startedAt: string;
   locale: Locale;
+  /** The type of doctor the questions are for, or null for the common ones only. */
+  specialty: SpecialtyName | null;
   question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
+  /** Which question this is, out of how many; null once nothing is left to ask. */
+  progress: { number: number; total: number } | null;
   redFlag: RedFlag | null;
   description: string;
   /** What was picked out of the patient's words, quoted back to them. */
@@ -87,19 +94,38 @@ async function limitModelCalls(patientId: string): Promise<void> {
   if (!limit.allowed) throw new AppError("rate_limited", 429);
 }
 
-function questions(): readonly QuestionDefinition[] {
-  return getTemplate(TEMPLATE_ID)!.questions;
+/**
+ * The questions for this patient. The booked doctor decides them; without a
+ * booking, the type of doctor the patient picked does.
+ */
+async function templateFor(
+  patientId: string,
+  input: { appointmentId?: string; specialty?: string },
+): Promise<TemplateDefinition> {
+  const booked = input.appointmentId
+    ? await appointmentForReport(patientId, input.appointmentId)
+    : null;
+  return intakeTemplateFor(booked?.specialty ?? input.specialty ?? null);
 }
 
-/** The next thing the description left out, in the order the doctor needs it. */
-function nextFollowUp(state: EngineState): QuestionDefinition | null {
-  for (const slot of getTemplate(state.templateId)!.completionSlots) {
-    const question = questions().find((entry) => entry.slot === slot);
-    if (!question || state.answers[slot] || state.askedQuestionIds.includes(question.id))
-      continue;
-    return question;
-  }
-  return null;
+/** What the description left out, in the order the doctor needs it. */
+function followUps(state: EngineState): QuestionDefinition[] {
+  const template = getTemplate(state.templateId)!;
+  return template.completionSlots.flatMap(
+    (slot) =>
+      template.questions.find(
+        (question) =>
+          question.slot === slot &&
+          !state.answers[slot] &&
+          !state.askedQuestionIds.includes(question.id),
+      ) ?? [],
+  );
+}
+
+/** Which question this is, out of how many. The opening one does not count. */
+function progressOf(state: EngineState): { number: number; total: number } {
+  const asked = state.askedQuestionIds.length - 1;
+  return { number: asked + 1, total: asked + followUps(state).length };
 }
 
 function extractionRequest(
@@ -124,7 +150,7 @@ function extractionRequest(
         label: choice.label[locale],
       })),
     },
-    allowedSlots: questions().map((entry) => ({
+    allowedSlots: getTemplate(state.templateId)!.questions.map((entry) => ({
       key: entry.slot,
       kind: getSlot(entry.slot)!.kind,
       options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
@@ -290,11 +316,14 @@ async function draftView(submissionId: string): Promise<Draft> {
     .where(eq(symptomSubmission.id, submissionId));
   const state = await loadState(submission!);
   const utterances = await spoken(db, submissionId);
-  const question = questions().find(
+  const template = getTemplate(submission!.templateId)!;
+  const question = template.questions.find(
     (entry) => entry.id === submission!.currentQuestionId,
   );
   return {
     submissionId,
+    specialty: template.specialty ?? null,
+    progress: question ? progressOf(state) : null,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
     startedAt: submission!.createdAt.toISOString(),
     locale: submission!.locale,
@@ -327,7 +356,14 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
 /** Reads the patient's whole description and works out what is still missing. */
 export async function startIntake(
   patientId: string,
-  input: { description: string; locale: string },
+  input: {
+    description: string;
+    locale: string;
+    /** The visit these answers are for, when the patient came from booking. */
+    appointmentId?: string;
+    /** The type of doctor the patient picked, used when there is no visit. */
+    specialty?: string;
+  },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const { locale } = input;
@@ -340,9 +376,10 @@ export async function startIntake(
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 
-  const opening = questions().find((entry) => entry.slot === "chief_complaint")!;
+  const template = await templateFor(patientId, input);
+  const opening = template.questions.find((entry) => entry.slot === "chief_complaint")!;
   const utteranceId = randomUUID();
-  let state = initialState(TEMPLATE_ID, locale);
+  let state = initialState(template.id, locale);
   const result = await extract(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
@@ -358,7 +395,8 @@ export async function startIntake(
   const redFlag = redFlagFor(
     evaluateRedFlagsAnyLanguage(text, locale, Object.values(state.answers))?.id ?? null,
   );
-  const question = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
+  const question =
+    redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
 
   const submissionId = await db
     .transaction(async (tx) => {
@@ -376,7 +414,7 @@ export async function startIntake(
         .values({
           patientId,
           consentRecordId: consent.id,
-          templateId: TEMPLATE_ID,
+          templateId: template.id,
           locale,
           status: question ? "in_progress" : "ready",
           currentQuestionId: question?.id ?? null,
@@ -420,7 +458,9 @@ export async function answerFollowUp(
 ): Promise<Draft> {
   const consent = await requireConsent(patientId);
   const submission = await ownSubmission(patientId, submissionId);
-  const question = questions().find((entry) => entry.id === submission.currentQuestionId);
+  const question = getTemplate(submission.templateId)!.questions.find(
+    (entry) => entry.id === submission.currentQuestionId,
+  );
   if (submission.status !== "in_progress" || !question) {
     throw new AppError("not_in_progress", 409);
   }
@@ -458,7 +498,7 @@ export async function answerFollowUp(
     );
     if (found) redFlag = redFlagFor(found.id);
   }
-  const next = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
+  const next = redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
 
   await db.transaction(async (tx) => {
     // Two tabs answering the same question: only the first one counts.

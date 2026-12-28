@@ -1,6 +1,13 @@
 export * from "./lib/types";
 export { allSlots, getSlot } from "./lib/slots";
-export { allTemplates, getTemplate, isTemplateId, type TemplateId } from "./lib/templates";
+export {
+  allTemplates,
+  getTemplate,
+  intakeTemplateFor,
+  isTemplateId,
+  type TemplateId,
+} from "./lib/templates";
+export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";
 export {
   RED_FLAG_RULES,
   emergencyRuleCount,
@@ -17,6 +24,7 @@ export {
 export {
   BANK_VERSION,
   CONTENT_REVIEW,
+  SPECIALTY_REVIEW,
   isLocaleReviewed,
 } from "./lib/bank-meta";
 export {

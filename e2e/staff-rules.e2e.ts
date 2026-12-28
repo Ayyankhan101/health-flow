@@ -9,7 +9,7 @@ import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
 
 // Complete enough that the interview asks nothing more.
 const WORDS =
-  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 
 test.beforeEach(async () => {
   await db.delete(rateLimit);

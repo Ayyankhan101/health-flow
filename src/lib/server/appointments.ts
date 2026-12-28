@@ -11,6 +11,7 @@ import {
   type Role,
 } from "@/db/schema";
 import { clinicDayKey } from "@/lib/time";
+import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
@@ -303,7 +304,14 @@ export async function appointmentForReport(
   patientId: string,
   appointmentId: string,
   now: Date = new Date(),
-): Promise<{ id: string; startsAt: Date; doctorName: string; open: boolean } | null> {
+): Promise<{
+  id: string;
+  startsAt: Date;
+  doctorName: string;
+  /** The doctor's field, which decides what the intake asks. */
+  specialty: string;
+  open: boolean;
+} | null> {
   if (!isUuid(appointmentId)) return null;
   const [row] = await db
     .select({
@@ -312,15 +320,18 @@ export async function appointmentForReport(
       status: appointment.status,
       submissionId: appointment.submissionId,
       doctorName: userAccount.fullName,
+      specialty: doctorProfile.specialty,
     })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(and(eq(appointment.id, appointmentId), eq(appointment.patientId, patientId)));
   if (!row || row.status !== "confirmed" || row.submissionId !== null) return null;
   return {
     id: row.id,
     startsAt: row.startsAt,
     doctorName: row.doctorName,
+    specialty: row.specialty,
     open: canAddReport(row, now),
   };
 }
@@ -530,7 +541,13 @@ export async function attachableReport(patientId: string): Promise<string | null
 /** The saved, unused report as the patient will recognise it: when, and how it began. */
 export async function savedReportPreview(
   patientId: string,
-): Promise<{ submissionId: string; submittedAt: Date; words: string } | null> {
+): Promise<{
+  submissionId: string;
+  submittedAt: Date;
+  words: string;
+  /** The type of doctor it was answered for, or null when none was named. */
+  specialty: SpecialtyName | null;
+} | null> {
   const submissionId = await attachableReport(patientId);
   if (!submissionId) return null;
   const submission = await ownSubmission(patientId, submissionId);
@@ -539,6 +556,7 @@ export async function savedReportPreview(
   return {
     submissionId,
     submittedAt: submission.submittedAt ?? submission.createdAt,
+    specialty: getTemplate(submission.templateId)?.specialty ?? null,
     words:
       first.length > PREVIEW_CHARS
         ? `${first.slice(0, PREVIEW_CHARS).trimEnd()}…`

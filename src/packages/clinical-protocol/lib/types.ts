@@ -1,3 +1,5 @@
+import type { SpecialtyName, SpecialtySlotKey } from "./specialty-questions";
+
 export const LOCALES = ["en", "ur", "roman_ur", "ps"] as const;
 export type Locale = (typeof LOCALES)[number];
 
@@ -86,7 +88,8 @@ export type SlotKey =
   | "adherence"
   | "side_effects"
   | "new_symptoms"
-  | "questions_for_doctor";
+  | "questions_for_doctor"
+  | SpecialtySlotKey;
 
 export type SlotValueKind = "text" | "duration" | "scale" | "choice" | "list" | "boolean";
 
@@ -126,6 +129,8 @@ export interface QuestionDefinition {
 
 export interface TemplateDefinition {
   id: string;
+  /** The doctor's field these questions are for, when they are for one. */
+  specialty?: SpecialtyName;
   name: Record<Locale, string>;
   /** Slot that must be filled before the interview can complete. */
   completionSlots: readonly SlotKey[];

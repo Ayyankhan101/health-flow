@@ -45,6 +45,7 @@ export default async function IntakePage({
             ? {
                 id: target.id,
                 doctorName: target.doctorName,
+                specialty: target.specialty,
                 when: formatInClinicTime(target.startsAt.toISOString(), locale),
               }
             : null
@@ -53,6 +54,7 @@ export default async function IntakePage({
           saved
             ? {
                 submissionId: saved.submissionId,
+                specialty: saved.specialty,
                 when: formatInClinicTime(saved.submittedAt.toISOString(), locale),
                 words: saved.words,
               }

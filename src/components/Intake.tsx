@@ -10,7 +10,13 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { errorText, LANGUAGE_NAMES, translator } from "@/i18n/app";
+import {
+  errorText,
+  LANGUAGE_NAMES,
+  SPECIALTIES,
+  specialtyLabel,
+  translator,
+} from "@/i18n/app";
 import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
 import {
@@ -36,6 +42,7 @@ type VoiceState = "idle" | "starting" | "recording" | "transcribing" | "check";
 export interface BookedAppointment {
   id: string;
   doctorName: string;
+  specialty: string;
   /** Formatted on the server: browsers and Node format some languages differently. */
   when: string;
 }
@@ -43,6 +50,8 @@ export interface BookedAppointment {
 /** A report the patient finished earlier and has not sent anywhere yet. */
 export interface SavedReport {
   submissionId: string;
+  /** The type of doctor it was answered for, so it is not sent to another by mistake. */
+  specialty: string | null;
   /** Formatted on the server, like `BookedAppointment.when`. */
   when: string;
   words: string;
@@ -71,6 +80,7 @@ export default function Intake({
   const [agreed, setAgreed] = useState(consented);
   const [granted, setGranted] = useState(consented);
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [doctorType, setDoctorType] = useState(SPECIALTIES[0]!.value);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -124,7 +134,15 @@ export default function Intake({
   async function start() {
     setProblem("");
     if (!(await ensureConsent())) return;
-    await run(() => send<Draft>("/api/intake", { description, locale }));
+    await run(() =>
+      send<Draft>("/api/intake", {
+        description,
+        locale,
+        // The server asks what the booked doctor needs, or this type of doctor.
+        appointmentId: appointment?.id,
+        specialty: doctorType,
+      }),
+    );
   }
 
   async function reply(skip: boolean) {
@@ -274,6 +292,12 @@ export default function Intake({
             <h3>{t("savedAnswersTitle")}</h3>
             <p className="small muted">
               {t("savedOn")} {saved.when}
+              {saved.specialty && (
+                <>
+                  <br />
+                  {t("questionsFor")} {specialtyLabel(saved.specialty, locale)}
+                </>
+              )}
             </p>
             {saved.words && (
               <p className="quote" dir="auto">
@@ -305,12 +329,36 @@ export default function Intake({
                   {t("startedOn")} {initialStarted}
                 </p>
               )}
+              {draft.specialty && (
+                <p className="hint">
+                  {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
+                </p>
+              )}
               <p className="quote" dir="auto">
                 {draft.description}
               </p>
             </>
           ) : (
             <>
+              {appointment ? (
+                <p className="hint">
+                  {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
+                </p>
+              ) : (
+                <label className="field doctor-type">
+                  {t("doctorType")}
+                  <select
+                    value={doctorType}
+                    onChange={(event) => setDoctorType(event.target.value)}
+                  >
+                    {SPECIALTIES.map((entry) => (
+                      <option key={entry.value} value={entry.value}>
+                        {entry.label[locale]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <VoiceInput
                 locale={locale}
                 state={voice}

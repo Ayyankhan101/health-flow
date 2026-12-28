@@ -1,3 +1,4 @@
+import { SPECIALTY_QUESTIONS } from "./specialty-questions";
 import type { ChoiceOption, SlotDefinition } from "./types";
 
 const COURSE_OPTIONS: readonly ChoiceOption[] = [
@@ -50,7 +51,7 @@ const YES_NO: readonly ChoiceOption[] = [
   },
 ];
 
-const SLOTS: readonly SlotDefinition[] = [
+const GENERAL_SLOTS: readonly SlotDefinition[] = [
   {
     key: "chief_complaint",
     section: "A",
@@ -369,6 +370,19 @@ const SLOTS: readonly SlotDefinition[] = [
     },
   },
 ];
+
+/** The question is the label, so an answer always reads beside what was asked. */
+const SPECIALTY_SLOTS: readonly SlotDefinition[] = SPECIALTY_QUESTIONS.flatMap((set) =>
+  set.questions.map((question) => ({
+    key: question.key,
+    section: "C" as const,
+    kind: "text" as const,
+    required: false,
+    label: question.text,
+  })),
+);
+
+const SLOTS: readonly SlotDefinition[] = [...GENERAL_SLOTS, ...SPECIALTY_SLOTS];
 
 const BY_KEY = new Map(SLOTS.map((slot) => [slot.key, slot]));
 

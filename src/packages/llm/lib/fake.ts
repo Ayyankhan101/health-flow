@@ -67,6 +67,7 @@ const SENTENCE_RULES: readonly { slot: SlotUpdate["slot"]; pattern: RegExp }[] =
   { slot: "current_medicines", pattern: /\b(taking|medicines?|medications?|tablets?|dawa|dawai|dawiyan)\b|دوا|درمل/i },
   { slot: "allergies", pattern: /allerg|الرجی|حساسیت/i },
   { slot: "past_conditions", pattern: /\b(history of|surgery|operation)\b|آپریشن/i },
+  { slot: "prior_consultation", pattern: /\b(saw|seen|visited)\b.*\bdoctor\b/i },
 ];
 
 /**

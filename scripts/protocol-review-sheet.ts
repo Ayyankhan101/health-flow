@@ -11,6 +11,8 @@ import {
   REPORT_DISCLAIMER,
   SECTIONS,
   SECTION_LABELS,
+  SPECIALTY_QUESTIONS,
+  SPECIALTY_REVIEW,
   URGENT_COPY,
   allSlots,
   allTemplates,
@@ -94,7 +96,8 @@ parts.push(
 
 // --- Question bank ----------------------------------------------------------
 
-const templateBlocks = allTemplates().map((template) => {
+// The questions by doctor's field have a section of their own below.
+const templateBlocks = allTemplates().filter((template) => !template.specialty).map((template) => {
   const header = `### Template: ${template.id}\n\n` +
     `${template.questions.length} questions, skipped answers are shown as "not provided" and are never inferred.\n\n`;
   const questions = template.questions
@@ -127,9 +130,40 @@ parts.push(
   ),
 );
 
+// --- Questions by doctor's field ---------------------------------------------
+
+const fieldBlocks = SPECIALTY_QUESTIONS.map((set) => {
+  const review = SPECIALTY_REVIEW[set.specialty];
+  const state = review.reviewedBy
+    ? `✅ ${review.reviewedBy}, ${review.reviewedAt}, languages: ${review.reviewedLocales.join(", ")}`
+    : "⚠️ NOT reviewed: these are samples, written without a doctor";
+  const questions = set.questions
+    .filter((question) => !question.retired)
+    .map((question, index) => `**${index + 1}.** (\`${question.key}\`)\n${listPerLocale(question.text)}`)
+    .join("\n\n");
+  return `### ${set.specialty} — ${state}\n\n${questions}`;
+});
+
+parts.push(
+  section(
+    "Questions by doctor's field",
+    `Every patient is asked the common questions first (\`intake.common\` above), then the five for the ` +
+      `field of their doctor. Anything the patient already said is not asked again.\n\n` +
+      `Please also answer this for each question: **is there an answer that means the patient must go to ` +
+      `an emergency department now?** Today a plain "yes" to any of them raises no warning.\n\n` +
+      fieldBlocks.join("\n\n"),
+  ),
+);
+
 // --- Slot labels ------------------------------------------------------------
 
+const fieldKeys = new Set<string>(
+  SPECIALTY_QUESTIONS.flatMap((set) => set.questions.map((question) => question.key)),
+);
+
 const slotBlocks = allSlots()
+  // In the report, a question by field is its own label, and is printed above.
+  .filter((slot) => !fieldKeys.has(slot.key))
   .map((slot) => {
     const options =
       slot.options && slot.options.length > 0

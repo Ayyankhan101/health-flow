@@ -35,7 +35,7 @@ async function aBooking() {
   await grantConsent(patientId, { locale: "en" });
   const draft = await startIntake(patientId, {
     description:
-      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
+      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
     locale: "en",
   });
   await saveReport(patientId, draft.submissionId, {});

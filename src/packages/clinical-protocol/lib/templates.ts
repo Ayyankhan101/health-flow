@@ -1,4 +1,5 @@
-import type { QuestionDefinition, TemplateDefinition } from "./types";
+import { SPECIALTY_QUESTIONS } from "./specialty-questions";
+import type { QuestionDefinition, SlotKey, TemplateDefinition } from "./types";
 
 const YES_NO = [
   {
@@ -474,30 +475,71 @@ const FOLLOW_UP_QUESTIONS: readonly QuestionDefinition[] = [
  * The patient describes the problem once; only what the description left out is
  * asked afterwards, in the order of `completionSlots`.
  */
-const INTAKE_SLOTS = [
+const FIRST_INTAKE_SLOTS: readonly SlotKey[] = [
   "chief_complaint",
   "duration",
   "severity",
   "current_medicines",
   "allergies",
-  "associated_symptoms",
-  "past_conditions",
 ];
 
+/** Asked of every patient, before the questions for the doctor's field. */
+const COMMON_SLOTS: readonly SlotKey[] = [...FIRST_INTAKE_SLOTS, "prior_consultation"];
+
+/** Filled when the patient mentions them. Never asked. */
+const MENTIONED_SLOTS: readonly SlotKey[] = ["associated_symptoms", "past_conditions"];
+
+const INTAKE_NAME = {
+  en: "Symptom intake",
+  ur: "علامات کا اندراج",
+  roman_ur: "Alamat ka indraj",
+  ps: "د نښو ثبت",
+};
+
+function intakeQuestions(slots: readonly SlotKey[]): QuestionDefinition[] {
+  return GENERAL_QUESTIONS.filter((question) =>
+    [...slots, ...MENTIONED_SLOTS].includes(question.slot),
+  ).map((question) => ({ ...question, id: question.id.replace("general.", "intake.") }));
+}
+
+/** For a doctor whose field has no list of its own. */
+const COMMON_TEMPLATE: TemplateDefinition = {
+  id: "intake.common",
+  name: INTAKE_NAME,
+  completionSlots: COMMON_SLOTS,
+  questions: intakeQuestions(COMMON_SLOTS),
+};
+
+const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.map((set) => {
+  const asked = set.questions.filter((question) => !question.retired);
+  return {
+    id: `intake.${set.specialty.toLowerCase().replaceAll(" ", "_")}`,
+    specialty: set.specialty,
+    name: INTAKE_NAME,
+    completionSlots: [...COMMON_SLOTS, ...asked.map((question) => question.key)],
+    questions: [
+      ...COMMON_TEMPLATE.questions,
+      ...asked.map((question, index) => ({
+        id: `intake.${question.key}`,
+        slot: question.key,
+        priority: 200 + index,
+        required: false,
+        text: question.text,
+      })),
+    ],
+  };
+});
+
 const TEMPLATES: readonly TemplateDefinition[] = [
+  // Drafts and reports made before the questions differed by field still use this.
   {
     id: "intake",
-    name: {
-      en: "Symptom intake",
-      ur: "علامات کا اندراج",
-      roman_ur: "Alamat ka indraj",
-      ps: "د نښو ثبت",
-    },
-    completionSlots: ["chief_complaint", "duration", "severity", "current_medicines", "allergies"],
-    questions: GENERAL_QUESTIONS.filter((question) => INTAKE_SLOTS.includes(question.slot)).map(
-      (question) => ({ ...question, id: question.id.replace("general.", "intake.") }),
-    ),
+    name: INTAKE_NAME,
+    completionSlots: FIRST_INTAKE_SLOTS,
+    questions: intakeQuestions(FIRST_INTAKE_SLOTS),
   },
+  COMMON_TEMPLATE,
+  ...SPECIALTY_TEMPLATES,
   {
     id: "general",
     name: {
@@ -539,6 +581,18 @@ const TEMPLATE_BY_ID = new Map(TEMPLATES.map((template) => [template.id, templat
 
 export function getTemplate(id: string): TemplateDefinition | undefined {
   return TEMPLATE_BY_ID.get(id);
+}
+
+/** The first demo doctors were stored under the name of the field, not of the doctor. */
+const OTHER_NAMES: Record<string, string> = {
+  Cardiology: "Cardiologist",
+  Dermatology: "Dermatologist",
+};
+
+/** The questions to ask a patient who will see a doctor of this field. */
+export function intakeTemplateFor(specialty: string | null): TemplateDefinition {
+  const name = specialty === null ? null : (OTHER_NAMES[specialty] ?? specialty);
+  return SPECIALTY_TEMPLATES.find((template) => template.specialty === name) ?? COMMON_TEMPLATE;
 }
 
 export function allTemplates(): readonly TemplateDefinition[] {

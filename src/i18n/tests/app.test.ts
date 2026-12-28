@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOCALES } from "@/packages/clinical-protocol";
+import { LOCALES, intakeTemplateFor } from "@/packages/clinical-protocol";
 import {
   APP_COPY,
   SPECIALTIES,
@@ -26,6 +26,12 @@ describe("application copy", () => {
       ).map((locale) => `${specialty.value}.${locale}`),
     );
     expect(gaps).toEqual([]);
+  });
+
+  it("has questions for every specialty a doctor can have", () => {
+    for (const specialty of SPECIALTIES) {
+      expect(intakeTemplateFor(specialty.value).specialty).toBe(specialty.value);
+    }
   });
 
   it("says the service is not for emergencies in each language", () => {
