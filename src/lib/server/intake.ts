@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or } from "drizzle-orm";
 import { db } from "@/db/client";
-import { slotValue, symptomSubmission, utterance } from "@/db/schema";
+import {
+  appointment,
+  reportVersion,
+  slotValue,
+  symptomSubmission,
+  utterance,
+} from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
 import {
   BANK_VERSION,
@@ -19,7 +25,12 @@ import {
   type SpecialtyName,
   type TemplateDefinition,
 } from "@/packages/clinical-protocol";
-import { applyTurn, initialState, type EngineState } from "@/packages/interview-engine";
+import {
+  applyTurn,
+  initialState,
+  reopenQuestion,
+  type EngineState,
+} from "@/packages/interview-engine";
 import {
   ExactAnswerLlmProvider,
   FakeLlmProvider,
@@ -40,6 +51,8 @@ import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
 import { assertVerified } from "./verification";
 import {
+  deleteSubmissions,
+  lockReport,
   ownSubmission,
   redFlagFor,
   writeVersion,
@@ -125,9 +138,14 @@ function followUps(state: EngineState): QuestionDefinition[] {
 }
 
 /** Which question this is, out of how many. The opening one does not count. */
-function progressOf(state: EngineState): { number: number; total: number } {
-  const asked = state.askedQuestionIds.length - 1;
-  return { number: asked + 1, total: asked + followUps(state).length };
+function progressOf(
+  state: EngineState,
+  question: QuestionDefinition,
+): { number: number; total: number } {
+  const number = state.askedQuestionIds.length;
+  // One being changed can be a line that is never asked by itself.
+  const after = followUps(state).filter((entry) => entry.id !== question.id);
+  return { number, total: number + after.length };
 }
 
 function extractionRequest(
@@ -221,8 +239,9 @@ function verbatim(
 
 async function loadState(
   submission: typeof symptomSubmission.$inferSelect,
+  executor: Tx | typeof db = db,
 ): Promise<EngineState> {
-  const rows = await db
+  const rows = await executor
     .select()
     .from(slotValue)
     .where(eq(slotValue.submissionId, submission.id));
@@ -346,7 +365,7 @@ async function draftView(submissionId: string): Promise<Draft> {
   return {
     submissionId,
     specialty: template.specialty ?? null,
-    progress: question ? progressOf(state) : null,
+    progress: question ? progressOf(state, question) : null,
     askedAgain: question ? await wasAnsweredBefore(submissionId, question.id) : false,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
     startedAt: submission!.createdAt.toISOString(),
@@ -394,6 +413,8 @@ export async function startIntake(
     appointmentId?: string;
     /** The type of doctor the patient picked, used when there is no visit. */
     specialty?: string;
+    /** The draft whose first words the patient rewrote. Nothing of it is kept. */
+    replaces?: string;
   },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
@@ -431,15 +452,24 @@ export async function startIntake(
 
   const submissionId = await db
     .transaction(async (tx) => {
+      const open = and(
+        eq(symptomSubmission.patientId, patientId),
+        inArray(symptomSubmission.status, ["in_progress", "ready"]),
+      );
+      // Only while it is still a draft: it can have been saved in another tab.
+      const [old] = await tx
+        .select({ id: symptomSubmission.id })
+        .from(symptomSubmission)
+        .where(open)
+        .for("update");
+      if (old && old.id === input.replaces) {
+        await deleteSubmissions(tx, eq(symptomSubmission.id, old.id));
+        await auditRemoval(tx, patientId, old.id);
+      }
       await tx
         .update(symptomSubmission)
         .set({ status: "discarded", updatedAt: new Date() })
-        .where(
-          and(
-            eq(symptomSubmission.patientId, patientId),
-            inArray(symptomSubmission.status, ["in_progress", "ready"]),
-          ),
-        );
+        .where(open);
       const [row] = await tx
         .insert(symptomSubmission)
         .values({
@@ -562,13 +592,14 @@ export async function answerFollowUp(
         : (followUps(state)[0] ?? null);
 
   await db.transaction(async (tx) => {
-    // Two tabs answering the same question: only the first one counts.
+    // Two tabs on one draft: only the first one counts. This reply was read together
+    // with the answers of that moment, so any change since makes it out of date.
     const [locked] = await tx
       .select()
       .from(symptomSubmission)
       .where(eq(symptomSubmission.id, submission.id))
       .for("update");
-    if (locked?.status !== "in_progress" || locked.currentQuestionId !== question.id) {
+    if (locked?.updatedAt.getTime() !== submission.updatedAt.getTime()) {
       throw new AppError("stale_question", 409);
     }
     if (!skip) {
@@ -577,7 +608,8 @@ export async function answerFollowUp(
         id: utteranceId,
         submissionId: submission.id,
         consentRecordId: consent.id,
-        seq: previous.length + 1,
+        // Not the count: changing an answer can have removed one in the middle.
+        seq: (previous.at(-1)?.seq ?? 0) + 1,
         textCipher: encryptString(text),
         locale: submission.locale,
         questionId: question.id,
@@ -597,6 +629,115 @@ export async function answerFollowUp(
   });
 
   return draftView(submission.id);
+}
+
+/**
+ * Asks one question again and forgets what was said to it, so a mistake does not
+ * stay in the summary. Only before the first save: after it, asking again would
+ * lose the patient's own corrections, so the line itself is edited instead.
+ */
+export async function changeAnswer(
+  patientId: string,
+  submissionId: string,
+  slot: string,
+): Promise<Draft> {
+  const { id, templateId } = await ownSubmission(patientId, submissionId);
+  const question = getTemplate(templateId)!.questions.find(
+    (entry) => entry.slot === slot,
+  );
+  // The whole intake starts from the main problem: that one is edited, not re-asked.
+  if (!question || slot === "chief_complaint") throw new AppError("invalid_field");
+
+  await db.transaction(async (tx) => {
+    const [submission] = await tx
+      .select()
+      .from(symptomSubmission)
+      .where(eq(symptomSubmission.id, id))
+      .for("update");
+    if (!submission) throw new AppError("not_found", 404);
+    if (
+      submission.submittedAt ||
+      (submission.status !== "in_progress" && submission.status !== "ready")
+    ) {
+      throw new AppError("already_saved", 409);
+    }
+
+    const before = await loadState(submission, tx);
+    const { state } = reopenQuestion(before, question.id);
+    await persist(tx, id, state, redFlagFor(submission.redFlagRuleId), false);
+
+    // Said to this question, or behind its answer.
+    const source = before.answers[slot]?.sourceUtteranceId;
+    const toThis = eq(utterance.questionId, question.id);
+    const stillUsed = Object.values(state.answers).flatMap(
+      (answer) => answer.sourceUtteranceId ?? [],
+    );
+    await tx
+      .delete(utterance)
+      .where(
+        and(
+          eq(utterance.submissionId, id),
+          source ? or(toThis, eq(utterance.id, source)) : toThis,
+          notInArray(utterance.id, stillUsed),
+        ),
+      );
+    // What another line rests on stays, but no longer counts as a try at this one.
+    await tx
+      .update(utterance)
+      .set({ questionId: null })
+      .where(and(eq(utterance.submissionId, id), toThis));
+    // Nobody has saved it, so these are the AI's alone and quote the old words.
+    await tx.delete(reportVersion).where(eq(reportVersion.submissionId, id));
+    await tx
+      .update(symptomSubmission)
+      .set({
+        status: "in_progress",
+        currentQuestionId: question.id,
+        askedQuestionIds: state.askedQuestionIds,
+        updatedAt: new Date(),
+      })
+      .where(eq(symptomSubmission.id, id));
+    await appendAuditTx(tx, {
+      actorType: "patient",
+      actorId: patientId,
+      action: "intake.answer_reopened",
+      subjectType: "symptom_submission",
+      subjectId: id,
+    });
+  });
+  return draftView(id);
+}
+
+const auditRemoval = (tx: Tx, patientId: string, submissionId: string) =>
+  appendAuditTx(tx, {
+    actorType: "patient",
+    actorId: patientId,
+    action: "intake.removed",
+    subjectType: "symptom_submission",
+    subjectId: submissionId,
+  });
+
+/**
+ * Deletes answers no doctor has had, for good. It needs no permission: a patient
+ * who took theirs back can still remove their words.
+ */
+export async function removeDraft(
+  patientId: string,
+  submissionId: string,
+): Promise<void> {
+  const { id } = await ownSubmission(patientId, submissionId);
+  await db.transaction(async (tx) => {
+    await lockReport(tx, id, "update");
+    // A cancelled visit counts too: its doctor may have read them.
+    const [held] = await tx
+      .select({ id: appointment.id })
+      .from(appointment)
+      .where(eq(appointment.submissionId, id))
+      .limit(1);
+    if (held) throw new AppError("already_sent", 409);
+    await deleteSubmissions(tx, eq(symptomSubmission.id, id));
+    await auditRemoval(tx, patientId, id);
+  });
 }
 
 /**

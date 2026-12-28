@@ -18,7 +18,7 @@ import { activeConsent } from "./consent";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
-import { ownSubmission, patientReport, redFlagFor } from "./reports";
+import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
@@ -86,6 +86,12 @@ export async function findAppointment(appointmentId: string) {
   return row;
 }
 
+/** Checked under the lock: the patient can be removing these answers in another tab. */
+async function holdSavedReport(tx: Tx, submissionId: string): Promise<void> {
+  const { status } = await lockReport(tx, submissionId);
+  if (status !== "submitted") throw new AppError("report_not_submitted", 409);
+}
+
 export async function bookAppointment(
   patientId: string,
   input: { slotId: string; submissionId?: string | null },
@@ -95,13 +101,12 @@ export async function bookAppointment(
   await assertVerified(patientId);
   if (submissionId) {
     if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
-    const submission = await ownSubmission(patientId, submissionId);
-    if (submission.status !== "submitted")
-      throw new AppError("report_not_submitted", 409);
+    await ownSubmission(patientId, submissionId);
   }
 
   return explainingConflicts(() =>
     db.transaction(async (tx) => {
+      if (submissionId) await holdSavedReport(tx, submissionId);
       const slot = await bookableSlot(tx, input.slotId, now);
       await assertPatientFree(tx, patientId, slot);
       const [row] = await tx
@@ -236,11 +241,11 @@ export async function attachReport(
 ): Promise<void> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
-  if (submission.status !== "submitted") throw new AppError("report_not_submitted", 409);
   if (!isUuid(appointmentId)) throw new AppError("not_found", 404);
 
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
+      await holdSavedReport(tx, submission.id);
       const changed = await tx
         .update(appointment)
         .set({ submissionId: submission.id, updatedAt: new Date() })

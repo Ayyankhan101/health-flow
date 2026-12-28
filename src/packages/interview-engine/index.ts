@@ -9,6 +9,7 @@ export {
   missingCompletionSlots,
   nextQuestion,
   progress,
+  reopenQuestion,
   stepBack,
   type ApplyTurnInput,
   type EngineState,

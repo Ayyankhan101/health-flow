@@ -906,6 +906,18 @@ export const APP_COPY = {
     "Awaz likhai mein nahi badal saki. Baraye meharbani likhein.",
     "غږ په لیکنه وانه ووښت. مهرباني وکړئ ولیکئ.",
   ),
+  err_already_saved: c(
+    "You already saved these answers. Open your summary to change a line.",
+    "آپ یہ جوابات پہلے ہی محفوظ کر چکے ہیں۔ کوئی لائن بدلنے کے لیے اپنا خلاصہ کھولیں۔",
+    "Aap ye jawabat pehle hi mehfooz kar chuke hain. Koi line badalne ke liye apna khulasa kholein.",
+    "تاسو دا ځوابونه مخکې خوندي کړي دي. د کومې کرښې د بدلولو لپاره خپل لنډیز پرانیزئ.",
+  ),
+  err_already_sent: c(
+    "These answers were sent to a doctor, so they cannot be removed.",
+    "یہ جوابات ڈاکٹر کو بھیجے جا چکے ہیں، اس لیے ہٹائے نہیں جا سکتے۔",
+    "Ye jawabat doctor ko bheje ja chuke hain, is liye hataye nahi ja sakte.",
+    "دا ځوابونه ډاکټر ته لیږل شوي دي، ځکه نه شي لرې کېدای.",
+  ),
   err_already_reviewed: c(
     "The doctor has already read this, so you cannot change it now.",
     "ڈاکٹر یہ پڑھ چکا ہے، اب آپ اسے بدل نہیں سکتے۔",

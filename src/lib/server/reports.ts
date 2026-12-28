@@ -1,9 +1,11 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
   reportVersion,
+  slotValue,
   symptomSubmission,
+  utterance,
   type ReportKind,
 } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
@@ -92,7 +94,12 @@ export async function latestVersion(executor: Tx | typeof db, submissionId: stri
  * Makes saves of one report take turns: without it a patient's save and a doctor's
  * review can each build on the version the other is replacing. Take it first.
  */
-export async function lockReport(tx: Tx, submissionId: string) {
+export async function lockReport(
+  tx: Tx,
+  submissionId: string,
+  /** "update" also keeps an appointment from taking the report: use it to delete. */
+  strength: "no key update" | "update" = "no key update",
+) {
   const [row] = await tx
     .select({
       status: symptomSubmission.status,
@@ -100,9 +107,24 @@ export async function lockReport(tx: Tx, submissionId: string) {
     })
     .from(symptomSubmission)
     .where(eq(symptomSubmission.id, submissionId))
-    .for("no key update");
+    .for(strength);
   if (!row) throw new AppError("not_found", 404);
   return row;
+}
+
+/**
+ * Deletes intakes with every word, answer and summary in them. The order matters:
+ * the database refuses to drop words that an answer still rests on.
+ */
+export async function deleteSubmissions(tx: Tx, which: SQL): Promise<void> {
+  const ids = tx
+    .select({ id: symptomSubmission.id })
+    .from(symptomSubmission)
+    .where(which);
+  await tx.delete(slotValue).where(inArray(slotValue.submissionId, ids));
+  await tx.delete(utterance).where(inArray(utterance.submissionId, ids));
+  // Takes every version of the reports with it.
+  await tx.delete(symptomSubmission).where(which);
 }
 
 /** Versions are only ever added: nothing a report said before is overwritten. */

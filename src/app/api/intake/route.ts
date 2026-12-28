@@ -11,6 +11,7 @@ export async function POST(request: Request) {
       locale: text(data.locale),
       appointmentId: text(data.appointmentId),
       specialty: text(data.specialty),
+      replaces: text(data.replaces),
     });
   });
 }

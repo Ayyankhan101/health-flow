@@ -246,32 +246,29 @@ export interface StepBackResult {
 }
 
 /**
- * Re-opens the question asked last so the patient can answer it again (this
- * also undoes a Skip). The answer to it is forgotten, and so is any later
- * question that same answer had pre-filled; questions already asked keep
- * theirs, because they would never be asked again.
+ * Re-opens one question so the patient can answer it again (this also undoes a
+ * Skip). The words behind the old answer go with it, and so does everything else
+ * they had filled. But when they also answer another question that was asked, they
+ * stay, and only this line is forgotten: that question would never be asked again.
  */
-export function stepBack(state: EngineState): StepBackResult {
-  const unchanged: StepBackResult = { state, questionId: null, removedSlots: [] };
-  if (state.status !== "in_progress") return unchanged;
+export function reopenQuestion(state: EngineState, questionId: string): StepBackResult {
+  const questions = getTemplate(state.templateId)?.questions ?? [];
+  const question = questions.find((entry) => entry.id === questionId);
+  if (state.status !== "in_progress" || !question) {
+    return { state, questionId: null, removedSlots: [] };
+  }
 
-  const template = getTemplate(state.templateId);
-  const lastId = state.askedQuestionIds[state.askedQuestionIds.length - 1];
-  const question = template?.questions.find((entry) => entry.id === lastId);
-  if (!template || !question) return unchanged;
-
-  const stillAsked = state.askedQuestionIds.slice(0, -1);
+  const stillAsked = state.askedQuestionIds.filter((id) => id !== question.id);
   const own = state.answers[question.slot];
   const source = own?.status === "provided" ? own.sourceUtteranceId : null;
-
-  const removedSlots: SlotKey[] = [question.slot];
-  if (source) {
-    for (const answer of Object.values(state.answers)) {
-      if (answer.slot === question.slot || answer.sourceUtteranceId !== source) continue;
-      const owner = template.questions.find((entry) => entry.slot === answer.slot);
-      if (owner && !stillAsked.includes(owner.id)) removedSlots.push(answer.slot);
-    }
-  }
+  const sameWords = Object.values(state.answers)
+    .filter((answer) => source && answer.sourceUtteranceId === source)
+    .map((answer) => answer.slot)
+    .filter((slot) => slot !== question.slot);
+  const wordsStay = questions.some(
+    (entry) => sameWords.includes(entry.slot) && stillAsked.includes(entry.id),
+  );
+  const removedSlots: SlotKey[] = [question.slot, ...(wordsStay ? [] : sameWords)];
 
   const answers = { ...state.answers };
   for (const slot of removedSlots) delete answers[slot];
@@ -283,4 +280,9 @@ export function stepBack(state: EngineState): StepBackResult {
     questionId: question.id,
     removedSlots,
   };
+}
+
+/** Re-opens the question asked last. */
+export function stepBack(state: EngineState): StepBackResult {
+  return reopenQuestion(state, state.askedQuestionIds.at(-1) ?? "");
 }
