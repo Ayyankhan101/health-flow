@@ -26,7 +26,13 @@ async function confirm(
   await scope.getByRole("button", { name: button, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: question });
   if (reason) await dialog.getByRole("textbox").fill(reason);
+  // The dialog closes before the change is saved, so a page opened next can miss it.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() !== "GET" && response.url().includes("/api/"),
+  );
   await dialog.getByRole("button", { name: button, exact: true }).click();
+  await saved;
   await expect(dialog).toHaveCount(0);
 }
 
