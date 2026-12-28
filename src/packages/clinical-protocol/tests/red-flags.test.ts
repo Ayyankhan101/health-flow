@@ -64,9 +64,12 @@ describe("red flag rules", () => {
     ["cannot sleep", "seene mein dard hai mai nahi so sakta", "roman_ur"],
     ["did not sleep today", "seene mein dard hai aaj nahi soya", "roman_ur"],
     ["no sleep", "په سینه کې درد لرم خوب نشته", "ps"],
-  ] as const)("does not reach for a no further behind the symptom: %s", (_, text, locale) => {
-    expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
-  });
+  ] as const)(
+    "does not reach for a no further behind the symptom: %s",
+    (_, text, locale) => {
+      expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
+    },
+  );
 
   it("still escalates when the negation belongs to another symptom", () => {
     expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe(

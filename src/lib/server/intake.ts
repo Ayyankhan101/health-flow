@@ -554,12 +554,15 @@ export async function answerFollowUp(
   let state = await loadState(submission);
   let extraction: ExtractionResult = { intent: "skip", updates: [] };
   let answered = true;
+  let offTopic = false;
   if (!skip) {
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
     if (result.intent !== "skip" && result.intent !== "stop") {
       const answer = result.updates.find((update) => update.slot === question.slot);
-      answered = answer !== undefined;
+      // A model can say that the question was answered and still file only the rest.
+      answered = answer !== undefined || result.answered === true;
+      offTopic = result.answered === false;
       // The words that answer this question fill no line that has its own question: a
       // model can spread one "nothing at all" over several, and those would then never
       // be asked. A line without a question keeps what they say, but not a "no".
@@ -586,10 +589,10 @@ export async function answerFollowUp(
     extraction,
   }).answers;
   // The patient spoke about something else, so ask once more. The second time, and
-  // whenever nothing at all could be read, their words are the answer.
+  // whenever the model could not read them at all, their words are the answer.
   const askAgain =
     !answered &&
-    Object.keys(heard).length > 0 &&
+    (offTopic || Object.keys(heard).length > 0) &&
     !(await wasAnsweredBefore(submission.id, question.id));
   const taken = Object.values(heard).filter(
     (answer) =>

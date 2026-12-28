@@ -43,6 +43,26 @@ describe("reading the answer to one question", () => {
   });
 });
 
+describe("the English a doctor reads", () => {
+  it("gives the meaning of an expression, in the first description and in an answer", () => {
+    const answer = request("general.onset", "onset", "x");
+    for (const asked of [answer, { ...answer, task: "extract_all" as const }]) {
+      const prompt = systemPromptFor(asked);
+      expect(prompt).toMatch(/not its separate words/);
+      // Each names the heart and means feeling sick.
+      for (const words of ["زړه بدېدل", "دل خراب"]) expect(prompt).toContain(words);
+    }
+  });
+});
+
+describe("whether the question was answered", () => {
+  it("is asked of the model", () => {
+    expect(systemPromptFor(request("general.onset", "onset", "x"))).toContain(
+      '"answered":true|false',
+    );
+  });
+});
+
 describe("buildExtractionUserMessage layout (keeps the model's prompt cache useful)", () => {
   it("starts with the part that never changes and ends with the patient's own words", () => {
     const message = buildExtractionUserMessage(

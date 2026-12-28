@@ -107,6 +107,64 @@ describe("where an answer is filed", () => {
     expect(quoteOf(again, "duration")).toBeUndefined();
   });
 
+  it("asks once more when the words answer nothing that is asked", async () => {
+    const patientId = await aPatientWhoConsented();
+    let turn = 0;
+    const model = new ExactAnswerLlmProvider({
+      id: "stub",
+      extract: async () =>
+        turn++ === 0
+          ? { intent: "answer", updates: COMPLAINT_READ }
+          : { intent: "answer", answered: false, updates: [] },
+    });
+    const text = "my neighbour told me to come here";
+    const first = await startIntake(
+      patientId,
+      { description: COMPLAINT, locale: "en" },
+      model,
+    );
+    const again = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(again.question?.slot).toBe("duration");
+    expect(again.askedAgain).toBe(true);
+    expect(quoteOf(again, "duration")).toBeUndefined();
+
+    const kept = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(kept.question?.slot).toBe("severity");
+    expect(quoteOf(kept, "duration")).toBe(text);
+  });
+
+  it("keeps the patient's words when the model says they answer but files them elsewhere", async () => {
+    const patientId = await aPatientWhoConsented();
+    let turn = 0;
+    const model = new ExactAnswerLlmProvider({
+      id: "stub",
+      extract: async () =>
+        turn++ === 0
+          ? { intent: "answer", updates: UP_TO_MEDICINES_READ }
+          : {
+              intent: "answer",
+              answered: true,
+              updates: [
+                {
+                  slot: "associated_symptoms",
+                  value: "Sweats at night",
+                  quote: "raat ko paseena aata hai",
+                },
+              ],
+            },
+    });
+    const text = "Bilkul nahi, lekin raat ko paseena aata hai";
+    const first = await startIntake(
+      patientId,
+      { description: UP_TO_MEDICINES, locale: "en" },
+      model,
+    );
+    const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(quoteOf(next, "current_medicines")).toBe(text);
+    expect(quoteOf(next, "associated_symptoms")).toBe("raat ko paseena aata hai");
+    expect(next.question?.slot).toBe("allergies");
+  });
+
   it("fills other empty lines from an answer, and leaves filled ones alone", async () => {
     const patientId = await aPatientWhoConsented();
     const text = "two weeks, my head is splitting, I take nothing";

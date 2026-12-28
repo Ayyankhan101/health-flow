@@ -161,6 +161,8 @@ export interface SlotUpdate {
 
 export interface ExtractionResult {
   intent: Intent;
+  /** Whether the words answer the question at all. Left out when the reader cannot tell. */
+  answered?: boolean;
   updates: SlotUpdate[];
 }
 

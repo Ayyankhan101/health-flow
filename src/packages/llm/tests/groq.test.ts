@@ -87,6 +87,21 @@ describe("Groq provider", () => {
     expect(body.reasoning_effort).toBe("low");
   });
 
+  it("lets gpt-oss think longer over the first description, which decides what is asked", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(chatResponse('{"intent":"answer","updates":[]}'));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await new GroqLlmProvider({ ...config, model: "openai/gpt-oss-120b" }).extract({
+      ...request(),
+      task: "extract_all",
+    });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.reasoning_effort).toBe("medium");
+  });
+
   it("does not send reasoning_effort to models that reject it", async () => {
     const fetchMock = vi
       .fn()
@@ -123,6 +138,24 @@ describe("Groq provider", () => {
       expect(await outcome).toBe("aborted");
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("passes on whether the question was answered, and leaves it open when unclear", async () => {
+    const read = async (reply: string) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(chatResponse(reply)));
+      return new GroqLlmProvider(config).extract(request());
+    };
+    expect(await read('{"intent":"answer","answered":false,"updates":[]}')).toEqual({
+      intent: "answer",
+      answered: false,
+      updates: [],
+    });
+    for (const reply of [
+      '{"intent":"answer","updates":[]}',
+      '{"intent":"answer","answered":"maybe","updates":[]}',
+    ]) {
+      expect(await read(reply), reply).toEqual({ intent: "answer", updates: [] });
     }
   });
 

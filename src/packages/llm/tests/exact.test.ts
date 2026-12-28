@@ -299,7 +299,11 @@ describe("ExactAnswerLlmProvider output guard", () => {
         "mujhe koi allergy nahi",
         "raat ko paseena aata hai",
       ],
-      ["Bilkul nahi, raat ko paseena aata hai", "Bilkul nahi", "raat ko paseena aata hai"],
+      [
+        "Bilkul nahi, raat ko paseena aata hai",
+        "Bilkul nahi",
+        "raat ko paseena aata hai",
+      ],
     ] as const;
     for (const [utterance, no, other] of replies) {
       const sweating = {
@@ -365,6 +369,46 @@ describe("ExactAnswerLlmProvider output guard", () => {
     expect(result.updates).toEqual([
       { slot: "allergies", value: "No, thank you", quote: "No, thank you" },
     ]);
+  });
+
+  it("does not file words under the question when the model says they do not answer it", async () => {
+    const offTopic = returning({ intent: "answer", answered: false, updates: [] });
+    const exact = new ExactAnswerLlmProvider(offTopic);
+    expect(await exact.extract(textRequest("my head hurts and I cannot sleep"))).toEqual({
+      intent: "answer",
+      answered: false,
+      updates: [],
+    });
+    // A bare yes or no always answers what was asked, whatever the model says.
+    for (const utterance of ["Nahi", "جی نہیں", "هو"]) {
+      expect((await exact.extract(textRequest(utterance))).updates, utterance).toEqual([
+        { slot: "allergies", value: utterance, quote: utterance },
+      ]);
+    }
+  });
+
+  it("takes not knowing as the answer, so it is not asked again", async () => {
+    const offTopic = returning({ intent: "answer", answered: false, updates: [] });
+    const exact = new ExactAnswerLlmProvider(offTopic);
+    const unknown = [
+      ...["I don't know", "I don’t remember", "not sure", "pata nahi", "nahi pata"],
+      ...["yaad nahi", "mujhe maloom nahi", "پتہ نہیں", "مجھے نہیں پتہ", "یاد نہیں"],
+      "نه پوهیږم",
+    ];
+    for (const utterance of unknown) {
+      const asked = textRequest(utterance);
+      expect(await exact.extract(asked), utterance).toEqual({
+        intent: "answer",
+        answered: true,
+        updates: [{ slot: "allergies", value: utterance, quote: utterance }],
+      });
+      // A score has no words to file here, but the question was still answered.
+      const scale = { ...asked, question: { ...asked.question, kind: "scale" as const } };
+      expect((await exact.extract(scale)).answered, utterance).toBe(true);
+    }
+    // Not knowing about something else is no answer.
+    const other = await exact.extract(textRequest("my head hurts, I don't know why"));
+    expect(other).toMatchObject({ answered: false, updates: [] });
   });
 
   it("does not invent an answer for a choice question the model could not read", async () => {

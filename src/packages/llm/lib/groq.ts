@@ -44,8 +44,12 @@ export class GroqLlmProvider implements LlmProvider {
           temperature: 0,
           response_format: { type: "json_object" },
           // gpt-oss models reason before answering, and those tokens are most of
-          // the latency for a slot this small. Other models reject the field.
-          ...(this.config.model.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+          // the latency for a slot this small. The first description is worth the
+          // extra second: a line filled wrongly there is a question never asked.
+          // Other models reject the field.
+          ...(this.config.model.includes("gpt-oss")
+            ? { reasoning_effort: request.task === "extract_all" ? "medium" : "low" }
+            : {}),
           messages: [
             { role: "system", content: systemPromptFor(request) },
             { role: "user", content: buildExtractionUserMessage(request) },

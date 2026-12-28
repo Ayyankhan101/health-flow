@@ -6,6 +6,17 @@ import type { ExtractionRequest, LlmProvider } from "./types";
 const SKIP_PHRASE =
   /^(skip|no idea|i don'?t know|don'?t know|not sure|nahi pata|maloom nahi|نہیں پتہ|نه پوهیږم)/i;
 
+// Not knowing is an answer: asking the same thing again would not help.
+const NOT_KNOWN = new RegExp(
+  [
+    "^(i )?(do not|don['’]?t) (know|remember)|^not sure|^no idea",
+    "^(mujhe )?((pata|maloom|yaad) nahi|nahin? (pata|maloom|yaad))",
+    "^(مجھے )?((پتہ|پتا|معلوم|یاد) نہیں|نہیں (پتہ|پتا|معلوم|یاد))",
+    "^(زه )?نه پوهیږم",
+  ].join("|"),
+  "i",
+);
+
 // Yes and No in the four languages, and the small words around them. "na" is left
 // out: in "hai na" it only asks for agreement.
 const YES = ["yes", "yeah", "haan", "han", "ہاں", "هو"];
@@ -46,7 +57,8 @@ export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "
  *    then shows e.g. Allergies = "Some dizziness" under the quote "No allergies
  *    that I know of"). Such a copy is dropped.
  * 3. If nothing valid is left for a free-text question, the patient's own words
- *    are recorded verbatim: always faithful, never silently lost.
+ *    are recorded verbatim: always faithful, never silently lost. Only when the
+ *    model says that they do not answer the question is that left to the caller.
  */
 export class ExactAnswerLlmProvider implements LlmProvider {
   readonly id: string;
@@ -116,14 +128,24 @@ function guardOutput(
       : [];
   });
 
-  if (updates.length === 0 && request.question.kind === "text" && text) {
+  // A bare yes or no, and not knowing, answer what was asked, whatever the model says.
+  const plain = (reply.start !== "other" && reply.only) || NOT_KNOWN.test(text);
+  const answered = result.answered === false && plain ? true : result.answered;
+  const said = answered === undefined ? {} : { answered };
+  if (
+    updates.length === 0 &&
+    request.question.kind === "text" &&
+    text &&
+    answered !== false
+  ) {
     return {
       intent: "answer",
+      ...said,
       updates: [{ slot: request.question.slot, value: text, quote: text }],
     };
   }
 
-  return { ...result, updates };
+  return { ...result, ...said, updates };
 }
 
 function exactAnswer(request: ExtractionRequest): ExtractionResult | null {
