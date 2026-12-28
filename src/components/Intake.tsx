@@ -150,7 +150,11 @@ export default function Intake({
     // A draft can be older than the current consent text, or the permission withdrawn.
     if (!(await consent.ensure())) return;
     await run(() =>
-      send<Draft>(`/api/intake/${draft.submissionId}`, { text: answer, skip }),
+      send<Draft>(`/api/intake/${draft.submissionId}`, {
+        text: answer,
+        skip,
+        question: draft.question?.id,
+      }),
     );
   }
 

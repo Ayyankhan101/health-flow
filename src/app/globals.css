@@ -831,6 +831,9 @@ button:focus:not(:focus-visible){outline:none}
 
 .summary li:has(.btn){margin-block:8px}
 
+/* The summary on the doctor's page, between the patient's details and the visit. */
+.visit-report{margin-block:24px}
+
 /* A line of the summary while the patient rewrites it. */
 .line-edit{margin-block:6px}
 
@@ -907,7 +910,7 @@ button:focus:not(:focus-visible){outline:none}
 
  .sheet-actions span{font-size:.84rem}
 
- .sheet-actions button{width:100%}
+ .sheet-actions button:not(.circle-btn){width:100%}
 
  .step .consent,.step .hint{font-size:.89rem}
 

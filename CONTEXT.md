@@ -29,12 +29,16 @@ One patient's run through one intake, from their first description to the report
 _Avoid_: Session, conversation, encounter, interview session
 
 **Question bank**:
-The clinician-reviewed questions an intake may ask, in every supported language. The intake never asks a question that is not in the bank.
+The clinician-reviewed questions an intake may ask, in every supported language: the common questions, then five for the doctor's field. The intake never asks a question that is not in the bank.
 _Avoid_: Prompt, script, flow
+
+**Field**:
+The type of doctor, such as gynecologist or dentist. It decides which five questions follow the common ones. The booked doctor sets it; without a booking the patient picks it.
+_Avoid_: Department, category
 
 **Slot**:
 One piece of information an intake collects, such as duration, severity or current medicines. Not a bookable time.
-_Avoid_: Field, variable, answer key
+_Avoid_: Variable, answer key
 
 **Utterance**:
 One patient turn: the verbatim text the patient submitted, plus its position in the intake.
@@ -95,7 +99,7 @@ Medicines a doctor writes for one appointment. Never produced or suggested by th
 _Avoid_: Recommendation
 
 **Health record**:
-The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake (sent, unfinished or replaced), and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. A doctor sees only the completed part, only while holding an appointment with that patient, and other doctors' visits only while the patient's consent stands.
+The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake the patient has not removed, and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. A doctor sees only the completed part, only while holding an appointment with that patient, and other doctors' visits only while the patient's consent stands.
 _Avoid_: Chart, EMR, medical log
 
 **Verified contact**:
@@ -117,7 +121,11 @@ _Avoid_: Removed, deleted
 Nothing of an appointment's content reaches the doctor until it is paid. It applies to appointments booked while `PAYMENT_PROVIDER` is set; off by default.
 
 **AI draft**:
-The symptom report shown in three blocks: the patient's own words, the key points they reported, and those points in detail with the words each came from.
+The symptom report before a doctor's review, shown as one summary: the main complaint, highlighted; the questions with their answers and what was not mentioned; then the patient's own words. The interface calls it the summary.
+
+**Removed draft**:
+An intake the patient deleted before any appointment held it. The words, answers and summary are deleted for good, and it leaves the health record. The audit trail keeps only that a draft was removed.
+_Avoid_: Discarded, archived
 
 **Audit event**:
 An append-only record of access to, or change of, clinical content, consent or an account's standing.

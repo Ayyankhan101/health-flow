@@ -145,7 +145,9 @@ describe("changes the patient has not sent yet", () => {
   });
 
   it("move an emptied line to what was not mentioned, and an answered one out of it", () => {
-    expect(after({ duration: " " }).missing.map((item) => item.slot)).toEqual(["duration"]);
+    expect(after({ duration: " " }).missing.map((item) => item.slot)).toEqual([
+      "duration",
+    ]);
     const answered = draftBlocks(withChanges(content, { allergies: "Dust" }), "en");
     expect(answered.answers.map((line) => line.text)).toContain("Dust");
     expect(answered.missing.map((item) => item.slot)).toEqual(["current_medicines"]);

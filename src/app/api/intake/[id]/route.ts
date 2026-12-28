@@ -14,6 +14,7 @@ export async function POST(request: Request, context: Context) {
     return answerFollowUp(user.id, id, {
       text: text(data.text),
       skip: data.skip === true,
+      question: text(data.question),
     });
   });
 }

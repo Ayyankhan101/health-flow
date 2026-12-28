@@ -260,7 +260,10 @@ export async function reportHolder(
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
     .where(
-      and(eq(appointment.submissionId, submissionId), eq(appointment.patientId, patientId)),
+      and(
+        eq(appointment.submissionId, submissionId),
+        eq(appointment.patientId, patientId),
+      ),
     );
   const live = rows.find(
     (row) => row.status === "confirmed" || row.status === "completed",

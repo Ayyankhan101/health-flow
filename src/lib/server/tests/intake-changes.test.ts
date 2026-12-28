@@ -67,10 +67,16 @@ const versionsOf = (submissionId: string) =>
 /** Every row that holds something the patient said in this draft. */
 async function rowsOf(submissionId: string) {
   return {
-    submissions: await db.$count(symptomSubmission, eq(symptomSubmission.id, submissionId)),
+    submissions: await db.$count(
+      symptomSubmission,
+      eq(symptomSubmission.id, submissionId),
+    ),
     utterances: await db.$count(utterance, eq(utterance.submissionId, submissionId)),
     answers: await db.$count(slotValue, eq(slotValue.submissionId, submissionId)),
-    versions: await db.$count(reportVersion, eq(reportVersion.submissionId, submissionId)),
+    versions: await db.$count(
+      reportVersion,
+      eq(reportVersion.submissionId, submissionId),
+    ),
   };
 }
 const NOTHING = { submissions: 0, utterances: 0, answers: 0, versions: 0 };
@@ -90,7 +96,8 @@ describe("changing an answer before it is saved", () => {
       [{ slot: "current_medicines", value: "None", quote: "none" }],
     );
     const { submissionId } = await begin(patientId, COMPLAINT, model);
-    const say = (text: string) => answerFollowUp(patientId, submissionId, { text }, model);
+    const say = (text: string) =>
+      answerFollowUp(patientId, submissionId, { text }, model);
     await say("two weeks");
     expect((await say("6")).question?.slot).toBe("current_medicines");
 
@@ -147,7 +154,8 @@ describe("changing an answer before it is saved", () => {
     ];
     const model = reads(COMPLAINT_READ, sweat, [], sweat);
     const { submissionId } = await begin(patientId, COMPLAINT, model);
-    const say = (text: string) => answerFollowUp(patientId, submissionId, { text }, model);
+    const say = (text: string) =>
+      answerFollowUp(patientId, submissionId, { text }, model);
     expect((await say("I sweat at night")).askedAgain).toBe(true);
     await say("since the wedding");
 
@@ -238,6 +246,23 @@ describe("changing an answer before it is saved", () => {
     expect(line(words, "duration")?.quote).toBe("three weeks");
   });
 
+  it("does not file a reply under another question than the one it was given to", async () => {
+    const patientId = await aPatientWhoConsented();
+    const { submissionId, question } = await begin(patientId, "I have a cough");
+    const inOldTab = question!.id;
+    await answerFollowUp(patientId, submissionId, {
+      text: "two weeks",
+      question: inOldTab,
+    });
+    const before = await rowsOf(submissionId);
+    for (const reply of [{ text: "three weeks" }, { skip: true }]) {
+      await expect(
+        answerFollowUp(patientId, submissionId, { ...reply, question: inOldTab }),
+      ).rejects.toMatchObject({ code: "stale_question" });
+    }
+    expect(await rowsOf(submissionId)).toEqual(before);
+  });
+
   it("is refused once saved, for the main problem, and for anyone else", async () => {
     const patientId = await aPatientWhoConsented();
     const { submissionId } = await begin(patientId, COMPLETE);
@@ -249,9 +274,11 @@ describe("changing an answer before it is saved", () => {
     ).rejects.toMatchObject({ code: "not_found" });
 
     await saveReport(patientId, submissionId, { duration: "5 days" });
-    await expect(changeAnswer(patientId, submissionId, "duration")).rejects.toMatchObject({
-      code: "already_saved",
-    });
+    await expect(changeAnswer(patientId, submissionId, "duration")).rejects.toMatchObject(
+      {
+        code: "already_saved",
+      },
+    );
     const { content } = await patientReport(patientId, submissionId);
     expect(content.items.find((item) => item.slot === "duration")?.value).toBe("5 days");
   });
@@ -333,7 +360,8 @@ describe("removing answers no doctor has", () => {
     const patientId = await aPatientWhoConsented();
     const doctorId = await anApprovedDoctor();
     const visit = async (hours: number) =>
-      (await bookAppointment(patientId, { slotId: (await aSlot(doctorId, hours)).id })).id;
+      (await bookAppointment(patientId, { slotId: (await aSlot(doctorId, hours)).id }))
+        .id;
 
     const sentFirst = await aSubmittedReport(patientId);
     const first = await visit(24);

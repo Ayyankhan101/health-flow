@@ -32,7 +32,9 @@ export const CONTENT_REVIEW: {
     "that rewrite did not touch the question bank or the red-flag copy. " +
     "The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. " +
     "The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; " +
-    "SPECIALTY_REVIEW records the sign-off for each field.",
+    "SPECIALTY_REVIEW records the sign-off for each field. " +
+    "The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, " +
+    "src/i18n/app.ts) are UNREVIEWED in all four locales.",
 };
 
 interface SpecialtyReview {

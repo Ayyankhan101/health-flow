@@ -100,7 +100,7 @@ export default async function Consultation({
         </dl>
       </div>
 
-      <section className="stack">
+      <section className="stack visit-report">
         <h2>Symptom report</h2>
         {report ? (
           <DoctorReport appointmentId={row.id} report={report} />

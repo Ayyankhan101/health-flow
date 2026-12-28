@@ -52,7 +52,7 @@ export default async function Report({
   const readOnly = holder.reviewed || report.status === "discarded";
 
   return (
-    <div className="wrap page medium">
+    <div className="wrap page medium stack">
       <h1>{t("summaryTitle")}</h1>
       {!readOnly && <p className="muted">{t("reportLead")}</p>}
       {content.redFlag && (

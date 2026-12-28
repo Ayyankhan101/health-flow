@@ -544,9 +544,7 @@ export async function attachableReport(patientId: string): Promise<string | null
 }
 
 /** The saved, unused report as the patient will recognise it: when, and how it began. */
-export async function savedReportPreview(
-  patientId: string,
-): Promise<{
+export async function savedReportPreview(patientId: string): Promise<{
   submissionId: string;
   submittedAt: Date;
   words: string;

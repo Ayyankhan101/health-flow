@@ -151,14 +151,16 @@ test("a doctor reviews a report, holds the visit and records it", async ({ page 
   await expect(page.locator("body")).toContainText("ZQSYMPTOM");
 
   // A changed line is not saved until it has a reason.
-  const report = page.locator("form").first();
-  await report.getByRole("textbox").first().fill("Headache, mostly in the evening");
-  const reason = report.getByLabel("Reason for this correction");
-  await report.getByRole("button", { name: "Mark as reviewed" }).click();
+  const correct = page.locator("details", { hasText: "Correct a line" });
+  await correct.locator("summary").click();
+  await correct.getByRole("textbox").first().fill("Headache, mostly in the evening");
+  const reason = correct.getByLabel("Reason for this correction");
+  const save = correct.getByRole("button", { name: "Save and mark as reviewed" });
+  await save.click();
   await expect(reason).toBeFocused();
   await expect(page.getByText("Report reviewed.")).toHaveCount(0);
   await reason.fill("Clarified on reading");
-  await report.getByRole("button", { name: "Mark as reviewed" }).click();
+  await save.click();
   await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
 
   // The call opens ten minutes before the booked time, so bring the time to now.
@@ -167,10 +169,10 @@ test("a doctor reviews a report, holds the visit and records it", async ({ page 
     .set({ startsAt: new Date() })
     .where(eq(appointment.id, visit.id));
   await page.reload();
-  await expect(report.getByRole("textbox").first()).toHaveValue(
+  await expect(page.locator(".complaint mark")).toHaveText(
     "Headache, mostly in the evening",
   );
-  await expect(report.getByText("Reason: Clarified on reading")).toBeVisible();
+  await expect(page.getByText("Reason: Clarified on reading")).toBeVisible();
   await page.getByRole("link", { name: "Join the call" }).click();
   await page.getByRole("button", { name: t("joinCall") }).click();
   await page.getByRole("button", { name: t("leaveCall") }).click();

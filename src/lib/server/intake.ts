@@ -514,7 +514,8 @@ export async function startIntake(
 export async function answerFollowUp(
   patientId: string,
   submissionId: string,
-  input: { text?: string; skip?: boolean },
+  /** `question` is the id of the one on the patient's screen. */
+  input: { text?: string; skip?: boolean; question?: string },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const consent = await requireConsent(patientId);
@@ -524,6 +525,10 @@ export async function answerFollowUp(
   );
   if (submission.status !== "in_progress" || !question) {
     throw new AppError("not_in_progress", 409);
+  }
+  // Another tab moved on: this reply is to a question that is no longer open.
+  if (input.question && input.question !== question.id) {
+    throw new AppError("stale_question", 409);
   }
 
   const skip = input.skip === true;

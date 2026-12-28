@@ -241,7 +241,8 @@ const SETS = [
         text: {
           en: "Does it come when you are active or when you are resting?",
           ur: "یہ تکلیف چلنے پھرنے یا کام کرنے پر ہوتی ہے یا آرام کے وقت؟",
-          roman_ur: "Ye takleef chalne phirne ya kaam karne par hoti hai ya aaram ke waqt?",
+          roman_ur:
+            "Ye takleef chalne phirne ya kaam karne par hoti hai ya aaram ke waqt?",
           ps: "دا ستونزه د کار او حرکت پر مهال وي که د آرام پر مهال؟",
         },
       },
@@ -327,7 +328,8 @@ const SETS = [
         text: {
           en: "When did you last see a dentist, and what was done?",
           ur: "آپ آخری بار دانتوں کے ڈاکٹر کے پاس کب گئے، اور کیا کام ہوا تھا؟",
-          roman_ur: "Aap aakhri baar daanton ke doctor ke paas kab gaye, aur kya kaam hua tha?",
+          roman_ur:
+            "Aap aakhri baar daanton ke doctor ke paas kab gaye, aur kya kaam hua tha?",
           ps: "وروستی ځل د غاښونو ډاکټر ته کله تللي یاست، او څه یې وکړل؟",
         },
       },
@@ -440,5 +442,7 @@ export type SpecialtyName = (typeof SETS)[number]["specialty"];
 
 export type SpecialtySlotKey = (typeof SETS)[number]["questions"][number]["key"];
 
-export const SPECIALTY_QUESTIONS: readonly QuestionSet<SpecialtyName, SpecialtySlotKey>[] =
-  SETS;
+export const SPECIALTY_QUESTIONS: readonly QuestionSet<
+  SpecialtyName,
+  SpecialtySlotKey
+>[] = SETS;

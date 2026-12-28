@@ -88,7 +88,7 @@
 :root[data-theme=dark] .summary .complaint{background:#2a2416;border-color:#4d4222}
 :root[data-theme=dark] .packet .s3{background:#1c1c33;border-color:#38345c}
 :root[data-theme=dark] .packet .s2{background:#2a2416;border-color:#4d4222}
-:root[data-theme=dark] .voice-btn.speaking{background:#c0352b}
+:root[data-theme=dark] :is(.step,.line-edit) .voice-btn.speaking{background:#c0352b}
 :root[data-theme=dark] .sheet-actions{background:var(--paper);border-color:var(--line)}
 
 }
