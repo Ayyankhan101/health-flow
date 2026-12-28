@@ -786,6 +786,12 @@ export const APP_COPY = {
     "Mareez ne apne jawabat bhej diye hain. Call se pehle parh lein.",
     "ناروغ خپل ځوابونه لیږلي دي. له کال مخکې یې ولولئ.",
   ),
+  notice_report_changed: c(
+    "A patient changed the answers they sent you. Please read them again before the call.",
+    "مریض نے آپ کو بھیجے ہوئے جوابات بدل دیے ہیں۔ کال سے پہلے دوبارہ پڑھ لیں۔",
+    "Mareez ne aap ko bheje hue jawabat badal diye hain. Call se pehle dobara parh lein.",
+    "ناروغ تاسو ته لیږلي ځوابونه بدل کړي دي. له کال مخکې یې بیا ولولئ.",
+  ),
   notice_appointment_booked: c(
     "A visit was booked.",
     "اپائنٹمنٹ بک ہوئی۔",

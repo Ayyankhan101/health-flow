@@ -10,6 +10,6 @@ export async function POST(
   const { id } = await context.params;
   return userRoute(request, ["patient"], async (user) => {
     const edits = (await body(request)).edits;
-    await saveReport(user.id, id, (edits ?? {}) as Record<string, unknown>);
+    return saveReport(user.id, id, (edits ?? {}) as Record<string, unknown>);
   });
 }
