@@ -145,18 +145,28 @@ test("a notice that arrives after the bell was opened shows its dot", async ({
   await signIn(page, doctor.email, "/dashboard");
   const dot = page.locator(".bell .dot");
   await expect(dot).toBeVisible();
+  const arrives = () =>
+    db.transaction((tx) =>
+      notify(tx, {
+        userId: doctor.id,
+        kind: "appointment_cancelled",
+        appointmentId: visit.id,
+      }),
+    );
+  // This one is not in the list on screen yet, so opening the list has not shown it.
+  await arrives();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/notifications"));
   await page.getByRole("button", { name: t("notifications") }).click();
+  expect((await saved).ok()).toBe(true);
   await expect(dot).toHaveCount(0);
-
-  await db.transaction((tx) =>
-    notify(tx, {
-      userId: doctor.id,
-      kind: "appointment_cancelled",
-      appointmentId: visit.id,
-    }),
-  );
   // Refreshes the page's data without loading the page again.
   await page.getByRole("button", { name: t("darkMode") }).click();
+  await expect(dot).toBeVisible();
+
+  await page.getByRole("button", { name: t("notifications") }).click();
+  await expect(dot).toHaveCount(0);
+  await arrives();
+  await page.getByRole("button", { name: t("lightMode") }).click();
   await expect(dot).toBeVisible();
 });
 

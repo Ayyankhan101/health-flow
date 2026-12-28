@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { notification } from "@/db/schema";
 import type { Tx } from "./audit";
+import { isUuid } from "./doctors";
 
 export type NotificationKind =
   | "appointment_booked"
@@ -34,9 +35,19 @@ export async function listNotifications(userId: string, limit = 20) {
   return rows.map((row) => ({ ...row, kind: row.kind as NotificationKind }));
 }
 
-export async function markNotificationsRead(userId: string): Promise<void> {
+/** Only the notices that were on screen: one that came in since has not been seen. */
+export async function markNotificationsRead(
+  userId: string,
+  shown: string[],
+): Promise<void> {
   await db
     .update(notification)
     .set({ readAt: new Date() })
-    .where(and(eq(notification.userId, userId), isNull(notification.readAt)));
+    .where(
+      and(
+        eq(notification.userId, userId),
+        inArray(notification.id, shown.filter(isUuid)),
+        isNull(notification.readAt),
+      ),
+    );
 }

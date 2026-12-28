@@ -151,8 +151,9 @@ export default function Header({
               className="bell"
               label={t("notifications")}
               onOpen={() => {
-                setSeen(notices.map((notice) => notice.id));
-                void send("/api/notifications", {});
+                const shown = notices.map((notice) => notice.id);
+                setSeen(shown);
+                void send("/api/notifications", { shown });
               }}
               trigger={
                 <>
