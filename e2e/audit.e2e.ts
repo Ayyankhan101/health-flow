@@ -127,3 +127,26 @@ test("the camera goes off when the patient leaves before the call began", async 
   release();
   await expect.poll(tracks).toEqual(["ended", "ended"]);
 });
+
+test("a notice that arrives after the bell was opened shows its dot", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, doctor.email, "/dashboard");
+  const dot = page.locator(".bell .dot");
+  await expect(dot).toBeVisible();
+  await page.getByRole("button", { name: t("notifications") }).click();
+  await expect(dot).toHaveCount(0);
+
+  await db.transaction((tx) =>
+    notify(tx, {
+      userId: doctor.id,
+      kind: "appointment_cancelled",
+      appointmentId: visit.id,
+    }),
+  );
+  // Refreshes the page's data without loading the page again.
+  await page.getByRole("button", { name: t("darkMode") }).click();
+  await expect(dot).toBeVisible();
+});
