@@ -4,6 +4,7 @@ import ConsultForm from "@/components/ConsultForm";
 import DoctorReport from "@/components/DoctorReport";
 import Icon from "@/components/Icon";
 import PatientVisitPage from "@/components/PatientVisit";
+import { visitOptions } from "@/lib/server/appointments";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
@@ -54,10 +55,12 @@ export default async function Consultation({
       <div className="tools">
         {row.status === "confirmed" && (
           <>
-            <Link className="btn" href={`/appointments/${row.id}/call`}>
-              <Icon name="video" />
-              Join the call
-            </Link>
+            {visitOptions(row, new Date()).canJoin && (
+              <Link className="btn" href={`/appointments/${row.id}/call`}>
+                <Icon name="video" />
+                Join the call
+              </Link>
+            )}
             {over && (
               <ActionButton
                 url={`/api/appointments/${row.id}/missed`}

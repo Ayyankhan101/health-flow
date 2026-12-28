@@ -8,8 +8,8 @@ import {
   userAccount,
 } from "@/db/schema";
 import { verifyPassword } from "@/packages/tenancy";
+import { OVERRUN_MS } from "./appointments";
 import { appendAuditTx } from "./audit";
-import { OVERRUN_MS } from "./call";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 import { consumeRateLimit } from "./rate-limit";

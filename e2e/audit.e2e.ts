@@ -1,0 +1,73 @@
+/** Faults found by using the whole app, each seen to fail before it was fixed. */
+import "./env";
+import { expect, test, type Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/client";
+import { appointment, rateLimit } from "@/db/schema";
+import { errorText } from "@/i18n/app";
+import { notify } from "@/lib/server/notifications";
+import { PASSWORD, aDoctor, aVisit, signIn, t } from "./fixtures";
+
+const WORDS =
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
+const HOUR = 60 * 60_000;
+
+test.beforeEach(async () => {
+  await db.delete(rateLimit);
+});
+
+async function patientSignsIn(page: Page, email: string) {
+  await signIn(page, email);
+  await expect(page).not.toHaveURL(/\/signin$/);
+}
+
+const moveTo = (id: string, startsAt: Date) =>
+  db.update(appointment).set({ startsAt }).where(eq(appointment.id, id));
+
+test("a visit offers the patient only what still works", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await patientSignsIn(page, visit.email);
+  const join = page.getByRole("link", { name: t("join") });
+  const move = page.getByRole("button", { name: t("reschedule") });
+  const cancel = page.getByRole("button", { name: t("cancel") });
+
+  await moveTo(visit.id, new Date(Date.now() + 24 * HOUR));
+  await page.goto("/appointments");
+  await expect(join).toHaveCount(1);
+  await expect(move).toHaveCount(1);
+  await expect(cancel).toHaveCount(1);
+
+  // Inside the last two hours the time can no longer be changed.
+  await moveTo(visit.id, new Date(Date.now() + HOUR));
+  await page.reload();
+  await expect(join).toHaveCount(1);
+  await expect(move).toHaveCount(0);
+  await expect(cancel).toHaveCount(1);
+
+  // Long over, and the doctor has not closed it yet.
+  await moveTo(visit.id, new Date(Date.now() - 48 * HOUR));
+  await page.reload();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  await expect(join).toHaveCount(0);
+  await expect(move).toHaveCount(0);
+  await expect(cancel).toHaveCount(0);
+
+  // The page of a visit that has a fee follows the same rule.
+  await page.goto(`/appointments/${visit.id}`);
+  await expect(page.getByRole("heading", { name: t("visitTitle") })).toBeVisible();
+  await expect(join).toHaveCount(0);
+});
+
+test("a doctor closes a visit that is over, and is not sent to its call", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await moveTo(visit.id, new Date(Date.now() - 48 * HOUR));
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto(`/appointments/${visit.id}`);
+  await expect(page.getByRole("button", { name: "Mark missed" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancel visit" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Join the call" })).toHaveCount(0);
+});

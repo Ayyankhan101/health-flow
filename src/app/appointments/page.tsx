@@ -102,25 +102,31 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
                       {t("stepPay")}
                     </Link>
                   )}
-                  <Link className="btn" href={`/appointments/${row.id}/call`}>
-                    <Icon name="video" />
-                    {t("join")}
-                  </Link>
-                  <BookVisit
-                    doctorId={row.doctorId}
-                    doctorName={row.doctorName}
-                    locale={locale}
-                    appointmentId={row.id}
-                    className="btn outline"
-                  />
-                  <ActionButton
-                    url={`/api/appointments/${row.id}/cancel`}
-                    locale={locale}
-                    ask={t("cancelAsk")}
-                    className="btn danger"
-                  >
-                    {t("cancel")}
-                  </ActionButton>
+                  {row.canJoin && (
+                    <Link className="btn" href={`/appointments/${row.id}/call`}>
+                      <Icon name="video" />
+                      {t("join")}
+                    </Link>
+                  )}
+                  {row.canMove && (
+                    <BookVisit
+                      doctorId={row.doctorId}
+                      doctorName={row.doctorName}
+                      locale={locale}
+                      appointmentId={row.id}
+                      className="btn outline"
+                    />
+                  )}
+                  {row.canCancel && (
+                    <ActionButton
+                      url={`/api/appointments/${row.id}/cancel`}
+                      locale={locale}
+                      ask={t("cancelAsk")}
+                      className="btn danger"
+                    >
+                      {t("cancel")}
+                    </ActionButton>
+                  )}
                 </>
               )}
               {row.status === "completed" && (

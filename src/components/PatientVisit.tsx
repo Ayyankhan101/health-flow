@@ -103,7 +103,7 @@ export default async function PatientVisitPage({
           <p className="success" role="status">
             {t(described ? "paidDone" : "err_already_paid")}
           </p>
-          {open && (
+          {visit.canJoin && (
             <Link className="btn" href={`/appointments/${visit.id}/call`}>
               <Icon name="video" />
               {t("join")}

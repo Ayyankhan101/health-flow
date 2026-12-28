@@ -13,6 +13,7 @@ import {
   doctorAppointments,
   JOIN_EARLY_MS,
   markMissed,
+  OVERRUN_MS,
   patientAppointments,
   reportableAppointment,
   rescheduleAppointment,
@@ -140,6 +141,34 @@ describe("changing an appointment", () => {
     expect((await patientAppointments(patientId))[0]!.status).toBe("cancelled");
     expect(await kinds(patientId)).toContain("appointment_cancelled");
     expect(await freeSlots(doctorId)).toHaveLength(1);
+  });
+
+  it("is no longer the patient's to cancel once it has begun, only the doctor's", async () => {
+    const { doctorId, patientId, slot, id } = await aBooking();
+    await expect(
+      cancelAppointment({ id: patientId, role: "patient" }, id, slot.startsAt),
+    ).rejects.toMatchObject({ code: "not_confirmed" });
+    expect((await patientAppointments(patientId))[0]!.status).toBe("confirmed");
+    await cancelAppointment({ id: doctorId, role: "doctor" }, id, slot.startsAt);
+    expect((await patientAppointments(patientId))[0]!.status).toBe("cancelled");
+  });
+
+  it("tells the patient's page what can still be done", async () => {
+    const { patientId, slot } = await aBooking();
+    const at = async (minutes: number) => {
+      const now = new Date(slot.startsAt.getTime() + minutes * 60_000);
+      const [{ canJoin, canMove, canCancel }] = (await patientAppointments(
+        patientId,
+        now,
+      )) as [Awaited<ReturnType<typeof patientAppointments>>[number]];
+      return { canJoin, canMove, canCancel };
+    };
+    const overAt = slot.durationMinutes + OVERRUN_MS / 60_000;
+    expect(await at(-120)).toEqual({ canJoin: true, canMove: true, canCancel: true });
+    expect(await at(-119)).toEqual({ canJoin: true, canMove: false, canCancel: true });
+    expect(await at(0)).toEqual({ canJoin: true, canMove: false, canCancel: false });
+    expect(await at(overAt)).toMatchObject({ canJoin: true });
+    expect(await at(overAt + 1)).toMatchObject({ canJoin: false });
   });
 
   it("is marked missed only once its time has passed", async () => {

@@ -24,6 +24,8 @@ import { assertVerified } from "./verification";
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 /** The call opens a little before the booked time. */
 export const JOIN_EARLY_MS = 10 * 60 * 1000;
+/** And stays open this long after its end, because visits run late. */
+export const OVERRUN_MS = 30 * 60 * 1000;
 const PREVIEW_CHARS = 140;
 
 const CONFLICTS: Record<string, string> = {
@@ -137,9 +139,30 @@ export async function bookAppointment(
   );
 }
 
+/**
+ * What a page still offers for a visit; the server refuses the rest. Moving and
+ * cancelling are the patient's. Once the visit has begun, only the doctor or an
+ * administrator closes it: cancelled after that, the doctor could no longer write
+ * the notes and the prescription.
+ */
+export function visitOptions(
+  row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
+  now: Date,
+) {
+  const open = row.status === "confirmed";
+  const untilStart = row.startsAt.getTime() - now.getTime();
+  return {
+    canJoin: open && untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,
+    canCancel: open && untilStart > 0,
+  };
+}
+
+/** By the doctor or an administrator at any time, by the patient until it begins. */
 export async function cancelAppointment(
   actor: { id: string; role: Role },
   appointmentId: string,
+  now: Date = new Date(),
 ): Promise<void> {
   const row = await findAppointment(appointmentId);
   const involved =
@@ -153,7 +176,13 @@ export async function cancelAppointment(
     const changed = await tx
       .update(appointment)
       .set({ status: "cancelled", updatedAt: new Date() })
-      .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
+      .where(
+        and(
+          eq(appointment.id, row.id),
+          eq(appointment.status, "confirmed"),
+          actor.role === "patient" ? gt(appointment.startsAt, now) : undefined,
+        ),
+      )
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
     // Whoever did not cancel is told.
@@ -389,6 +418,11 @@ export interface PatientAppointment {
   reviewed: boolean;
   /** True while the patient can still send their symptom answers for it. */
   canAddReport: boolean;
+  /** The call can still be joined, now or later. */
+  canJoin: boolean;
+  /** Another time can still be chosen. */
+  canMove: boolean;
+  canCancel: boolean;
   /** True while this visit has a fee the patient has not paid. */
   awaitsPayment: boolean;
   doctorId: string;
@@ -424,6 +458,7 @@ export async function patientAppointments(
     reviewed: reviewedAt !== null,
     awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
     canAddReport: canAddReport(row, now),
+    ...visitOptions(row, now),
   }));
 }
 
