@@ -26,7 +26,9 @@ describe("red flag rules", () => {
 
   it("escalates Urdu and Roman Urdu phrasings", () => {
     expect(evaluateRedFlags("مجھے سینے میں درد ہو رہا ہے", "ur")?.id).toBe("chest_pain");
-    expect(evaluateRedFlags("Seene mein dard ho raha hai", "roman_ur")?.id).toBe("chest_pain");
+    expect(evaluateRedFlags("Seene mein dard ho raha hai", "roman_ur")?.id).toBe(
+      "chest_pain",
+    );
   });
 
   it("ignores a negated symptom", () => {
@@ -34,8 +36,28 @@ describe("red flag rules", () => {
     expect(evaluateRedFlags("mujhe seene mein dard nahi hai", "roman_ur")).toBeNull();
   });
 
+  it("ignores a symptom negated in Urdu or Pashto", () => {
+    expect(evaluateRedFlags("مجھے سینے میں درد نہیں ہے", "ur")).toBeNull();
+    expect(evaluateRedFlags("نہ سینے میں درد ہے نہ بخار", "ur")).toBeNull();
+    expect(evaluateRedFlags("سینے میں درد بالکل نہیں ہے", "ur")).toBeNull();
+    expect(evaluateRedFlags("په سینه کې درد نه لرم", "ps")).toBeNull();
+    expect(evaluateRedFlags("په سینه کې درد نشته", "ps")).toBeNull();
+  });
+
+  it.each([
+    ["one month, before it", "ایک مہینہ سے سینے میں درد ہے", "ur"],
+    ["bathing, before it", "نہانے کے بعد سینے میں درد ہوتا ہے", "ur"],
+    ["daily, after it", "سینے میں درد روزانہ ہوتا ہے", "ur"],
+    ["nine days, before it", "نهه ورځې کېږي چې په سینه کې درد لرم", "ps"],
+    ["prayer, cut short after it", "seene mein dard hota hai namaz ke waqt", "roman_ur"],
+  ] as const)("does not read a no inside another word: %s", (_word, text, locale) => {
+    expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
+  });
+
   it("still escalates when the negation belongs to another symptom", () => {
-    expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe("breathless_at_rest");
+    expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe(
+      "breathless_at_rest",
+    );
   });
 
   it("still escalates when the negation is on another line", () => {
@@ -61,7 +83,9 @@ describe("red flag rules", () => {
   });
 
   it("routes urgent problems as urgent rather than emergency", () => {
-    expect(evaluateRedFlags("tez bukhar hai kal se", "roman_ur")?.severity).toBe("urgent");
+    expect(evaluateRedFlags("tez bukhar hai kal se", "roman_ur")?.severity).toBe(
+      "urgent",
+    );
   });
 
   it("prefers an emergency rule when both emergency and urgent match", () => {

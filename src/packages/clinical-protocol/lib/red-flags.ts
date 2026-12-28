@@ -43,7 +43,12 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: ["heavy bleeding", "bleeding a lot", "severe bleeding", "blood is not stopping"],
+      en: [
+        "heavy bleeding",
+        "bleeding a lot",
+        "severe bleeding",
+        "blood is not stopping",
+      ],
       ur: ["زیادہ خون بہنا", "خون رک نہیں رہا"],
       roman_ur: ["khoon bahut aa raha", "khoon ruk nahi raha", "zyada khoon"],
       ps: ["ډېره وینه", "وینه نه بندېږي"],
@@ -56,7 +61,12 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: ["face drooping", "slurred speech", "cannot move my arm", "weakness on one side"],
+      en: [
+        "face drooping",
+        "slurred speech",
+        "cannot move my arm",
+        "weakness on one side",
+      ],
       ur: ["منہ ٹیڑھا", "زبان لڑکھڑا", "ایک طرف کمزوری"],
       roman_ur: ["munh tedha", "zaban ladkhadana", "ek taraf kamzori"],
       ps: ["خوله کږه", "ژبه ګنګسیږي", "په یوه خوا کمزوري"],
@@ -82,13 +92,7 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: [
-        "kill myself",
-        "end my life",
-        "harm myself",
-        "better off dead",
-        "want to die",
-      ],
+      en: ["kill myself", "end my life", "harm myself", "better off dead", "want to die"],
       ur: ["خودکشی", "خود کو نقصان", "مر جانا چاہتا"],
       roman_ur: ["khudkushi", "khud ko nuqsan", "mar jaana chahta", "marna chahta"],
       ps: ["ځان وژنه", "ځان ته زیان", "مړ کېدل غواړم"],
@@ -157,8 +161,7 @@ const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
   ps: ["نه", "نشته", "هیڅ"],
 };
 
-const CLAUSE_SPLIT =
-  /[.,;:!?،۔]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
+const CLAUSE_SPLIT = /[.,;:!?،۔]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
 
 export function normalizeText(text: string): string {
   return text
@@ -169,21 +172,16 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-function isWordToken(token: string): boolean {
-  return /^[a-z0-9]+$/i.test(token);
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Word-boundary matching for Latin scripts; plain containment otherwise. */
-function mentionsToken(haystack: string, token: string): boolean {
-  if (!token) return false;
-  if (isWordToken(token)) {
-    return new RegExp(`\\b${escapeRegExp(token)}\\b`, "i").test(haystack);
-  }
-  return haystack.includes(token);
+/**
+ * Whole words only, in every script. The Urdu word for "month" contains the one
+ * for "no", and a month of chest pain must still raise the warning. `\b` knows
+ * Latin letters only, so the edges are spelled out.
+ */
+function mentionsWord(haystack: string, word: string): boolean {
+  return new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])${word}(?![\\p{L}\\p{M}\\p{N}])`,
+    "u",
+  ).test(haystack);
 }
 
 /**
@@ -200,11 +198,15 @@ function clauseIsNegated(
 ): boolean {
   const tokens = (NEGATIONS[locale] ?? []).map((token) => normalizeText(token));
   const before = clause.slice(0, keywordIndex);
-  if (tokens.some((token) => mentionsToken(before, token))) return true;
+  if (tokens.some((token) => mentionsWord(before, token))) return true;
 
   if (locale !== "en") {
-    const after = clause.slice(keywordIndex + keywordLength, keywordIndex + keywordLength + 12);
-    if (tokens.some((token) => mentionsToken(after, token))) return true;
+    // The words that start close behind the symptom, the last one to its end: cut
+    // short, "namaz" would read as "na".
+    const [after] = clause
+      .slice(keywordIndex + keywordLength)
+      .match(/^.{0,10}[\p{L}\p{M}\p{N}]*/u)!;
+    if (tokens.some((token) => mentionsWord(after, token))) return true;
   }
 
   return false;
@@ -247,12 +249,16 @@ export function evaluateRedFlags(
     if (rule.slotCondition) {
       const answer = answers.find((entry) => entry.slot === rule.slotCondition?.slot);
       if (answer && answer.status === "provided") {
-        const values = Array.isArray(answer.value) ? answer.value.map(String) : [String(answer.value)];
+        const values = Array.isArray(answer.value)
+          ? answer.value.map(String)
+          : [String(answer.value)];
         const equals = rule.slotCondition.equals ?? [];
         const contains = rule.slotCondition.containsAny ?? [];
         if (
           values.some((value) => equals.includes(value)) ||
-          values.some((value) => contains.some((term) => normalizeText(value).includes(normalizeText(term))))
+          values.some((value) =>
+            contains.some((term) => normalizeText(value).includes(normalizeText(term))),
+          )
         ) {
           return rule;
         }
