@@ -24,18 +24,25 @@ const NO = [
   ...["no", "not", "none", "nothing", "never", "nah", "nai", "nahi", "nahin"],
   ...["نہیں", "نہ", "نه", "نشته", "هیڅ"],
 ];
-const AROUND = ["ji", "jee", "جی", "hai", "ہے", "koi", "کوئی", "any", "yet"];
+// On their own, "ji" and "bilkul" are a yes too.
+const POLITE = ["ji", "jee", "جی", "hai", "ہے", "bilkul", "بالکل"];
+const AROUND = [
+  ...POLITE,
+  ...["koi", "kuch", "bhi", "abhi", "any", "yet", "at", "all"],
+  ...["کوئی", "کچھ", "بھی", "ابھی"],
+];
 
 /** Whether words start with a yes or a no, hold one anywhere, and hold nothing else. */
 function plainReply(utterance: string) {
-  const kinds = (utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? []).map((word) => {
+  const words: string[] = utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+  const kinds = words.map((word) => {
     if (YES.includes(word)) return "yes";
     if (NO.includes(word)) return "no";
     return AROUND.includes(word) ? "around" : "other";
   });
-  // "Ji" and "ji hai" are a yes too.
   const start =
-    kinds.find((kind) => kind !== "around") ?? (kinds.length ? "yes" : "other");
+    kinds.find((kind) => kind !== "around") ??
+    (words.some((word) => POLITE.includes(word)) ? "yes" : "other");
   return {
     start,
     holds: start !== "other" || kinds.some((kind) => kind === "yes" || kind === "no"),
@@ -98,6 +105,8 @@ function guardOutput(
   const text = request.utterance.trim();
   const utterance = norm(text);
   const reply = plainReply(utterance);
+  // A list or a duration can hold the patient's words; a score or a choice cannot.
+  const takesWords = !["scale", "choice"].includes(request.question.kind);
 
   // Drop (a) a blank value, which is not an answer, and (b) a value that equals
   // another slot's earlier answer and that the patient did not say this turn.
@@ -123,7 +132,7 @@ function guardOutput(
     // all the patient said. With more words it can hide something, such as the one
     // allergy they named after a "no". Their own words are the answer then.
     if (reply.only && reply.start === start) return [update];
-    return quoted.holds && asked && request.question.kind === "text"
+    return quoted.holds && asked && takesWords
       ? [{ ...update, value: text, quote: text }]
       : [];
   });
@@ -132,12 +141,7 @@ function guardOutput(
   const plain = (reply.start !== "other" && reply.only) || NOT_KNOWN.test(text);
   const answered = result.answered === false && plain ? true : result.answered;
   const said = answered === undefined ? {} : { answered };
-  if (
-    updates.length === 0 &&
-    request.question.kind === "text" &&
-    text &&
-    answered !== false
-  ) {
+  if (updates.length === 0 && takesWords && text && answered !== false) {
     return {
       intent: "answer",
       ...said,

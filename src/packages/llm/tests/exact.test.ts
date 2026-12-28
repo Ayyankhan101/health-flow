@@ -268,13 +268,36 @@ describe("ExactAnswerLlmProvider output guard", () => {
         intent: "answer",
         updates: [{ slot: "current_medicines", value, quote }],
       });
-    for (const utterance of ["Nahi", "جی نہیں۔", "هو", "ji"]) {
+    const bare = [
+      ...["Nahi", "جی نہیں۔", "هو", "ji", "kuch nahi", "bilkul nahi", "kuch bhi nahi"],
+      ...[
+        "abhi nahi",
+        "کچھ نہیں",
+        "بالکل نہیں",
+        "کچھ بھی نہیں",
+        "هیڅ نه",
+        "nothing at all",
+      ],
+    ];
+    for (const utterance of bare) {
       const result = await new ExactAnswerLlmProvider(elsewhere("No", utterance)).extract(
         textRequest(utterance),
       );
       expect(result.updates, utterance).toEqual([
         { slot: "allergies", value: utterance, quote: utterance },
       ]);
+    }
+    // Small words alone are no yes: "kuch" is "some".
+    for (const utterance of ["kuch", "abhi", "all"]) {
+      const update = {
+        slot: "current_medicines" as const,
+        value: "Some",
+        quote: utterance,
+      };
+      const result = await new ExactAnswerLlmProvider(
+        returning({ intent: "answer", updates: [update] }),
+      ).extract(textRequest(utterance));
+      expect(result.updates, utterance).toEqual([update]);
     }
     // A no that names what it is about still counts for that line.
     const named = await new ExactAnswerLlmProvider(
@@ -315,14 +338,19 @@ describe("ExactAnswerLlmProvider output guard", () => {
         intent: "answer",
         updates: [{ slot: "allergies", value: "No", quote: no }, sweating],
       });
-      const result = await new ExactAnswerLlmProvider(read).extract({
-        ...textRequest(utterance),
-        alreadyProvided: [{ slot: "current_medicines", value: "No" }],
-      });
-      expect(result.updates, utterance).toEqual([
-        { slot: "allergies", value: utterance, quote: utterance },
-        sweating,
-      ]);
+      // Allergies and medicines are asked as a list, how long as a duration.
+      for (const kind of ["text", "list", "duration"] as const) {
+        const asked = textRequest(utterance);
+        const result = await new ExactAnswerLlmProvider(read).extract({
+          ...asked,
+          question: { ...asked.question, kind },
+          alreadyProvided: [{ slot: "current_medicines", value: "No" }],
+        });
+        expect(result.updates, `${kind}: ${utterance}`).toEqual([
+          { slot: "allergies", value: utterance, quote: utterance },
+          sweating,
+        ]);
+      }
     }
   });
 
