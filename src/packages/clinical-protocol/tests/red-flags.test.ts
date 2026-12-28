@@ -106,6 +106,85 @@ describe("red flag rules", () => {
     expect(evaluateRedFlags(text, locale)).toBeNull();
   });
 
+  // Speech arrives without commas, and people mix their languages in one sentence.
+  it.each([
+    ["does not stop", "seene mein dard ruk nahi raha"],
+    ["does not stop, other order", "seene mein dard nahi ruk raha"],
+    ["does not go away", "seene mein dard nahi ja raha"],
+    ["does not lessen", "seene mein dard kam nahi ho raha"],
+    ["is unbearable", "seene mein dard bardasht nahi ho raha"],
+    ["cannot sleep", "seene mein dard hai so nahi sakta"],
+    ["cannot sleep, other order", "seene mein dard hai nahi so sakta"],
+    ["does not know why", "seene mein dard pata nahi kyun"],
+    ["asks to agree", "seene mein dard hai na"],
+    ["Urdu, does not stop", "سینے میں درد رک نہیں رہا"],
+    ["Urdu, does not stop, other order", "سینے میں درد نہیں رک رہا"],
+    ["Urdu, does not lessen", "سینے میں درد کم نہیں ہو رہا"],
+    ["Urdu, cannot sleep", "سینے میں درد ہے سو نہیں سکتا"],
+    ["Pashto, sleep does not come", "په سینه کې درد لرم خوب نه راځي"],
+    ["Pashto, does not lessen", "په سینه کې درد نه کمېږي"],
+    ["a seizure that does not stop", "daura ruk nahi raha"],
+    ["a fever that does not go down", "tez bukhar utar nahi raha"],
+    ["no sleep before it", "mujhe neend nahi aati seene mein dard hai"],
+    ["no fever before it", "bukhar nahi hai seene mein dard hai"],
+    ["no fever before it, without a verb", "bukhar nahi seene mein dard"],
+    ["Urdu, no fever before it", "بخار نہیں ہے سینے میں درد ہے"],
+    ["Urdu, a medicine that did not help", "دوا سے فرق نہیں پڑا سینے میں درد ہے"],
+    ["Pashto, since the morning", "د سهار نه په سینه کې درد لرم"],
+    ["no to the question, then the pain", "nahi mujhe seene mein dard hai"],
+    ["English, not well", "I am not feeling well I have chest pain"],
+    ["English, a no with its reason", "I did not sleep because of chest pain"],
+    ["English, does not go away", "chest pain is not going away"],
+    ["mixed", "mujhe chest pain ho raha hai"],
+    ["mixed, does not stop", "chest pain ruk nahi raha"],
+    ["no to the question, then does not stop", "nahi seene mein dard nahi ruk raha"],
+    ["cannot bear it", "seene mein dard nahi seh sakta"],
+    ["cannot get hold of it", "seene mein dard nahi sambhal raha"],
+    ["does not know why, other order", "seene mein dard nahi pata kyun"],
+    ["does not lessen, lessen said last", "seene mein dard nahi ho raha kam"],
+    ["na as a filler word", "mujhe na seene mein dard ho raha hai"],
+    ["na as a filler word, twice", "mujhe na seene mein dard hai na"],
+    ["English, cannot get rid of it", "I can't get chest pain to go away"],
+    ["no to the question, then only the pain", "nahi seene mein dard"],
+    ["neither stops nor", "na seene mein dard ruk raha hai na saans aa rahi hai"],
+    ["no to the question, then what happens now", "nahi ab ho raha hai seene mein dard"],
+  ])("raises the warning when the no is about something else: %s", (_, text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).not.toBeNull();
+  });
+
+  it.each([
+    ["not at all", "seene mein dard bilkul bhi nahi hai"],
+    ["not today", "seene mein dard aaj nahi hai"],
+    ["never was", "seene mein dard kabhi nahi hua"],
+    ["does not happen", "seene mein dard nahi hota"],
+    ["does not happen, other order", "seene mein dard hota nahi hai"],
+    ["is not felt", "seene mein dard mehsoos nahi hota"],
+    ["is not, as spoken", "seene mein dard hai hi nahi"],
+    ["only a cough", "seene mein dard nahi sirf khansi hai"],
+    ["neither nor", "na seene mein dard hai na bukhar"],
+    ["neither nor, of someone", "mere walid ko na seene mein dard hai na bukhar"],
+    ["neither nor, named second", "subah se na bukhar hai na seene mein dard hai"],
+    ["never, said first", "mujhe kabhi nahi hua seene mein dard"],
+    ["is not, said first", "mujhe nahi hai seene mein dard"],
+    ["never a seizure", "daura kabhi nahi para"],
+    ["never a seizure, other spelling", "mirgi ka daurah nahi para"],
+    ["Urdu, not at all", "سینے میں درد بالکل بھی نہیں ہے"],
+    ["Urdu, never", "سینے میں درد کبھی نہیں ہوا"],
+    ["Urdu, neither nor", "مجھے نہ سینے میں درد ہے نہ بخار"],
+    ["Pashto, not now", "په سینه کې درد اوس نشته"],
+    ["English, do not have", "I don't have chest pain"],
+    ["English, do not have any", "I don’t have any chest pain"],
+    ["English, never", "I have never had chest pain"],
+    ["mixed", "mujhe chest pain nahi hai"],
+    ["mixed, neither nor", "na chest pain hai na fever"],
+    ["neither, with a pause before nor", "na seene mein dard hai, na bukhar"],
+    ["does not want to", "khudkushi nahi karna chahta"],
+    ["Pashto, does not happen", "په سینه کې درد نه کېږي"],
+    ["English, did not have", "I didn't have chest pain"],
+  ])("raises none when the symptom itself is denied: %s", (_, text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).toBeNull();
+  });
+
   it("does not read a seizure in everyday words that contain one", () => {
     for (const text of [
       "Chalne ke dauran hoti hai",

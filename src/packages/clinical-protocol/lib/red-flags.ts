@@ -154,15 +154,43 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
   },
 ];
 
-const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
-  en: ["no", "not", "never", "without", "denies"],
-  ur: ["نہیں", "نہ", "کوئی نہیں"],
-  roman_ur: ["nahi", "nahin", "na", "koi nahi"],
-  ps: ["نه", "نشته", "هیڅ"],
-};
+const wordSet = (...lists: string[]) => new Set(lists.join(" ").split(" "));
 
-/** How many characters behind a symptom a "no" can end and still be about it. */
-const REACH_BEHIND = 12;
+// Whose "no" is it? English says it anywhere before the symptom; the other languages
+// next to it, mostly behind. One set for all of these, because people mix them, also
+// with English symptoms ("chest pain nahi hai"). The lists were not checked by a doctor
+// or a native speaker yet. When in doubt a "no" does not count, and the warning shows.
+const ENGLISH_NO = ["no", "not", "never", "without", "denies"];
+const NO = wordSet("nahi nahin na", "نہیں نہ", "نه نشته هیڅ");
+/** "Neither ... nor". Behind a verb the same word only asks to agree: "dard hai na". */
+const NOR = wordSet("na", "نہ");
+const IS = wordSet("hai hain tha thi", "ہے ہیں تھا تھی", "دی ده لرم شته");
+const HAPPENS = wordSet(
+  "ho hota hoti hua hui raha rahi ata aata aya aaya mehsoos mahsoos",
+  "ہو ہوتا ہوتی ہوا ہوئی رہا رہی آتا آیا محسوس",
+  "کېږي کيږي کیږي",
+);
+/** What can stand between a symptom and its own "no": "dard bilkul bhi nahi". */
+const SMALL = new Set([
+  ...HAPPENS,
+  ...wordSet(
+    "to toh bhi hi bilkul koi kabhi kuch ab abhi aaj mujhe mujhko mera mere",
+    "تو بھی ہی بالکل بلکل کوئی کبھی کچھ اب ابھی آج مجھے میرا میرے",
+    "خو هم اوس نن کله بالکل زه ما مې زما",
+  ),
+]);
+/** What can also follow that "no": "daura nahi para", "dard nahi sirf khansi". */
+const FOLLOWS = wordSet(
+  "sirf bas lagta laga para pada parta karna karta karti chahta chahti",
+  "صرف بس لگتا لگا پڑا پڑتا کرنا کرتا کرتی چاہتا چاہتی",
+  "لري وي",
+);
+/** These say that it is there: "dard nahi ho raha kam", the pain does not lessen. */
+const STAYS = wordSet(
+  "kam khatam theek thik band bardasht",
+  "کم ختم ٹھیک بند برداشت",
+  "کم ختم بند ښه",
+);
 
 /**
  * Whole words only, in every script: `\b` knows Latin letters only. Call it inside a
@@ -175,6 +203,8 @@ const wholeWord = (words: string) =>
 const TURNS = [
   ...["but", "however", "and", "or", "lekin", "magar", "aur", "ya"],
   ...["لیکن", "مگر", "اور", "یا", "مګر", "او"],
+  // "I am not well I have chest pain", "I did not sleep because of chest pain".
+  ...["because", "i (?:have|get|feel|am having)", "i['’](?:m having|ve got)"],
 ];
 
 // Everyday words that contain a warning word: "dauran" (during) and "dauraniya"
@@ -207,11 +237,50 @@ function clausesOf(text: string): string[] {
     .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}`, "gu"));
 }
 
+const wordsOf = (text: string): string[] => text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/** "Dard bilkul nahi hai", but not "dard ruk nahi raha" or "dard nahi seh sakta". */
+function deniedBehind(after: string[]): boolean {
+  const at = after.findIndex((word) => !SMALL.has(word) && !IS.has(word));
+  const no = after[at];
+  if (no === undefined || !NO.has(no)) return false;
+  const saidToBe = after.slice(0, at).some((word) => IS.has(word));
+  if (saidToBe && NOR.has(no)) return false;
+  // A no can be said twice: "هیڅ نشته", none at all.
+  const rest = after.slice(at + 1 + Number(NO.has(after[at + 1] ?? "")));
+  const next = rest[0];
+  if (next === undefined) return true;
+  const fits = SMALL.has(next) || IS.has(next) || (!saidToBe && FOLLOWS.has(next));
+  return fits && !STAYS.has(rest.find((word) => !SMALL.has(word)) ?? "");
+}
+
+/** "Na dard hai na bukhar", "kabhi nahi hua dard", but not "bukhar nahi dard hai". */
+function deniedBefore(before: string[], after: string[]): boolean {
+  const verb = after.find((word) => !SMALL.has(word));
+  let nor = before.length - 1;
+  while (nor >= 0 && SMALL.has(before[nor]!)) nor -= 1;
+  if (NOR.has(before[nor] ?? "")) {
+    // Alone in the middle, "na" is a filler word: "mujhe na dard ho raha hai".
+    const paired =
+      before.slice(0, nor).some((word) => NOR.has(word)) ||
+      after.slice(0, -1).some((word) => NOR.has(word));
+    const plain = verb === undefined || IS.has(verb) || NOR.has(verb);
+    return plain && (nor === 0 || paired);
+  }
+  // "Nahi, mujhe dard hai" answers a question, and then says that the symptom is there.
+  const no = before.findIndex((word) => NO.has(word));
+  const next = before[no + 1] ?? "";
+  return (
+    no !== -1 &&
+    (HAPPENS.has(next) || IS.has(next)) &&
+    before.every((word) => NO.has(word) || SMALL.has(word) || IS.has(word)) &&
+    verb === undefined
+  );
+}
+
 /**
- * Negation is clause-local. English negates before the symptom ("no chest
- * pain"); Urdu, Roman Urdu and Pashto also negate after it ("dard nahi hai").
- * Splitting into clauses first stops "no fever, but I cannot breathe" from
- * silencing the breathing rule.
+ * Whether the symptom is denied where it is said. Splitting into clauses first stops
+ * "no fever, but I cannot breathe" from silencing the breathing rule.
  */
 function clauseIsNegated(
   clause: string,
@@ -219,22 +288,19 @@ function clauseIsNegated(
   keywordLength: number,
   locale: Locale,
 ): boolean {
-  const tokens = (NEGATIONS[locale] ?? []).map((token) => normalizeText(token));
   const before = clause.slice(0, keywordIndex);
-  if (tokens.some((token) => mentionsWord(before, token))) return true;
-
-  if (locale !== "en") {
-    // Only a no that ends close behind the symptom: further on it is about something
-    // else ("dard hai mai nahi so sakta"). Looked for in the whole rest, because cut
-    // short "namaz" would read as "na".
-    const after = clause.slice(keywordIndex + keywordLength);
-    return tokens.some((token) => {
-      const no = new RegExp(wholeWord(token), "u").exec(after);
-      return no !== null && no.index + no[0].length <= REACH_BEHIND;
-    });
+  if (locale === "en") {
+    if (ENGLISH_NO.some((word) => mentionsWord(before, word))) return true;
+    // "Don't have any", but not "can't get chest pain to go away".
+    const never =
+      /\b(?:do|does|did|have|has|had)n['’]?t (?:have |had |get |feel |any |a )+$/;
+    if (never.test(before)) return true;
   }
-
-  return false;
+  // Without the end of the word that the symptom was found in, as in "daurah".
+  const after = clause
+    .slice(keywordIndex + keywordLength)
+    .replace(/^[\p{L}\p{M}\p{N}]+/u, "");
+  return deniedBehind(wordsOf(after)) || deniedBefore(wordsOf(before), wordsOf(after));
 }
 
 /**
