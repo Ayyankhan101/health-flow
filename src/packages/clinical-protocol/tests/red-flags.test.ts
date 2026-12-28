@@ -60,6 +60,14 @@ describe("red flag rules", () => {
     expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
   });
 
+  it.each([
+    ["cannot sleep", "seene mein dard hai mai nahi so sakta", "roman_ur"],
+    ["did not sleep today", "seene mein dard hai aaj nahi soya", "roman_ur"],
+    ["no sleep", "په سینه کې درد لرم خوب نشته", "ps"],
+  ] as const)("does not reach for a no further behind the symptom: %s", (_, text, locale) => {
+    expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
+  });
+
   it("still escalates when the negation belongs to another symptom", () => {
     expect(evaluateRedFlags("No fever, but I cannot breathe", "en")?.id).toBe(
       "breathless_at_rest",
@@ -78,15 +86,19 @@ describe("red flag rules", () => {
     ["Pashto and", "تبه نشته او په سینه کې درد لرم", "ps"],
     ["Pashto or, after not knowing", "نه پوهیږم چې ګاز دی یا په سینه کې درد", "ps"],
     ["Roman Urdu but", "bukhar nahi hai lekin seene mein dard hai", "roman_ur"],
-  ] as const)("ends the reach of a no where the sentence turns: %s", (_, text, locale) => {
-    expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
-  });
+  ] as const)(
+    "ends the reach of a no where the sentence turns: %s",
+    (_, text, locale) => {
+      expect(evaluateRedFlags(text, locale)?.id).toBe("chest_pain");
+    },
+  );
 
   it.each([
     ["neither nor", "نہ سینے میں درد ہے اور نہ بخار", "ur"],
     ["or inside another word", "کبھی نہیں آیا سینے میں درد", "ur"],
     ["Pashto but, used to stress the no", "په سینه کې درد خو نشته", "ps"],
     ["the same with another no", "په سینه کې درد خو نه لرم", "ps"],
+    ["the same with none at all", "په سینه کې درد خو هیڅ نشته", "ps"],
   ] as const)("still ignores a denied symptom: %s", (_, text, locale) => {
     expect(evaluateRedFlags(text, locale)).toBeNull();
   });
@@ -116,7 +128,9 @@ describe("red flag rules", () => {
   it("raises every warning phrase when it is all that was said", () => {
     const silent = RED_FLAG_RULES.flatMap((rule) =>
       LOCALES.flatMap((locale) =>
-        (rule.keywords[locale] ?? []).filter((phrase) => !evaluateRedFlags(phrase, locale)),
+        (rule.keywords[locale] ?? []).filter(
+          (phrase) => !evaluateRedFlags(phrase, locale),
+        ),
       ),
     );
     // Cut in two at the "and". Which pairs of facts are an emergency is for a doctor.

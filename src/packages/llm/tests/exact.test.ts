@@ -286,24 +286,60 @@ describe("ExactAnswerLlmProvider output guard", () => {
   });
 
   it("does not lose a No that came with something for another line", async () => {
-    const utterance = "نه، خو د شپې خولې کوم";
-    const sweating = {
-      slot: "associated_symptoms" as const,
-      value: "Sweating at night",
-      quote: "د شپې خولې کوم",
-    };
-    const read = returning({
-      intent: "answer",
-      updates: [{ slot: "allergies", value: "No", quote: "نه" }, sweating],
+    // What the patient said, and the parts the model quotes for the two lines.
+    const replies = [
+      ["نه، خو د شپې خولې کوم", "نه", "د شپې خولې کوم"],
+      [
+        "I have no allergies, but I sweat at night",
+        "I have no allergies",
+        "I sweat at night",
+      ],
+      [
+        "mujhe koi allergy nahi, lekin raat ko paseena aata hai",
+        "mujhe koi allergy nahi",
+        "raat ko paseena aata hai",
+      ],
+      ["Bilkul nahi, raat ko paseena aata hai", "Bilkul nahi", "raat ko paseena aata hai"],
+    ] as const;
+    for (const [utterance, no, other] of replies) {
+      const sweating = {
+        slot: "associated_symptoms" as const,
+        value: "Sweating at night",
+        quote: other,
+      };
+      const read = returning({
+        intent: "answer",
+        updates: [{ slot: "allergies", value: "No", quote: no }, sweating],
+      });
+      const result = await new ExactAnswerLlmProvider(read).extract({
+        ...textRequest(utterance),
+        alreadyProvided: [{ slot: "current_medicines", value: "No" }],
+      });
+      expect(result.updates, utterance).toEqual([
+        { slot: "allergies", value: utterance, quote: utterance },
+        sweating,
+      ]);
+    }
+  });
+
+  it("does not read a number beside a small word as a bare yes", async () => {
+    const score = { slot: "severity" as const, value: 7, quote: "7 hai" };
+    const allergy = { slot: "allergies" as const, value: "Dust", quote: "dhool se" };
+    const both = await new ExactAnswerLlmProvider(
+      returning({ intent: "answer", updates: [allergy, score] }),
+    ).extract(textRequest("dhool se, 7 hai"));
+    expect(both.updates).toEqual([allergy, score]);
+
+    const fever = await new ExactAnswerLlmProvider(
+      returning({
+        intent: "answer",
+        updates: [{ slot: "allergies", value: "Yes", quote: "haan ۱۰۲" }],
+      }),
+    ).extract({
+      ...textRequest("haan ۱۰۲"),
+      alreadyProvided: [{ slot: "current_medicines", value: "Yes" }],
     });
-    const result = await new ExactAnswerLlmProvider(read).extract({
-      ...textRequest(utterance),
-      alreadyProvided: [{ slot: "current_medicines", value: "No" }],
-    });
-    expect(result.updates).toEqual([
-      { slot: "allergies", value: utterance, quote: utterance },
-      sweating,
-    ]);
+    expect(fever.updates[0]?.value).toBe("haan ۱۰۲");
   });
 
   it("passes a normal model answer through unchanged", async () => {

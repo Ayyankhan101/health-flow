@@ -36,6 +36,7 @@ import {
   ExactAnswerLlmProvider,
   FakeLlmProvider,
   createLlmProvider,
+  isYesOrNo,
   type ExtractionRequest,
   type LlmProvider,
 } from "@/packages/llm";
@@ -559,14 +560,19 @@ export async function answerFollowUp(
     if (result.intent !== "skip" && result.intent !== "stop") {
       const answer = result.updates.find((update) => update.slot === question.slot);
       answered = answer !== undefined;
-      // The words that answer this question fill no other line: a model can spread one
-      // "nothing at all" over several, and those would then never be asked.
+      // The words that answer this question fill no line that has its own question: a
+      // model can spread one "nothing at all" over several, and those would then never
+      // be asked. A line without a question keeps what they say, but not a "no".
       const spent = answer && wordsOnly(answer.quote);
+      const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
       extraction = {
         intent: "answer",
         updates: trustworthy(
           result.updates.filter(
-            (update) => update === answer || wordsOnly(update.quote) !== spent,
+            (update) =>
+              update === answer ||
+              wordsOnly(update.quote) !== spent ||
+              !(ownQuestion.includes(update.slot) || isYesOrNo(update.value)),
           ),
         ),
       };

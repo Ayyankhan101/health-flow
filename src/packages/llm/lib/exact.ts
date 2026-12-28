@@ -15,9 +15,9 @@ const NO = [
 ];
 const AROUND = ["ji", "jee", "جی", "hai", "ہے", "koi", "کوئی", "any", "yet"];
 
-/** Whether the patient's words start with a yes or a no, and whether that is all. */
+/** Whether words start with a yes or a no, hold one anywhere, and hold nothing else. */
 function plainReply(utterance: string) {
-  const kinds = (utterance.match(/[\p{L}\p{M}'’]+/gu) ?? []).map((word) => {
+  const kinds = (utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? []).map((word) => {
     if (YES.includes(word)) return "yes";
     if (NO.includes(word)) return "no";
     return AROUND.includes(word) ? "around" : "other";
@@ -25,8 +25,15 @@ function plainReply(utterance: string) {
   // "Ji" and "ji hai" are a yes too.
   const start =
     kinds.find((kind) => kind !== "around") ?? (kinds.length ? "yes" : "other");
-  return { start, only: kinds.every((kind) => kind === start || kind === "around") };
+  return {
+    start,
+    holds: start !== "other" || kinds.some((kind) => kind === "yes" || kind === "no"),
+    only: kinds.every((kind) => kind === start || kind === "around"),
+  };
 }
+
+/** Whether a value the model gave is a yes or a no, such as "No known allergies". */
+export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "other";
 
 /**
  * Guards around whichever model is configured:
@@ -104,7 +111,7 @@ function guardOutput(
     // all the patient said. With more words it can hide something, such as the one
     // allergy they named after a "no". Their own words are the answer then.
     if (reply.only && reply.start === start) return [update];
-    return reply.start !== "other" && asked && request.question.kind === "text"
+    return quoted.holds && asked && request.question.kind === "text"
       ? [{ ...update, value: text, quote: text }]
       : [];
   });

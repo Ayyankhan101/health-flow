@@ -21,6 +21,13 @@ const COMPLAINT = "My head hurts badly.";
 const COMPLAINT_READ: Updates = [
   { slot: "chief_complaint", value: "Bad headache", quote: "My head hurts badly" },
 ];
+// Leaves the medicines as the first question.
+const UP_TO_MEDICINES = "My head hurts badly for two days, 7 out of 10.";
+const UP_TO_MEDICINES_READ: Updates = [
+  ...COMPLAINT_READ,
+  { slot: "duration", value: "2 days", quote: "two days" },
+  { slot: "severity", value: 7, quote: "7" },
+];
 // Said when asked "How long has it been going on?", as a real patient did.
 const RAMBLE = "My head hurts badly and my heart is beating fast";
 
@@ -127,20 +134,21 @@ describe("where an answer is filed", () => {
       ["Nahi", ["allergies", "past_conditions"]],
       ["Bilkul nahi.", ["current_medicines", "allergies", "past_conditions"]],
     ] as const;
-    const before: Updates = [
-      ...COMPLAINT_READ,
-      { slot: "duration", value: "2 days", quote: "two days" },
-      { slot: "severity", value: 7, quote: "7" },
-    ];
+    const value = {
+      current_medicines: "None",
+      allergies: "No known allergies",
+      past_conditions: "No long-term illness",
+    };
     for (const [text, slots] of spread) {
       const patientId = await aPatientWhoConsented();
+      const quote = text.replace(".", "");
       const model = reads(
-        before,
-        slots.map((slot) => ({ slot, value: "No", quote: text.replace(".", "") })),
+        UP_TO_MEDICINES_READ,
+        slots.map((slot) => ({ slot, value: value[slot], quote })),
       );
       const first = await startIntake(
         patientId,
-        { description: "My head hurts badly for two days, 7 out of 10.", locale: "en" },
+        { description: UP_TO_MEDICINES, locale: "en" },
         model,
       );
       expect(first.question?.slot).toBe("current_medicines");
@@ -150,6 +158,24 @@ describe("where an answer is filed", () => {
       expect(quoteOf(next, "past_conditions"), text).toBeUndefined();
       expect(next.question?.slot, text).toBe("allergies");
     }
+  });
+
+  it("keeps a second fact in the same words when it would never be asked about", async () => {
+    const patientId = await aPatientWhoConsented();
+    const text = "I take metformin for diabetes";
+    const model = reads(UP_TO_MEDICINES_READ, [
+      { slot: "current_medicines", value: "Metformin", quote: text },
+      { slot: "past_conditions", value: "Diabetes", quote: text },
+    ]);
+    const first = await startIntake(
+      patientId,
+      { description: UP_TO_MEDICINES, locale: "en" },
+      model,
+    );
+    const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(quoteOf(next, "current_medicines")).toBe(text);
+    expect(quoteOf(next, "past_conditions")).toBe(text);
+    expect(next.question?.slot).toBe("allergies");
   });
 
   it("keeps a direct answer the first time, however it is worded", async () => {

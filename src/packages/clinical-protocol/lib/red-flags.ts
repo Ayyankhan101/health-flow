@@ -161,6 +161,9 @@ const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
   ps: ["نه", "نشته", "هیڅ"],
 };
 
+/** How many characters behind a symptom a "no" can end and still be about it. */
+const REACH_BEHIND = 12;
+
 /**
  * Whole words only, in every script: `\b` knows Latin letters only. Call it inside a
  * function. Phones before iOS 16.4 cannot read `(?<!`, and every page loads this file.
@@ -198,7 +201,7 @@ function mentionsWord(haystack: string, word: string): boolean {
 /** The parts of a text that a "no" can reach within. */
 function clausesOf(text: string): string[] {
   // The Pashto "but" also stresses a no: "درد خو نشته", there is no pain.
-  const turns = [...TURNS, `خو(?!\\s+${wholeWord("نه|نشته")})`].join("|");
+  const turns = [...TURNS, `خو(?!\\s+${wholeWord("نه|نشته|هیڅ")})`].join("|");
   return normalizeText(text)
     .replace(LOOKALIKES, (word) => "x".repeat(word.length))
     .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}`, "gu"));
@@ -221,12 +224,14 @@ function clauseIsNegated(
   if (tokens.some((token) => mentionsWord(before, token))) return true;
 
   if (locale !== "en") {
-    // The words that start close behind the symptom, the last one to its end: cut
-    // short, "namaz" would read as "na".
-    const [after] = clause
-      .slice(keywordIndex + keywordLength)
-      .match(/^.{0,10}[\p{L}\p{M}\p{N}]*/u)!;
-    if (tokens.some((token) => mentionsWord(after, token))) return true;
+    // Only a no that ends close behind the symptom: further on it is about something
+    // else ("dard hai mai nahi so sakta"). Looked for in the whole rest, because cut
+    // short "namaz" would read as "na".
+    const after = clause.slice(keywordIndex + keywordLength);
+    return tokens.some((token) => {
+      const no = new RegExp(wholeWord(token), "u").exec(after);
+      return no !== null && no.index + no[0].length <= REACH_BEHIND;
+    });
   }
 
   return false;
