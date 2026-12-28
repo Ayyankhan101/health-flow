@@ -48,16 +48,18 @@ function guardOutput(request: ExtractionRequest, inbound: ExtractionResult): Ext
   if (result.intent !== "answer") return result;
 
   const utterance = norm(request.utterance);
-  const earlier = new Set(
-    request.alreadyProvided.map((entry) => norm(entry.value)).filter((value) => value.length > 0),
-  );
 
   // Drop (a) a blank value, which is not an answer, and (b) a value that equals
   // another slot's earlier answer and that the patient did not say this turn.
+  // The same slot read again is not such a copy: it tells the caller that the
+  // patient spoke about that, and not about the question.
   const updates = result.updates.filter((update) => {
     const value = norm(Array.isArray(update.value) ? update.value.join(", ") : update.value);
     if (value.length === 0) return false;
-    return !(earlier.has(value) && !utterance.includes(value));
+    const copied = request.alreadyProvided.some(
+      (entry) => entry.slot !== update.slot && norm(entry.value) === value,
+    );
+    return !(copied && !utterance.includes(value));
   });
 
   if (updates.length === 0 && request.question.kind === "text" && request.utterance.trim()) {

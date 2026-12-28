@@ -158,6 +158,23 @@ describe("ExactAnswerLlmProvider output guard", () => {
     ]);
   });
 
+  it("keeps a line the model read a second time, so its words are not filed under the question", async () => {
+    const again = {
+      intent: "answer" as const,
+      updates: [
+        {
+          slot: "associated_symptoms" as const,
+          value: "Some dizziness",
+          quote: "everything is spinning",
+        },
+      ],
+    };
+    const result = await new ExactAnswerLlmProvider(returning(again)).extract(
+      textRequest("everything is spinning"),
+    );
+    expect(result).toEqual(again);
+  });
+
   it("keeps a copied-looking value when the patient really said it in this turn", async () => {
     const ok = returning({
       intent: "answer",

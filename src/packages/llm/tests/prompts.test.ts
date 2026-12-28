@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildExtractionUserMessage, type ExtractionRequest } from "../index";
+import {
+  buildExtractionUserMessage,
+  systemPromptFor,
+  type ExtractionRequest,
+} from "../index";
 
 const SLOTS = [
   { key: "chief_complaint", kind: "text" },
@@ -19,6 +23,24 @@ const request = (
   question: { id: questionId, slot: slot as never, kind: "text", text: "A question?" },
   allowedSlots: SLOTS,
   alreadyProvided,
+});
+
+describe("reading the answer to one question", () => {
+  it("tells the model what each line is for, and to use another line when that fits", () => {
+    const base = request("general.onset", "onset", "two days");
+    const message = JSON.parse(
+      buildExtractionUserMessage({
+        ...base,
+        allowedSlots: [{ key: "onset", kind: "text", asks: "When did it start?" }],
+      }),
+    ) as { allowed_slots: { key: string; asks: string }[] };
+    expect(message.allowed_slots[0]).toMatchObject({
+      key: "onset",
+      asks: "When did it start?",
+    });
+    expect(systemPromptFor(base)).toMatch(/another allowed slot/i);
+    expect(systemPromptFor(base)).toMatch(/never diagnose/i);
+  });
 });
 
 describe("buildExtractionUserMessage layout (keeps the model's prompt cache useful)", () => {

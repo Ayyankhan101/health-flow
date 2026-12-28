@@ -39,7 +39,8 @@ export class GroqLlmProvider implements LlmProvider {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.config.model,
-          max_tokens: request.task === "extract_all" ? 2000 : 600,
+          // One answer can fill several slots too. A reply cut short is no reply.
+          max_tokens: 2000,
           temperature: 0,
           response_format: { type: "json_object" },
           // gpt-oss models reason before answering, and those tokens are most of

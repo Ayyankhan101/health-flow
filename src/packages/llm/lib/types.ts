@@ -8,13 +8,15 @@ import type {
 export interface SlotSpec {
   key: SlotKey;
   kind: SlotValueKind;
+  /** The question this slot answers, so the model knows what belongs in it. */
+  asks?: string;
   options?: readonly { value: string; label: string }[];
 }
 
 export interface ExtractionRequest {
   /**
-   * "extract_all" reads a whole free description and fills every slot it
-   * answers. Without it, only the question that was asked is filled.
+   * "extract_all" reads a whole free description. Without it, the text is the
+   * answer to one question, which may also hold answers to others.
    */
   task?: "extract_all";
   /** The patient's submitted turn, verbatim. */

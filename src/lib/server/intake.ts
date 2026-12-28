@@ -72,6 +72,8 @@ export interface Draft {
   question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
   /** Which question this is, out of how many; null once nothing is left to ask. */
   progress: { number: number; total: number } | null;
+  /** The last answer was about something else, so the same question is asked again. */
+  askedAgain: boolean;
   redFlag: RedFlag | null;
   description: string;
   /** What was picked out of the patient's words, quoted back to them. */
@@ -153,6 +155,7 @@ function extractionRequest(
     allowedSlots: getTemplate(state.templateId)!.questions.map((entry) => ({
       key: entry.slot,
       kind: getSlot(entry.slot)!.kind,
+      asks: entry.text.en,
       options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
         value: option.value,
         label: option.label[locale],
@@ -258,6 +261,17 @@ async function spoken(executor: Tx | typeof db, submissionId: string) {
   }));
 }
 
+async function wasAnsweredBefore(submissionId: string, questionId: string) {
+  const [row] = await db
+    .select({ id: utterance.id })
+    .from(utterance)
+    .where(
+      and(eq(utterance.submissionId, submissionId), eq(utterance.questionId, questionId)),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 /** Saves the answers so far; once nothing is left to ask, writes the AI draft. */
 async function persist(
   tx: Tx,
@@ -324,6 +338,7 @@ async function draftView(submissionId: string): Promise<Draft> {
     submissionId,
     specialty: template.specialty ?? null,
     progress: question ? progressOf(state) : null,
+    askedAgain: question ? await wasAnsweredBefore(submissionId, question.id) : false,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
     startedAt: submission!.createdAt.toISOString(),
     locale: submission!.locale,
@@ -473,21 +488,46 @@ export async function answerFollowUp(
   const utteranceId = randomUUID();
   let state = await loadState(submission);
   let extraction: ExtractionResult = { intent: "skip", updates: [] };
+  let answered = true;
   if (!skip) {
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
-    extraction =
-      result.intent === "skip" || result.intent === "stop"
-        ? { intent: "skip", updates: [] }
-        : { intent: "answer", updates: trustworthy(result.updates) };
+    if (result.intent !== "skip" && result.intent !== "stop") {
+      extraction = { intent: "answer", updates: trustworthy(result.updates) };
+      answered = result.updates.some((update) => update.slot === question.slot);
+    }
   }
-  state = applyTurn(state, {
+  // Read on its own first: what was said, whether or not that line was filled before.
+  const heard = applyTurn(initialState(state.templateId, state.locale), {
     questionId: question.id,
     utteranceId,
     utteranceText: text,
     extraction,
-  });
-  if (!skip) state = verbatim(state, question, text, utteranceId);
+  }).answers;
+  // The patient spoke about something else, so ask once more. The second time, and
+  // whenever nothing at all could be read, their words are the answer.
+  const askAgain =
+    !answered &&
+    Object.keys(heard).length > 0 &&
+    !(await wasAnsweredBefore(submission.id, question.id));
+  const taken = Object.values(heard).filter(
+    (answer) =>
+      answer.slot === question.slot || state.answers[answer.slot]?.status !== "provided",
+  );
+  state = {
+    ...state,
+    answers: {
+      ...state.answers,
+      ...Object.fromEntries(taken.map((answer) => [answer.slot, answer])),
+    },
+  };
+  if (!askAgain) {
+    state = {
+      ...state,
+      askedQuestionIds: [...new Set([...state.askedQuestionIds, question.id])],
+    };
+    if (!skip) state = verbatim(state, question, text, utteranceId);
+  }
 
   let redFlag = redFlagFor(submission.redFlagRuleId);
   if (!skip && redFlag?.severity !== "emergency") {
@@ -498,7 +538,12 @@ export async function answerFollowUp(
     );
     if (found) redFlag = redFlagFor(found.id);
   }
-  const next = redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
+  const next =
+    redFlag?.severity === "emergency"
+      ? null
+      : askAgain
+        ? question
+        : (followUps(state)[0] ?? null);
 
   await db.transaction(async (tx) => {
     // Two tabs answering the same question: only the first one counts.
