@@ -19,9 +19,14 @@ type Write = (change: (before: string) => string) => void;
 
 /**
  * The microphone of a page, for one open text box at a time. `allowed` makes sure the
- * patient has given permission before anything is recorded.
+ * patient has given permission before anything is recorded; `refused` hears why the
+ * server did not take a recording.
  */
-export function useVoice(locale: Locale, allowed: () => Promise<boolean>) {
+export function useVoice(
+  locale: Locale,
+  allowed: () => Promise<boolean>,
+  refused: (code: string) => void,
+) {
   const [state, setState] = useState<VoiceState>("idle");
   const [problem, setProblem] = useState("");
   // What the last recording put in the open box, so it can be recorded again.
@@ -89,6 +94,7 @@ export function useVoice(locale: Locale, allowed: () => Promise<boolean>) {
         );
         if (!result.ok) {
           setState("idle");
+          refused(result.code);
           setProblem(errorText(locale, result.code));
           return;
         }

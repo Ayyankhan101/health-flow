@@ -80,10 +80,14 @@ export default function Intake({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const consent = useConsent(locale, consented, setProblem);
-  const voice = useVoice(locale, () => {
-    setProblem("");
-    return consent.ensure();
-  });
+  const voice = useVoice(
+    locale,
+    () => {
+      setProblem("");
+      return consent.ensure();
+    },
+    consent.refused,
+  );
   const { listening } = voice;
   const describing = !draft || rewriting;
 
@@ -120,6 +124,7 @@ export default function Intake({
     const result = await work();
     setBusy(false);
     if (!result.ok) {
+      consent.refused(result.code);
       setProblem(errorText(locale, result.code));
       // Not while describing: loading the draft again would drop the words typed.
       if (!describing && OUTDATED.includes(result.code)) {
@@ -192,6 +197,7 @@ export default function Intake({
       return;
     }
     setBusy(false);
+    consent.refused(result.code);
     setProblem(errorText(locale, result.code));
   }
 

@@ -30,6 +30,13 @@ export function useConsent(
     return result.ok;
   }
 
+  /** Asks again when the server refused for a permission that this page still had. */
+  function refused(code: string) {
+    if (code !== "consent_required") return;
+    setGranted(false);
+    setAgreed(false);
+  }
+
   const box = !granted && (
     <label className="check consent">
       <input
@@ -41,5 +48,5 @@ export function useConsent(
     </label>
   );
 
-  return { ensure, box };
+  return { ensure, refused, box };
 }

@@ -5,8 +5,17 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, rateLimit } from "@/db/schema";
 import { errorText } from "@/i18n/app";
+import { grantConsent, withdrawConsent } from "@/lib/server/consent";
 import { notify } from "@/lib/server/notifications";
-import { PASSWORD, aDoctor, aVisit, signIn, t } from "./fixtures";
+import {
+  PASSWORD,
+  aDoctor,
+  aVisit,
+  finishQuestions,
+  registerAndVerify,
+  signIn,
+  t,
+} from "./fixtures";
 
 const WORDS =
   "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
@@ -166,6 +175,58 @@ test("a doctor's lists keep their arrow off the text when the site is in Urdu", 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   expect(await arrow()).toBe(inEnglish);
+});
+
+test("permission taken back in another tab is asked for again", async ({ page }) => {
+  const patientId = await registerAndVerify(page);
+  await grantConsent(patientId, { locale: "en" });
+  await page.goto("/intake");
+  const box = page.getByRole("checkbox", { name: t("consentLabel") });
+  const answer = page.getByPlaceholder(t("answer"));
+  await page.getByLabel(t("ownWords")).fill("I have a cough.");
+  await page.getByRole("button", { name: t("continue") }).click();
+  await answer.fill("for two days");
+  await expect(box).toHaveCount(0);
+
+  await withdrawConsent(patientId);
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(page.getByText(errorText("en", "consent_required"))).toBeVisible();
+  await expect(answer).toHaveValue("for two days");
+  await box.check();
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(answer).toHaveValue("");
+  await expect(box).toHaveCount(0);
+
+  // The finished summary asks in the same way.
+  await (await finishQuestions(page)).click();
+  await expect(page).toHaveURL(/\/report\//);
+  await withdrawConsent(patientId);
+  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await expect(page.getByText(errorText("en", "consent_required"))).toBeVisible();
+  await box.check();
+  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
+});
+
+test("a correction being written survives the report being marked as reviewed", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto(`/appointments/${visit.id}`);
+  const correct = page.locator("details", { hasText: "Correct a line" });
+  await correct.locator("summary").click();
+  const line = correct.getByRole("textbox").first();
+  await line.fill("Dry cough, mostly at night");
+  await correct.getByLabel("Reason for this correction").fill("Said on the phone");
+  await page.getByRole("button", { name: "Mark as reviewed", exact: true }).click();
+  await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
+  await expect(line).toHaveValue("Dry cough, mostly at night");
+
+  await correct.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Reason: Said on the phone")).toBeVisible();
+  await expect(line).toHaveValue("Dry cough, mostly at night");
 });
 
 test("a document that cannot be read says so and can be tried again", async ({

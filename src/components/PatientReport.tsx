@@ -50,10 +50,14 @@ export default function PatientReport({
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState("");
   const consent = useConsent(locale, consented, setProblem);
-  const voice = useVoice(locale, () => {
-    setProblem("");
-    return consent.ensure();
-  });
+  const voice = useVoice(
+    locale,
+    () => {
+      setProblem("");
+      return consent.ensure();
+    },
+    consent.refused,
+  );
   const [shown, setShown] = useState(version);
   if (version !== shown) {
     setShown(version);
@@ -101,6 +105,7 @@ export default function PatientReport({
     );
     if (!result.ok) {
       setBusy(false);
+      consent.refused(result.code);
       return setProblem(errorText(locale, result.code));
     }
     // The last check can raise a warning. It is shown on top of this page, so stay.
