@@ -17,6 +17,7 @@ import {
   getTemplate,
   intakeTemplateFor,
   isLocale,
+  normalizeText,
   type ExtractionResult,
   type Locale,
   type QuestionDefinition,
@@ -213,6 +214,12 @@ function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["up
         : update,
     );
 }
+
+/** For comparing two quotes, whatever their case, spacing and punctuation. */
+const wordsOnly = (quote: string) =>
+  normalizeText(quote)
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
 
 /** Files the patient's own words as the answer when nothing else could be read. */
 function verbatim(
@@ -550,8 +557,19 @@ export async function answerFollowUp(
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
     if (result.intent !== "skip" && result.intent !== "stop") {
-      extraction = { intent: "answer", updates: trustworthy(result.updates) };
-      answered = result.updates.some((update) => update.slot === question.slot);
+      const answer = result.updates.find((update) => update.slot === question.slot);
+      answered = answer !== undefined;
+      // The words that answer this question fill no other line: a model can spread one
+      // "nothing at all" over several, and those would then never be asked.
+      const spent = answer && wordsOnly(answer.quote);
+      extraction = {
+        intent: "answer",
+        updates: trustworthy(
+          result.updates.filter(
+            (update) => update === answer || wordsOnly(update.quote) !== spent,
+          ),
+        ),
+      };
     }
   }
   // Read on its own first: what was said, whether or not that line was filled before.

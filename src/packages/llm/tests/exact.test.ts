@@ -235,6 +235,15 @@ describe("ExactAnswerLlmProvider output guard", () => {
       ["No", "ji hai na"],
       ["No", "د پنسلین نه حساسیت لرم"],
       ["No", "I know I am allergic to penicillin"],
+      // Not knowing is not a no.
+      ["No", "pata nahi"],
+      ["No", "nahi pata"],
+      ["No", "yaad nahi"],
+      ["No", "پتہ نہیں"],
+      ["No", "یاد نہیں"],
+      ["No", "نه پوهیږم"],
+      ["No", "I don't know"],
+      ["No", "not sure"],
       ["Yes", "ji nahi"],
       ["Yes", "جی نہیں"],
     ] as const;
@@ -251,6 +260,29 @@ describe("ExactAnswerLlmProvider output guard", () => {
         { slot: "allergies", value: utterance, quote: utterance },
       ]);
     }
+  });
+
+  it("takes a bare yes or no only for the question that was asked", async () => {
+    const elsewhere = (value: string, quote: string) =>
+      returning({
+        intent: "answer",
+        updates: [{ slot: "current_medicines", value, quote }],
+      });
+    for (const utterance of ["Nahi", "جی نہیں۔", "هو", "ji"]) {
+      const result = await new ExactAnswerLlmProvider(
+        elsewhere("No", utterance),
+      ).extract(textRequest(utterance));
+      expect(result.updates, utterance).toEqual([
+        { slot: "allergies", value: utterance, quote: utterance },
+      ]);
+    }
+    // A no that names what it is about still counts for that line.
+    const named = await new ExactAnswerLlmProvider(
+      elsewhere("None", "no medicines"),
+    ).extract(textRequest("no medicines"));
+    expect(named.updates).toEqual([
+      { slot: "current_medicines", value: "None", quote: "no medicines" },
+    ]);
   });
 
   it("does not lose a No that came with something for another line", async () => {

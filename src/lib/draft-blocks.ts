@@ -34,12 +34,14 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** Where the quote stands in the text as whole words, whatever its case and spacing. */
 function placeOf(quote: string, text: string): [number, number] | null {
   if (!quote.trim()) return null;
-  const pattern = quote
+  const words = quote
     .trim()
     .split(/\s+/)
     .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("\\s+");
-  for (const hit of text.matchAll(new RegExp(pattern, "giu"))) {
+  // Not matchAll: older phones do not have it.
+  const pattern = new RegExp(words, "giu");
+  for (let hit = pattern.exec(text); hit; hit = pattern.exec(text)) {
     const end = hit.index + hit[0].length;
     const insideWord = [text[hit.index - 1], text[end]].some(
       (next) => next !== undefined && WORD_CHARACTER.test(next),

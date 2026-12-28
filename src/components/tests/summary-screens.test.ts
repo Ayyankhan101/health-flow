@@ -109,7 +109,7 @@ describe("answers in the health record", () => {
     awaitsPayment: false,
     reviewed: false,
   };
-  const shown =(props: Partial<typeof entry>) =>
+  const shown = (props: Partial<typeof entry>) =>
     renderToStaticMarkup(
       createElement(RecordIntake, { entry: { ...entry, ...props }, locale: "en" }),
     );

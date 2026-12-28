@@ -120,6 +120,38 @@ describe("where an answer is filed", () => {
     expect(next.question?.slot).toBe("severity");
   });
 
+  it("files one short reply under the question that was asked, and still asks the others", async () => {
+    // Each time the model spreads the reply over lines the patient was not asked about.
+    const spread = [
+      ["Nahi", ["current_medicines", "allergies", "past_conditions"]],
+      ["Nahi", ["allergies", "past_conditions"]],
+      ["Bilkul nahi.", ["current_medicines", "allergies", "past_conditions"]],
+    ] as const;
+    const before: Updates = [
+      ...COMPLAINT_READ,
+      { slot: "duration", value: "2 days", quote: "two days" },
+      { slot: "severity", value: 7, quote: "7" },
+    ];
+    for (const [text, slots] of spread) {
+      const patientId = await aPatientWhoConsented();
+      const model = reads(
+        before,
+        slots.map((slot) => ({ slot, value: "No", quote: text.replace(".", "") })),
+      );
+      const first = await startIntake(
+        patientId,
+        { description: "My head hurts badly for two days, 7 out of 10.", locale: "en" },
+        model,
+      );
+      expect(first.question?.slot).toBe("current_medicines");
+      const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+      expect(quoteOf(next, "current_medicines"), text).toMatch(/nahi/i);
+      expect(quoteOf(next, "allergies"), text).toBeUndefined();
+      expect(quoteOf(next, "past_conditions"), text).toBeUndefined();
+      expect(next.question?.slot, text).toBe("allergies");
+    }
+  });
+
   it("keeps a direct answer the first time, however it is worded", async () => {
     const patientId = await aPatientWhoConsented();
     const model = reads(COMPLAINT_READ, []);

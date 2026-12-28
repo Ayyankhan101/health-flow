@@ -23,7 +23,8 @@ function plainReply(utterance: string) {
     return AROUND.includes(word) ? "around" : "other";
   });
   // "Ji" and "ji hai" are a yes too.
-  const start = kinds.find((kind) => kind !== "around") ?? (kinds.length ? "yes" : "other");
+  const start =
+    kinds.find((kind) => kind !== "around") ?? (kinds.length ? "yes" : "other");
   return { start, only: kinds.every((kind) => kind === start || kind === "around") };
 }
 
@@ -88,6 +89,11 @@ function guardOutput(
       Array.isArray(update.value) ? update.value.join(", ") : update.value,
     );
     if (value.length === 0) return [];
+    // A bare yes or no answers what was asked and nothing else. Filed under another
+    // line as well, that line would never be asked.
+    const asked = update.slot === request.question.slot;
+    const quoted = plainReply(norm(update.quote));
+    if (!asked && quoted.start !== "other" && quoted.only) return [];
     const copied = request.alreadyProvided.some(
       (entry) => entry.slot !== update.slot && norm(entry.value) === value,
     );
@@ -98,9 +104,7 @@ function guardOutput(
     // all the patient said. With more words it can hide something, such as the one
     // allergy they named after a "no". Their own words are the answer then.
     if (reply.only && reply.start === start) return [update];
-    return reply.start !== "other" &&
-      update.slot === request.question.slot &&
-      request.question.kind === "text"
+    return reply.start !== "other" && asked && request.question.kind === "text"
       ? [{ ...update, value: text, quote: text }]
       : [];
   });

@@ -178,10 +178,9 @@ export function normalizeText(text: string): string {
  * Latin letters only, so the edges are spelled out.
  */
 function mentionsWord(haystack: string, word: string): boolean {
-  return new RegExp(
-    `(?<![\\p{L}\\p{M}\\p{N}])${word}(?![\\p{L}\\p{M}\\p{N}])`,
-    "u",
-  ).test(haystack);
+  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${word}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(
+    haystack,
+  );
 }
 
 /**

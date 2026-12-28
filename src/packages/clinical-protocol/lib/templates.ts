@@ -519,7 +519,7 @@ const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.m
   (set) => {
     const asked = set.questions.filter((question) => !question.retired);
     return {
-      id: `intake.${set.specialty.toLowerCase().replaceAll(" ", "_")}`,
+      id: `intake.${set.specialty.toLowerCase().replace(/ /g, "_")}`,
       specialty: set.specialty,
       name: INTAKE_NAME,
       completionSlots: [...COMMON_SLOTS, ...asked.map((question) => question.key)],
