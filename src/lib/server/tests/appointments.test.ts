@@ -26,6 +26,7 @@ import { listNotifications } from "../notifications";
 import { getPatientProfile, updatePatientProfile } from "../profile";
 import { patientReport, saveReport } from "../reports";
 import { appointmentReport, reviewReport } from "../review";
+import { patientVisit } from "../visit";
 import { aPatient, aSlot, anApprovedDoctor, hoursFromNow } from "./fixtures";
 
 beforeEach(async () => {
@@ -177,8 +178,12 @@ describe("changing an appointment", () => {
       .update(doctorProfile)
       .set({ status: "suspended" })
       .where(eq(doctorProfile.userId, doctorId));
-    const [mine] = await patientAppointments(patientId, slot.startsAt);
-    expect(mine).toMatchObject({ canCancel: true });
+    // The server refuses the call and another time, so neither is offered.
+    for (const now of [slot.startsAt, new Date()]) {
+      const [mine] = await patientAppointments(patientId, now);
+      expect(mine).toMatchObject({ canJoin: false, canMove: false, canCancel: true });
+      expect(await patientVisit(patientId, id, now)).toMatchObject({ canJoin: false });
+    }
     await cancelAppointment({ id: patientId, role: "patient" }, id, slot.startsAt);
     expect((await patientAppointments(patientId))[0]).toMatchObject({
       status: "cancelled",

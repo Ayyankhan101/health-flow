@@ -55,7 +55,7 @@ export default async function Consultation({
       <div className="tools">
         {row.status === "confirmed" && (
           <>
-            {visitOptions(row, new Date()).canJoin && (
+            {visitOptions(row, true, new Date()).canJoin && (
               <Link className="btn" href={`/appointments/${row.id}/call`}>
                 <Icon name="video" />
                 Join the call

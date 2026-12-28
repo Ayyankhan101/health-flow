@@ -142,9 +142,10 @@ export async function bookAppointment(
 /** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
   row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
+  doctorApproved: boolean,
   now: Date,
 ) {
-  const open = row.status === "confirmed";
+  const open = row.status === "confirmed" && doctorApproved;
   const untilStart = row.startsAt.getTime() - now.getTime();
   return {
     canJoin: open && untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
@@ -460,14 +461,17 @@ export async function patientAppointments(
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
   return rows.map(
-    ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => ({
-      ...row,
-      canCancel: patientCanCancel(row, doctorActive && doctorStatus === "approved", now),
-      reviewed: reviewedAt !== null,
-      awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
-      canAddReport: canAddReport(row, now),
-      ...visitOptions(row, now),
-    }),
+    ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => {
+      const doctorApproved = doctorActive && doctorStatus === "approved";
+      return {
+        ...row,
+        canCancel: patientCanCancel(row, doctorApproved, now),
+        reviewed: reviewedAt !== null,
+        awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
+        canAddReport: canAddReport(row, now),
+        ...visitOptions(row, doctorApproved, now),
+      };
+    },
   );
 }
 

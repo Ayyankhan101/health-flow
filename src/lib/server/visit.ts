@@ -13,7 +13,7 @@ import {
   type Fee,
 } from "@/packages/payments";
 import { canAddReport, visitOptions } from "./appointments";
-import { isUuid } from "./doctors";
+import { isApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
 
 export interface PatientVisit {
@@ -68,7 +68,7 @@ export async function patientVisit(
   return {
     ...visit,
     canAddReport: canAddReport(row, now),
-    canJoin: visitOptions(row, now).canJoin,
+    canJoin: visitOptions(row, await isApprovedDoctor(db, row.doctorId), now).canJoin,
     awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
     hasFee: paymentDue && paymentsOn(),
     fee: consultationFee(),
