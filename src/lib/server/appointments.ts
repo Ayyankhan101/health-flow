@@ -15,7 +15,7 @@ import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
-import { assertApprovedDoctor, isUuid } from "./doctors";
+import { assertApprovedDoctor, isApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
@@ -139,12 +139,7 @@ export async function bookAppointment(
   );
 }
 
-/**
- * What a page still offers for a visit; the server refuses the rest. Moving and
- * cancelling are the patient's. Once the visit has begun, only the doctor or an
- * administrator closes it: cancelled after that, the doctor could no longer write
- * the notes and the prescription.
- */
+/** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
   row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
   now: Date,
@@ -154,11 +149,20 @@ export function visitOptions(
   return {
     canJoin: open && untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
     canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,
-    canCancel: open && untilStart > 0,
   };
 }
 
-/** By the doctor or an administrator at any time, by the patient until it begins. */
+/**
+ * Once the visit has begun the doctor closes it: cancelled by the patient after that,
+ * the doctor could no longer write the notes and the prescription. A suspended doctor
+ * can write none, so that visit stays the patient's to cancel.
+ */
+const patientCanCancel = (
+  row: { status: AppointmentStatus; startsAt: Date },
+  doctorApproved: boolean,
+  now: Date,
+) => row.status === "confirmed" && (row.startsAt > now || !doctorApproved);
+
 export async function cancelAppointment(
   actor: { id: string; role: Role },
   appointmentId: string,
@@ -171,18 +175,18 @@ export async function cancelAppointment(
     (actor.role === "doctor" && row.doctorId === actor.id);
   if (!involved) throw new AppError("not_found", 404);
   if (actor.role === "doctor") await assertApprovedDoctor(db, actor.id);
+  if (
+    actor.role === "patient" &&
+    !patientCanCancel(row, await isApprovedDoctor(db, row.doctorId), now)
+  ) {
+    throw new AppError("not_confirmed", 409);
+  }
 
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(appointment)
       .set({ status: "cancelled", updatedAt: new Date() })
-      .where(
-        and(
-          eq(appointment.id, row.id),
-          eq(appointment.status, "confirmed"),
-          actor.role === "patient" ? gt(appointment.startsAt, now) : undefined,
-        ),
-      )
+      .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
     // Whoever did not cancel is told.
@@ -447,19 +451,24 @@ export async function patientAppointments(
       doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
+      doctorStatus: doctorProfile.status,
+      doctorActive: userAccount.active,
     })
     .from(appointment)
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
-  return rows.map(({ reviewedAt, paymentDue, paidAt, ...row }) => ({
-    ...row,
-    reviewed: reviewedAt !== null,
-    awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
-    canAddReport: canAddReport(row, now),
-    ...visitOptions(row, now),
-  }));
+  return rows.map(
+    ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => ({
+      ...row,
+      canCancel: patientCanCancel(row, doctorActive && doctorStatus === "approved", now),
+      reviewed: reviewedAt !== null,
+      awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
+      canAddReport: canAddReport(row, now),
+      ...visitOptions(row, now),
+    }),
+  );
 }
 
 export async function doctorAppointments(

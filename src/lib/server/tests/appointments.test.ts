@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { auditEvent, patientProfile } from "@/db/schema";
+import { auditEvent, doctorProfile, patientProfile } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import {
   adminAppointments,
@@ -169,6 +169,21 @@ describe("changing an appointment", () => {
     expect(await at(0)).toEqual({ canJoin: true, canMove: false, canCancel: false });
     expect(await at(overAt)).toMatchObject({ canJoin: true });
     expect(await at(overAt + 1)).toMatchObject({ canJoin: false });
+  });
+
+  it("stays the patient's to cancel when the doctor was suspended and cannot close it", async () => {
+    const { doctorId, patientId, slot, id } = await aBooking();
+    await db
+      .update(doctorProfile)
+      .set({ status: "suspended" })
+      .where(eq(doctorProfile.userId, doctorId));
+    const [mine] = await patientAppointments(patientId, slot.startsAt);
+    expect(mine).toMatchObject({ canCancel: true });
+    await cancelAppointment({ id: patientId, role: "patient" }, id, slot.startsAt);
+    expect((await patientAppointments(patientId))[0]).toMatchObject({
+      status: "cancelled",
+      canCancel: false,
+    });
   });
 
   it("is marked missed only once its time has passed", async () => {
