@@ -44,6 +44,60 @@ beforeEach(async () => {
   await resetDatabase();
 });
 
+// Said in an order that the warning phrases do not hold; only the English line does.
+const CHEST = "seene mein bahut dard hai";
+
+describe("a warning that only the English line shows", () => {
+  it("is raised by the first words, before any question is asked", async () => {
+    const patientId = await aPatientWhoConsented();
+    const model = reads([
+      { slot: "chief_complaint", value: "Severe chest pain", quote: CHEST },
+    ]);
+    const draft = await startIntake(
+      patientId,
+      { description: CHEST, locale: "roman_ur" },
+      model,
+    );
+    expect(draft.redFlag?.ruleId).toBe("chest_pain");
+    expect(draft.question).toBeNull();
+  });
+
+  it("is raised by an answer, also one that is asked again", async () => {
+    const patientId = await aPatientWhoConsented();
+    const model = reads(COMPLAINT_READ, [
+      { slot: "associated_symptoms", value: "Severe chest pain", quote: CHEST },
+    ]);
+    const first = await startIntake(
+      patientId,
+      { description: COMPLAINT, locale: "roman_ur" },
+      model,
+    );
+    expect(first.redFlag).toBeNull();
+    const next = await answerFollowUp(
+      patientId,
+      first.submissionId,
+      { text: CHEST },
+      model,
+    );
+    expect(next.redFlag?.ruleId).toBe("chest_pain");
+    expect(next.question).toBeNull();
+  });
+
+  it("is not raised by a line that denies it", async () => {
+    const patientId = await aPatientWhoConsented();
+    const model = reads([
+      { slot: "chief_complaint", value: "Cough", quote: "khansi hai" },
+      { slot: "associated_symptoms", value: "No chest pain", quote: "dard nahi" },
+    ]);
+    const draft = await startIntake(
+      patientId,
+      { description: "khansi hai, seene mein dard nahi", locale: "roman_ur" },
+      model,
+    );
+    expect(draft.redFlag).toBeNull();
+  });
+});
+
 describe("where an answer is filed", () => {
   it("asks once more when the answer was about something else", async () => {
     const patientId = await aPatientWhoConsented();

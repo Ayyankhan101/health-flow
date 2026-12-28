@@ -232,7 +232,10 @@ function mentionsWord(haystack: string, word: string): boolean {
 function clausesOf(text: string): string[] {
   // The Pashto "but" also stresses a no: "درد خو نشته", there is no pain.
   const turns = [...TURNS, `خو(?!\\s+${wholeWord("نه|نشته|هیڅ")})`].join("|");
-  return normalizeText(text)
+  return text
+    .split(/[\r\n]+/)
+    .map(normalizeText)
+    .join("\n")
     .replace(LOOKALIKES, (word) => "x".repeat(word.length))
     .split(new RegExp(`[.,;:!?،۔؟؛]+|${wholeWord(turns)}`, "gu"));
 }
@@ -288,7 +291,9 @@ function clauseIsNegated(
   keywordLength: number,
   locale: Locale,
 ): boolean {
-  const before = clause.slice(0, keywordIndex);
+  // Only the symptom's own line: a report has one for each answer, and a "no" to one
+  // question must not silence the others.
+  const before = clause.slice(0, keywordIndex).split("\n").at(-1)!;
   if (locale === "en") {
     if (ENGLISH_NO.some((word) => mentionsWord(before, word))) return true;
     // "Don't have any", but not "can't get chest pain to go away".
@@ -299,6 +304,7 @@ function clauseIsNegated(
   // Without the end of the word that the symptom was found in, as in "daurah".
   const after = clause
     .slice(keywordIndex + keywordLength)
+    .split("\n")[0]!
     .replace(/^[\p{L}\p{M}\p{N}]+/u, "");
   return deniedBehind(wordsOf(after)) || deniedBefore(wordsOf(before), wordsOf(after));
 }
@@ -312,9 +318,7 @@ export function evaluateRedFlags(
   locale: Locale,
   answers: readonly SlotAnswer[] = [],
 ): RedFlagRule | null {
-  // The whole text, because a line break can fall inside the words, and each line
-  // alone, because a "no" on one line must not silence the others.
-  const clauses = [text, ...text.split(/[\r\n]+/)].flatMap(clausesOf).filter(Boolean);
+  const clauses = clausesOf(text);
   const ordered = [...RED_FLAG_RULES].sort((a, b) =>
     a.severity === b.severity ? 0 : a.severity === "emergency" ? -1 : 1,
   );
@@ -325,12 +329,14 @@ export function evaluateRedFlags(
       const needle = normalizeText(keyword);
       if (!needle) continue;
       for (const clause of clauses) {
-        let index = clause.indexOf(needle);
+        // A line break can fall inside the words of a symptom.
+        const line = clause.replace(/\n/g, " ");
+        let index = line.indexOf(needle);
         while (index !== -1) {
           if (!clauseIsNegated(clause, index, needle.length, locale)) {
             return rule;
           }
-          index = clause.indexOf(needle, index + 1);
+          index = line.indexOf(needle, index + 1);
         }
       }
     }

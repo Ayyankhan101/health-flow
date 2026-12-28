@@ -185,6 +185,15 @@ describe("red flag rules", () => {
     expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).toBeNull();
   });
 
+  it("reads a no with its own line only, as in a report with a line for each answer", () => {
+    const flag = (text: string) => evaluateRedFlagsAnyLanguage(text, "roman_ur");
+    expect(flag("Cough\nseene mein dard nahi\n2 days")).toBeNull();
+    expect(flag("Cough\nسینے میں درد نہیں\nکھانسی ہے")).toBeNull();
+    expect(flag("Allergies: no\nseene mein dard\nnahi")?.id).toBe("chest_pain");
+    // A line break can also fall inside the words.
+    expect(flag("kal se seene mein\ndard hai")?.id).toBe("chest_pain");
+  });
+
   it("does not read a seizure in everyday words that contain one", () => {
     for (const text of [
       "Chalne ke dauran hoti hai",

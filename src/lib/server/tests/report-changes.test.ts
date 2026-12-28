@@ -1,6 +1,10 @@
 /** What a patient's change to a finished summary does, before and after sending it. */
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db/client";
+import { reportVersion, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { encryptString } from "@/lib/crypto";
 import type { LlmProvider } from "@/packages/llm";
 import { attachReport, bookAppointment, cancelAppointment } from "../appointments";
 import { grantConsent } from "../consent";
@@ -52,10 +56,20 @@ describe("the warning check when a summary is saved", () => {
       { description: words, locale: "roman_ur" },
       model,
     );
+    expect(draft.redFlag?.ruleId).toBe("persistent_vomiting");
     while (draft.question) {
       draft = await answerFollowUp(patientId, draft.submissionId, { skip: true });
     }
-    expect(draft.redFlag).toBeNull();
+    // As a draft from before the intake itself read those lines: without the warning.
+    const { content: older } = await patientReport(patientId, draft.submissionId);
+    await db
+      .update(symptomSubmission)
+      .set({ redFlagRuleId: null })
+      .where(eq(symptomSubmission.id, draft.submissionId));
+    await db
+      .update(reportVersion)
+      .set({ contentCipher: encryptString(JSON.stringify({ ...older, redFlag: null })) })
+      .where(eq(reportVersion.submissionId, draft.submissionId));
 
     const saved = await saveReport(patientId, draft.submissionId, { severity: "4" });
     expect(saved.redFlag?.ruleId).toBe("persistent_vomiting");

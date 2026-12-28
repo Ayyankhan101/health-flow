@@ -413,6 +413,13 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
   return draftView(row.id);
 }
 
+/**
+ * What the warning check reads: the patient's words, and the lines made from them. The
+ * English of "seene mein bahut dard" names chest pain in words the rules know.
+ */
+const withReading = (text: string, answers: Record<string, SlotAnswer>) =>
+  [text, ...Object.values(answers).map((answer) => answer.value ?? "")].join("\n");
+
 /** Reads the patient's whole description and works out what is still missing. */
 export async function startIntake(
   patientId: string,
@@ -455,7 +462,11 @@ export async function startIntake(
   state = verbatim(state, opening, text, utteranceId);
 
   const raised = redFlagFor(
-    evaluateRedFlagsAnyLanguage(text, locale, Object.values(state.answers))?.id ?? null,
+    evaluateRedFlagsAnyLanguage(
+      withReading(text, state.answers),
+      locale,
+      Object.values(state.answers),
+    )?.id ?? null,
   );
 
   const submissionId = await db
@@ -616,7 +627,7 @@ export async function answerFollowUp(
   let redFlag = redFlagFor(submission.redFlagRuleId);
   if (!skip && redFlag?.severity !== "emergency") {
     const found = evaluateRedFlagsAnyLanguage(
-      text,
+      withReading(text, heard),
       submission.locale,
       Object.values(state.answers),
     );
