@@ -462,11 +462,11 @@ export async function startIntake(
         .from(symptomSubmission)
         .where(open)
         .for("update");
-      let redFlag = raised;
+      // Rewriting the words does not take back the warning they raised, also when
+      // another tab rewrote them first and this one still names the draft before.
+      const before = old && input.replaces ? redFlagFor(old.ruleId) : null;
+      const redFlag = before && raised?.severity !== "emergency" ? before : raised;
       if (old && old.id === input.replaces) {
-        // Rewriting the words does not take back the warning they raised.
-        const before = redFlagFor(old.ruleId);
-        if (before && raised?.severity !== "emergency") redFlag = before;
         await deleteSubmissions(tx, eq(symptomSubmission.id, old.id));
         await auditRemoval(tx, patientId, old.id);
       }

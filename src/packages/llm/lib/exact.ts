@@ -6,18 +6,26 @@ import type { ExtractionRequest, LlmProvider } from "./types";
 const SKIP_PHRASE =
   /^(skip|no idea|i don'?t know|don'?t know|not sure|nahi pata|maloom nahi|نہیں پتہ|نه پوهیږم)/i;
 
-// Yes and No in the four languages, as whole words. Many questions have the same
-// short answer, so an equal value is no copy when the patient did say yes or no.
-const PLAIN_ANSWERS = [
-  {
-    value: /^(no|none|nothing|never|not yet|not any)\.?$/,
-    said: /(?<![\p{L}\p{M}])(no|not|none|never|nothing|[a-z]+n['’]t|na|nah|nai|nahi|nahin|نہیں|نہ|نه|نشته|هیڅ)(?![\p{L}\p{M}])/u,
-  },
-  {
-    value: /^yes\.?$/,
-    said: /(?<![\p{L}\p{M}])(yes|yeah|ji|jee|haan|han|ہاں|جی|هو)(?![\p{L}\p{M}])/u,
-  },
+// Yes and No in the four languages, and the small words around them. "na" is left
+// out: in "hai na" it only asks for agreement.
+const YES = ["yes", "yeah", "haan", "han", "ہاں", "هو"];
+const NO = [
+  ...["no", "not", "none", "nothing", "never", "nah", "nai", "nahi", "nahin"],
+  ...["نہیں", "نہ", "نه", "نشته", "هیڅ"],
 ];
+const AROUND = ["ji", "jee", "جی", "hai", "ہے", "koi", "کوئی", "any", "yet"];
+
+/** Whether the patient's words start with a yes or a no, and whether that is all. */
+function plainReply(utterance: string) {
+  const kinds = (utterance.match(/[\p{L}\p{M}'’]+/gu) ?? []).map((word) => {
+    if (YES.includes(word)) return "yes";
+    if (NO.includes(word)) return "no";
+    return AROUND.includes(word) ? "around" : "other";
+  });
+  // "Ji" and "ji hai" are a yes too.
+  const start = kinds.find((kind) => kind !== "around") ?? (kinds.length ? "yes" : "other");
+  return { start, only: kinds.every((kind) => kind === start || kind === "around") };
+}
 
 /**
  * Guards around whichever model is configured:
@@ -67,34 +75,37 @@ function guardOutput(
     : inbound;
   if (result.intent !== "answer") return result;
 
-  const utterance = norm(request.utterance);
+  const text = request.utterance.trim();
+  const utterance = norm(text);
+  const reply = plainReply(utterance);
 
   // Drop (a) a blank value, which is not an answer, and (b) a value that equals
   // another slot's earlier answer and that the patient did not say this turn.
   // The same slot read again is not such a copy: it tells the caller that the
   // patient spoke about that, and not about the question.
-  const updates = result.updates.filter((update) => {
+  const updates = result.updates.flatMap((update) => {
     const value = norm(
       Array.isArray(update.value) ? update.value.join(", ") : update.value,
     );
-    if (value.length === 0) return false;
+    if (value.length === 0) return [];
     const copied = request.alreadyProvided.some(
       (entry) => entry.slot !== update.slot && norm(entry.value) === value,
     );
-    const said =
-      utterance.includes(value) ||
-      PLAIN_ANSWERS.some(
-        (plain) => plain.value.test(value) && plain.said.test(utterance),
-      );
-    return !copied || said;
+    if (!copied) return [update];
+    const { start, only } = plainReply(value);
+    if (start === "other" || !only) return utterance.includes(value) ? [update] : [];
+    // Many questions share a plain yes or no, so an equal one is no copy when it is
+    // all the patient said. With more words it can hide something, such as the one
+    // allergy they named after a "no". Their own words are the answer then.
+    if (reply.only && reply.start === start) return [update];
+    return reply.start !== "other" &&
+      update.slot === request.question.slot &&
+      request.question.kind === "text"
+      ? [{ ...update, value: text, quote: text }]
+      : [];
   });
 
-  if (
-    updates.length === 0 &&
-    request.question.kind === "text" &&
-    request.utterance.trim()
-  ) {
-    const text = request.utterance.trim();
+  if (updates.length === 0 && request.question.kind === "text" && text) {
     return {
       intent: "answer",
       updates: [{ slot: request.question.slot, value: text, quote: text }],

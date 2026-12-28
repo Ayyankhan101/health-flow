@@ -391,6 +391,13 @@ export const APP_COPY = {
     "Aage barhne par sawalat dobara shuru honge aur aap ke pichle jawabat mit jayenge.",
     "کله چې دوام ورکړئ، پوښتنې به بیا پیل شي او ستاسو مخکیني ځوابونه به ړنګ شي.",
   ),
+  // Names the Remove draft button, so keep the two the same.
+  editWordsWarned: c(
+    "The warning stays when you continue: your earlier answers are deleted and no questions are asked. If a mistake caused the warning, go back, choose “Remove draft” and start again.",
+    "آگے بڑھنے پر بھی انتباہ رہے گا: آپ کے پچھلے جوابات مٹ جائیں گے اور کوئی سوال نہیں پوچھا جائے گا۔ اگر انتباہ غلطی سے آیا ہے تو واپس جائیں، ”یہ جوابات ہٹائیں“ دبائیں اور دوبارہ شروع کریں۔",
+    "Aage barhne par bhi warning rahegi: aap ke pichle jawabat mit jayenge aur koi sawal nahi poocha jayega. Agar warning ghalti se aayi hai to wapas jayein, “Ye jawabat hatayein” dabayein aur dobara shuru karein.",
+    "که دوام ورکړئ، خبرداری به پاتې وي: ستاسو مخکیني ځوابونه به ړنګ شي او پوښتنې به نه کېږي. که خبرداری د تېروتنې له امله وي، بېرته لاړ شئ، «دا ځوابونه لرې کړئ» کېکاږئ او له سره پیل وکړئ.",
+  ),
   backToAnswers: c(
     "Back to my answers",
     "میرے جوابات پر واپس",

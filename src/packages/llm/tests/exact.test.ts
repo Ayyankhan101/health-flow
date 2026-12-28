@@ -200,11 +200,16 @@ describe("ExactAnswerLlmProvider output guard", () => {
 
   it("keeps a plain Yes or No that an earlier line has too, when the patient said it", async () => {
     const said = [
+      ["No", "No."],
       ["No", "نہیں"],
+      ["No", "جی نہیں"],
+      ["No", "nahi hai"],
       ["None", "koi nahi"],
-      ["No", "نه، خو د شپې خولې کوم"],
+      ["Not yet", "not yet"],
+      ["No", "نشته"],
+      ["Yes", "ji"],
       ["Yes", "جی ہاں"],
-      ["Yes", "haan, kabhi kabhi"],
+      ["Yes", "هو"],
     ] as const;
     for (const [value, utterance] of said) {
       const update = { slot: "allergies" as const, value, quote: utterance };
@@ -218,20 +223,55 @@ describe("ExactAnswerLlmProvider output guard", () => {
     }
   });
 
-  it("drops a repeated No when the patient said nothing of the kind", async () => {
-    for (const utterance of ["penicillin se", "نہانے کے بعد خارش"]) {
+  it("keeps the patient's words instead of a repeated Yes or No when they said more or other", async () => {
+    const said = [
+      ["No", "penicillin se"],
+      ["No", "نہانے کے بعد خارش"],
+      // An allergy is named, and the "no" is about something else.
+      ["No", "haan, penicillin se, aur kisi cheez se nahi"],
+      ["No", "ہاں، پنسلین سے، اور کسی چیز سے نہیں"],
+      ["No", "nahi, sirf penicillin se"],
+      ["No", "penicillin se hoti hai na"],
+      ["No", "ji hai na"],
+      ["No", "د پنسلین نه حساسیت لرم"],
+      ["No", "I know I am allergic to penicillin"],
+      ["Yes", "ji nahi"],
+      ["Yes", "جی نہیں"],
+    ] as const;
+    for (const [value, utterance] of said) {
       const copied = returning({
         intent: "answer",
-        updates: [{ slot: "allergies", value: "No", quote: utterance }],
+        updates: [{ slot: "allergies", value, quote: utterance }],
       });
       const result = await new ExactAnswerLlmProvider(copied).extract({
         ...textRequest(utterance),
-        alreadyProvided: [{ slot: "current_medicines", value: "No" }],
+        alreadyProvided: [{ slot: "current_medicines", value }],
       });
-      expect(result.updates).toEqual([
+      expect(result.updates, utterance).toEqual([
         { slot: "allergies", value: utterance, quote: utterance },
       ]);
     }
+  });
+
+  it("does not lose a No that came with something for another line", async () => {
+    const utterance = "نه، خو د شپې خولې کوم";
+    const sweating = {
+      slot: "associated_symptoms" as const,
+      value: "Sweating at night",
+      quote: "د شپې خولې کوم",
+    };
+    const read = returning({
+      intent: "answer",
+      updates: [{ slot: "allergies", value: "No", quote: "نه" }, sweating],
+    });
+    const result = await new ExactAnswerLlmProvider(read).extract({
+      ...textRequest(utterance),
+      alreadyProvided: [{ slot: "current_medicines", value: "No" }],
+    });
+    expect(result.updates).toEqual([
+      { slot: "allergies", value: utterance, quote: utterance },
+      sweating,
+    ]);
   });
 
   it("passes a normal model answer through unchanged", async () => {

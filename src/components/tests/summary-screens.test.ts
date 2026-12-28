@@ -106,9 +106,10 @@ describe("answers in the health record", () => {
     words: null,
     sent: false,
     live: false,
+    awaitsPayment: false,
     reviewed: false,
   };
-  const shown = (props: Partial<typeof entry>) =>
+  const shown =(props: Partial<typeof entry>) =>
     renderToStaticMarkup(
       createElement(RecordIntake, { entry: { ...entry, ...props }, locale: "en" }),
     );
@@ -118,6 +119,17 @@ describe("answers in the health record", () => {
       expect(shown({ status })).toContain(t("removeDraft"));
     }
     expect(shown({ sent: true })).not.toContain(t("removeDraft"));
+  });
+
+  it("are not called sent while the doctor cannot open them, because the visit is not paid", () => {
+    const paid = shown({ sent: true, live: true });
+    expect(paid).toContain(t("answersSent"));
+    expect(paid).toContain(t("notReviewed"));
+    const unpaid = shown({ sent: true, live: true, awaitsPayment: true });
+    expect(unpaid).toContain(t("answersSaved"));
+    expect(unpaid).not.toContain(t("answersSent"));
+    expect(unpaid).not.toContain(t("notReviewed"));
+    expect(unpaid).not.toContain(t("removeDraft"));
   });
 });
 

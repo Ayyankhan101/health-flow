@@ -344,6 +344,16 @@ describe("editing the first words", () => {
     expect((await begin(patientId, "I have a cough")).redFlag).toBeNull();
   });
 
+  it("keeps the warning when another tab had already rewritten the words", async () => {
+    const patientId = await aPatientWhoConsented();
+    const rewrite = (description: string, replaces: string) =>
+      startIntake(patientId, { description, locale: "en", replaces });
+    const inBothTabs = await begin(patientId, "I have chest pain");
+    await rewrite("I have a cough", inBothTabs.submissionId);
+    const last = await rewrite("I have a cold", inBothTabs.submissionId);
+    expect(last.redFlag).toEqual(inBothTabs.redFlag);
+  });
+
   it("does not remove answers that were saved meanwhile, or another patient's", async () => {
     const patientId = await aPatientWhoConsented();
     const saved = await aSubmittedReport(patientId);

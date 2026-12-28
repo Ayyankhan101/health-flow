@@ -106,6 +106,8 @@ export interface RecordIntake {
   sent: boolean;
   /** A confirmed or completed appointment holds the report now. */
   live: boolean;
+  /** The doctor of that appointment cannot open it before the visit is paid. */
+  awaitsPayment: boolean;
   /** The doctor of the appointment holding it now has checked it; with none, any doctor has. */
   reviewed: boolean;
 }
@@ -182,6 +184,22 @@ async function intakeList(patientId: string): Promise<RecordIntake[]> {
     .from(symptomSubmission)
     .where(eq(symptomSubmission.patientId, patientId))
     .orderBy(desc(symptomSubmission.createdAt));
+  const visits = await db
+    .select({
+      submissionId: appointment.submissionId,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
+    })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.patientId, patientId),
+        inArray(appointment.status, ["confirmed", "completed"]),
+      ),
+    );
+  const unpaid = new Set(
+    visits.filter((visit) => awaitsPayment(visit)).map((visit) => visit.submissionId),
+  );
 
   return Promise.all(
     rows.map(async (row) => {
@@ -196,6 +214,7 @@ async function intakeList(patientId: string): Promise<RecordIntake[]> {
             .limit(1);
       return {
         ...row,
+        awaitsPayment: unpaid.has(row.submissionId),
         report,
         words: first ? decryptString(first.textCipher) : null,
       };

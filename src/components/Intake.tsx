@@ -329,7 +329,11 @@ export default function Intake({
         {describing && (
           <>
             <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
-              {rewriting && <p className="warn">{t("editWordsWarning")}</p>}
+              {rewriting && (
+                <p className="warn">
+                  {t(emergency ? "editWordsWarned" : "editWordsWarning")}
+                </p>
+              )}
               {appointment ? (
                 <p className="hint">
                   {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}

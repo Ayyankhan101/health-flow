@@ -250,6 +250,11 @@ test("emergency words show the warning and numbers to call", async ({ page }) =>
   const warning = page.getByRole("alert").filter({ hasText: EMERGENCY_COPY.en.title });
   await expect(warning).toBeVisible();
   await expect(warning.locator('a[href^="tel:"]').first()).toBeVisible();
+
+  // No questions follow a warning, so rewriting the words must not promise any.
+  await page.getByRole("button", { name: t("editWords") }).click();
+  await expect(page.getByText(t("editWordsWarned"))).toBeVisible();
+  await expect(page.getByText(t("editWordsWarning"))).toHaveCount(0);
 });
 
 test("a patient moves a visit and then cancels it", async ({ page }) => {

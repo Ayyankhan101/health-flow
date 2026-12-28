@@ -6,6 +6,7 @@ import { attachReport, bookAppointment, cancelAppointment } from "../appointment
 import { grantConsent } from "../consent";
 import { answerFollowUp, startIntake } from "../intake";
 import { listNotifications } from "../notifications";
+import { healthRecord } from "../records";
 import { patientReport, reportHolder, saveReport } from "../reports";
 import { reviewReport } from "../review";
 import { aPatient, aSlot, aSubmittedReport, anApprovedDoctor, payFor } from "./fixtures";
@@ -134,14 +135,17 @@ describe("who has the summary", () => {
   it("says so while the doctor cannot open it, because the visit is not paid", async () => {
     vi.stubEnv("PAYMENT_PROVIDER", "fake");
     const { patientId, submissionId, id } = await aSentReport();
+    const inTheRecord = async () => (await healthRecord(patientId)).intakes[0];
     expect(await reportHolder(patientId, submissionId)).toMatchObject({
       doctorName: "Dr Bilal",
       awaitsPayment: true,
     });
+    expect(await inTheRecord()).toMatchObject({ sent: true, awaitsPayment: true });
     await payFor(patientId, id);
     expect(await reportHolder(patientId, submissionId)).toMatchObject({
       awaitsPayment: false,
     });
+    expect(await inTheRecord()).toMatchObject({ sent: true, awaitsPayment: false });
   });
 
   it("names no doctor after the visit is cancelled, but stays sent", async () => {
