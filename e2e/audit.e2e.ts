@@ -167,3 +167,38 @@ test("a doctor's lists keep their arrow off the text when the site is in Urdu", 
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   expect(await arrow()).toBe(inEnglish);
 });
+
+test("a document that cannot be read says so and can be tried again", async ({
+  page,
+}) => {
+  const tag = Date.now().toString(36);
+  await page.goto("/join");
+  await page.getByLabel(t("fullName")).fill(`Dr. Unreadable ${tag}`);
+  await page.getByLabel(t("email")).fill(`unreadable-${tag}@example.test`);
+  await page.getByLabel(t("password"), { exact: true }).fill(PASSWORD);
+  await page.getByLabel("Specialty").selectOption("General Physician");
+  await page.getByLabel("City").fill("Swat");
+  await page.getByLabel("Qualifications").fill("MBBS");
+  await page.getByLabel("PMDC registration number").fill(`UNREAD-${tag}`);
+  await page.getByLabel("Languages spoken").fill("Pashto");
+  await page.getByLabel("Years of experience").fill("4");
+  await page.getByRole("button", { name: t("register") }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  // As when the file was moved or deleted after it was chosen.
+  await page.addInitScript(() => {
+    FileReader.prototype.readAsDataURL = function () {
+      setTimeout(() => this.dispatchEvent(new ProgressEvent("error")));
+    };
+  });
+  await page.goto("/profile");
+  await page.getByLabel(/Add a document/).setInputFiles({
+    name: "licence.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 licence"),
+  });
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: errorText("en", "invalid_document") }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload" })).toBeEnabled();
+});
