@@ -21,11 +21,11 @@ import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
 import {
   EMERGENCY_COPY,
-  getSlot,
   LOCALES,
   URGENT_COPY,
   type Locale,
 } from "@/packages/clinical-protocol";
+import DraftBlocks from "./DraftBlocks";
 import Icon from "./Icon";
 import { fileToBase64, send } from "./request";
 
@@ -99,6 +99,13 @@ export default function Intake({
       if (recorder.current?.state === "recording") recorder.current.stop();
     };
   }, []);
+
+  // The summary above grows with each answer and would push the next question away.
+  const questionForm = useRef<HTMLFormElement>(null);
+  const answered = draft !== initial;
+  useEffect(() => {
+    if (answered) questionForm.current?.scrollIntoView({ block: "nearest" });
+  }, [draft, answered]);
 
   async function ensureConsent(): Promise<boolean> {
     if (granted) return true;
@@ -321,25 +328,30 @@ export default function Intake({
           </p>
         )}
 
-        <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
-          {draft ? (
-            <>
-              {resumed && (
-                <p className="hint">
-                  {t("startedOn")} {initialStarted}
-                </p>
-              )}
-              {draft.specialty && (
-                <p className="hint">
-                  {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
-                </p>
-              )}
-              <p className="quote" dir="auto">
-                {draft.description}
+        {draft && (
+          <section className="stack">
+            <h2>{t("summaryTitle")}</h2>
+            {resumed && (
+              <p className="small muted">
+                {t("startedOn")} {initialStarted}
               </p>
-            </>
-          ) : (
-            <>
+            )}
+            {draft.specialty && (
+              <p className="small muted">
+                {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
+              </p>
+            )}
+            <DraftBlocks
+              content={draft.summary}
+              locale={locale}
+              unfinished={draft.status === "in_progress"}
+            />
+          </section>
+        )}
+
+        {!draft && (
+          <>
+            <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
               {appointment ? (
                 <p className="hint">
                   {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
@@ -379,31 +391,26 @@ export default function Intake({
                   onChange={(event) => setDescription(event.target.value)}
                 />
               </VoiceInput>
-            </>
-          )}
-          {/* A finished draft is sent from the report page, which asks there. */}
-          {draft?.status !== "ready" && consentBox}
-        </Step>
+              {consentBox}
+            </Step>
+            <Step number={2} title={t("questionsTitle")}>
+              <p className="subtle">{t("questionsWaiting")}</p>
+            </Step>
+            <Step number={3} title={t("summaryTitle")}>
+              <p className="subtle">{t("summaryWaiting")}</p>
+            </Step>
+          </>
+        )}
 
-        <Step number={2} title={t("keyExcerpts")}>
-          <div className="excerpt-list">
-            {draft?.excerpts.length ? (
-              draft.excerpts.map((entry) => (
-                <mark key={entry.slot}>
-                  <span className="small">
-                    {getSlot(entry.slot)?.label[locale] ?? entry.slot}:
-                  </span>
-                  <span className="excerpt" dir="auto">
-                    {entry.quote}
-                  </span>
-                </mark>
-              ))
-            ) : (
-              <p className="subtle">{t("nothingPickedYet")}</p>
-            )}
-          </div>
-          {draft?.question && (
+        {draft?.question && draft.progress && (
+          <Step
+            title={t("questionCount")
+              .replace("{n}", String(draft.progress.number))
+              .replace("{total}", String(draft.progress.total))}
+            aside={<Languages locale={locale} />}
+          >
             <form
+              ref={questionForm}
               className="stack"
               // A spoken answer can pass the limit; our own message is translated.
               noValidate
@@ -412,7 +419,9 @@ export default function Intake({
                 void reply(false);
               }}
             >
-              <p className="hint">{t("followUpHint")}</p>
+              <p className={draft.askedAgain ? "warn" : "hint"} role="status">
+                {draft.askedAgain ? t("askedAgain") : t("followUpHint")}
+              </p>
               <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
               </label>
@@ -453,14 +462,9 @@ export default function Intake({
                 </button>
               </div>
             </form>
-          )}
-        </Step>
-
-        <Step number={3} title={t("expandedSummary")}>
-          <p className="subtle">
-            {draft?.status === "ready" ? t("reportLead") : t("summaryWaiting")}
-          </p>
-        </Step>
+            {consentBox}
+          </Step>
+        )}
 
         <div className="sheet-actions">
           <span>{t("notEmergencyService")}</span>
@@ -563,15 +567,15 @@ function Step({
   aside,
   children,
 }: {
-  number: 1 | 2 | 3;
+  number?: 1 | 2 | 3;
   title: string;
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className={`step s${number}`}>
+    <section className={number ? `step s${number}` : "step"}>
       <div className="step-head">
-        <span className="index">{number}</span>
+        {number && <span className="index">{number}</span>}
         <h3>{title}</h3>
         {aside}
       </div>

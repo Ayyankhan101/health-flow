@@ -34,7 +34,7 @@ import {
   type SpeechProvider,
 } from "@/packages/speech";
 import { appointmentForReport } from "./appointments";
-import { appendAuditTx, type Tx } from "./audit";
+import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
@@ -76,8 +76,8 @@ export interface Draft {
   askedAgain: boolean;
   redFlag: RedFlag | null;
   description: string;
-  /** What was picked out of the patient's words, quoted back to them. */
-  excerpts: { slot: SlotKey; quote: string }[];
+  /** The report as it stands: the one the patient checks and sends at the end. */
+  summary: ReportContent;
 }
 
 interface StoredAnswer {
@@ -272,6 +272,33 @@ async function wasAnsweredBefore(submissionId: string, questionId: string) {
   return Boolean(row);
 }
 
+/** The report these answers make. The doctor reads English, so its values are too. */
+function reportContent(
+  state: EngineState,
+  utterances: Awaited<ReturnType<typeof spoken>>,
+  redFlag: RedFlag | null,
+): ReportContent {
+  const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  return {
+    templateId: state.templateId,
+    locale: state.locale,
+    items: report.sections
+      .filter((section) => section.section !== "G")
+      .flatMap((section) => section.items)
+      .map((item) => ({
+        slot: item.slot as SlotKey,
+        value: item.status === "provided" ? item.value : null,
+        quote: state.answers[item.slot]?.quote ?? null,
+        status: item.status,
+        verified: item.verified,
+        by: "ai",
+      })),
+    originalWords: utterances.map((entry) => entry.text),
+    redFlag,
+    bankVersion: BANK_VERSION,
+  };
+}
+
 /** Saves the answers so far; once nothing is left to ask, writes the AI draft. */
 async function persist(
   tx: Tx,
@@ -300,26 +327,7 @@ async function persist(
   }
   if (!ready) return;
 
-  const utterances = await spoken(tx, submissionId);
-  const report = assembleReport({ state, locale: "en", utterances, redFlag });
-  const content: ReportContent = {
-    templateId: state.templateId,
-    locale: state.locale,
-    items: report.sections
-      .filter((section) => section.section !== "G")
-      .flatMap((section) => section.items)
-      .map((item) => ({
-        slot: item.slot as SlotKey,
-        value: item.status === "provided" ? item.value : null,
-        quote: state.answers[item.slot]?.quote ?? null,
-        status: item.status,
-        verified: item.verified,
-        by: "ai",
-      })),
-    originalWords: utterances.map((entry) => entry.text),
-    redFlag,
-    bankVersion: BANK_VERSION,
-  };
+  const content = reportContent(state, await spoken(tx, submissionId), redFlag);
   await writeVersion(tx, submissionId, "ai", null, content);
 }
 
@@ -334,6 +342,7 @@ async function draftView(submissionId: string): Promise<Draft> {
   const question = template.questions.find(
     (entry) => entry.id === submission!.currentQuestionId,
   );
+  const redFlag = redFlagFor(submission!.redFlagRuleId);
   return {
     submissionId,
     specialty: template.specialty ?? null,
@@ -345,14 +354,13 @@ async function draftView(submissionId: string): Promise<Draft> {
     question: question
       ? { id: question.id, slot: question.slot, text: question.text }
       : null,
-    redFlag: redFlagFor(submission!.redFlagRuleId),
+    redFlag,
     description: utterances[0]?.text ?? "",
-    excerpts: Object.values(state.answers)
-      .filter((answer) => answer.quote)
-      .map((answer) => ({ slot: answer.slot, quote: answer.quote! })),
+    summary: reportContent(state, utterances, redFlag),
   };
 }
 
+/** The draft the patient left off, when they come back to it. */
 export async function currentDraft(patientId: string): Promise<Draft | null> {
   const [row] = await db
     .select({ id: symptomSubmission.id })
@@ -365,7 +373,15 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
     )
     .orderBy(desc(symptomSubmission.createdAt))
     .limit(1);
-  return row ? draftView(row.id) : null;
+  if (!row) return null;
+  await appendAudit({
+    actorType: "patient",
+    actorId: patientId,
+    action: "intake.viewed",
+    subjectType: "symptom_submission",
+    subjectId: row.id,
+  });
+  return draftView(row.id);
 }
 
 /** Reads the patient's whole description and works out what is still missing. */

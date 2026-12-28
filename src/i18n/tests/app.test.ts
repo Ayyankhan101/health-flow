@@ -19,6 +19,16 @@ describe("application copy", () => {
     expect(gaps).toEqual([]);
   });
 
+  it("keeps the blanks to fill in, such as {n}, in every language", () => {
+    const blanks = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    const gaps = Object.entries(APP_COPY).flatMap(([key, copy]) =>
+      LOCALES.filter((locale) => blanks(copy[locale]) !== blanks(copy.en)).map(
+        (locale) => `${key}.${locale}`,
+      ),
+    );
+    expect(gaps).toEqual([]);
+  });
+
   it("names every specialty in every language", () => {
     const gaps = SPECIALTIES.flatMap((specialty) =>
       LOCALES.filter(
@@ -89,10 +99,13 @@ describe("application copy", () => {
       "serviceIntakeAction",
       "intakeTitle",
       "intakeLead",
-      "keyExcerpts",
-      "expandedSummary",
+      "questionsTitle",
+      "questionsWaiting",
+      "askedAgain",
+      "summaryWaiting",
+      "blockAnswersHint",
+      "blockWordsHint",
       "reviewDetails",
-      "nothingPickedYet",
       "consentTitle",
       "withdrawConsent",
       "consentGiven",

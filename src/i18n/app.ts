@@ -256,13 +256,30 @@ export const APP_COPY = {
     "Aap ne humein kya bataya",
     "تاسو موږ ته څه وویل",
   ),
-  keyExcerpts: c(
-    "What we picked from your words",
-    "آپ کی بات سے ہم نے یہ چنا",
-    "Aap ki baat se hum ne ye chuna",
-    "ستاسو له خبرو مو دا غوره کړل",
+  questionsTitle: c(
+    "A few short questions",
+    "چند مختصر سوالات",
+    "Chand mukhtasar sawalat",
+    "څو لنډې پوښتنې",
   ),
-  expandedSummary: c("Your summary", "آپ کا خلاصہ", "Aap ka khulasa", "ستاسو لنډیز"),
+  questionsWaiting: c(
+    "After you tell us the problem, we ask what your doctor needs to know.",
+    "آپ کے مسئلہ بتانے کے بعد ہم وہ پوچھتے ہیں جو آپ کے ڈاکٹر کو جاننا ضروری ہے۔",
+    "Aap ke masla batane ke baad hum wo poochte hain jo aap ke doctor ko jaanna zaroori hai.",
+    "کله چې خپله ستونزه ووایاست، موږ هغه څه پوښتو چې ستاسو ډاکټر ته پکار دي.",
+  ),
+  questionCount: c(
+    "Question {n} of {total}",
+    "{total} میں سے سوال {n}",
+    "{total} mein se sawal {n}",
+    "له {total} څخه پوښتنه {n}",
+  ),
+  askedAgain: c(
+    "Your last answer was about something else. We kept it. Please answer this question once more.",
+    "آپ کا پچھلا جواب کسی اور بات کے بارے میں تھا۔ ہم نے اسے رکھ لیا ہے۔ براہِ کرم اس سوال کا جواب ایک بار پھر دیں۔",
+    "Aap ka pichla jawab kisi aur baat ke baare mein tha. Hum ne use rakh liya hai. Baraye meharbani is sawal ka jawab aik baar phir dein.",
+    "ستاسو تېر ځواب د بل څه په اړه و. موږ هغه وساته. مهرباني وکړئ دې پوښتنې ته یو ځل بیا ځواب ورکړئ.",
+  ),
   doctorType: c(
     "Which type of doctor do you need?",
     "آپ کو کس قسم کے ڈاکٹر کی ضرورت ہے؟",
@@ -325,12 +342,6 @@ export const APP_COPY = {
     "Baraye meharbani intezar karein…",
     "مهرباني وکړئ انتظار وکړئ…",
   ),
-  nothingPickedYet: c(
-    "Nothing yet. The main points will show here.",
-    "ابھی کچھ نہیں۔ اہم باتیں یہاں نظر آئیں گی۔",
-    "Abhi kuch nahi. Aham baatein yahan nazar aayengi.",
-    "تر اوسه هېڅ نشته. مهمې خبرې به دلته ښکاره شي.",
-  ),
   followUpHint: c(
     "A short question about something you did not mention.",
     "اس بات پر ایک مختصر سوال جو آپ نے نہیں بتائی۔",
@@ -347,10 +358,10 @@ export const APP_COPY = {
     "خپل لنډیز وګورئ",
   ),
   summaryWaiting: c(
-    "Your summary appears here when the questions are done.",
-    "سوالات مکمل ہونے پر خلاصہ یہاں نظر آئے گا۔",
-    "Sawalat mukammal hone par khulasa yahan nazar aayega.",
-    "له پوښتنو وروسته به لنډیز دلته ښکاره شي.",
+    "It builds as you answer, with your main problem on top.",
+    "آپ کے جوابات کے ساتھ یہ بنتا جاتا ہے، اور آپ کا اصل مسئلہ سب سے اوپر ہوتا ہے۔",
+    "Aap ke jawabat ke saath ye banta jata hai, aur aap ka asal masla sab se upar hota hai.",
+    "ستاسو له ځوابونو سره جوړېږي، او ستاسو اصلي ستونزه تر ټولو پورته وي.",
   ),
   startAgain: c("Start again", "دوبارہ شروع کریں", "Dobara shuru karein", "بیا پیل کړئ"),
   skipForNow: c("Skip for now", "ابھی چھوڑ دیں", "Abhi chhor dein", "اوس یې پرېږدئ"),
@@ -1131,42 +1142,30 @@ export const APP_COPY = {
     "دا تادیه ونه موندل شوه.",
   ),
 
-  // The three blocks of the AI draft
+  // The summary: the main complaint, then these two blocks
+  blockAnswersTitle: c(
+    "Questions and answers",
+    "سوالات اور جوابات",
+    "Sawalat aur jawabat",
+    "پوښتنې او ځوابونه",
+  ),
+  blockAnswersHint: c(
+    "Only what you told us. Nothing here is a diagnosis.",
+    "صرف وہ جو آپ نے بتایا۔ اس میں کوئی تشخیص نہیں۔",
+    "Sirf wo jo aap ne bataya. Is mein koi tashkhees nahi.",
+    "یوازې هغه چې تاسو ویلي. دلته هېڅ تشخیص نشته.",
+  ),
   blockWordsTitle: c(
-    "1. What you told us",
-    "1. آپ نے ہمیں کیا بتایا",
-    "1. Aap ne humein kya bataya",
-    "1. تاسو موږ ته څه وویل",
+    "Your own words",
+    "آپ کے اپنے الفاظ",
+    "Aap ke apne alfaaz",
+    "ستاسو خپلې خبرې",
   ),
   blockWordsHint: c(
-    "Your words, exactly as you wrote or said them.",
-    "آپ کے الفاظ، بالکل ویسے جیسے آپ نے لکھے یا کہے۔",
-    "Aap ke alfaaz, bilkul waise jaise aap ne likhe ya kahe.",
-    "ستاسو خبرې، په همغه ډول چې تاسو ولیکلې یا وویلې.",
-  ),
-  blockPointsTitle: c(
-    "2. The key points",
-    "2. اہم نکات",
-    "2. Aham nukaat",
-    "2. مهم ټکي",
-  ),
-  blockPointsHint: c(
-    "Only what you reported, picked out of your words.",
-    "صرف وہ جو آپ نے بتایا، آپ کے الفاظ میں سے چنا گیا۔",
-    "Sirf wo jo aap ne bataya, aap ke alfaaz mein se chuna gaya.",
-    "یوازې هغه چې تاسو ویلي، ستاسو له خبرو څخه ټاکل شوي.",
-  ),
-  blockDetailTitle: c(
-    "3. Those points in detail",
-    "3. ان نکات کی تفصیل",
-    "3. In nukaat ki tafseel",
-    "3. د دې ټکو تفصیل",
-  ),
-  blockDetailHint: c(
-    "Each point with the words it came from. Nothing here is a diagnosis.",
-    "ہر نکتہ ان الفاظ کے ساتھ جن سے لیا گیا۔ اس میں کوئی تشخیص نہیں۔",
-    "Har nukta un alfaaz ke saath jin se liya gaya. Is mein koi tashkhees nahi.",
-    "هر ټکی د هغو خبرو سره چې له هغو اخیستل شوی. دلته هېڅ تشخیص نشته.",
+    "Exactly as you wrote or said them. The marked parts are used above.",
+    "بالکل ویسے جیسے آپ نے لکھے یا کہے۔ نشان لگے حصے اوپر استعمال ہوئے ہیں۔",
+    "Bilkul waise jaise aap ne likhe ya kahe. Nishan lage hisse upar istemal hue hain.",
+    "په همغه ډول چې تاسو ولیکلې یا وویلې. نښه شوې برخې پورته کارول شوې دي.",
   ),
   notMentioned: c("Not mentioned", "ذکر نہیں کیا", "Zikr nahi kiya", "نه دی یاد شوی"),
   checkAndCorrect: c(

@@ -25,7 +25,7 @@ const COMPLAINT_READ: Updates = [
 const RAMBLE = "My head hurts badly and my heart is beating fast";
 
 const quoteOf = (draft: Draft, slot: string) =>
-  draft.excerpts.find((entry) => entry.slot === slot)?.quote;
+  draft.summary.items.find((entry) => entry.slot === slot)?.quote ?? undefined;
 
 async function aPatientWhoConsented() {
   const patientId = await aPatient();

@@ -798,20 +798,20 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .transcript{min-height:110px;line-height:1.55;resize:vertical;padding:13px}
 
-.step .excerpt-list{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;min-width:0}
+/* The summary: the main complaint is the largest thing in it. */
+.summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
-.step mark{display:inline-flex;gap:6px;align-items:center;white-space:pre-wrap;max-width:100%;overflow-wrap:anywhere;background:#fff1c4;color:#614306;border-radius:6px;padding:5px 10px;font-weight:700;font-size:.94rem}
+.summary .complaint{background:#fffdf7;border-color:#f0d48a}
 
-.step mark .excerpt{min-width:0;overflow-wrap:anywhere}
+.summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
-/* A long answer beside it must not squeeze the label until its words break. */
-.step mark .small{overflow-wrap:break-word}
+.summary dt{font-weight:700}
 
-.step mark button{flex:none;border-radius:6px;color:#78621f;padding:2px}
+.summary ul{margin:4px 0 0;padding-inline-start:20px}
 
-.step mark button:hover{background:#f6db82;color:#452408}
+.summary blockquote{margin:0;padding-inline-start:12px;border-inline-start:3px solid var(--line);line-height:1.65}
 
-.step mark button .ic{height:16px;width:16px}
+.summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
 .step .voice-box{display:flex;gap:16px;align-items:center}
 
@@ -866,7 +866,7 @@ button:focus:not(:focus-visible){outline:none}
 
 .packet .s2{background:#fffdf7;border-color:#f2e8cd}
 
-.packet .step .quote,.step .excerpt-list{unicode-bidi:plaintext}
+.packet .step .quote{unicode-bidi:plaintext}
 
 .share-caption{display:flex;align-items:flex-start;gap:11px}
 

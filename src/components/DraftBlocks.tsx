@@ -4,82 +4,94 @@ import type { ReportContent } from "@/lib/server/reports";
 import type { Locale } from "@/packages/clinical-protocol";
 
 /**
- * The AI draft as three blocks: the patient's own words, the key points picked out
- * of them, and those points in detail. The same view is used for the patient (in
- * their language) and for the doctor (in English).
+ * The summary of what the patient told us: the main complaint, the questions and
+ * answers, then their own words with the parts used marked. The same view is used
+ * for the patient (in their language) and for the doctor (in English).
  */
 export default function DraftBlocks({
   content,
   locale,
   viewer = "patient",
+  unfinished = false,
 }: {
   content: ReportContent;
   locale: Locale;
   viewer?: "patient" | "doctor";
+  /** Questions are still being asked, so nothing counts as "not mentioned" yet. */
+  unfinished?: boolean;
 }) {
   const t = translator(locale);
   // A doctor reads about the patient, so the titles speak of "the patient".
   const doctor = viewer === "doctor";
-  const blocks = draftBlocks(content, locale);
+  const { complaint, answers, missing, words } = draftBlocks(content, locale, viewer);
+  const notSure = <span className="tag pending">{t("notSure")}</span>;
+  const missed = unfinished ? [] : missing;
   return (
-    <div className="stack">
-      <section className="panel stack">
-        <h3>{doctor ? "1. The patient's own words" : t("blockWordsTitle")}</h3>
-        <p className="muted small">
-          {doctor ? "Exactly as the patient wrote or said them." : t("blockWordsHint")}
-        </p>
-        {blocks.words.map((text, index) => (
-          <blockquote key={index} dir="auto">
-            {text}
-          </blockquote>
-        ))}
-      </section>
+    <div className="stack summary">
+      {complaint && (
+        <section className="panel stack complaint">
+          <h3>{complaint.label}</h3>
+          <p dir="auto">
+            <mark>{complaint.text}</mark>
+          </p>
+          {complaint.words && (
+            <p className="muted small" dir="auto">
+              “{complaint.words}”
+            </p>
+          )}
+          {!complaint.confirmed && notSure}
+        </section>
+      )}
+
+      {(answers.length > 0 || missed.length > 0) && (
+        <section className="panel stack">
+          <h3>{doctor ? "Questions and answers" : t("blockAnswersTitle")}</h3>
+          <p className="muted small">
+            {doctor
+              ? "Only what the patient reported. Nothing here is a diagnosis."
+              : t("blockAnswersHint")}
+          </p>
+          <dl className="stack">
+            {answers.map((line) => (
+              <div key={line.slot} className="line-item">
+                <dt>{line.label}</dt>
+                <dd dir="auto">{line.text}</dd>
+                {line.words && (
+                  <dd className="muted small" dir="auto">
+                    “{line.words}”
+                  </dd>
+                )}
+                {!line.confirmed && notSure}
+              </div>
+            ))}
+          </dl>
+          {missed.length > 0 && (
+            <div className="muted small">
+              {t("notMentioned")}:
+              <ul>
+                {missed.map((item) => (
+                  <li key={item.slot}>{item.label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="panel stack">
-        <h3>{doctor ? "2. The key points" : t("blockPointsTitle")}</h3>
-        <p className="muted small">
-          {doctor ? "Only what the patient reported." : t("blockPointsHint")}
-        </p>
-        <ul>
-          {blocks.keyPoints.map((point) => (
-            <li key={point.slot}>
-              <strong>{point.label}:</strong> <span dir="auto">{point.value}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="panel stack">
-        <h3>{doctor ? "3. Those points in detail" : t("blockDetailTitle")}</h3>
+        <h3>{doctor ? "The patient's own words" : t("blockWordsTitle")}</h3>
         <p className="muted small">
           {doctor
-            ? "Each point with the full sentence it came from, in the patient's own words. Nothing here is a diagnosis."
-            : t("blockDetailHint")}
+            ? "Exactly as the patient wrote or said them. The marked parts are used above."
+            : t("blockWordsHint")}
         </p>
-        {blocks.details.map((section) => (
-          <div key={section.section} className="stack">
-            <h4>{section.heading}</h4>
-            <dl className="stack">
-              {section.points.map((point) => (
-                <div key={point.slot} className="line-item">
-                  {point.label !== section.heading && <dt>{point.label}</dt>}
-                  <dd dir="auto">{point.value}</dd>
-                  {(point.context ?? point.quote) && (
-                    <dd className="muted small" dir="auto">
-                      “{point.context ?? point.quote}”
-                    </dd>
-                  )}
-                  {!point.confirmed && <span className="tag pending">{t("notSure")}</span>}
-                </div>
-              ))}
-            </dl>
-          </div>
+        {words.map((parts, index) => (
+          <blockquote key={index} dir="auto">
+            {parts.map((part, place) =>
+              part.used ? <mark key={place}>{part.text}</mark> : part.text,
+            )}
+          </blockquote>
         ))}
-        {blocks.missing.length > 0 && (
-          <p className="muted small">
-            {t("notMentioned")}: {blocks.missing.map((item) => item.label).join(", ")}
-          </p>
-        )}
       </section>
     </div>
   );

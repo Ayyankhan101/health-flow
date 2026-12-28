@@ -84,9 +84,8 @@
 :root[data-theme=dark] .step.s3 .index{background:#2b2750;color:#c3b8fa}
 :root[data-theme=dark] .step .hint{color:var(--profile-muted)}
 :root[data-theme=dark] .step .subtle{background:var(--lite)}
-:root[data-theme=dark] .step mark{background:#4a3a12;color:#ffe5a3}
-:root[data-theme=dark] .step mark button{color:#e8cd86}
-:root[data-theme=dark] .step mark button:hover{background:#66501a;color:#fff}
+:root[data-theme=dark] .summary mark{background:#4a3a12;color:#ffe5a3}
+:root[data-theme=dark] .summary .complaint{background:#2a2416;border-color:#4d4222}
 :root[data-theme=dark] .packet .s3{background:#1c1c33;border-color:#38345c}
 :root[data-theme=dark] .packet .s2{background:#2a2416;border-color:#4d4222}
 :root[data-theme=dark] .step .voice-btn.speaking{background:#c0352b}
