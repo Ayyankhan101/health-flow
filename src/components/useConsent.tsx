@@ -1,0 +1,45 @@
+"use client";
+
+import { useState } from "react";
+import { errorText, translator } from "@/i18n/app";
+import type { Locale } from "@/packages/clinical-protocol";
+import { send } from "./request";
+
+/**
+ * The patient's permission, asked for on the page that needs it. `given` is what the
+ * server knows; `box` is the checkbox to show, or false when nothing is missing.
+ */
+export function useConsent(
+  locale: Locale,
+  given: boolean,
+  onProblem: (text: string) => void,
+) {
+  const [agreed, setAgreed] = useState(given);
+  const [granted, setGranted] = useState(given);
+
+  /** Records the permission when the box is ticked. False when it is still missing. */
+  async function ensure(): Promise<boolean> {
+    if (granted) return true;
+    if (!agreed) {
+      onProblem(errorText(locale, "consent_required"));
+      return false;
+    }
+    const result = await send("/api/consent", {});
+    if (result.ok) setGranted(true);
+    else onProblem(errorText(locale, result.code));
+    return result.ok;
+  }
+
+  const box = !granted && (
+    <label className="check consent">
+      <input
+        type="checkbox"
+        checked={agreed}
+        onChange={(event) => setAgreed(event.target.checked)}
+      />
+      <span>{translator(locale)("consentLabel")}</span>
+    </label>
+  );
+
+  return { ensure, box };
+}

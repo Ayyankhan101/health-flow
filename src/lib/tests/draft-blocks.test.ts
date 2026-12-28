@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportContent, ReportEntry } from "../server/reports";
-import { draftBlocks } from "../draft-blocks";
+import { draftBlocks, withChanges } from "../draft-blocks";
 
 const entry = (
   overrides: Partial<ReportEntry> & Pick<ReportEntry, "slot">,
@@ -131,6 +131,30 @@ describe("the summary of a report", () => {
         expect(reported.has(line.words)).toBe(true);
       }
     }
+  });
+});
+
+describe("changes the patient has not sent yet", () => {
+  const after = (changes: Parameters<typeof withChanges>[1]) =>
+    draftBlocks(withChanges(urdu, changes), "ur");
+
+  it("show in the summary as the patient wrote them", () => {
+    const { complaint, answers } = after({ duration: " تین دن " });
+    expect(answers[0]).toMatchObject({ text: "تین دن", confirmed: true });
+    expect(complaint!.text).toBe("کھانسی");
+  });
+
+  it("move an emptied line to what was not mentioned, and an answered one out of it", () => {
+    expect(after({ duration: " " }).missing.map((item) => item.slot)).toEqual(["duration"]);
+    const answered = draftBlocks(withChanges(content, { allergies: "Dust" }), "en");
+    expect(answered.answers.map((line) => line.text)).toContain("Dust");
+    expect(answered.missing.map((item) => item.slot)).toEqual(["current_medicines"]);
+  });
+
+  it("leave the report itself as it is", () => {
+    const before = structuredClone(urdu);
+    after({ duration: "تین دن" });
+    expect(urdu).toEqual(before);
   });
 });
 

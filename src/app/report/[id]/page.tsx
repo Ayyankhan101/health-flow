@@ -1,13 +1,12 @@
 import { redirect } from "next/navigation";
-import DraftBlocks from "@/components/DraftBlocks";
-import ReportForm from "@/components/ReportForm";
-import ReportLines from "@/components/ReportLines";
-import { translator } from "@/i18n/app";
+import PatientReport from "@/components/PatientReport";
+import { errorText, translator } from "@/i18n/app";
+import { appointmentForReport } from "@/lib/server/appointments";
 import { activeConsent } from "@/lib/server/consent";
 import { AppError } from "@/lib/server/errors";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound, queryUuid } from "@/lib/server/page";
-import { patientReport } from "@/lib/server/reports";
+import { patientReport, reportHolder } from "@/lib/server/reports";
 import { requirePage } from "@/lib/server/session";
 import {
   EMERGENCY_COPY,
@@ -26,7 +25,7 @@ export default async function Report({
 }) {
   const user = await requirePage("patient");
   const { id } = await params;
-  // Passed on only as a well-formed id; the server decides whether it still takes answers.
+  // Used only as a well-formed id; the server decides whether it still takes answers.
   const appointmentId = queryUuid((await searchParams).appointment);
   const locale = await getLocale();
   const t = translator(locale);
@@ -43,12 +42,19 @@ export default async function Report({
     }),
   );
   const { content } = report;
-  const consent = await activeConsent(user.id);
+  const [consent, holder, visit] = await Promise.all([
+    activeConsent(user.id),
+    reportHolder(user.id, report.submissionId),
+    appointmentId ? appointmentForReport(user.id, appointmentId) : null,
+  ]);
+  // One doctor at a time: a summary a visit holds already is only updated there.
+  const waiting = holder.doctorName ? null : visit;
+  const readOnly = holder.reviewed || report.status === "discarded";
 
   return (
     <div className="wrap page medium">
       <h1>{t("summaryTitle")}</h1>
-      <p className="muted">{t("reportLead")}</p>
+      {!readOnly && <p className="muted">{t("reportLead")}</p>}
       {content.redFlag && (
         <p
           className={content.redFlag.severity === "emergency" ? "error" : "warn"}
@@ -59,35 +65,24 @@ export default async function Report({
             : URGENT_COPY[locale].body}
         </p>
       )}
-      <DraftBlocks content={content} locale={locale} />
-      <div className="panel stack">
-        <h3>{t("checkAndCorrect")}</h3>
-        {report.status === "discarded" ? (
-          <ReportLines content={content} locale={locale} />
-        ) : (
-          <ReportForm
-            content={content}
-            locale={locale}
-            saveUrl={`/api/reports/${report.submissionId}`}
-            saveLabel={
-              appointmentId
-                ? t("submitReport")
-                : report.status === "submitted"
-                  ? t("saveChanges")
-                  : t("saveAnswers")
-            }
-            savedLabel={t("submitted")}
-            askConsent={!consent}
-            next={{ href: "/doctors", label: t("findDoctorWithReport") }}
-            sendTo={
-              appointmentId
-                ? { appointmentId, submissionId: report.submissionId }
-                : undefined
-            }
-          />
-        )}
-        <p className="quiet">{REPORT_DISCLAIMER[locale]}</p>
-      </div>
+      {waiting && !waiting.open && (
+        <p className="warn">{errorText(locale, "too_late_to_add_report")}</p>
+      )}
+      <PatientReport
+        submissionId={report.submissionId}
+        status={report.status}
+        version={report.version}
+        content={content}
+        holder={holder}
+        sendTo={
+          waiting?.open
+            ? { appointmentId: waiting.id, doctorName: waiting.doctorName }
+            : null
+        }
+        consented={Boolean(consent)}
+        locale={locale}
+      />
+      <p className="quiet">{REPORT_DISCLAIMER[locale]}</p>
     </div>
   );
 }

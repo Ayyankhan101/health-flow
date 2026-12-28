@@ -5,8 +5,10 @@ import { translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
 import { getTemplate } from "@/packages/clinical-protocol";
+import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
+import PatientReport from "../PatientReport";
 import RecordIntake from "../RecordIntake";
 
 vi.mock("next/navigation", () => ({
@@ -119,7 +121,144 @@ describe("answers in the health record", () => {
   });
 });
 
+describe("the finished summary", () => {
+  const nobody = { doctorName: null, sent: false, reviewed: false };
+  const withDoctor = { doctorName: "Dr. Bilal", sent: true, reviewed: false };
+  const page = (props: Partial<Parameters<typeof PatientReport>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(PatientReport, {
+        submissionId: draft.submissionId,
+        status: "submitted",
+        version: 2,
+        content: summary,
+        holder: nobody,
+        consented: true,
+        locale: "en",
+        ...props,
+      }),
+    );
+  const bookedVisit = { appointmentId: "visit", doctorName: "Dr. Bilal" };
+
+  it("can be sent to the doctor it is for, by name", () => {
+    const html = page({ status: "ready", sendTo: bookedVisit });
+    expect(html).toContain("Send to Dr. Bilal</button>");
+    expect(html).not.toContain(t("saveAnswers"));
+  });
+
+  it("lets the patient change every line, the main complaint too, or answer a missing one", () => {
+    const html = page();
+    expect(html).toContain(`${t("change")}: Main complaint`);
+    expect(html).toContain(`${t("change")}: How long`);
+    expect(html).toContain(`${t("answerNow")}: `);
+  });
+
+  it("is saved first when there is no visit, then offers to book one", () => {
+    const unsaved = page({ status: "ready" });
+    expect(unsaved).toContain(t("saveAnswers"));
+    expect(unsaved).not.toContain(t("findDoctorWithReport"));
+    const saved = page();
+    expect(saved).toContain(`disabled="">${t("saveChanges")}`);
+    expect(saved).toContain(t("findDoctorWithReport"));
+  });
+
+  it("goes back to the questions only until it is saved", () => {
+    expect(page({ status: "ready" })).toContain('href="/intake"');
+    expect(page({ status: "ready", sendTo: bookedVisit })).toContain(
+      'href="/intake?appointment=visit"',
+    );
+    expect(page()).not.toContain('href="/intake');
+  });
+
+  it("can be changed after sending, but not removed", () => {
+    const html = page({ holder: withDoctor });
+    expect(html).toContain(t("answersSent"));
+    expect(html).toContain(`${t("change")}: How long`);
+    // Nothing to send until a line changes.
+    expect(html).toContain(`disabled="">${t("sendChanges")}`);
+    expect(html).not.toContain(t("removeDraft"));
+    expect(page()).toContain(t("removeDraft"));
+  });
+
+  it("can only be read once a doctor has checked it, or a newer one took its place", () => {
+    const checked = page({ holder: { ...withDoctor, reviewed: true } });
+    expect(checked).toContain(t("err_already_reviewed"));
+    expect(checked).not.toContain("<button");
+    const old = page({ status: "discarded" });
+    expect(old).not.toContain(t("change"));
+    expect(old).toContain(t("removeDraft"));
+  });
+
+  it("asks for permission when the patient has not given it", () => {
+    expect(page()).not.toContain('type="checkbox"');
+    expect(page({ consented: false })).toContain('type="checkbox"');
+  });
+});
+
+describe("the summary on the doctor's page", () => {
+  const corrected: ReportContent = {
+    ...summary,
+    items: summary.items.map((item) =>
+      item.slot === "duration"
+        ? { ...item, correction: { from: "2 days", reason: "Asked again" } }
+        : item,
+    ),
+  };
+  const page = (props: Partial<Parameters<typeof DoctorReport>[0]> = {}) =>
+    renderToStaticMarkup(
+      createElement(DoctorReport, {
+        appointmentId: "visit",
+        report: { content: summary, original: summary, reviewed: false, version: 2 },
+        ...props,
+      }),
+    );
+  const report = { content: corrected, original: summary, reviewed: true, version: 3 };
+
+  it("comes first, then the review, with corrections and the first draft closed", () => {
+    const html = page();
+    expectInOrder(html, [
+      "<mark>My lower belly hurts</mark>",
+      "The patient&#x27;s own words",
+      ">Mark as reviewed</button>",
+      "<summary>Correct a line</summary>",
+      "<summary>First AI draft</summary>",
+    ]);
+    expect(html).not.toContain("<details open");
+  });
+
+  it("is not marked as reviewed a second time", () => {
+    expect(page({ report })).not.toContain(">Mark as reviewed</button>");
+    expect(page({ report })).toContain("Reviewed by doctor");
+  });
+
+  it("shows what a doctor corrected, and why, beside the line", () => {
+    const html = page({ report });
+    expectInOrder(html, [
+      "Since Friday</dd>",
+      "Corrected from “2 days”. Reason: Asked again",
+      "The patient&#x27;s own words",
+    ]);
+    expect(page()).not.toContain("Corrected from");
+  });
+});
+
 describe("the intake screen", () => {
+  it("names the doctor on the way to sending, right under the summary", () => {
+    const ready = { ...draft, status: "ready" as const, question: null, progress: null };
+    const appointment = {
+      id: "visit",
+      doctorName: "Dr. Bilal",
+      specialty: "Gynecologist",
+      when: "Monday",
+    };
+    expectInOrder(intake({ initial: ready, appointment }), [
+      t("blockWordsTitle"),
+      `href="/report/${draft.submissionId}?appointment=visit"`,
+      "Check and send to Dr. Bilal",
+      t("removeDraft"),
+    ]);
+    expect(intake({ initial: ready })).toContain(t("reviewDetails"));
+  });
+
   it("shows the summary above the question, and how many questions there are", () => {
     expectInOrder(intake(), [
       t("summaryTitle"),

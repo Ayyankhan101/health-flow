@@ -792,7 +792,7 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .tabrow button{padding:6px 12px;font-size:.89rem}
 
-.step .hint{color:#526763;font-size:.89rem;line-height:1.5}
+:is(.step,.line-edit) .hint{color:#526763;font-size:.89rem;line-height:1.5}
 
 .step .quote{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:1rem}
 
@@ -813,25 +813,28 @@ button:focus:not(:focus-visible){outline:none}
 
 .summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
-.step .voice-box{display:flex;gap:16px;align-items:center}
+.voice-box{display:flex;gap:16px;align-items:center}
 
-.step .voice-box textarea{flex:1;min-width:0}
+.voice-box textarea{flex:1;min-width:0}
 
 /* The Voice button stays on the right in right-to-left languages too. */
-[dir=rtl] .step .voice-box{flex-direction:row-reverse}
+[dir=rtl] .voice-box{flex-direction:row-reverse}
 
-.step .voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
+.btn.voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
 
-.step .voice-btn .ic{width:34px;height:34px}
+.voice-btn .ic{width:34px;height:34px}
 
-.step .voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 
 /* Small beside the main buttons, and still easy to hit with a thumb. */
-.step .voice-tools .btn,.summary .btn{min-height:44px;padding:8px 15px;font-size:.89rem}
+.voice-tools .btn,.summary .btn:not(.voice-btn){min-height:44px;padding:8px 15px;font-size:.89rem}
 
 .summary li:has(.btn){margin-block:8px}
 
-.step .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
+/* A line of the summary while the patient rewrites it. */
+.line-edit{margin-block:6px}
+
+:is(.step,.line-edit) .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
 
 .step .consent{border-top:1px solid var(--line);padding-top:12px;font-size:.9rem}
 
@@ -844,8 +847,8 @@ button:focus:not(:focus-visible){outline:none}
 .step summary{color:var(--deep)}
 
 /* The ring stays when reduced motion turns the pulse off. */
-.step .voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
-.step .voice-btn.speaking:hover{background:#a02f25}
+.voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.voice-btn.speaking:hover{background:#a02f25}
 
 @keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 
@@ -892,9 +895,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step-head .tabrow button{padding:7px}
 
- .step .voice-box{gap:12px}
+ .voice-box{gap:12px}
 
- .step .voice-btn{width:64px;height:64px}
+ .btn.voice-btn{width:64px;height:64px}
 
  .step .transcript{min-height:142px}
 
@@ -924,7 +927,7 @@ button:focus:not(:focus-visible){outline:none}
 
 .booked-banner h3{font-size:1.1rem}
 
-.step .hint:empty{display:none}
+:is(.step,.line-edit) .hint:empty{display:none}
 
 #manualQuote{flex-wrap:wrap;gap:6px}
 

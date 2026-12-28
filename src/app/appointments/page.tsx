@@ -66,9 +66,21 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
             </p>
             {row.submissionId &&
               (row.status === "confirmed" || row.status === "completed") && (
-                <span className={row.reviewed ? "tag" : "tag pending"}>
-                  {row.reviewed ? t("reviewed") : t("notReviewed")}
-                </span>
+                <div className="row tools">
+                  {/* A doctor gets the answers of a visit with a fee once it is paid. */}
+                  <span className={row.awaitsPayment ? "tag pending" : "tag"}>
+                    {row.reviewed
+                      ? t("reviewed")
+                      : row.awaitsPayment
+                        ? t("answersSaved")
+                        : t("answersSent")}
+                  </span>
+                  {!row.reviewed && row.status === "confirmed" && (
+                    <Link className="btn outline" href={`/report/${row.submissionId}`}>
+                      {t("viewOrChange")}
+                    </Link>
+                  )}
+                </div>
               )}
             {row.canAddReport && (
               <Link className="btn big" href={`/intake?appointment=${row.id}`}>
@@ -114,11 +126,6 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
               {row.status === "completed" && (
                 <Link className="btn alt" href="/records">
                   {t("navRecords")}
-                </Link>
-              )}
-              {row.submissionId && !row.reviewed && row.status === "confirmed" && (
-                <Link className="btn outline" href={`/report/${row.submissionId}`}>
-                  {t("viewReport")}
                 </Link>
               )}
             </div>

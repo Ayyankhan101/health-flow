@@ -30,6 +30,7 @@ export default function DraftBlocks({
   const { complaint, answers, missing, words } = draftBlocks(content, locale, viewer);
   const notSure = <span className="tag pending">{t("notSure")}</span>;
   const missed = unfinished ? [] : missing;
+  const complaintAction = complaint && action?.(complaint, false);
   return (
     <div className="stack summary">
       {complaint && (
@@ -44,7 +45,7 @@ export default function DraftBlocks({
             </p>
           )}
           {!complaint.confirmed && notSure}
-          {action && <div>{action(complaint, false)}</div>}
+          {complaintAction && <div>{complaintAction}</div>}
         </section>
       )}
 
@@ -57,19 +58,22 @@ export default function DraftBlocks({
               : t("blockAnswersHint")}
           </p>
           <dl className="stack">
-            {answers.map((line) => (
-              <div key={line.slot} className="line-item">
-                <dt>{line.label}</dt>
-                <dd dir="auto">{line.text}</dd>
-                {line.words && (
-                  <dd className="muted small" dir="auto">
-                    “{line.words}”
-                  </dd>
-                )}
-                {!line.confirmed && notSure}
-                {action && <dd>{action(line, false)}</dd>}
-              </div>
-            ))}
+            {answers.map((line) => {
+              const beside = action?.(line, false);
+              return (
+                <div key={line.slot} className="line-item">
+                  <dt>{line.label}</dt>
+                  <dd dir="auto">{line.text}</dd>
+                  {line.words && (
+                    <dd className="muted small" dir="auto">
+                      “{line.words}”
+                    </dd>
+                  )}
+                  {!line.confirmed && notSure}
+                  {beside && <dd>{beside}</dd>}
+                </div>
+              );
+            })}
           </dl>
           {missed.length > 0 && (
             <div className="muted small">

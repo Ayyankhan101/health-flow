@@ -397,6 +397,26 @@ export const APP_COPY = {
     "Mere jawabat par wapas",
     "بېرته زما ځوابونو ته",
   ),
+  changeDone: c("Done", "ہو گیا", "Ho gaya", "وشو"),
+  undoChange: c("Undo", "تبدیلی واپس لیں", "Tabdeeli wapas lein", "بدلون بېرته کړئ"),
+  changedNotSent: c(
+    "Changed. Not sent yet.",
+    "بدل دیا گیا۔ ابھی بھیجا نہیں گیا۔",
+    "Badal diya gaya. Abhi bheja nahi gaya.",
+    "بدل شو. لا نه دی لیږل شوی.",
+  ),
+  checkAndSendTo: c(
+    "Check and send to {doctor}",
+    "دیکھیں اور {doctor} کو بھیجیں",
+    "Dekhein aur {doctor} ko bhejein",
+    "وګورئ او {doctor} ته یې ولیږئ",
+  ),
+  sendTo: c(
+    "Send to {doctor}",
+    "{doctor} کو بھیجیں",
+    "{doctor} ko bhejein",
+    "{doctor} ته یې ولیږئ",
+  ),
   removeDraft: c(
     "Remove draft",
     "یہ جوابات ہٹائیں",
@@ -474,11 +494,17 @@ export const APP_COPY = {
     "Aap ke alfaz se",
     "ستاسو له ټکو",
   ),
-  submitReport: c(
-    "Send my answers",
-    "میرے جوابات بھیجیں",
-    "Mere jawabat bhejein",
-    "زما ځوابونه ولیږئ",
+  sendChanges: c(
+    "Send changes",
+    "تبدیلیاں بھیجیں",
+    "Tabdeeliyan bhejein",
+    "بدلونونه ولیږئ",
+  ),
+  changesSent: c(
+    "Saved. Your doctor will see this version.",
+    "محفوظ ہو گیا۔ ڈاکٹر یہی نئی بات دیکھے گا۔",
+    "Mehfooz ho gaya. Doctor yehi nayi baat dekhega.",
+    "خوندي شو. ډاکټر به همدا نوې بڼه وویني.",
   ),
   saveAnswers: c(
     "Save my answers",
@@ -517,7 +543,12 @@ export const APP_COPY = {
   statusCancelled: c("Cancelled", "منسوخ", "Mansookh", "لغوه شوې"),
   statusMissed: c("Missed", "رہ گئی", "Reh gayi", "پاتې شوې"),
   join: c("Join call", "کال میں شامل ہوں", "Call join karein", "کال ته ورشئ"),
-  viewReport: c("View report", "رپورٹ دیکھیں", "Report dekhein", "راپور وګورئ"),
+  viewOrChange: c(
+    "View or change",
+    "دیکھیں یا بدلیں",
+    "Dekhein ya badlein",
+    "وګورئ یا یې بدل کړئ",
+  ),
   tellDoctorProblem: c(
     "Tell the doctor your problem",
     "ڈاکٹر کو اپنا مسئلہ بتائیں",
@@ -1231,12 +1262,6 @@ export const APP_COPY = {
     "په همغه ډول چې تاسو ولیکلې یا وویلې. نښه شوې برخې پورته کارول شوې دي.",
   ),
   notMentioned: c("Not mentioned", "ذکر نہیں کیا", "Zikr nahi kiya", "نه دی یاد شوی"),
-  checkAndCorrect: c(
-    "Check and correct",
-    "دیکھیں اور درست کریں",
-    "Dekhein aur durust karein",
-    "وګورئ او سم یې کړئ",
-  ),
 
   // The lifelong medical log
   logAccountCreated: c(

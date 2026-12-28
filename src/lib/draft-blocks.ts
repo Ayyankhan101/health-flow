@@ -81,6 +81,26 @@ function markedWords(texts: string[], quotes: string[]): WordPart[][] {
   });
 }
 
+/** The report with lines the patient rewrote but has not sent. An empty text clears one. */
+export function withChanges(
+  content: ReportContent,
+  changes: Partial<Record<SlotKey, string>>,
+): ReportContent {
+  const items = content.items.map((item): ReportEntry => {
+    const text = changes[item.slot]?.trim();
+    if (text === undefined) return item;
+    return {
+      slot: item.slot,
+      value: text || null,
+      quote: null,
+      status: text ? "provided" : "not_provided",
+      verified: Boolean(text),
+      by: "patient",
+    };
+  });
+  return { ...content, items };
+}
+
 /**
  * A report as its reader sees it, the main complaint first. Everything shown is
  * something the patient said or a person wrote: the blocks only arrange it, so they

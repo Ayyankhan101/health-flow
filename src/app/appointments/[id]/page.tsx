@@ -1,11 +1,9 @@
 import Link from "next/link";
 import ActionButton from "@/components/ActionButton";
 import ConsultForm from "@/components/ConsultForm";
+import DoctorReport from "@/components/DoctorReport";
 import Icon from "@/components/Icon";
-import ReportForm from "@/components/ReportForm";
-import DraftBlocks from "@/components/DraftBlocks";
 import PatientVisitPage from "@/components/PatientVisit";
-import ReportLines from "@/components/ReportLines";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
@@ -18,7 +16,6 @@ import {
 } from "@/lib/server/review";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
-import { getSlot, RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
 import { awaitsPayment } from "@/packages/payments";
 
 export const dynamic = "force-dynamic";
@@ -47,10 +44,6 @@ export default async function Consultation({
     latestPrescription(row.id),
   ]);
   const over = Date.now() > row.startsAt.getTime() + row.durationMinutes * 60_000;
-  const flag = report?.content.redFlag;
-  const rule = RED_FLAG_RULES.find((entry) => entry.id === flag?.ruleId);
-  const missing =
-    report?.content.items.filter((item) => item.status === "not_provided") ?? [];
 
   return (
     <div className="wrap page medium" dir="ltr">
@@ -107,50 +100,14 @@ export default async function Consultation({
         </dl>
       </div>
 
-      <div className="panel stack">
+      <section className="stack">
         <h2>Symptom report</h2>
-        {!report ? (
-          <p className="quiet">No report was attached to this visit.</p>
+        {report ? (
+          <DoctorReport appointmentId={row.id} report={report} />
         ) : (
-          <>
-            <span className={report.reviewed ? "tag" : "tag pending"}>
-              {report.reviewed ? "Reviewed by doctor" : "Not yet reviewed by doctor"}
-            </span>
-            {rule && (
-              <p className="error" role="alert">
-                Warning flag ({rule.severity}): {rule.id.replaceAll(/[._-]/g, " ")}
-              </p>
-            )}
-            {missing.length > 0 && (
-              <p className="warn">
-                Missing:{" "}
-                {missing
-                  .map((item) => getSlot(item.slot)?.label.en ?? item.slot)
-                  .join(", ")}
-              </p>
-            )}
-            <ReportForm
-              content={report.content}
-              locale="en"
-              quoteLabel="From the patient's words"
-              saveUrl={`/api/appointments/${row.id}/review`}
-              saveLabel={report.reviewed ? "Save changes" : "Mark as reviewed"}
-              savedLabel="Report reviewed."
-              askReason
-              version={report.version}
-            />
-            <details open>
-              <summary>The patient&apos;s three-block draft</summary>
-              <DraftBlocks content={report.content} locale="en" viewer="doctor" />
-            </details>
-            <details>
-              <summary>First AI draft</summary>
-              <ReportLines content={report.original} locale="en" />
-            </details>
-            <p className="quiet">{REPORT_DISCLAIMER.en}</p>
-          </>
+          <p className="quiet">No report was attached to this visit.</p>
         )}
-      </div>
+      </section>
 
       {(row.status === "confirmed" || row.status === "completed") && (
         <div className="panel stack">
