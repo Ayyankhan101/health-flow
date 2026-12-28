@@ -185,6 +185,170 @@ describe("red flag rules", () => {
     expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).toBeNull();
   });
 
+  // It was not there, and now it is. Or it was never as bad as this.
+  it.each([
+    "pehle chest pain nahi hota tha ab ho raha hai",
+    "pehle seene mein dard nahi hota tha, ab ho raha hai",
+    "seene mein dard nahi tha lekin ab hai",
+    "seene mein dard nahi hota tha ab hota hai",
+    "kal tak chest pain nahi tha aaj subah se hai",
+    "kal tak seene mein dard nahi tha, aaj subah se hai",
+    "kal raat tak chest pain nahi tha",
+    "mujhe chest pain nahi ho raha tha kal raat tak",
+    "shortness of breath nahi thi pehle ab hai",
+    "seene mein dard nahi laga tha pehle aaj laga hai",
+    "pehle kabhi daura nahi para, aaj para hai",
+    "chest pain hai kabhi nahi hua aisa",
+    "seene mein dard hai mujhe kabhi nahi hota tha",
+    "bete ko daura hua hai kabhi nahi hua tha",
+    "bete ko seizure aya hai kabhi nahi aya tha",
+    "aisa seene mein dard kabhi nahi hua",
+    "itna tez bukhar kabhi nahi hua",
+    "پہلے سینے میں درد نہیں ہوتا تھا اب ہو رہا ہے",
+    "کل تک سینے میں درد نہیں تھا آج صبح سے ہے",
+    "سینے میں درد ہو رہا ہے کبھی نہیں ہوا ایسا",
+    "بیٹے کو دورہ ہوا ہے کبھی نہیں ہوا تھا",
+    "مخکې هیڅکله د سینې درد نه دی شوی نن شوی دی",
+    "I haven't had chest pain like this before",
+    "I have never had chest pain like this before",
+    "I never had chest pain before today",
+    "I've never had such bad chest pain",
+    "I didn't have chest pain until this morning",
+    "I didn't have any chest pain before but now I do",
+  ])("raises the warning when the symptom is new or worse than ever: %s", (text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).not.toBeNull();
+  });
+
+  it.each([
+    "baith kar seene mein dard nahi hota chalne se hota hai",
+    "seene mein dard nahi hai chalne se hota hai",
+    "seene mein dard nahi hota khansi se hota hai",
+    "آرام میں سینے میں درد نہیں ہوتا چلنے سے ہوتا ہے",
+    "د سینې درد نه لرم کله چې ګرځم بیا لرم",
+    "I don't get chest pain at rest only when I climb stairs",
+    "seene mein dard nahi hai thora sa hai",
+  ])("raises the warning when the symptom comes at some times only: %s", (text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")?.id).toBe("chest_pain");
+  });
+
+  it.each([
+    "no one understands me I want to die",
+    "I'm not okay I want to die",
+    "there is no point in living I want to end my life",
+    "I cannot sleep and I'm not eating I want to kill myself",
+    "I could not sleep last night due to chest pain",
+    "not feeling well since morning chest pain and sweating",
+    "not able to walk weakness on one side",
+    "no it is chest pain not acidity",
+    "no medicine is helping my chest pain",
+    "painkillers are not working for my chest pain",
+    "no fever no cough chest pain since morning",
+    "no fever or cough chest pain since morning",
+    "I do not know if it is gas or chest pain",
+    "not sure if fever or chest pain",
+    "no idea why chest pain started",
+    "without any reason chest pain started",
+    "no no I have chest pain",
+    "no I think I have chest pain",
+    "chest pain no fever",
+    "chest pain: no relief",
+    "No appetite, weakness, chest pain or cough",
+    "no signs of chest pain improving",
+    "never without chest pain",
+    "not a day without fever or chest pain",
+    "seene mein dard nahi gaya",
+    "seene mein dard hai bas neend nahi aati",
+    "zyada khoon nahi ruk raha",
+    "نه د سینې درد لرم",
+    "نه د سینې درد لرم خوب نه راځي",
+  ])("raises the warning when a no before or behind has its own words: %s", (text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "en")).not.toBeNull();
+  });
+
+  it.each([
+    // Polite words around the answer.
+    "seene mein dard nahi ji",
+    "nahi ji seene mein dard nahi hai",
+    "seene mein dard nahi alhamdulillah",
+    "seene mein dard nahi allah ka shukar hai",
+    "seene mein dard nahi doctor sahab",
+    "chest pain nahi ji",
+    "سینے میں درد نہیں جی",
+    "سینے میں درد نہیں الحمدللہ",
+    "د سینې درد نشته الحمدلله",
+    // Something else instead.
+    "seene mein dard nahi khansi hai",
+    "seene mein dard nahi hai khansi hai",
+    "seene mein dard nahi hai neend nahi aati",
+    "seene mein dard nahi pet mein dard hai",
+    "seene mein dard nahi balke pet mein dard hai",
+    "seene mein dard hai nahi bas khansi hai",
+    "daura nahi chakkar aate hain",
+    "tez bukhar nahi halka sa hai",
+    "tez bukhar nahi hai halka sa hai",
+    "zyada khoon nahi thora sa aaya",
+    "سینے میں درد نہیں پیٹ میں درد ہے",
+    "سینے میں درد نہیں ہے کھانسی ہے",
+    "د سینې درد نه بلکې د ګېډې درد لرم",
+    "لوړه تبه نشته یوازې لږ تبه ده",
+    // Well again, or never ill.
+    "seene mein dard nahi ab theek hoon",
+    "seene mein dard nahi hai, ab theek hoon",
+    "seene mein dard nahi bilkul theek hoon",
+    "tez bukhar nahi ab theek hai",
+    "سینے میں درد نہیں اب ٹھیک ہوں",
+    "seene mein dard nahi hai abhi",
+    "seene mein dard nahi hai pehle bhi nahi tha",
+    "aaj tak seene mein dard nahi hua",
+    // Other everyday ways to say it.
+    "seene mein dard nhi hai",
+    "seene mein dard ki koi shikayat nahi",
+    "seene mein dard wagaira kuch nahi",
+    "khudkushi ka koi khayal nahi",
+    "نه تبه لرم نه د سینې درد",
+    "نه تبه لرم او نه د سینې درد",
+    "تشنج نه دی شوی",
+  ])("raises none for an everyday denial: %s", (text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "roman_ur")).toBeNull();
+  });
+
+  // The model writes the English lines of a report, mostly in this form.
+  it.each([
+    "No fever or chest pain",
+    "No fever, cough or chest pain",
+    "No fever, cough, or chest pain",
+    "No fever, chest pain or cough",
+    "No fever or cough or chest pain",
+    "No chest pain or shortness of breath",
+    "Cough without fever or chest pain",
+    "Denies fever or chest pain",
+    "No history of seizures or chest pain",
+    "I don't have chest pain or shortness of breath",
+    "no fits or seizures",
+    "No fever nor chest pain",
+    "No chest pain, only a cough",
+    "Chest pain: none",
+    "Chest pain: no",
+    "chest pain is not there",
+    "chest pain not at all",
+    "I am not having chest pain",
+    "I haven't got chest pain",
+    "I don't really have chest pain",
+    "I do not think I have chest pain",
+    "no I don't think I have any chest pain",
+    "I have never had a seizure before",
+    "No recent chest pain",
+    "Not currently having chest pain",
+    "No associated fever or chest pain",
+    "No other symptoms such as fever or chest pain",
+    "No symptoms like chest pain",
+    "No family history of seizures",
+    "No swelling of the feet or chest pain",
+    "No loss of appetite, weakness or chest pain",
+  ])("raises none for an English denial: %s", (text) => {
+    expect(evaluateRedFlagsAnyLanguage(text, "en")).toBeNull();
+  });
+
   it("reads a no with its own line only, as in a report with a line for each answer", () => {
     const flag = (text: string) => evaluateRedFlagsAnyLanguage(text, "roman_ur");
     expect(flag("Cough\nseene mein dard nahi\n2 days")).toBeNull();

@@ -8,12 +8,12 @@ export {
   type TemplateId,
 } from "./lib/templates";
 export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";
+export { normalizeText } from "./lib/denial";
 export {
   RED_FLAG_RULES,
   emergencyRuleCount,
   evaluateRedFlags,
   evaluateRedFlagsAnyLanguage,
-  normalizeText,
 } from "./lib/red-flags";
 export {
   BLOCKED_DIAGNOSES,

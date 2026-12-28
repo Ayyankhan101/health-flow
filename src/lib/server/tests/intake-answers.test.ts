@@ -83,11 +83,15 @@ describe("a warning that only the English line shows", () => {
     expect(next.question).toBeNull();
   });
 
-  it("is not raised by a line that denies it", async () => {
+  it.each([
+    "No chest pain",
+    "No fever or chest pain",
+    "No nausea, sweating, or chest pain",
+  ])("is not raised by a line that denies it: %s", async (value) => {
     const patientId = await aPatientWhoConsented();
     const model = reads([
       { slot: "chief_complaint", value: "Cough", quote: "khansi hai" },
-      { slot: "associated_symptoms", value: "No chest pain", quote: "dard nahi" },
+      { slot: "associated_symptoms", value, quote: "dard nahi" },
     ]);
     const draft = await startIntake(
       patientId,
