@@ -71,3 +71,59 @@ test("a doctor closes a visit that is over, and is not sent to its call", async 
   await expect(page.getByRole("button", { name: "Cancel visit" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Join the call" })).toHaveCount(0);
 });
+
+test("the camera goes off when the patient leaves before the call began", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await moveTo(visit.id, new Date());
+  await patientSignsIn(page, visit.email);
+  // The camera question stays open until the test answers it.
+  await page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const real = devices.getUserMedia.bind(devices);
+    const seen = window as unknown as { answer: () => void; tracks: MediaStreamTrack[] };
+    seen.tracks = [];
+    devices.getUserMedia = async (wanted) => {
+      await new Promise<void>((resolve) => (seen.answer = resolve));
+      const stream = await real(wanted);
+      seen.tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  const tracks = () =>
+    page.evaluate(() =>
+      (window as unknown as { tracks: MediaStreamTrack[] }).tracks.map(
+        (track) => track.readyState,
+      ),
+    );
+  const answer = () =>
+    page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  const leave = async () => {
+    await page.getByRole("link", { name: t("navAppointments"), exact: true }).click();
+    await expect(page).toHaveURL(/\/appointments$/);
+  };
+
+  await page.goto(`/appointments/${visit.id}/call`);
+  await page.getByRole("button", { name: t("joinCall") }).click();
+  await leave();
+  await answer();
+  await expect.poll(tracks).toEqual(["ended", "ended"]);
+
+  // The same when the camera is on and the server has not answered yet.
+  await page.goto(`/appointments/${visit.id}/call`);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/call", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.continue().catch(() => {});
+  });
+  await page.getByRole("button", { name: t("joinCall") }).click();
+  await answer();
+  await expect.poll(tracks).toEqual(["live", "live"]);
+  await leave();
+  release();
+  await expect.poll(tracks).toEqual(["ended", "ended"]);
+});
