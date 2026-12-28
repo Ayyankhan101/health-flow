@@ -150,3 +150,20 @@ test("a notice that arrives after the bell was opened shows its dot", async ({
   await page.getByRole("button", { name: t("darkMode") }).click();
   await expect(dot).toBeVisible();
 });
+
+test("a doctor's lists keep their arrow off the text when the site is in Urdu", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto("/profile");
+  const arrow = () =>
+    page
+      .getByLabel("Gender")
+      .evaluate((select) => getComputedStyle(select).backgroundPosition);
+  const inEnglish = await arrow();
+  await page.context().addCookies([{ name: "hf_lang", value: "ur", url: page.url() }]);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  expect(await arrow()).toBe(inEnglish);
+});
