@@ -824,6 +824,13 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .voice-btn .ic{width:34px;height:34px}
 
+.step .voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+
+/* Small beside the main buttons, and still easy to hit with a thumb. */
+.step .voice-tools .btn,.summary .btn{min-height:44px;padding:8px 15px;font-size:.89rem}
+
+.summary li:has(.btn){margin-block:8px}
+
 .step .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
 
 .step .consent{border-top:1px solid var(--line);padding-top:12px;font-size:.9rem}

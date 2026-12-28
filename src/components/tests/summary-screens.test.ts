@@ -7,6 +7,7 @@ import type { ReportContent, ReportEntry } from "@/lib/server/reports";
 import { getTemplate } from "@/packages/clinical-protocol";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
+import RecordIntake from "../RecordIntake";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -93,6 +94,31 @@ describe("the summary on screen", () => {
   });
 });
 
+describe("answers in the health record", () => {
+  const entry: Parameters<typeof RecordIntake>[0]["entry"] = {
+    submissionId: draft.submissionId,
+    status: "submitted",
+    startedAt: new Date("2026-12-28T09:00:00.000Z"),
+    submittedAt: new Date("2026-12-28T09:10:00.000Z"),
+    report: summary,
+    words: null,
+    sent: false,
+    live: false,
+    reviewed: false,
+  };
+  const shown = (props: Partial<typeof entry>) =>
+    renderToStaticMarkup(
+      createElement(RecordIntake, { entry: { ...entry, ...props }, locale: "en" }),
+    );
+
+  it("can be removed in any state, until a doctor has had them", () => {
+    for (const status of ["in_progress", "ready", "submitted", "discarded"] as const) {
+      expect(shown({ status })).toContain(t("removeDraft"));
+    }
+    expect(shown({ sent: true })).not.toContain(t("removeDraft"));
+  });
+});
+
 describe("the intake screen", () => {
   it("shows the summary above the question, and how many questions there are", () => {
     expectInOrder(intake(), [
@@ -107,6 +133,32 @@ describe("the intake screen", () => {
     expect(intake()).not.toContain(t("askedAgain"));
     expect(intake({ initial: { ...draft, askedAgain: true } })).toContain(
       t("askedAgain"),
+    );
+  });
+
+  it("lets the patient change each answer, edit the first words or remove it all", () => {
+    const html = intake();
+    expect(html).toContain(t("editWords"));
+    expect(html).toContain(`${t("change")}: How long`);
+    expect(html).toContain(t("removeDraft"));
+    // The main problem starts everything else, so it is not asked again by itself.
+    expect(html).not.toContain(`${t("change")}: Main complaint`);
+  });
+
+  it("offers a skipped question again once the others are done", () => {
+    const ready = { ...draft, status: "ready" as const, question: null, progress: null };
+    expect(intake({ initial: ready })).toContain(`${t("answerNow")}: `);
+    expect(intake()).not.toContain(`${t("answerNow")}: `);
+  });
+
+  it("leaves a summary read elsewhere without buttons", () => {
+    expect(blocks()).not.toContain("<button");
+  });
+
+  it("says which language the microphone listens in", () => {
+    expect(intake()).toContain("Listening in: English");
+    expect(intake({ initial: null, locale: "ur" })).toContain(
+      translator("ur")("listeningIn").replace("{language}", "اردو"),
     );
   });
 

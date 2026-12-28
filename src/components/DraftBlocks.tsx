@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { translator } from "@/i18n/app";
 import { draftBlocks } from "@/lib/draft-blocks";
 import type { ReportContent } from "@/lib/server/reports";
-import type { Locale } from "@/packages/clinical-protocol";
+import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 
 /**
  * The summary of what the patient told us: the main complaint, the questions and
@@ -13,12 +14,15 @@ export default function DraftBlocks({
   locale,
   viewer = "patient",
   unfinished = false,
+  action,
 }: {
   content: ReportContent;
   locale: Locale;
   viewer?: "patient" | "doctor";
   /** Questions are still being asked, so nothing counts as "not mentioned" yet. */
   unfinished?: boolean;
+  /** What can be done with a line, shown beside it. Without it the view only reads. */
+  action?: (line: { slot: SlotKey; label: string }, missing: boolean) => ReactNode;
 }) {
   const t = translator(locale);
   // A doctor reads about the patient, so the titles speak of "the patient".
@@ -40,6 +44,7 @@ export default function DraftBlocks({
             </p>
           )}
           {!complaint.confirmed && notSure}
+          {action && <div>{action(complaint, false)}</div>}
         </section>
       )}
 
@@ -62,6 +67,7 @@ export default function DraftBlocks({
                   </dd>
                 )}
                 {!line.confirmed && notSure}
+                {action && <dd>{action(line, false)}</dd>}
               </div>
             ))}
           </dl>
@@ -70,7 +76,9 @@ export default function DraftBlocks({
               {t("notMentioned")}:
               <ul>
                 {missed.map((item) => (
-                  <li key={item.slot}>{item.label}</li>
+                  <li key={item.slot}>
+                    {item.label} {action?.(item, true)}
+                  </li>
                 ))}
               </ul>
             </div>

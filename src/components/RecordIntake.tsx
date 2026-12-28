@@ -3,6 +3,7 @@ import { translator, type CopyKey } from "@/i18n/app";
 import type { RecordIntake as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
+import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 
 const SHOWN_CHARS = 280;
@@ -72,11 +73,24 @@ export default function RecordIntake({
           <DraftBlocks content={entry.report} locale={locale} />
         </details>
       )}
-      {href && (
-        <Link className="more" href={href}>
-          {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
-        </Link>
-      )}
+      <div className="tools">
+        {href && (
+          <Link className="btn outline" href={href}>
+            {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
+          </Link>
+        )}
+        {!entry.sent && (
+          <ActionButton
+            url={`/api/intake/${entry.submissionId}`}
+            method="DELETE"
+            ask={t("removeDraftAsk")}
+            className="btn danger"
+            locale={locale}
+          >
+            {t("removeDraft")}
+          </ActionButton>
+        )}
+      </div>
     </article>
   );
 }

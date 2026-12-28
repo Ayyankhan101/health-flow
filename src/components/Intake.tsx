@@ -19,12 +19,15 @@ import {
 } from "@/i18n/app";
 import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
+import { withRecording } from "@/lib/voice-text";
 import {
   EMERGENCY_COPY,
   LOCALES,
   URGENT_COPY,
   type Locale,
+  type SlotKey,
 } from "@/packages/clinical-protocol";
+import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import Icon from "./Icon";
 import { fileToBase64, send } from "./request";
@@ -35,6 +38,8 @@ const MAX_RECORDING_MS = 120_000;
 const MAX_TRANSCRIBE_MS = 75_000;
 const MAX_DESCRIPTION = 3000;
 const MAX_ANSWER = 1000;
+/** Refusals that mean the draft on this page is not the one on the server any more. */
+const OUTDATED = ["stale_question", "not_in_progress", "already_saved", "not_found"];
 
 type VoiceState = "idle" | "starting" | "recording" | "transcribing" | "check";
 
@@ -80,16 +85,32 @@ export default function Intake({
   const [agreed, setAgreed] = useState(consented);
   const [granted, setGranted] = useState(consented);
   const [description, setDescription] = useState(initial?.description ?? "");
+  // The first words are open again. The draft stays as it is until they are sent.
+  const [rewriting, setRewriting] = useState(false);
   const [doctorType, setDoctorType] = useState(SPECIALTIES[0]!.value);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [voice, setVoice] = useState<VoiceState>("idle");
   const [voiceProblem, setVoiceProblem] = useState("");
+  // What the last recording put in the open box, so it can be recorded again.
+  const [said, setSaid] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
+  const cancelled = useRef(false);
   const gone = useRef(false);
   // Moving on now would lose the words still being spoken or written out.
   const listening = voice !== "idle" && voice !== "check";
+  const describing = !draft || rewriting;
+
+  // Another tab changed the draft: take over what the server sends instead of it.
+  const [outdated, setOutdated] = useState<{ page: Draft | null } | null>(null);
+  if (outdated && initial !== outdated.page) {
+    setOutdated(null);
+    setDraft(initial);
+    setDescription(initial?.description ?? "");
+    setAnswer("");
+    setSaid("");
+  }
 
   // Leaving the page turns the microphone off, and that clip is sent nowhere.
   useEffect(() => {
@@ -119,6 +140,14 @@ export default function Intake({
     return result.ok;
   }
 
+  /** Puts the open box and the microphone back to how a new question finds them. */
+  function resetBox() {
+    setAnswer("");
+    setSaid("");
+    setVoice("idle");
+    setVoiceProblem("");
+  }
+
   async function run(
     work: () => Promise<{ ok: true; data: Draft } | { ok: false; code: string }>,
   ) {
@@ -129,13 +158,16 @@ export default function Intake({
     setBusy(false);
     if (!result.ok) {
       setProblem(errorText(locale, result.code));
-      if (result.code === "stale_question" || result.code === "not_in_progress")
+      // Not while describing: loading the draft again would drop the words typed.
+      if (!describing && OUTDATED.includes(result.code)) {
+        setOutdated({ page: initial });
         router.refresh();
-      return false;
+      }
+      return;
     }
     setDraft(result.data);
-    setVoice("idle");
-    return true;
+    setRewriting(false);
+    resetBox();
   }
 
   async function start() {
@@ -148,6 +180,7 @@ export default function Intake({
         // The server asks what the booked doctor needs, or this type of doctor.
         appointmentId: appointment?.id,
         specialty: doctorType,
+        replaces: draft?.submissionId,
       }),
     );
   }
@@ -157,10 +190,24 @@ export default function Intake({
     setProblem("");
     // A draft can be older than the current consent text, or the permission withdrawn.
     if (!(await ensureConsent())) return;
-    const sent = await run(() =>
+    await run(() =>
       send<Draft>(`/api/intake/${draft.submissionId}`, { text: answer, skip }),
     );
-    if (sent) setAnswer("");
+  }
+
+  /** Asks an earlier question again; the old answer to it is deleted. */
+  async function change(slot: SlotKey) {
+    if (!draft) return;
+    await run(() => send<Draft>(`/api/intake/${draft.submissionId}`, { change: slot }));
+  }
+
+  function editWords() {
+    if (!draft) return;
+    setDescription(draft.description);
+    if (draft.specialty) setDoctorType(draft.specialty);
+    setProblem("");
+    resetBox();
+    setRewriting(true);
   }
 
   async function sendSaved() {
@@ -181,13 +228,17 @@ export default function Intake({
     setProblem(errorText(locale, result.code));
   }
 
-  /** Records a clip and adds what was said to the box `write` belongs to. */
-  async function dictate(write: Dispatch<SetStateAction<string>>) {
+  /**
+   * Records a clip and puts what was said in the box `write` belongs to: at the
+   * end, or in the place of `last`, the recording it corrects.
+   */
+  async function dictate(write: Dispatch<SetStateAction<string>>, last = "") {
     if (voice === "recording") return recorder.current?.stop();
     setProblem("");
     setVoiceProblem("");
     // Set before the first wait, so a second press cannot start a second recording.
     setVoice("starting");
+    cancelled.current = false;
     if (!(await ensureConsent())) return setVoice("idle");
     let stream: MediaStream | undefined;
     const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
@@ -203,6 +254,8 @@ export default function Intake({
         window.clearTimeout(limit);
         microphoneOff();
         if (gone.current) return;
+        // The clip is sent nowhere, and the box stays as it was.
+        if (cancelled.current) return setVoice("idle");
         setVoice("transcribing");
         const clip = new Blob(chunks, { type: media.mimeType });
         const result = await send<{ text: string }>(
@@ -222,7 +275,8 @@ export default function Intake({
           setVoiceProblem(errorText(locale, result.code));
           return;
         }
-        write((before) => [before, result.data.text].filter(Boolean).join(" "));
+        write((before) => withRecording(before, result.data.text, last));
+        setSaid(result.data.text);
         setVoice("check");
       };
       recorder.current = media;
@@ -234,6 +288,47 @@ export default function Intake({
       setVoiceProblem(t("micUnavailable"));
     }
   }
+
+  function cancelRecording() {
+    if (recorder.current?.state !== "recording") return;
+    cancelled.current = true;
+    recorder.current.stop();
+  }
+
+  const voiceFor = (value: string, write: Dispatch<SetStateAction<string>>) => ({
+    locale,
+    state: voice,
+    disabled: busy,
+    length: value.length,
+    problem: voiceProblem,
+    onPress: () => dictate(write),
+    onCancel: cancelRecording,
+    // Edited since: the new recording could not find its place, and would be added.
+    onAgain: said && value.includes(said) ? () => dictate(write, said) : undefined,
+    onClear: () => {
+      write("");
+      setSaid("");
+      setVoice("idle");
+      setVoiceProblem("");
+    },
+  });
+
+  const lineAction = (line: { slot: SlotKey; label: string }, missing: boolean) => {
+    // The questions follow from the main problem, so that one is rewritten instead.
+    const first = line.slot === "chief_complaint";
+    const label = first ? t("editWords") : missing ? t("answerNow") : t("change");
+    return (
+      <button
+        type="button"
+        className="btn outline"
+        aria-label={first ? undefined : `${label}: ${line.label}`}
+        disabled={busy || listening}
+        onClick={() => (first ? editWords() : change(line.slot))}
+      >
+        {label}
+      </button>
+    );
+  };
 
   // Only a draft picked up from an earlier visit to the page, not one begun just now.
   const resumed = Boolean(
@@ -328,7 +423,7 @@ export default function Intake({
           </p>
         )}
 
-        {draft && (
+        {draft && !describing && (
           <section className="stack">
             <h2>{t("summaryTitle")}</h2>
             {resumed && (
@@ -345,13 +440,15 @@ export default function Intake({
               content={draft.summary}
               locale={locale}
               unfinished={draft.status === "in_progress"}
+              action={lineAction}
             />
           </section>
         )}
 
-        {!draft && (
+        {describing && (
           <>
             <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
+              {rewriting && <p className="warn">{t("editWordsWarning")}</p>}
               {appointment ? (
                 <p className="hint">
                   {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
@@ -371,15 +468,7 @@ export default function Intake({
                   </select>
                 </label>
               )}
-              <VoiceInput
-                locale={locale}
-                state={voice}
-                disabled={busy}
-                length={description.length}
-                max={MAX_DESCRIPTION}
-                problem={voiceProblem}
-                onPress={() => dictate(setDescription)}
-              >
+              <VoiceInput {...voiceFor(description, setDescription)} max={MAX_DESCRIPTION}>
                 <textarea
                   className="transcript"
                   // "auto" turns an empty box, and its example text, left to right.
@@ -402,7 +491,7 @@ export default function Intake({
           </>
         )}
 
-        {draft?.question && draft.progress && (
+        {!describing && draft?.question && draft.progress && (
           <Step
             title={t("questionCount")
               .replace("{n}", String(draft.progress.number))
@@ -425,15 +514,7 @@ export default function Intake({
               <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
               </label>
-              <VoiceInput
-                locale={locale}
-                state={voice}
-                disabled={busy}
-                length={answer.length}
-                max={MAX_ANSWER}
-                problem={voiceProblem}
-                onPress={() => dictate(setAnswer)}
-              >
+              <VoiceInput {...voiceFor(answer, setAnswer)} max={MAX_ANSWER}>
                 <textarea
                   id="follow-up-answer"
                   dir={answer ? "auto" : undefined}
@@ -468,30 +549,51 @@ export default function Intake({
 
         <div className="sheet-actions">
           <span>{t("notEmergencyService")}</span>
-          {!draft ? (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || listening || !description.trim()}
-              onClick={start}
-            >
-              {busy ? t("working") : t("continue")}
-            </button>
-          ) : (
+          {describing ? (
             <span className="tools">
+              {rewriting && (
+                <button
+                  type="button"
+                  className="btn outline"
+                  disabled={busy || listening}
+                  onClick={() => {
+                    setRewriting(false);
+                    setProblem("");
+                    resetBox();
+                  }}
+                >
+                  {t("backToAnswers")}
+                </button>
+              )}
               <button
                 type="button"
-                className="btn outline"
+                className="btn"
+                disabled={busy || listening || !description.trim()}
+                onClick={start}
+              >
+                {busy ? t("working") : t("continue")}
+              </button>
+            </span>
+          ) : (
+            <span className="tools">
+              <ActionButton
+                // A new draft must not show what was said about the last one.
+                key={draft.submissionId}
+                url={`/api/intake/${draft.submissionId}`}
+                method="DELETE"
+                ask={t("removeDraftAsk")}
+                className="btn danger"
                 disabled={busy || listening}
-                onClick={() => {
+                locale={locale}
+                onDone={() => {
                   setDraft(null);
-                  setAnswer("");
-                  setVoice("idle");
-                  setVoiceProblem("");
+                  setDescription("");
+                  setProblem("");
+                  resetBox();
                 }}
               >
-                {t("startAgain")}
-              </button>
+                {t("removeDraft")}
+              </ActionButton>
               {draft.status === "ready" && (
                 <Link
                   className="btn"
@@ -517,6 +619,9 @@ function VoiceInput({
   max,
   problem,
   onPress,
+  onCancel,
+  onAgain,
+  onClear,
   children,
 }: {
   locale: Locale;
@@ -526,10 +631,15 @@ function VoiceInput({
   max: number;
   problem: string;
   onPress: () => void;
+  onCancel: () => void;
+  /** Only while the last recording can still be told apart from the rest. */
+  onAgain?: () => void;
+  onClear: () => void;
   children: ReactNode;
 }) {
   const t = translator(locale);
   const recording = state === "recording";
+  const waiting = disabled || state === "starting" || state === "transcribing";
   return (
     <>
       <div className="voice-box">
@@ -538,15 +648,45 @@ function VoiceInput({
           type="button"
           className={recording ? "btn voice-btn speaking" : "btn voice-btn"}
           aria-label={recording ? t("stopRecording") : t("dictate")}
-          disabled={disabled || state === "starting" || state === "transcribing"}
+          disabled={waiting}
           onClick={onPress}
         >
           <Icon name={recording ? "stop" : "mic"} />
         </button>
       </div>
-      <span className="wordcount" dir="ltr">
-        {length} / {max}
-      </span>
+      <div className="voice-tools">
+        <span className="wordcount" dir="ltr">
+          {length} / {max}
+        </span>
+        <span className="hint">
+          {t("listeningIn").replace("{language}", LANGUAGE_NAMES[locale])}
+        </span>
+        {recording && (
+          <button type="button" className="btn outline" onClick={onCancel}>
+            {t("cancelRecording")}
+          </button>
+        )}
+        {!recording && onAgain && (
+          <button
+            type="button"
+            className="btn outline"
+            disabled={waiting}
+            onClick={onAgain}
+          >
+            {t("recordAgain")}
+          </button>
+        )}
+        {!recording && length > 0 && (
+          <button
+            type="button"
+            className="btn outline"
+            disabled={waiting}
+            onClick={onClear}
+          >
+            {t("clearText")}
+          </button>
+        )}
+      </div>
       <p className="hint" role="status">
         {recording ? `${t("speakNow")} ${t("stopRecording")}` : ""}
         {state === "transcribing" ? t("transcribing") : ""}
