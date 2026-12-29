@@ -6,6 +6,7 @@ import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
+import { englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
 import {
@@ -41,7 +42,7 @@ export async function paidAppointment(doctorId: string, appointmentId: string) {
  * A paid visit whose clinical content this doctor may still read. A missed visit
  * gives no standing: its report may by now be another doctor's to edit.
  */
-async function readableAppointment(doctorId: string, appointmentId: string) {
+export async function readableAppointment(doctorId: string, appointmentId: string) {
   const row = await paidAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_found", 404);
   return row;
@@ -91,6 +92,7 @@ export async function appointmentReport(doctorId: string, appointmentId: string)
     version: latest.row.version,
     content: withOwnCorrections(latest.content, history, doctorId),
     original: history[0]!.content,
+    english: await englishOf(latest.row.submissionId),
   };
 }
 

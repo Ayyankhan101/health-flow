@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findUnsafeContent, isSafePatientMessage } from "../index";
+import { findUnsafeContent, isSafePatientMessage, termsAdded } from "../index";
 
 describe("output guardrail", () => {
   it("blocks a named diagnosis", () => {
@@ -23,5 +23,14 @@ describe("output guardrail", () => {
   it("does not match inside a longer word", () => {
     expect(isSafePatientMessage("The pain is in my chest")).toBe(true);
     expect(isSafePatientMessage("strokeless")).toBe(true);
+  });
+});
+
+describe("a term that only one of two texts has", () => {
+  it("is found, whatever the case, and each once", () => {
+    expect(
+      termsAdded("I have diabetes and take insulin. Diabetes!", "Mujhe sugar hai, INSULIN"),
+    ).toEqual(["diabetes"]);
+    expect(termsAdded("I have a cough", "khansi hai")).toEqual([]);
   });
 });

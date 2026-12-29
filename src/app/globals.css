@@ -815,6 +815,11 @@ button:focus:not(:focus-visible){outline:none}
 
 .summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
+/* A patient's words with their English above them. */
+.summary .spoken{display:grid;gap:8px;justify-items:start}
+
+.summary .spoken + .spoken{margin-top:12px}
+
 .voice-box{display:flex;gap:16px;align-items:center}
 
 .voice-box textarea{flex:1;min-width:0}

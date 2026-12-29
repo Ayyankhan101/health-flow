@@ -1242,6 +1242,18 @@ export const APP_COPY = {
     "Mareez ne abhi adaigi nahi ki.",
     "ناروغ تر اوسه پیسې نه دي ورکړي.",
   ),
+  err_consent_withdrawn: c(
+    "The patient took back their permission, so nothing more is sent to the translation service.",
+    "مریض نے اپنی اجازت واپس لے لی ہے، اس لیے ترجمے کی سروس کو مزید کچھ نہیں بھیجا جاتا۔",
+    "Mareez ne apni ijazat wapas le li hai, is liye tarjume ki service ko mazeed kuch nahi bheja jata.",
+    "ناروغ خپله اجازه بېرته اخیستې، ځکه د ژباړې خدمت ته نور څه نه لېږل کېږي.",
+  ),
+  err_translation_failed: c(
+    "The translation did not work now. Please try again later.",
+    "ابھی ترجمہ نہیں ہو سکا۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔",
+    "Abhi tarjuma nahi ho saka. Baraye meharbani baad mein dobara koshish karein.",
+    "اوس ژباړه ونه شوه. مهرباني وکړئ وروسته بیا هڅه وکړئ.",
+  ),
   err_payment_failed: c(
     "The payment did not go through. Please try again.",
     "ادائیگی نہیں ہو سکی۔ دوبارہ کوشش کریں۔",

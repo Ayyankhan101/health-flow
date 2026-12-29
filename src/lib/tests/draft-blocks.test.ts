@@ -230,3 +230,91 @@ describe("the patient's own words in the summary", () => {
     ]);
   });
 });
+
+describe("the summary in English for a doctor", () => {
+  const words = urdu.originalWords[0]!;
+  const rewritten: ReportEntry = {
+    ...said("allergies", "گرد سے", null),
+    by: "patient",
+    verified: true,
+  };
+  const mixed: ReportContent = {
+    ...urdu,
+    items: [
+      said("chief_complaint", "Cough", "کھانسی"),
+      // Kept in the patient's own words, because the AI did not answer.
+      said("duration", "دو دن سے", "دو دن سے"),
+      rewritten,
+      said("severity", "7 / 10", "7"),
+    ],
+  };
+  const english = {
+    [words]: "I have had a cough for two days. I cannot sleep at night.",
+    "دو دن سے": "For two days",
+    "گرد سے": "From dust",
+  };
+  const line = (slot: string, known: Record<string, string>) =>
+    draftBlocks(mixed, "en", "doctor", known).answers.find((entry) => entry.slot === slot)!;
+
+  it("puts the English first, with the patient's words under it", () => {
+    expect(line("duration", english)).toMatchObject({
+      text: "For two days",
+      words: "دو دن سے",
+      english: { text: "For two days", adds: [] },
+    });
+    expect(line("allergies", english)).toMatchObject({
+      text: "From dust",
+      words: "گرد سے",
+    });
+    const blocks = draftBlocks(mixed, "en", "doctor", english);
+    expect(blocks.wordsInEnglish).toEqual([{ text: english[words], adds: [] }]);
+    expect(blocks.words[0]!.map((part) => part.text).join("")).toBe(words);
+    expect(blocks.untranslated).toBe(false);
+  });
+
+  it("says what is not in English yet, and nothing about what is", () => {
+    const blocks = draftBlocks(mixed, "en", "doctor", {});
+    expect(blocks.untranslated).toBe(true);
+    expect(blocks.wordsInEnglish).toEqual([{ text: null, adds: [] }]);
+    expect(line("duration", {})).toMatchObject({
+      text: "دو دن سے",
+      words: null,
+      english: { text: null },
+    });
+    expect(blocks.complaint).toMatchObject({ text: "Cough", english: null });
+    expect(line("severity", {}).english).toBeNull();
+  });
+
+  it("shows a text once when its English is the same", () => {
+    const drug = { ...mixed, locale: "roman_ur" as const, originalWords: ["Panadol"], items: [] };
+    const blocks = draftBlocks(drug, "en", "doctor", { Panadol: "panadol" });
+    expect(blocks.wordsInEnglish).toEqual([null]);
+    expect(blocks.untranslated).toBe(false);
+  });
+
+  it("names an illness or medicine that only the translation has", () => {
+    const sugar = {
+      ...mixed,
+      originalWords: ["Mujhe sugar hai, insulin leta hoon"],
+      locale: "roman_ur" as const,
+      items: [],
+    };
+    const blocks = draftBlocks(sugar, "en", "doctor", {
+      "Mujhe sugar hai, insulin leta hoon": "I have diabetes, I take insulin",
+    });
+    expect(blocks.wordsInEnglish[0]!.adds).toEqual(["diabetes"]);
+  });
+
+  it("is not for the patient, who reads their own words", () => {
+    const blocks = draftBlocks(mixed, "ur", "patient", english);
+    expect(blocks.answers[0]).toMatchObject({ text: "دو دن سے", english: null });
+    expect(blocks.wordsInEnglish).toEqual([null]);
+    expect(blocks.untranslated).toBe(false);
+  });
+
+  it("leaves an English intake as it was", () => {
+    const blocks = draftBlocks(content, "en", "doctor");
+    expect(blocks.wordsInEnglish).toEqual([null, null, null]);
+    expect(blocks.untranslated).toBe(false);
+  });
+});

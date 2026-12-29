@@ -1,9 +1,11 @@
+import type { English } from "@/lib/english";
 import type { ReportContent } from "@/lib/server/reports";
 import { RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import ReportForm from "./ReportForm";
 import ReportLines from "./ReportLines";
+import TranslateButton from "./TranslateButton";
 
 /** The patient's summary as their doctor reads it, reviews it and corrects a line. */
 export default function DoctorReport({
@@ -14,11 +16,12 @@ export default function DoctorReport({
   report: {
     content: ReportContent;
     original: ReportContent;
+    english: English;
     reviewed: boolean;
     version: number;
   };
 }) {
-  const { content, original, reviewed, version } = report;
+  const { content, original, english, reviewed, version } = report;
   const rule = RED_FLAG_RULES.find((entry) => entry.id === content.redFlag?.ruleId);
   const reviewUrl = `/api/appointments/${appointmentId}/review`;
 
@@ -36,6 +39,8 @@ export default function DoctorReport({
         content={content}
         locale="en"
         viewer="doctor"
+        english={english}
+        translate={<TranslateButton appointmentId={appointmentId} />}
         action={({ slot }) => {
           const made = content.items.find((item) => item.slot === slot)?.correction;
           if (!made) return null;

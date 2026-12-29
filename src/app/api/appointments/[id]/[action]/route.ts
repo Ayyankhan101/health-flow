@@ -15,6 +15,7 @@ import {
 import { AppError } from "@/lib/server/errors";
 import { payForVisit } from "@/lib/server/payment";
 import { reviewReport } from "@/lib/server/review";
+import { translateReport } from "@/lib/server/translation";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ const ACTIONS: Record<string, { roles: Role[]; run: Run }> = {
         typeof data.version === "number" ? data.version : -1,
       ),
   },
+  translate: { roles: ["doctor"], run: (user, id) => translateReport(user.id, id) },
   finish: {
     roles: ["doctor"],
     run: (user, id, data) => finishConsultation(user.id, id, data),

@@ -105,3 +105,10 @@ export function findUnsafeContent(text: string): { term: string; kind: "diagnosi
 export function isSafePatientMessage(text: string): boolean {
   return findUnsafeContent(text) === null;
 }
+
+/** Every blocked term that stands in the text and not in what the text was made from. */
+export function termsAdded(text: string, source: string): string[] {
+  return [...BLOCKED_DRUGS, ...BLOCKED_DIAGNOSES].filter(
+    (term) => mentions(text, term) && !mentions(source, term),
+  );
+}

@@ -9,6 +9,7 @@ import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
 import PatientReport from "../PatientReport";
+import RecordCard from "../RecordCard";
 import RecordIntake from "../RecordIntake";
 
 vi.mock("next/navigation", () => ({
@@ -243,11 +244,23 @@ describe("the summary on the doctor's page", () => {
     renderToStaticMarkup(
       createElement(DoctorReport, {
         appointmentId: "visit",
-        report: { content: summary, original: summary, reviewed: false, version: 2 },
+        report: {
+          content: summary,
+          original: summary,
+          english: {},
+          reviewed: false,
+          version: 2,
+        },
         ...props,
       }),
     );
-  const report = { content: corrected, original: summary, reviewed: true, version: 3 };
+  const report = {
+    content: corrected,
+    original: summary,
+    english: {},
+    reviewed: true,
+    version: 3,
+  };
 
   it("comes first, then the review, with corrections and the first draft closed", () => {
     const html = page();
@@ -274,6 +287,82 @@ describe("the summary on the doctor's page", () => {
       "The patient&#x27;s own words",
     ]);
     expect(page()).not.toContain("Corrected from");
+  });
+});
+
+describe("a summary in another language, on the doctor's page", () => {
+  const words = "Mujhe jumay se pet mein dard hai";
+  const content: ReportContent = {
+    ...summary,
+    locale: "roman_ur",
+    originalWords: [words],
+    items: [
+      line("chief_complaint", "Belly pain", "pet mein dard"),
+      line("duration", "jumay se", "jumay se"),
+    ],
+  };
+  const page = (english: Record<string, string>) =>
+    renderToStaticMarkup(
+      createElement(DoctorReport, {
+        appointmentId: "visit",
+        report: { content, original: content, english, reviewed: false, version: 2 },
+      }),
+    );
+  const button = ">Translate to English</button>";
+
+  it("shows the English first, says a computer made it, and keeps the words under it", () => {
+    const html = page({ [words]: "I have had belly pain since Friday", "jumay se": "Since Friday" });
+    expectInOrder(html, [
+      "Since Friday</dd>",
+      "“jumay se”",
+      "Translated by computer",
+      "The patient&#x27;s own words",
+      "I have had belly pain since Friday",
+      "<mark>jumay se</mark>",
+    ]);
+    // Once for the line and once for the full words.
+    expect(html.split("Translated by computer")).toHaveLength(3);
+    expect(html).not.toContain("Not in English yet");
+    expect(html).not.toContain(button);
+  });
+
+  it("offers to translate what is missing", () => {
+    const html = page({});
+    expect(html).toContain("Not in English yet");
+    expect(html).toContain(button);
+    expect(html).not.toContain("Translated by computer");
+  });
+
+  it("warns when only the translation names an illness", () => {
+    const html = page({ [words]: "I have an ulcer since Friday", "jumay se": "Since Friday" });
+    expect(html).toContain(
+      "The translation names ulcer. The patient&#x27;s words may not.",
+    );
+  });
+
+  it("is the same in the patient's history", () => {
+    const entry = {
+      appointmentId: "visit",
+      startsAt: new Date("2026-12-28T09:00:00.000Z"),
+      doctorName: "Dr. Bilal",
+      specialty: "Gastroenterologist",
+      registrationNumber: "TEST-1",
+      patientName: "Patient",
+      report: content,
+      note: null,
+      prescription: null,
+    };
+    const card = (english: Record<string, string>, audience: "doctor" | "patient") =>
+      renderToStaticMarkup(
+        createElement(RecordCard, { entry: { ...entry, english }, locale: "en", audience }),
+      );
+    expect(card({}, "doctor")).toContain(button);
+    expect(card({ [words]: "Belly pain", "jumay se": "Friday" }, "doctor")).toContain(
+      "Translated by computer",
+    );
+    const patient = card({ [words]: "Belly pain" }, "patient");
+    expect(patient).not.toContain("Translated by computer");
+    expect(patient).not.toContain(button);
   });
 });
 

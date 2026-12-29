@@ -128,6 +128,8 @@ export const symptomSubmission = pgTable("symptom_submission", {
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
   submittedAt: at("submitted_at"),
+  /** For the doctor: the patient's words and their English, as one encrypted map. */
+  englishCipher: text("english_cipher"),
 });
 
 export const utterance = pgTable("utterance", {

@@ -10,11 +10,13 @@ import {
   type SubmissionStatus,
 } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
+import type { English } from "@/lib/english";
 import { awaitsPayment } from "@/packages/payments";
 import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
 import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
+import { englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
@@ -31,6 +33,12 @@ export interface RecordEntry {
   prescription: Awaited<ReturnType<typeof latestPrescription>>;
 }
 
+/** The same visit as a doctor reads it. */
+export interface DoctorRecordEntry extends RecordEntry {
+  /** The patient's words in English, as far as they were translated. */
+  english: English;
+}
+
 async function recordedReport(submissionId: string): Promise<ReportContent | null> {
   const latest = await latestVersion(db, submissionId);
   return latest ? withoutCorrections(latest.content) : null;
@@ -45,7 +53,7 @@ async function entries(
   patientId: string,
   doctorId: string,
   shared: boolean,
-): Promise<RecordEntry[]> {
+): Promise<DoctorRecordEntry[]> {
   const patient = await getPatientProfile(patientId);
   const rows = await db
     .select({
@@ -78,6 +86,7 @@ async function entries(
         ...row,
         patientName: patient.fullName,
         report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
+        english: submissionId && reviewedAt ? await englishOf(submissionId) : {},
         note: await latestNote(row.appointmentId),
         prescription: await latestPrescription(row.appointmentId),
       }),

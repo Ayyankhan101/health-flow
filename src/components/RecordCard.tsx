@@ -1,8 +1,10 @@
 import { recordLabel, specialtyLabel, translator, type Audience } from "@/i18n/app";
+import type { English } from "@/lib/english";
 import type { RecordEntry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import DraftBlocks from "./DraftBlocks";
+import TranslateButton from "./TranslateButton";
 
 /**
  * One completed visit: reviewed report, notes and prescription. A doctor reads it
@@ -13,7 +15,8 @@ export default function RecordCard({
   locale,
   audience = "patient",
 }: {
-  entry: RecordEntry;
+  /** With the English when a doctor reads it; a patient has their own words. */
+  entry: RecordEntry & { english?: English };
   locale: Locale;
   audience?: Audience;
 }) {
@@ -88,7 +91,13 @@ export default function RecordCard({
       {entry.report && (
         <details>
           <summary>{t("reportTitle")}</summary>
-          <DraftBlocks content={entry.report} locale={locale} viewer={audience} />
+          <DraftBlocks
+            content={entry.report}
+            locale={locale}
+            viewer={audience}
+            english={entry.english}
+            translate={<TranslateButton appointmentId={entry.appointmentId} />}
+          />
         </details>
       )}
     </article>

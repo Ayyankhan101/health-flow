@@ -22,6 +22,7 @@ export {
   BLOCKED_DRUGS,
   findUnsafeContent,
   isSafePatientMessage,
+  termsAdded,
 } from "./lib/guardrail";
 export {
   BANK_VERSION,
