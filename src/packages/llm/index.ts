@@ -16,6 +16,7 @@ export type {
 export type { OllamaConfig } from "./lib/ollama";
 export { FakeLlmProvider } from "./lib/fake";
 export { ExactAnswerLlmProvider, isYesOrNo } from "./lib/exact";
+export { saysNumber } from "./lib/score";
 export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
 export { OllamaLlmProvider } from "./lib/ollama";
