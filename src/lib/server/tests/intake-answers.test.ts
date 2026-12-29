@@ -317,6 +317,78 @@ describe("where an answer is filed", () => {
     }
   });
 
+  // The five questions of a field leave medicines and allergies unasked, so nothing
+  // but these words would ever show a doctor that a "none" was never said.
+  it.each([
+    ["nothing", undefined],
+    ["Nahi", undefined],
+    ["No, nothing like that", undefined],
+    // The model says that it was answered, and files the words only elsewhere.
+    ["No, nothing like that", true],
+  ])(
+    "never reads %j to a dentist's question as no medicines or allergies (answered: %s)",
+    async (text, answered) => {
+      const patientId = await aPatientWhoConsented();
+      const denied: Updates = [
+        { slot: "current_medicines", value: "Takes no medicines", quote: text },
+        { slot: "allergies", value: "None", quote: text },
+        { slot: "prior_consultation", value: "Has not seen a doctor", quote: text },
+      ];
+      let turn = 0;
+      const model = new ExactAnswerLlmProvider({
+        id: "stub",
+        extract: async (request) =>
+          turn++ === 0
+            ? { intent: "answer", updates: COMPLAINT_READ }
+            : {
+                intent: "answer",
+                answered,
+                updates: answered
+                  ? denied
+                  : [{ slot: request.question.slot, value: "No", quote: text }, ...denied],
+              },
+      });
+      const first = await startIntake(
+        patientId,
+        { description: COMPLAINT, locale: "en", specialty: "Dentist" },
+        model,
+      );
+      const asked = first.question!.slot;
+      const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+      expect(quoteOf(next, asked)).toBe(text);
+      for (const slot of ["current_medicines", "allergies", "prior_consultation"]) {
+        expect(quoteOf(next, slot), slot).toBeUndefined();
+      }
+      expect(next.question?.slot).not.toBe(asked);
+    },
+  );
+
+  it("files a medicine the patient names in the same words as the answer", async () => {
+    const patientId = await aPatientWhoConsented();
+    const text = "I take metformin for it";
+    let turn = 0;
+    const model = new ExactAnswerLlmProvider({
+      id: "stub",
+      extract: async (request) => ({
+        intent: "answer",
+        updates:
+          turn++ === 0
+            ? COMPLAINT_READ
+            : [
+                { slot: request.question.slot, value: "Takes metformin", quote: text },
+                { slot: "current_medicines", value: "Metformin", quote: text },
+              ],
+      }),
+    });
+    const first = await startIntake(
+      patientId,
+      { description: COMPLAINT, locale: "en", specialty: "Dentist" },
+      model,
+    );
+    const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(quoteOf(next, "current_medicines")).toBe(text);
+  });
+
   it("keeps a second fact in the same words when it would never be asked about", async () => {
     const patientId = await aPatientWhoConsented();
     const text = "I take metformin for diabetes";

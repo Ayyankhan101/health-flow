@@ -36,7 +36,7 @@ import {
   ExactAnswerLlmProvider,
   FakeLlmProvider,
   createLlmProvider,
-  isYesOrNo,
+  holdsYesOrNo,
   saysNumber,
   type ExtractionRequest,
   type LlmProvider,
@@ -582,8 +582,9 @@ export async function answerFollowUp(
       offTopic = result.answered === false;
       // The words that answer this question fill no line that has its own question: a
       // model can spread one "nothing at all" over several, and those would then never
-      // be asked. A line without a question keeps what they say, but not a "no".
-      const spent = answer && wordsOnly(answer.quote);
+      // be asked. A line without a question keeps what they say, but not a "no": the
+      // doctor would read "Allergies: none" that the patient never said.
+      const spent = answered ? wordsOnly(answer?.quote ?? text) : undefined;
       const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
       extraction = {
         intent: "answer",
@@ -592,7 +593,7 @@ export async function answerFollowUp(
             (update) =>
               update === answer ||
               wordsOnly(update.quote) !== spent ||
-              !(ownQuestion.includes(update.slot) || isYesOrNo(update.value)),
+              !(ownQuestion.includes(update.slot) || holdsYesOrNo(update.value)),
           ),
         ),
       };

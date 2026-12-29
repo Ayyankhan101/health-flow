@@ -18,16 +18,23 @@ const COMMON = [
 ];
 
 describe("questions by doctor's field", () => {
-  it("asks the common questions, then exactly five for the field", () => {
+  it("asks for the main problem, then exactly five for the field", () => {
     for (const set of SPECIALTY_QUESTIONS) {
       const template = intakeTemplateFor(set.specialty);
       const own = set.questions.filter((entry) => !entry.retired);
       expect(own, set.specialty).toHaveLength(5);
       expect(template.specialty).toBe(set.specialty);
       expect(template.completionSlots).toEqual([
-        ...COMMON,
+        "chief_complaint",
         ...own.map((entry) => entry.key),
       ]);
+    }
+  });
+
+  it("still knows the common questions, so what the patient mentions is filed", () => {
+    for (const set of SPECIALTY_QUESTIONS) {
+      const slots = intakeTemplateFor(set.specialty).questions.map((entry) => entry.slot);
+      expect(slots, set.specialty).toEqual(expect.arrayContaining(COMMON));
     }
   });
 

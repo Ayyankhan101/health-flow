@@ -51,8 +51,8 @@ function plainReply(utterance: string) {
   };
 }
 
-/** Whether a value the model gave is a yes or a no, such as "No known allergies". */
-export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "other";
+/** Whether a value the model gave says yes or no anywhere, such as "Takes no medicines". */
+export const holdsYesOrNo = (value: unknown) => plainReply(norm(value)).holds;
 
 /**
  * Guards around whichever model is configured:
