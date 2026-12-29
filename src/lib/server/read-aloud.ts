@@ -6,7 +6,7 @@ import { consumeRateLimit } from "./rate-limit";
 
 /** The questions are few and the same for everyone, so each is bought only once. */
 const MAX_CLIPS = 300;
-const clips = new Map<string, Uint8Array>();
+const clips = new Map<string, Promise<Uint8Array>>();
 
 /** Whether there is a voice service at all; without one the page shows no controls. */
 export const canReadAloud = (): boolean => createQuestionVoice() !== null;
@@ -35,13 +35,16 @@ export async function readAloud(
 
   const key = [voice.id, written, text].join("|");
   const kept = clips.get(key);
-  if (kept) return kept;
-  try {
-    const clip = await voice.speak({ text, locale });
+  // Kept while it is still being made, so that patients who ask together share it.
+  const clip = kept ?? voice.speak({ text, locale });
+  if (!kept) {
     if (clips.size >= MAX_CLIPS) clips.delete(clips.keys().next().value!);
     clips.set(key, clip);
-    return clip;
+  }
+  try {
+    return await clip;
   } catch (error) {
+    if (clips.get(key) === clip) clips.delete(key);
     console.error("read aloud failed:", error instanceof Error ? error.message : error);
     throw new AppError("read_aloud_failed", 502);
   }

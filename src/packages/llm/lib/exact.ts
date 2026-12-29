@@ -33,9 +33,36 @@ const AROUND = [
   ...["کوئی", "کچھ", "بھی", "ابھی"],
 ];
 
+/** With a yes or a no these still name nothing: "nothing like that", "aisa kuch nahi". */
+const FILLER = [
+  ...["like", "that", "this", "these", "those", "them", "such", "thing", "of", "the"],
+  ...["i", "it", "is", "there", "have", "really", "else"],
+  ...["aisa", "aisi", "aise", "masla", "baat", "cheez"],
+  ...["ایسا", "ایسی", "مسئلہ", "بات", "چیز"],
+  ...["داسې", "ستونزه", "شی", "خبره"],
+];
+/** Said out of politeness in a reply: "No, doctor". */
+const ADDRESS = ["sir", "doctor", "sahab", "صاحب", "ڈاکٹر", "صیب", "ډاکټر"];
+
+const wordsOf = (text: string): string[] => text.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+
+/**
+ * Whether a quote says no more than yes or no, so not what it is about. A first
+ * description replies to nobody: "no doctor" in it does say what it is about.
+ */
+function namesNothing(quote: string, isReply: boolean): boolean {
+  const words = wordsOf(quote);
+  const reply = [...YES, ...NO, ...POLITE];
+  const empty = [...reply, ...AROUND, ...FILLER, ...(isReply ? ADDRESS : [])];
+  return (
+    words.some((word) => reply.includes(word)) &&
+    words.every((word) => empty.includes(word))
+  );
+}
+
 /** Whether words start with a yes or a no, hold one anywhere, and hold nothing else. */
 function plainReply(utterance: string) {
-  const words: string[] = utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+  const words = wordsOf(utterance);
   const kinds = words.map((word) => {
     if (YES.includes(word)) return "yes";
     if (NO.includes(word)) return "no";
@@ -134,7 +161,8 @@ function guardOutput(
     // line as well, that line would never be asked.
     const asked = update.slot === request.question.slot;
     const quoted = plainReply(norm(update.quote));
-    if (!asked && quoted.start !== "other" && quoted.only) return [];
+    const isReply = request.task !== "extract_all";
+    if (!asked && namesNothing(norm(update.quote), isReply)) return [];
     const copied = request.alreadyProvided.some(
       (entry) => entry.slot !== update.slot && norm(entry.value) === value,
     );

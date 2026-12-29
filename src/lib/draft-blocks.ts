@@ -94,6 +94,7 @@ export function withChanges(
     const text = changes[item.slot]?.trim();
     if (text === undefined) return item;
     return {
+      ...(item.asked === false && { asked: false }),
       slot: item.slot,
       value: text || null,
       quote: null,

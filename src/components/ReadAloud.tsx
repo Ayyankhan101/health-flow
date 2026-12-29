@@ -20,12 +20,14 @@ export interface OpenQuestion {
 /**
  * Reads each new question out loud. `recording` is true while the microphone is in
  * use, so that a recording never holds this voice; `giveWay` is for just before it.
+ * `takesOver` hears why "Listen" failed, and says whether the page deals with it.
  */
 export function useReadAloud(
   locale: Locale,
   available: boolean,
   question: OpenQuestion | null,
   recording: boolean,
+  takesOver: (code: string) => boolean = () => false,
 ) {
   const [player] = useState(() => new QuestionPlayer());
   // Null until the browser has said what was chosen on this phone.
@@ -64,7 +66,10 @@ export function useReadAloud(
   }, [address, again, on, opening, player]);
 
   return {
-    giveWay: () => player.giveWay(),
+    // Without a voice nothing would put the sound of the phone back afterwards.
+    giveWay: () => {
+      if (available) player.giveWay();
+    },
     stop: () => player.stop(),
     /** What `ReadAloud` needs, or null when there is no voice service. */
     controls: available
@@ -75,7 +80,7 @@ export function useReadAloud(
           onListen: async () => {
             setProblem("");
             const code = await player.play(address);
-            if (code) setProblem(errorText(locale, code));
+            if (code && !takesOver(code)) setProblem(errorText(locale, code));
           },
           onSwitch: (next: boolean) => {
             setOn(next);

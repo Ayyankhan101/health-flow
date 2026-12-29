@@ -44,6 +44,14 @@ export function useVoice(
     };
   }, []);
 
+  // Reset while the microphone was on: the page moved to another question. Nothing
+  // would show that it still listens, so it stops and the clip is sent nowhere.
+  useEffect(() => {
+    if (state !== "idle") return;
+    cancelled.current = true;
+    if (recorder.current?.state === "recording") recorder.current.stop();
+  }, [state]);
+
   /** Back to how a new, empty box finds it. */
   function reset() {
     setSaid("");
@@ -66,7 +74,7 @@ export function useVoice(
     const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (gone.current) return microphoneOff();
+      if (gone.current || cancelled.current) return microphoneOff();
       // Speech needs little: two minutes stays about 1 MB, well under the cap.
       const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
       const chunks: Blob[] = [];
@@ -92,6 +100,7 @@ export function useVoice(
           // Missing before Safari 16 and Chrome 103: those wait without a limit.
           AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
         );
+        if (cancelled.current) return;
         if (!result.ok) {
           setState("idle");
           refused(result.code);

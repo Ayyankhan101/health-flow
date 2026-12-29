@@ -379,6 +379,24 @@ describe("ExactAnswerLlmProvider output guard", () => {
     ]);
   });
 
+  it("hears a polite no in a reply, but not in a first description", async () => {
+    const update = {
+      slot: "prior_consultation" as const,
+      value: "No",
+      quote: "no doctor",
+    };
+    const model = returning({ intent: "answer", updates: [update] });
+    const heard = (request: ExtractionRequest) =>
+      new ExactAnswerLlmProvider(model).extract(request);
+    const reply = await heard(textRequest("no doctor"));
+    expect(reply.updates.map(({ slot }) => slot)).toEqual(["allergies"]);
+    const described = await heard({
+      ...textRequest("a cough, no doctor"),
+      task: "extract_all",
+    });
+    expect(described.updates).toEqual([update]);
+  });
+
   it("does not lose a No that came with something for another line", async () => {
     // What the patient said, and the parts the model quotes for the two lines.
     const replies = [

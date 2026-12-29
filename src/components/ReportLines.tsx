@@ -17,7 +17,11 @@ export default function ReportLines({
         <div key={item.slot} className="line-item">
           <dt>{getSlot(item.slot)?.label[locale] ?? item.slot}</dt>
           <dd dir="auto">
-            {item.value ?? <span className="tag off">{t("missing")}</span>}
+            {item.value ?? (
+              <span className="tag off">
+                {item.asked === false ? "Not asked" : t("missing")}
+              </span>
+            )}
           </dd>
           {item.value && !item.verified && (
             <span className="tag pending">{t("notSure")}</span>

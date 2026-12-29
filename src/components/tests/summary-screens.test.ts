@@ -9,7 +9,10 @@ import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
 import PatientReport from "../PatientReport";
+import { useReadAloud } from "../ReadAloud";
 import RecordIntake from "../RecordIntake";
+import ReportForm from "../ReportForm";
+import ReportLines from "../ReportLines";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -106,8 +109,55 @@ describe("the summary on screen", () => {
     expect(blocks({ viewer: "doctor" })).not.toContain("Not asked");
   });
 
+  it("says so too where the doctor corrects lines and compares with the first draft", () => {
+    const content: ReportContent = {
+      ...summary,
+      items: [...summary.items, { ...line("allergies", null), asked: false }],
+    };
+    const screens = [
+      renderToStaticMarkup(createElement(ReportLines, { content, locale: "en" })),
+      renderToStaticMarkup(
+        createElement(ReportForm, {
+          content,
+          version: 2,
+          saveUrl: "/save",
+          saveLabel: "Save",
+        }),
+      ),
+    ];
+    for (const html of screens) {
+      const [severity, allergies] = [html.indexOf("Severity"), html.indexOf("Allergies")];
+      expect(html.slice(severity, allergies)).toContain(`${t("missing")}</span>`);
+      expect(html.slice(allergies)).toContain("Not asked</span>");
+      expect(html.slice(allergies)).not.toContain(`${t("missing")}</span>`);
+    }
+  });
+
   it("speaks of the patient when a doctor reads it", () => {
     expect(blocks({ viewer: "doctor" })).toContain("The patient&#x27;s own words");
+  });
+});
+
+describe("the voice of the questions", () => {
+  // SPEECH_PROVIDER without a voice: nothing would set the phone back afterwards.
+  it.each([
+    [false, "auto"],
+    [true, "play-and-record"],
+  ])("changes the sound of the phone only when it speaks: %s", (available, type) => {
+    const audioSession = { type: "auto" };
+    vi.stubGlobal("navigator", { audioSession });
+    let voice: ReturnType<typeof useReadAloud> | undefined;
+    const Page = () => {
+      voice = useReadAloud("en", available, null, false);
+      return null;
+    };
+    try {
+      renderToStaticMarkup(createElement(Page));
+      voice!.giveWay();
+      expect(audioSession.type).toBe(type);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
