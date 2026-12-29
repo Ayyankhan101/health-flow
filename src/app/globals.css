@@ -832,6 +832,11 @@ button:focus:not(:focus-visible){outline:none}
 
 .read-aloud .check{align-items:center;min-height:44px;font-size:.93rem}
 
+.read-aloud .check input{margin:0}
+
+/* A new question scrolls into view: keep its buttons clear of the bar at the bottom. */
+.step form{scroll-margin-bottom:125px}
+
 .step .question{font-weight:700;font-size:.92rem}
 
 .voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}

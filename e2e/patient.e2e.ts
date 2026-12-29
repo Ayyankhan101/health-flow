@@ -220,6 +220,7 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   });
 
   await registerAndVerify(page);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/intake");
   const listen = page.getByRole("button", { name: t("listen"), exact: true });
   const aloud = page.getByRole("checkbox", { name: t("readQuestionsAloud") });
@@ -241,8 +242,16 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   const answer = page.locator("#follow-up-answer");
   await expect(answer).toBeVisible();
   await expect.poll(heard).toBe(2);
+  // On a phone the bar at the bottom must not lie over the button that is needed next.
+  const send = page.getByRole("button", { name: t("send"), exact: true });
+  const reachable = () =>
+    send.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return document.elementFromPoint(x + width / 2, y + height / 2) === button;
+    });
+  await expect.poll(reachable).toBe(true);
   await answer.fill("Two weeks");
-  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await send.click();
   await expect.poll(heard).toBe(3);
   const questions = clips.map((url) => url.searchParams.get("question"));
   expect(new Set(questions).size).toBe(3);

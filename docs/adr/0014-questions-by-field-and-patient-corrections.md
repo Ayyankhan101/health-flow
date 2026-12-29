@@ -1,6 +1,6 @@
 # 0014. Questions by the doctor's field, one summary, and drafts the patient can fix or remove
 
-Date: 2026-12-28. Amends 0012 (the three blocks, and what the lifelong log keeps).
+Date: 2026-12-28. Amends 0012 (the three blocks, and what the lifelong log keeps). Amended by 0016: the common questions are no longer asked when the field has its own.
 
 ## Decision
 
