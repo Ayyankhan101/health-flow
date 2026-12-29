@@ -53,6 +53,58 @@ describe("the English a doctor reads", () => {
       for (const words of ["زړه بدېدل", "دل خراب"]) expect(prompt).toContain(words);
     }
   });
+
+  it("shows expressions as patients say them, and keeps the value in English", () => {
+    const answer = request("general.onset", "onset", "x");
+    for (const asked of [answer, { ...answer, task: "extract_all" as const }]) {
+      const prompt = systemPromptFor(asked);
+      // The real model read these word by word when it knew only the dictionary form.
+      for (const words of ["زړه مې بدېږي", "dil ghabrata hai"])
+        expect(prompt).toContain(words);
+      expect(prompt).toMatch(/not palpitations/);
+      expect(prompt).toMatch(/always in English/);
+    }
+  });
+
+  it.each([
+    "زما په خېټه کې درد دی او زړه مې بدېږي",
+    "زړه مي بديږي",
+    "سهار مې زړه بدېږي",
+    "زړه مې ډېر بدېږي",
+    "زړه بدوالی لرم",
+  ])("points to a Pashto expression that the model misreads: %s", (said) => {
+    const message = JSON.parse(
+      buildExtractionUserMessage(request("general.onset", "onset", said)),
+    ) as { expressions: { said: string; means: string }[] };
+    expect(message.expressions).toEqual([
+      { said: expect.stringMatching(/^زړه.*بد/), means: "nausea" },
+    ]);
+    expect(said).toContain(message.expressions[0]!.said);
+  });
+
+  it.each([
+    "زما په زړه کې درد دی",
+    "زما زړه درد کوي او بدن مې درد کوي",
+    "زړه مې نه بدېږي",
+    "two days",
+  ])("points to nothing when the words mean what they say: %s", (said) => {
+    const message = buildExtractionUserMessage(request("general.onset", "onset", said));
+    expect(message).not.toContain('"expressions"');
+  });
+
+  it("tells the model to use the meaning it is given", () => {
+    const answer = request("general.onset", "onset", "x");
+    for (const asked of [answer, { ...answer, task: "extract_all" as const }])
+      expect(systemPromptFor(asked)).toMatch(/"expressions"[^.]*means/);
+  });
+
+  it("always has a main complaint, also when its parts fill other lines", () => {
+    const opening = {
+      ...request("general.onset", "onset", "x"),
+      task: "extract_all" as const,
+    };
+    expect(systemPromptFor(opening)).toMatch(/Always fill "chief_complaint"/);
+  });
 });
 
 describe("whether the question was answered", () => {
@@ -60,6 +112,18 @@ describe("whether the question was answered", () => {
     expect(systemPromptFor(request("general.onset", "onset", "x"))).toContain(
       '"answered":true|false',
     );
+  });
+
+  it("counts any illness of a relative as an answer about the family", () => {
+    expect(systemPromptFor(request("general.onset", "onset", "x"))).toMatch(
+      /any illness of a relative answers it/,
+    );
+  });
+
+  it("keeps an illness and a symptom that are said along the way", () => {
+    const prompt = systemPromptFor(request("general.onset", "onset", "x"));
+    expect(prompt).toMatch(/"I take X for Y"[^.]*Y goes in past_conditions/);
+    expect(prompt).toMatch(/bad sleep/);
   });
 });
 
