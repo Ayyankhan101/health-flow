@@ -1,0 +1,7 @@
+[Unit]
+Description=HealthFlow database backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/healthflow-backup

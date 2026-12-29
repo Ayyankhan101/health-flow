@@ -38,6 +38,8 @@ tsconfig.tsbuildinfo
 
 # hosted database credentials (never commit)
 .env.supabase
+# keys on their way to a new server, see deploy/hostinger/README.md
+secrets
 
 # python bytecode
 __pycache__/

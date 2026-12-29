@@ -1,6 +1,23 @@
 # Deployment notes
 
-## Vercel + Supabase (for testing)
+## Where the live site runs
+
+Since 29 December 2026 the live site, the app and both databases, runs on one rented
+server. Set-up, releases, settings, backups and faults are in
+[deploy/hostinger/README.md](../deploy/hostinger/README.md); the reasons are in
+[ADR-0015](./adr/0015-hostinger-vps.md). Merging to `main` puts nothing live: a release
+is `sudo healthflow-deploy` on the server.
+
+The old address, `https://healthflow-seven.vercel.app`, only sends visitors on.
+**Do not deploy the app to that Vercel project and do not run `scripts/data-mode.sh`
+against it.** A production deployment there replaces the redirect, so visitors would
+quietly be back on the old site with the old database.
+
+The old site and its databases stay until about 12 January 2027. The way back is
+Vercel's Instant Rollback to the last deployment of the app. Whatever was entered on the
+new server since the switch is not in the old database.
+
+## Vercel + Supabase (for a separate test site)
 
 Use test data only. Translations, intake wording and consent text are not yet
 reviewed, and nothing makes backups by itself: see [Backups](#backups).
@@ -88,6 +105,10 @@ The live address can show a second, fictional database instead of the real one, 
 a banner on every page ("Demo mode: every patient, doctor and record on this site is
 fictional…"), and switch back. Use it for demonstrations, not for real patients.
 
+On the live server, change `DATA_MODE` in `/etc/healthflow/env` and restart the app
+([Settings](../deploy/hostinger/README.md#settings)). A deploy there migrates and backs
+up both databases. The set-up and the script below are for a site on Vercel.
+
 How it works. `DATA_MODE` is unset or `real` for the real data and `demo` for the
 demo data. In demo mode the app reads `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`
 and `DEMO_SESSION_SECRET` instead of `DATABASE_URL`, `PHONE_ENCRYPTION_KEY` and
@@ -132,9 +153,12 @@ While the site is in demo mode:
   cannot sign in, and anything a visitor enters, including a booking or an intake,
   goes to the demo database and is not seen by any real doctor.
 - Sessions do not carry over in either direction: people sign in again after a switch.
-- The demo database is not backed up and may be reset at any time.
+- On Vercel the demo database is not backed up. It may be reset at any time.
 
 ## Backups
+
+The live server dumps both databases daily and before every deploy: see
+[its guide](../deploy/hostinger/README.md#backups). For a hosted database:
 
 ```sh
 DATABASE_URL='<session pooler string, port 5432>' \
@@ -159,7 +183,10 @@ the hosted server; point `POSTGRES_BIN` at them if they are not on the path.
 
 `.github/workflows/health.yml` asks `/api/health` every 30 minutes and fails when the
 site or its database does not answer; GitHub then sends an e-mail. It does nothing until
-the repository variable `HEALTH_URL` holds the full address of `/api/health`. GitHub may
+the repository variable `HEALTH_URL` holds the full address of `/api/health`. The check
+does not follow redirects and counts one as success, so give it the address of the server
+itself. While `HEALTH_URL` still names the old Vercel address, that address passes
+`/api/health` through to the server; change the variable before Vercel is closed. GitHub may
 start a scheduled run late, and stops the schedule after 60 days without a commit.
 
 ## Sealing the rows of an earlier release
@@ -212,7 +239,7 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `APP_ORIGIN` | Yes in production | The address browsers type. State-changing requests from other origins are refused; unset in production, all of them are (fails closed). |
 | `SESSION_SECRET` | Yes in production | 32+ random characters; keys the stored IP and user-agent hashes. Production refuses to hash without it. Outside production it falls back to the public constant `dev-only`. |
 | `PHONE_ENCRYPTION_KEY` | Yes | 32+ characters; encrypts names, contacts, clinical text and stored verification documents, and finds an account at sign-in. Never change it: old rows could not be read and nobody could sign in. |
-| `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. Set by `scripts/data-mode.sh`, not by hand. |
+| `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. On Vercel it is set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
 | `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |

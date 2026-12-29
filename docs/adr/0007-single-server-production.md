@@ -1,8 +1,8 @@
 # Single-server production: Postgres on the same Arch box, reached over HTTP by IP
 
-Status: accepted for a server of one's own. The live site now also deploys to
-Vercel with a hosted database (see [deployment.md](../deployment.md)), where
-traffic is HTTPS and `COOKIE_SECURE=0` is refused at start.
+Status: accepted for a server of one's own. The live site runs on a rented server
+with a domain and HTTPS instead: see [ADR-0015](./0015-hostinger-vps.md). On Vercel
+`COOKIE_SECURE=0` is refused at start.
 
 Production runs on a personal Arch Linux server: the app and a local
 PostgreSQL 18 cluster live on the same machine (`/srv/healthflow`, systemd
