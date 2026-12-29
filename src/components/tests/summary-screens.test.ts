@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
-import { getTemplate } from "@/packages/clinical-protocol";
+import { getTemplate, OPENING_QUESTION } from "@/packages/clinical-protocol";
 import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
@@ -345,5 +345,24 @@ describe("the intake screen", () => {
       t("summaryTitle"),
       t("summaryWaiting"),
     ]);
+  });
+});
+
+describe("questions read aloud", () => {
+  const controls = [`${t("listen")}</button>`, `${t("readQuestionsAloud")}</span>`];
+
+  it("offers to hear the question, and to turn the voice off", () => {
+    const html = intake({ readsAloud: true });
+    for (const text of controls) expect(html).toContain(text);
+  });
+
+  it("can be turned off before the first question, and shows what it says", () => {
+    const html = intake({ readsAloud: true, initial: null });
+    for (const text of [...controls, OPENING_QUESTION.en]) expect(html).toContain(text);
+  });
+
+  it("shows nothing about it when there is no voice service", () => {
+    const html = intake() + intake({ initial: null });
+    for (const text of controls) expect(html).not.toContain(text);
   });
 });

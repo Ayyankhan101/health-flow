@@ -5,6 +5,7 @@ export {
   getTemplate,
   intakeTemplateFor,
   isTemplateId,
+  OPENING_QUESTION,
   type TemplateId,
 } from "./lib/templates";
 export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";

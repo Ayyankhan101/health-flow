@@ -161,7 +161,7 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
     await saved;
     await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
   }
-  expect(asked.slice(-5)).toEqual(questions.map(({ text }) => text.en));
+  expect(asked).toEqual(questions.map(({ text }) => text.en));
 
   // One answer was wrong: it is asked again and the others stay.
   const wrong = questions[1]!.text.en;
@@ -171,10 +171,8 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
   await page.getByRole("button", { name: t("send"), exact: true }).click();
   await expect(review).toBeVisible();
   await expect(page.locator(".summary").first()).toContainText("Every four weeks");
-  await expect(page.locator("body")).not.toContainText(
-    `Reply number ${asked.length - 3}`,
-  );
-  await expect(page.locator("body")).toContainText(`Reply number ${asked.length}`);
+  await expect(page.locator("body")).not.toContainText("Reply number 2");
+  await expect(page.locator("body")).toContainText("Reply number 5");
 
   // The first words were wrong: they are rewritten in the box, and no copy is left.
   await page.getByRole("button", { name: t("editWords") }).click();
@@ -191,6 +189,76 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
     .click();
   await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
   expect(await drafts()).toBe(0);
+});
+
+test("questions are read aloud, but never into a recording", async ({ page }) => {
+  // The page plays from an element of its own, so note what each one does.
+  await page.addInitScript(() => {
+    const { play } = HTMLMediaElement.prototype;
+    const seen = { questions: 0, last: null as HTMLMediaElement | null };
+    Object.assign(window, { seen });
+    HTMLMediaElement.prototype.play = function () {
+      seen.last = this;
+      if (this.src.startsWith("blob:")) seen.questions += 1;
+      return play.call(this);
+    };
+  });
+  type Seen = { seen: { questions: number; last: HTMLMediaElement | null } };
+  const heard = () => page.evaluate(() => (window as never as Seen).seen.questions);
+  const speaking = () =>
+    page.evaluate(() => {
+      const { last } = (window as never as Seen).seen;
+      return Boolean(last && !last.paused && !last.error && last.src.startsWith("blob:"));
+    });
+  const clips: URL[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (!url.pathname.endsWith("/intake/speech")) return;
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("audio/mpeg");
+    clips.push(url);
+  });
+
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  const listen = page.getByRole("button", { name: t("listen"), exact: true });
+  const aloud = page.getByRole("checkbox", { name: t("readQuestionsAloud") });
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await listen.click();
+  await expect.poll(speaking).toBe(true);
+  expect(clips[0]!.search).toBe("?locale=en");
+
+  // The microphone silences it, and nothing can start it again meanwhile.
+  await page.getByRole("button", { name: t("dictate"), exact: true }).click();
+  await expect(page.getByRole("button", { name: t("stopRecording") })).toBeVisible();
+  expect(await speaking()).toBe(false);
+  await expect(listen).toBeDisabled();
+  await expect(aloud).toBeDisabled();
+  await page.getByRole("button", { name: t("cancelRecording") }).click();
+
+  // A new question is read by itself, and the next one after it.
+  await describe(page, "Back pain");
+  const answer = page.locator("#follow-up-answer");
+  await expect(answer).toBeVisible();
+  await expect.poll(heard).toBe(2);
+  await answer.fill("Two weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect.poll(heard).toBe(3);
+  const questions = clips.map((url) => url.searchParams.get("question"));
+  expect(new Set(questions).size).toBe(3);
+
+  // Turned off, it stays off for the next question and the next visit.
+  await expect.poll(speaking).toBe(true);
+  await aloud.uncheck();
+  await expect.poll(speaking).toBe(false);
+  await page.getByRole("button", { name: t("skip"), exact: true }).click();
+  await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
+  await page.reload();
+  await expect(aloud).not.toBeChecked();
+  expect(clips).toHaveLength(3);
+  await aloud.check();
+  await expect.poll(speaking).toBe(true);
+  expect(clips).toHaveLength(4);
 });
 
 test("a second tab does not answer a question twice", async ({ page }) => {

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDatabase } from "@/db/testing";
-import { SPECIALTY_QUESTIONS } from "@/packages/clinical-protocol";
+import { OPENING_QUESTION, SPECIALTY_QUESTIONS } from "@/packages/clinical-protocol";
 import type { QuestionVoice } from "@/packages/speech";
 import { grantConsent } from "../consent";
 import { answerFollowUp, startIntake } from "../intake";
-import { openingQuestion, readAloud } from "../read-aloud";
+import { readAloud } from "../read-aloud";
 import { aPatient } from "./fixtures";
 
 const DENTIST = SPECIALTY_QUESTIONS.find((set) => set.specialty === "Dentist")!.questions;
@@ -46,13 +46,15 @@ describe("reading a question aloud", () => {
       voice,
     );
     expect([...clip]).toEqual([7]);
-    expect(voice.speak.mock.calls).toEqual([[{ text: DENTIST[0]!.text[written], locale }]]);
+    expect(voice.speak.mock.calls).toEqual([
+      [{ text: DENTIST[0]!.text[written], locale }],
+    ]);
   });
 
   it("speaks the opening question to a patient who has no draft yet", async () => {
     const voice = aVoice();
     await readAloud(await aPatient(), { locale: "roman_ur" }, voice);
-    expect(voice.speak.mock.calls[0]![0].text).toBe(openingQuestion("ur"));
+    expect(voice.speak.mock.calls[0]![0].text).toBe(OPENING_QUESTION.ur);
   });
 
   it("refuses another patient's draft", async () => {
@@ -99,7 +101,10 @@ describe("reading a question aloud", () => {
       readAloud(patientId, { locale: "en", draft: draft.submissionId, question }, voice);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(hear()).rejects.toMatchObject({ code: "read_aloud_failed", status: 502 });
+      await expect(hear()).rejects.toMatchObject({
+        code: "read_aloud_failed",
+        status: 502,
+      });
       const logged = log.mock.calls.flat().join(" ");
       expect(logged).toContain("Azure voice failed (429)");
       expect(logged).not.toContain("ZQWORD");
@@ -126,6 +131,8 @@ describe("reading a question aloud", () => {
     const hear = () => readAloud(patientId, { locale: "en" }, voice);
     for (let count = 0; count < 60; count += 1) await hear();
     await expect(hear()).rejects.toMatchObject({ code: "rate_limited", status: 429 });
-    await expect(readAloud(await aPatient(), { locale: "en" }, voice)).resolves.toBeTruthy();
+    await expect(
+      readAloud(await aPatient(), { locale: "en" }, voice),
+    ).resolves.toBeTruthy();
   });
 });

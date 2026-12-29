@@ -15,12 +15,14 @@ import type { Draft } from "@/lib/server/intake";
 import {
   EMERGENCY_COPY,
   LOCALES,
+  OPENING_QUESTION,
   URGENT_COPY,
   type Locale,
   type SlotKey,
 } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
+import ReadAloud, { useReadAloud } from "./ReadAloud";
 import { send } from "./request";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
@@ -58,6 +60,7 @@ export default function Intake({
   initialStarted = null,
   appointment = null,
   saved = null,
+  readsAloud = false,
 }: {
   locale: Locale;
   initial: Draft | null;
@@ -68,6 +71,8 @@ export default function Intake({
   initialStarted?: string | null;
   appointment?: BookedAppointment | null;
   saved?: SavedReport | null;
+  /** Whether there is a voice service that can read the questions. */
+  readsAloud?: boolean;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -84,12 +89,21 @@ export default function Intake({
     locale,
     () => {
       setProblem("");
+      aloud.giveWay();
       return consent.ensure();
     },
     consent.refused,
   );
   const { listening } = voice;
   const describing = !draft || rewriting;
+  const aloud = useReadAloud(
+    locale,
+    readsAloud,
+    !describing && draft.question
+      ? { draft: draft.submissionId, id: draft.question.id, again: draft.askedAgain }
+      : null,
+    listening,
+  );
 
   // Another tab changed the draft: take over what the server sends instead of it.
   // Compared by load, because a draft removed there leaves nothing to compare.
@@ -120,6 +134,7 @@ export default function Intake({
   ) {
     setBusy(true);
     setProblem("");
+    aloud.stop();
     voice.clearProblem();
     const result = await work();
     setBusy(false);
@@ -359,6 +374,8 @@ export default function Intake({
                   </select>
                 </label>
               )}
+              {readsAloud && <p className="question">{OPENING_QUESTION[locale]}</p>}
+              <ReadAloud controls={aloud.controls} disabled={listening} />
               <VoiceInput
                 {...voice.boxFor(description, setDescription)}
                 disabled={busy}
@@ -409,6 +426,7 @@ export default function Intake({
               <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
               </label>
+              <ReadAloud controls={aloud.controls} disabled={listening} />
               <VoiceInput
                 {...voice.boxFor(answer, setAnswer)}
                 disabled={busy}

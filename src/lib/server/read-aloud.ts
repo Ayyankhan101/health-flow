@@ -1,4 +1,4 @@
-import { intakeTemplateFor, isLocale, type Locale } from "@/packages/clinical-protocol";
+import { isLocale, OPENING_QUESTION } from "@/packages/clinical-protocol";
 import { createQuestionVoice, type QuestionVoice } from "@/packages/speech";
 import { AppError } from "./errors";
 import { openQuestion } from "./intake";
@@ -7,12 +7,6 @@ import { consumeRateLimit } from "./rate-limit";
 /** The questions are few and the same for everyone, so each is bought only once. */
 const MAX_CLIPS = 300;
 const clips = new Map<string, Uint8Array>();
-
-/** What every intake begins with, whatever the type of doctor. */
-export const openingQuestion = (locale: Locale): string =>
-  intakeTemplateFor(null).questions.find((entry) => entry.slot === "chief_complaint")!.text[
-    locale
-  ];
 
 /** Whether there is a voice service at all; without one the page shows no controls. */
 export const canReadAloud = (): boolean => createQuestionVoice() !== null;
@@ -37,7 +31,7 @@ export async function readAloud(
   const written = locale === "roman_ur" ? "ur" : locale;
   const text = input.draft
     ? (await openQuestion(patientId, input.draft, input.question)).question.text[written]
-    : openingQuestion(written);
+    : OPENING_QUESTION[written];
 
   const key = [voice.id, written, text].join("|");
   const kept = clips.get(key);

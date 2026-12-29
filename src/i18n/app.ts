@@ -298,6 +298,13 @@ export const APP_COPY = {
     "Misaal: mujhe do din se sar dard hai. Main koi dawa nahi leta.",
     "بېلګه: له دوو ورځو راهیسې مې سر درد کوي. هېڅ درمل نه کاروم.",
   ),
+  listen: c("Listen", "سنیں", "Sunein", "واورئ"),
+  readQuestionsAloud: c(
+    "Read questions aloud",
+    "سوالات بول کر سنائیں",
+    "Sawalat bol kar sunayein",
+    "پوښتنې په غږ راته ولولئ",
+  ),
   dictate: c("Voice", "آواز", "Awaaz", "غږ"),
   stopRecording: c(
     "Listening… tap to stop",
@@ -994,6 +1001,12 @@ export const APP_COPY = {
     "آواز تحریر میں نہیں بدل سکی۔ براہِ کرم لکھیں۔",
     "Awaz likhai mein nahi badal saki. Baraye meharbani likhein.",
     "غږ په لیکنه وانه ووښت. مهرباني وکړئ ولیکئ.",
+  ),
+  err_read_aloud_failed: c(
+    "The question could not be read aloud. Please read it on the screen.",
+    "سوال بول کر نہیں سنایا جا سکا۔ براہِ کرم اسے اسکرین پر پڑھیں۔",
+    "Sawal bol kar nahi sunaya ja saka. Baraye meharbani use screen par parhein.",
+    "پوښتنه په غږ ونه لوستل شوه. مهرباني وکړئ په سکرین یې ولولئ.",
   ),
   err_already_saved: c(
     "You already saved these answers. Open your summary to change a line.",

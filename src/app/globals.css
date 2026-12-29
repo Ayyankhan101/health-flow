@@ -826,6 +826,14 @@ button:focus:not(:focus-visible){outline:none}
 
 .voice-btn .ic{width:34px;height:34px}
 
+.read-aloud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+
+.read-aloud .btn{min-height:44px;padding:8px 15px;font-size:.89rem}
+
+.read-aloud .check{align-items:center;min-height:44px;font-size:.93rem}
+
+.step .question{font-weight:700;font-size:.92rem}
+
 .voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 
 /* Small beside the main buttons, and still easy to hit with a thumb. */

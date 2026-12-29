@@ -518,6 +518,11 @@ const COMMON_TEMPLATE: TemplateDefinition = {
   questions: intakeQuestions(COMMON_SLOTS),
 };
 
+/** What every intake begins with, whatever the type of doctor. */
+export const OPENING_QUESTION = COMMON_TEMPLATE.questions.find(
+  (question) => question.slot === "chief_complaint",
+)!.text;
+
 const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.map(
   (set) => {
     const asked = set.questions.filter((question) => !question.retired);
