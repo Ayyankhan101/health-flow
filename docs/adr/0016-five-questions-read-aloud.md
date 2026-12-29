@@ -16,7 +16,7 @@ Date: 2026-12-29. Amends 0014 (which questions are asked).
 
 - **No consent and no audit entry are needed to hear a question.** Only the text of the question goes to Azure: no name, no answer, nothing the patient said. The page that shows the question already records that the draft was read.
 - **Asking neither medicines nor allergies has no clinical sign-off.** Doctors ask about them in the visit. This has to be settled with a doctor before real patients use the site.
-- **The voice uses the same key as voice input** and needs no new setting. It works with `SPEECH_PROVIDER=azure` and a regional endpoint (`https://REGION.api.cognitive.microsoft.com`). `SPEECH_PROVIDER=fake` shows the controls too but plays silence, for development and the browser tests. With anything else the page shows no controls and works as it did.
+- **The voice uses the same key as voice input** and needs no new setting. It works with `SPEECH_PROVIDER=azure` and a regional endpoint (`https://REGION.api.cognitive.microsoft.com`). `SPEECH_PROVIDER=fake` shows the controls too but plays silence, for development and the browser tests. With anything else, or nothing set, the page shows no controls and works as it did.
 - **Each question is bought once per language** and kept in memory until the app restarts, at most 300 of them. One patient can ask for 60 in ten minutes.
 - **A phone plays sound only after a tap.** The first tap anywhere on the page prepares the voice. A page opened again with a question waiting stays silent until "Listen" is pressed.
 - **The words that name a line were not checked by a native speaker.** They are the `TOPIC` list in `src/lib/server/intake.ts`. A missing word costs a line under "Not asked", never a wrong "none".
