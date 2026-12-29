@@ -40,6 +40,22 @@ export interface LlmProvider {
   extract(request: ExtractionRequest): Promise<ExtractionResult>;
 }
 
+export interface EnglishRequest {
+  /** What the patient wrote or said, one entry for each time. */
+  texts: readonly string[];
+  /** The language the patient chose; a text can hold another one. */
+  locale: Locale;
+}
+
+export interface EnglishTranslator {
+  readonly id: string;
+  /**
+   * The English of each text, in the same order, or null where the reply cannot be
+   * used. Throws on transport or validation failure; the text then stays as it is.
+   */
+  toEnglish(request: EnglishRequest): Promise<(string | null)[]>;
+}
+
 export interface AnthropicConfig {
   apiKey: string;
   model: string;

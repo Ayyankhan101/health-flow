@@ -1,13 +1,16 @@
 import { AnthropicLlmProvider } from "./lib/anthropic";
 import { FallbackLlmProvider } from "./lib/chain";
+import { FakeEnglishTranslator, GroqEnglishTranslator } from "./lib/english";
 import { ExactAnswerLlmProvider } from "./lib/exact";
 import { FakeLlmProvider } from "./lib/fake";
 import { GroqLlmProvider } from "./lib/groq";
 import { OllamaLlmProvider } from "./lib/ollama";
-import type { LlmProvider } from "./lib/types";
+import type { EnglishTranslator, LlmProvider } from "./lib/types";
 
 export type {
   AnthropicConfig,
+  EnglishRequest,
+  EnglishTranslator,
   ExtractionRequest,
   GroqConfig,
   LlmProvider,
@@ -19,6 +22,7 @@ export { ExactAnswerLlmProvider, holdsYesOrNo } from "./lib/exact";
 export { saysNumber } from "./lib/score";
 export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
+export { FakeEnglishTranslator, GroqEnglishTranslator } from "./lib/english";
 export { OllamaLlmProvider } from "./lib/ollama";
 export { FallbackLlmProvider } from "./lib/chain";
 export {
@@ -26,6 +30,14 @@ export {
   buildExtractionUserMessage,
   systemPromptFor,
 } from "./lib/prompts";
+
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+
+const providerNames = (env: NodeJS.ProcessEnv) =>
+  (env.LLM_PROVIDER ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
 
 function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
   if (name === "anthropic") {
@@ -44,7 +56,7 @@ function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
     }
     return new GroqLlmProvider({
       apiKey: env.GROQ_API_KEY,
-      model: env.GROQ_MODEL ?? "openai/gpt-oss-120b",
+      model: env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL,
     });
   }
 
@@ -66,10 +78,7 @@ function buildProvider(name: string, env: NodeJS.ProcessEnv): LlmProvider {
  * caller's deterministic fallback still applies if the whole chain fails.
  */
 export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProvider {
-  const names = (env.LLM_PROVIDER ?? "fake")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter((entry) => entry.length > 0);
+  const names = providerNames(env);
   const providers = (names.length > 0 ? names : ["fake"]).map((name) =>
     buildProvider(name, env),
   );
@@ -77,4 +86,22 @@ export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProv
   // Tapped choices and scale numbers never need the model; see exact.ts.
   const base = providers.length > 1 ? new FallbackLlmProvider(providers) : providers[0];
   return new ExactAnswerLlmProvider(base);
+}
+
+/**
+ * Who puts the patient's words into English for the doctor, or null when none of the
+ * services in `LLM_PROVIDER` can. The stand-in has to be asked for by name: its text
+ * must never pass for a translation on a site that has no AI service.
+ */
+export function createEnglishTranslator(
+  env: NodeJS.ProcessEnv = process.env,
+): EnglishTranslator | null {
+  const names = providerNames(env);
+  if (names.includes("groq") && env.GROQ_API_KEY) {
+    return new GroqEnglishTranslator({
+      apiKey: env.GROQ_API_KEY,
+      model: env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL,
+    });
+  }
+  return names.includes("fake") ? new FakeEnglishTranslator() : null;
 }
