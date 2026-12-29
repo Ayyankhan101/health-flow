@@ -39,6 +39,8 @@ export interface ReportEntry {
   status: "provided" | "not_provided";
   verified: boolean;
   by: ReportKind;
+  /** False when it is missing because the patient was never asked. */
+  asked?: false;
   /** A doctor's latest correction to this line. Never sent to the patient. */
   correction?: { from: string | null; reason: string };
 }

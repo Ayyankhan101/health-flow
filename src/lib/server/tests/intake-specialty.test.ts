@@ -123,6 +123,31 @@ describe("questions for the doctor's field", () => {
     });
   });
 
+  it("records which missing lines the patient was never asked about", async () => {
+    const patientId = await aConsentingPatient();
+    const started = await startIntake(patientId, {
+      description: DESCRIPTION,
+      locale: "en",
+      specialty: "Dentist",
+    });
+    let draft = await answerFollowUp(patientId, started.submissionId, { skip: true });
+    draft = (await answerAll(patientId, draft)).draft;
+    const neverAsked = async () =>
+      (await patientReport(patientId, started.submissionId)).content.items
+        .filter((item) => item.asked === false)
+        .map((item) => item.slot);
+    expect(await neverAsked()).toEqual(
+      expect.arrayContaining(["severity", "allergies", "prior_consultation"]),
+    );
+    // Mentioned, or asked and skipped: neither is "not asked".
+    expect(await neverAsked()).not.toContain("current_medicines");
+    expect(await neverAsked()).not.toContain(started.question!.slot);
+
+    await changeAnswer(patientId, started.submissionId, "allergies");
+    await answerFollowUp(patientId, started.submissionId, { skip: true });
+    expect(await neverAsked()).not.toContain("allergies");
+  });
+
   it("finishes a draft that was waiting on a common question at the release", async () => {
     const patientId = await aConsentingPatient();
     const { submissionId } = await startIntake(patientId, {

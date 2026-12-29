@@ -314,6 +314,11 @@ function reportContent(
   redFlag: RedFlag | null,
 ): ReportContent {
   const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  const asked = new Set(
+    getTemplate(state.templateId)!
+      .questions.filter((question) => state.askedQuestionIds.includes(question.id))
+      .map((question) => question.slot),
+  );
   return {
     templateId: state.templateId,
     locale: state.locale,
@@ -327,6 +332,8 @@ function reportContent(
         status: item.status,
         verified: item.verified,
         by: "ai",
+        ...(item.status === "not_provided" &&
+          !asked.has(item.slot as SlotKey) && { asked: false }),
       })),
     originalWords: utterances.map((entry) => entry.text),
     redFlag,

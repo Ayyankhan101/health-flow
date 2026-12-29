@@ -91,6 +91,21 @@ describe("the summary on screen", () => {
     expect(blocks({ unfinished: true })).not.toContain(t("notMentioned"));
   });
 
+  it("warns a doctor that a question never asked is not a no", () => {
+    const content: ReportContent = {
+      ...summary,
+      items: [...summary.items, { ...line("allergies", null), asked: false }],
+    };
+    expectInOrder(blocks({ content, viewer: "doctor" }), [
+      t("notMentioned"),
+      "<li>Severity",
+      "Not asked. This does not mean “none”:",
+      "<li>Allergies",
+    ]);
+    expect(blocks({ content })).not.toContain("Not asked");
+    expect(blocks({ viewer: "doctor" })).not.toContain("Not asked");
+  });
+
   it("speaks of the patient when a doctor reads it", () => {
     expect(blocks({ viewer: "doctor" })).toContain("The patient&#x27;s own words");
   });

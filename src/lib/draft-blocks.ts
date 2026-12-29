@@ -24,6 +24,8 @@ export interface DraftBlocks {
   answers: SummaryLine[];
   /** What was not mentioned, listed so its absence is visible rather than hidden. */
   missing: { slot: SlotKey; label: string }[];
+  /** For a doctor: missing because nobody asked, which must not be read as "none". */
+  notAsked: { slot: SlotKey; label: string }[];
   /** Block 3: everything the patient said, unchanged, one entry for each time they spoke. */
   words: WordPart[][];
 }
@@ -131,12 +133,14 @@ export function draftBlocks(
 
   const given = content.items.filter((item) => item.status === "provided" && item.value);
   const complaint = given.find((item) => item.slot === "chief_complaint");
+  const unasked = (item: ReportEntry) => viewer === "doctor" && item.asked === false;
+  const missing = content.items.filter((item) => !given.includes(item));
+  const named = (item: ReportEntry) => ({ slot: item.slot, label: labelOf(item.slot) });
   return {
     complaint: complaint ? lineOf(complaint) : null,
     answers: given.filter((item) => item !== complaint).map(lineOf),
-    missing: content.items
-      .filter((item) => !given.includes(item))
-      .map((item) => ({ slot: item.slot, label: labelOf(item.slot) })),
+    missing: missing.filter((item) => !unasked(item)).map(named),
+    notAsked: missing.filter(unasked).map(named),
     words: markedWords(
       content.originalWords,
       given.flatMap((item) => item.quote ?? []),

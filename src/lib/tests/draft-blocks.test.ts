@@ -120,6 +120,24 @@ describe("the summary of a report", () => {
     expect(missing.map((item) => item.slot)).toEqual(["allergies", "current_medicines"]);
   });
 
+  it("tells a doctor which of them were never asked, and a patient only that they are missing", () => {
+    const unasked: ReportContent = {
+      ...content,
+      items: [
+        entry({ slot: "severity" }),
+        entry({ slot: "allergies", asked: false }),
+        entry({ slot: "current_medicines", asked: false }),
+      ],
+    };
+    const slots = (lines: { slot: string }[]) => lines.map((line) => line.slot);
+    const doctor = draftBlocks(unasked, "en", "doctor");
+    expect(slots(doctor.missing)).toEqual(["severity"]);
+    expect(slots(doctor.notAsked)).toEqual(["allergies", "current_medicines"]);
+    const patient = draftBlocks(unasked, "en");
+    expect(slots(patient.missing)).toEqual(["severity", "allergies", "current_medicines"]);
+    expect(patient.notAsked).toEqual([]);
+  });
+
   it("never adds words of its own to what the patient reported", () => {
     const reported = new Set(
       content.items.flatMap((item) => [item.value, item.quote, null]),
