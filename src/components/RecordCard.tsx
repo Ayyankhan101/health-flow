@@ -63,7 +63,7 @@ export default function RecordCard({
             {formatInClinicTime(entry.prescription.issuedAt.toISOString(), locale)}
           </p>
           <div className="scroll">
-            <table>
+            <table className="rx">
               <thead>
                 <tr>
                   <th>{t("medicine")}</th>
@@ -76,11 +76,19 @@ export default function RecordCard({
               <tbody>
                 {entry.prescription.items.map((item, index) => (
                   <tr key={index}>
-                    <td dir="auto">{item.medicine}</td>
-                    <td dir="auto">{item.dose}</td>
-                    <td dir="auto">{item.frequency}</td>
-                    <td dir="auto">{item.duration}</td>
-                    <td dir="auto">{item.instructions}</td>
+                    {(
+                      [
+                        [t("medicine"), item.medicine],
+                        [t("dose"), item.dose],
+                        [label("frequency"), item.frequency],
+                        [label("duration"), item.duration],
+                        [t("instructions"), item.instructions],
+                      ] as const
+                    ).map(([name, value]) => (
+                      <td key={name} data-label={name}>
+                        {value && <span dir="auto">{value}</span>}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -90,7 +98,7 @@ export default function RecordCard({
       )}
       {entry.report && (
         <details>
-          <summary>{t("reportTitle")}</summary>
+          <summary>{label("reportTitle")}</summary>
           <DraftBlocks
             content={entry.report}
             locale={locale}

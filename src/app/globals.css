@@ -1009,6 +1009,13 @@ nav.open a.active:after{display:none}
 }
 @media(max-width:560px){.twocol.form{grid-template-columns:1fr}
 .rxrow{grid-template-columns:1fr}
+/* Five columns broke the words of a prescription into letters: one medicine under the other. */
+.rx thead{display:none}
+.rx :is(tbody,tr){display:block}
+.rx tr{padding:10px 0;border-bottom:1px solid var(--line)}
+.rx td{display:flex;gap:6px;padding:3px 0;border:0}
+.rx td:before{content:attr(data-label) ":";color:var(--muted);font-weight:700}
+.rx td:empty{display:none}
 }
 @media print{.noprint{display:none!important}}
 

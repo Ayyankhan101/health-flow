@@ -1324,6 +1324,7 @@ const DOCTOR_RECORD_WORDS: Partial<Record<CopyKey, string>> = {
   frequency: "Frequency",
   duration: "Duration",
   registrationNumber: "Registration number",
+  reportTitle: "Symptom report",
 };
 
 /** A label on a record card; the doctor's screen is English only and reads as it always did. */

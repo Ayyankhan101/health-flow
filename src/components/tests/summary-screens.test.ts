@@ -361,7 +361,10 @@ describe("a summary in another language, on the doctor's page", () => {
   const button = ">Translate to English</button>";
 
   it("shows the English first, says a computer made it, and keeps the words under it", () => {
-    const html = page({ [words]: "I have had belly pain since Friday", "jumay se": "Since Friday" });
+    const html = page({
+      [words]: "I have had belly pain since Friday",
+      "jumay se": "Since Friday",
+    });
     expectInOrder(html, [
       "Since Friday</dd>",
       "“jumay se”",
@@ -384,7 +387,10 @@ describe("a summary in another language, on the doctor's page", () => {
   });
 
   it("warns when only the translation names an illness", () => {
-    const html = page({ [words]: "I have an ulcer since Friday", "jumay se": "Since Friday" });
+    const html = page({
+      [words]: "I have an ulcer since Friday",
+      "jumay se": "Since Friday",
+    });
     expect(html).toContain(
       "The translation names ulcer. The patient&#x27;s words may not.",
     );
@@ -404,7 +410,11 @@ describe("a summary in another language, on the doctor's page", () => {
     };
     const card = (english: Record<string, string>, audience: "doctor" | "patient") =>
       renderToStaticMarkup(
-        createElement(RecordCard, { entry: { ...entry, english }, locale: "en", audience }),
+        createElement(RecordCard, {
+          entry: { ...entry, english },
+          locale: "en",
+          audience,
+        }),
       );
     expect(card({}, "doctor")).toContain(button);
     expect(card({ [words]: "Belly pain", "jumay se": "Friday" }, "doctor")).toContain(
@@ -413,6 +423,56 @@ describe("a summary in another language, on the doctor's page", () => {
     const patient = card({ [words]: "Belly pain" }, "patient");
     expect(patient).not.toContain("Translated by computer");
     expect(patient).not.toContain(button);
+    // The report belongs to the patient, so only the patient reads "your".
+    expect(patient).toContain("<summary>Your symptom report</summary>");
+    expect(card({}, "doctor")).toContain("<summary>Symptom report</summary>");
+  });
+});
+
+describe("the prescription on a record card", () => {
+  // On a phone each medicine stands on its own, and every value needs its name beside it.
+  it.each(["en", "ur"] as const)("names every value of a medicine (%s)", (locale) => {
+    const t = translator(locale);
+    const html = renderToStaticMarkup(
+      createElement(RecordCard, {
+        locale,
+        entry: {
+          appointmentId: "visit",
+          startsAt: new Date("2026-12-28T09:00:00.000Z"),
+          doctorName: "Dr. Bilal",
+          specialty: "Dentist",
+          registrationNumber: "TEST-1",
+          patientName: "Patient",
+          report: null,
+          note: null,
+          prescription: {
+            version: 1,
+            issuedAt: new Date("2026-12-28T09:20:00.000Z"),
+            items: [
+              {
+                medicine: "Test tablet",
+                dose: "1 tablet",
+                frequency: "Once a day",
+                duration: "5 days",
+              },
+            ],
+          },
+        },
+      }),
+    );
+    for (const [key, value] of [
+      ["medicine", "Test tablet"],
+      ["dose", "1 tablet"],
+      ["frequency", "Once a day"],
+      ["duration", "5 days"],
+    ] as const) {
+      // The value has its own direction: beside an Urdu label, "1 tablet" lost its "1".
+      expect(html).toContain(
+        `<td data-label="${t(key)}"><span dir="auto">${value}</span></td>`,
+      );
+    }
+    // Nothing was written here, so a phone does not show an empty line for it.
+    expect(html).toContain(`data-label="${t("instructions")}"></td>`);
   });
 });
 
