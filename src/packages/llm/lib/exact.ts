@@ -1,4 +1,5 @@
-import type { ExtractionResult } from "@/packages/clinical-protocol";
+import type { ExtractionResult, SlotUpdate } from "@/packages/clinical-protocol";
+import { scoreOf } from "./score";
 import type { ExtractionRequest, LlmProvider } from "./types";
 
 // Phrases that really are a skip. A model that says "skip" for anything else
@@ -56,9 +57,9 @@ export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "
 /**
  * Guards around whichever model is configured:
  *
- * 1. A tapped choice button or scale number is already an exact answer: there
- *    is nothing to interpret, and a small model sometimes fails to take a plain
- *    "Yes". Those turns are answered deterministically, without the model.
+ * 1. A tapped choice button or a score, in digits or as a word, is already an exact
+ *    answer: there is nothing to interpret, and a small model sometimes fails to
+ *    take a plain "Yes". Those turns are answered deterministically, without the model.
  * 2. Everything else goes to the real provider, then its output is checked. A
  *    small model can copy an earlier answer into the wrong field (the report
  *    then shows e.g. Allergies = "Some dizziness" under the quote "No allergies
@@ -87,6 +88,18 @@ function norm(value: unknown): string {
     .toLowerCase();
 }
 
+/** A model can copy a score as the word it heard; the report needs the number. */
+function withScore({ question, allowedSlots }: ExtractionRequest) {
+  const isScale = (slot: SlotUpdate["slot"]) =>
+    (slot === question.slot && question.kind === "scale") ||
+    allowedSlots.some((entry) => entry.key === slot && entry.kind === "scale");
+  return (update: SlotUpdate): SlotUpdate => {
+    if (typeof update.value !== "string" || !isScale(update.slot)) return update;
+    const value = scoreOf(update.value);
+    return value === null ? update : { ...update, value };
+  };
+}
+
 function guardOutput(
   request: ExtractionRequest,
   inbound: ExtractionResult,
@@ -112,7 +125,7 @@ function guardOutput(
   // another slot's earlier answer and that the patient did not say this turn.
   // The same slot read again is not such a copy: it tells the caller that the
   // patient spoke about that, and not about the question.
-  const updates = result.updates.flatMap((update) => {
+  const updates = result.updates.map(withScore(request)).flatMap((update) => {
     const value = norm(
       Array.isArray(update.value) ? update.value.join(", ") : update.value,
     );
@@ -168,9 +181,9 @@ function exactAnswer(request: ExtractionRequest): ExtractionResult | null {
     }
   }
 
-  if (question.kind === "scale" && /^\d{1,2}$/.test(text)) {
-    const value = Number.parseInt(text, 10);
-    if (value >= 0 && value <= 10) {
+  if (question.kind === "scale") {
+    const value = scoreOf(text);
+    if (value !== null) {
       return { intent: "answer", updates: [{ slot: question.slot, value, quote: text }] };
     }
   }

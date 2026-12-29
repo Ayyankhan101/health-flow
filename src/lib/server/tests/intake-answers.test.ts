@@ -103,6 +103,47 @@ describe("a warning that only the English line shows", () => {
 });
 
 describe("where an answer is filed", () => {
+  it.each([
+    ["eight out of ten", 8, "8 / 10"],
+    ["آٹھ", 8, "8 / 10"],
+    ["زما په خیال اته", 8, "8 / 10"],
+    // A score that the patient's words do not hold is the model's own.
+    ["very badly", 9, undefined],
+    ["eight hours", 3, undefined],
+  ])("keeps the score of a description that says %s: %s", async (said, value, kept) => {
+    const patientId = await aPatientWhoConsented();
+    const model = reads([...COMPLAINT_READ, { slot: "severity", value, quote: said }]);
+    const draft = await startIntake(
+      patientId,
+      { description: `My head hurts badly, ${said}`, locale: "en" },
+      model,
+    );
+    const score = draft.summary.items.find((entry) => entry.slot === "severity");
+    expect(score?.value ?? undefined).toBe(kept);
+  });
+
+  it("gives the doctor the number for a score said as a word", async () => {
+    const patientId = await aPatientWhoConsented();
+    const model = reads([
+      ...COMPLAINT_READ,
+      { slot: "duration", value: "2 days", quote: "two days" },
+    ]);
+    const first = await startIntake(
+      patientId,
+      { description: "My head hurts badly for two days.", locale: "ps" },
+      model,
+    );
+    expect(first.question?.slot).toBe("severity");
+    const next = await answerFollowUp(
+      patientId,
+      first.submissionId,
+      { text: "اته" },
+      model,
+    );
+    const score = next.summary.items.find((entry) => entry.slot === "severity");
+    expect(score).toMatchObject({ value: "8 / 10", quote: "اته", verified: true });
+  });
+
   it("asks once more when the answer was about something else", async () => {
     const patientId = await aPatientWhoConsented();
     const heart: Updates = [

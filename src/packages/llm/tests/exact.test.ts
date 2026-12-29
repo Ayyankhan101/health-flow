@@ -92,6 +92,77 @@ describe("ExactAnswerLlmProvider", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it.each([
+    ["eight", 8],
+    ["Eight.", 8],
+    ["it's eight", 8],
+    ["zero", 0],
+    ["آٹھ", 8],
+    ["آٹھ ہے۔", 8],
+    ["۸", 8],
+    ["۱۰", 10],
+    ["aath hai", 8],
+    ["das", 10],
+    ["اته", 8],
+    ["اته دی", 8],
+    ["درې", 3],
+    // Typed on an Arabic keyboard, with its own letters and digits.
+    ["دري", 3],
+    ["٨", 8],
+    ["8.", 8],
+  ])("reads the score %s without the model", async (utterance, value) => {
+    const { provider, calls } = spyProvider();
+    const result = await new ExactAnswerLlmProvider(provider).extract(
+      scaleRequest(utterance),
+    );
+    expect(calls).toHaveLength(0);
+    expect(result.updates).toEqual([{ slot: "severity", value, quote: utterance }]);
+  });
+
+  it.each([
+    "eight days",
+    "seven or eight",
+    "7-8",
+    "8.5",
+    "۱۱",
+    // "No" in Pashto and Roman Urdu, which is close to "nine".
+    "نه",
+    "no",
+    "not eight",
+    "hai",
+  ])("leaves %s on a scale question to the model", async (utterance) => {
+    const { provider, calls } = spyProvider();
+    await new ExactAnswerLlmProvider(provider).extract(scaleRequest(utterance));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("turns a score that the model gave as a word into its number", async () => {
+    const scored = (value: string) =>
+      new ExactAnswerLlmProvider({
+        id: "word",
+        extract: async () => ({
+          intent: "answer",
+          answered: true,
+          updates: [{ slot: "severity", value, quote: "اته" }],
+        }),
+      }).extract(scaleRequest("زما په خیال اته"));
+    expect((await scored("اته")).updates).toEqual([
+      { slot: "severity", value: 8, quote: "اته" },
+    ]);
+    expect((await scored("۸")).updates[0]).toMatchObject({ value: 8 });
+    expect((await scored("8")).updates[0]).toMatchObject({ value: 8 });
+  });
+
+  it("does not take a number word on another question for a score", async () => {
+    const { provider, calls } = spyProvider();
+    const request = scaleRequest("eight");
+    await new ExactAnswerLlmProvider(provider).extract({
+      ...request,
+      question: { ...request.question, slot: "duration", kind: "text" },
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it("hands free text to the model unchanged", async () => {
     const { provider, calls } = spyProvider();
     const request = choiceRequest("yes, it hurts a lot when I stand");

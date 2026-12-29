@@ -37,6 +37,7 @@ import {
   FakeLlmProvider,
   createLlmProvider,
   isYesOrNo,
+  saysNumber,
   type ExtractionRequest,
   type LlmProvider,
 } from "@/packages/llm";
@@ -208,7 +209,12 @@ async function extract(
 /** Drops what a model may not add: an unsupported score, or a name of its own. */
 function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["updates"] {
   return updates
-    .filter((update) => update.slot !== "severity" || ANY_DIGIT.test(update.quote))
+    .filter(
+      (update) =>
+        update.slot !== "severity" ||
+        ANY_DIGIT.test(update.quote) ||
+        saysNumber(update.quote, update.value),
+    )
     .map((update) =>
       findUnsafeContent(String(update.value)) && !findUnsafeContent(update.quote)
         ? { ...update, value: update.quote }
