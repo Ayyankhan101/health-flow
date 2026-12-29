@@ -548,6 +548,24 @@ export async function startIntake(
   return draftView(submissionId);
 }
 
+/** The question the patient has to answer now. `onScreen` is the id of the one they see. */
+export async function openQuestion(
+  patientId: string,
+  submissionId: string,
+  onScreen?: string,
+) {
+  const submission = await ownSubmission(patientId, submissionId);
+  const question = getTemplate(submission.templateId)!.questions.find(
+    (entry) => entry.id === submission.currentQuestionId,
+  );
+  if (submission.status !== "in_progress" || !question) {
+    throw new AppError("not_in_progress", 409);
+  }
+  // Another tab moved on: the page shows a question that is no longer open.
+  if (onScreen && onScreen !== question.id) throw new AppError("stale_question", 409);
+  return { submission, question };
+}
+
 /** One follow-up answered or skipped. A skipped item shows as missing. */
 export async function answerFollowUp(
   patientId: string,
@@ -557,17 +575,11 @@ export async function answerFollowUp(
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const consent = await requireConsent(patientId);
-  const submission = await ownSubmission(patientId, submissionId);
-  const question = getTemplate(submission.templateId)!.questions.find(
-    (entry) => entry.id === submission.currentQuestionId,
+  const { submission, question } = await openQuestion(
+    patientId,
+    submissionId,
+    input.question,
   );
-  if (submission.status !== "in_progress" || !question) {
-    throw new AppError("not_in_progress", 409);
-  }
-  // Another tab moved on: this reply is to a question that is no longer open.
-  if (input.question && input.question !== question.id) {
-    throw new AppError("stale_question", 409);
-  }
 
   const skip = input.skip === true;
   const text = !skip && typeof input.text === "string" ? input.text.trim() : "";
