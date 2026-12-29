@@ -23,7 +23,8 @@ export default function DocumentUpload() {
     const result = await send("/api/doctor/documents", {
       filename: file.name,
       contentType: file.type,
-      data: await fileToBase64(file),
+      // A file moved since it was chosen cannot be read: the server refuses an empty one.
+      data: await fileToBase64(file).catch(() => ""),
     });
     setBusy(false);
     if (!result.ok) return setProblem(errorText("en", result.code));

@@ -12,8 +12,8 @@ import {
   paymentsOn,
   type Fee,
 } from "@/packages/payments";
-import { canAddReport } from "./appointments";
-import { isUuid } from "./doctors";
+import { canAddReport, visitOptions } from "./appointments";
+import { isApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
 
 export interface PatientVisit {
@@ -28,6 +28,8 @@ export interface PatientVisit {
   submissionId: string | null;
   /** True while the patient can still send one. */
   canAddReport: boolean;
+  /** The call can still be joined, now or later. */
+  canJoin: boolean;
   awaitsPayment: boolean;
   /** This visit has a fee, paid or not. Without one there is no pay step to show. */
   hasFee: boolean;
@@ -66,6 +68,7 @@ export async function patientVisit(
   return {
     ...visit,
     canAddReport: canAddReport(row, now),
+    canJoin: visitOptions(row, await isApprovedDoctor(db, row.doctorId), now).canJoin,
     awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
     hasFee: paymentDue && paymentsOn(),
     fee: consultationFee(),

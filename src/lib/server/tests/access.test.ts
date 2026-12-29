@@ -63,7 +63,7 @@ vi.mock("next/headers", () => ({
 }));
 
 const SYMPTOMS =
-  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 /** Nothing with one of these may reach the wrong person. */
 const MARKERS = ["ZQSYMPTOM", "ZQCONDITION", "ZQNOTE", "ZQMEDICINE", "ZQREASON"];
 
@@ -220,6 +220,7 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["doctor/slots/[id]", "DELETE", doctorSlotRoute.DELETE, {}, ["doctor"]],
   ["doctor/[resource]", "POST", doctorRoute.POST, { resource: "profile" }, ["doctor"]],
   ["intake/[id]", "POST", answerRoute.POST, {}, ["patient"]],
+  ["intake/[id]", "DELETE", answerRoute.DELETE, {}, ["patient"]],
   ["intake", "POST", intakeRoute.POST, {}, ["patient"]],
   ["intake/transcribe", "POST", transcribeRoute.POST, {}, ["patient"]],
   ["notifications", "POST", notificationsRoute.POST, {}, ["patient", "doctor", "admin"]],
@@ -324,6 +325,19 @@ describe("patient against patient", () => {
         { id: world.draftA },
         { skip: true },
       ),
+      change: await call(
+        stranger,
+        answerRoute.POST,
+        { id: world.draftA },
+        { change: "duration" },
+      ),
+      remove: await call(
+        stranger,
+        answerRoute.DELETE,
+        { id: world.draftA },
+        {},
+        "DELETE",
+      ),
       callRead: await call(stranger, callRoute.GET, { id: live.id }, undefined, "GET"),
       callSend: await call(stranger, callRoute.POST, { id: live.id }, { kind: "join" }),
     };
@@ -339,6 +353,16 @@ describe("patient against patient", () => {
     ).toBe(200);
     expect(
       (await call(owner, answerRoute.POST, { id: world.draftA }, { skip: true })).status,
+    ).toBe(200);
+    const changed = await call(
+      owner,
+      answerRoute.POST,
+      { id: world.draftA },
+      { change: "duration" },
+    );
+    expect(JSON.parse(changed.text)).toMatchObject({ question: { slot: "duration" } });
+    expect(
+      (await call(owner, answerRoute.DELETE, { id: world.draftA }, {}, "DELETE")).status,
     ).toBe(200);
     expect((await action(world, owner, live.id, "cancel")).status).toBe(200);
   });

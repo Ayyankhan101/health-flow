@@ -38,7 +38,7 @@ async function sendReport(patientId: string, id: string) {
   await grantConsent(patientId, { locale: "en" });
   const { submissionId } = await startIntake(patientId, {
     description:
-      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
+      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
     locale: "en",
   });
   await saveReport(patientId, submissionId, {});
@@ -120,10 +120,7 @@ test("a doctor reviews a report, meets the patient on a call and closes the visi
   await waiting.getByRole("link", { name: "Open" }).click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}$`));
 
-  // A correction needs a reason before the report counts as reviewed.
-  const line = page.locator("form").first().getByRole("textbox").first();
-  await line.fill("Dry cough for two days");
-  await page.getByLabel("Reason for this correction").fill("Said on the phone");
+  // The summary is read first; nothing has to be corrected to review it.
   await page.getByRole("button", { name: "Mark as reviewed" }).click();
   await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
 

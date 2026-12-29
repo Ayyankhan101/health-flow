@@ -1,20 +1,19 @@
-import { and, eq, inArray, like, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
   consentRecord,
   rateLimit,
-  slotValue,
   symptomSubmission,
   userAccount,
-  utterance,
 } from "@/db/schema";
 import { verifyPassword } from "@/packages/tenancy";
+import { OVERRUN_MS } from "./appointments";
 import { appendAuditTx } from "./audit";
-import { OVERRUN_MS } from "./call";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 import { consumeRateLimit } from "./rate-limit";
+import { deleteSubmissions } from "./reports";
 
 /**
  * Deletes a patient and everything stored about them, at their own request. The audit
@@ -57,16 +56,9 @@ export async function removePatientAccount(
       await notify(tx, { userId: doctorId, kind: "patient_removed" });
     }
 
-    const submissions = tx
-      .select({ id: symptomSubmission.id })
-      .from(symptomSubmission)
-      .where(eq(symptomSubmission.patientId, patientId));
     // Takes the notes, prescriptions, payments, call signals and notices with it.
     await tx.delete(appointment).where(eq(appointment.patientId, patientId));
-    await tx.delete(slotValue).where(inArray(slotValue.submissionId, submissions));
-    await tx.delete(utterance).where(inArray(utterance.submissionId, submissions));
-    // Takes every version of the reports with it.
-    await tx.delete(symptomSubmission).where(eq(symptomSubmission.patientId, patientId));
+    await deleteSubmissions(tx, eq(symptomSubmission.patientId, patientId));
     await tx.delete(consentRecord).where(eq(consentRecord.patientId, patientId));
     await tx.delete(rateLimit).where(like(rateLimit.key, `%:${patientId}`));
     // Takes the profile, sessions, contact codes and notices with it.

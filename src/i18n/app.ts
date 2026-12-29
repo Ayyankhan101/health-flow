@@ -256,13 +256,42 @@ export const APP_COPY = {
     "Aap ne humein kya bataya",
     "تاسو موږ ته څه وویل",
   ),
-  keyExcerpts: c(
-    "What we picked from your words",
-    "آپ کی بات سے ہم نے یہ چنا",
-    "Aap ki baat se hum ne ye chuna",
-    "ستاسو له خبرو مو دا غوره کړل",
+  questionsTitle: c(
+    "A few short questions",
+    "چند مختصر سوالات",
+    "Chand mukhtasar sawalat",
+    "څو لنډې پوښتنې",
   ),
-  expandedSummary: c("Your summary", "آپ کا خلاصہ", "Aap ka khulasa", "ستاسو لنډیز"),
+  questionsWaiting: c(
+    "After you tell us the problem, we ask what your doctor needs to know.",
+    "آپ کے مسئلہ بتانے کے بعد ہم وہ پوچھتے ہیں جو آپ کے ڈاکٹر کو جاننا ضروری ہے۔",
+    "Aap ke masla batane ke baad hum wo poochte hain jo aap ke doctor ko jaanna zaroori hai.",
+    "کله چې خپله ستونزه ووایاست، موږ هغه څه پوښتو چې ستاسو ډاکټر ته پکار دي.",
+  ),
+  questionCount: c(
+    "Question {n} of {total}",
+    "{total} میں سے سوال {n}",
+    "{total} mein se sawal {n}",
+    "له {total} څخه پوښتنه {n}",
+  ),
+  askedAgain: c(
+    "Your last answer was about something else. We kept it. Please answer this question once more.",
+    "آپ کا پچھلا جواب کسی اور بات کے بارے میں تھا۔ ہم نے اسے رکھ لیا ہے۔ براہِ کرم اس سوال کا جواب ایک بار پھر دیں۔",
+    "Aap ka pichla jawab kisi aur baat ke baare mein tha. Hum ne use rakh liya hai. Baraye meharbani is sawal ka jawab aik baar phir dein.",
+    "ستاسو تېر ځواب د بل څه په اړه و. موږ هغه وساته. مهرباني وکړئ دې پوښتنې ته یو ځل بیا ځواب ورکړئ.",
+  ),
+  doctorType: c(
+    "Which type of doctor do you need?",
+    "آپ کو کس قسم کے ڈاکٹر کی ضرورت ہے؟",
+    "Aap ko kis qism ke doctor ki zaroorat hai?",
+    "تاسو کوم ډول ډاکټر ته اړتیا لرئ؟",
+  ),
+  questionsFor: c(
+    "Questions for:",
+    "سوالات برائے:",
+    "Sawalat baraye:",
+    "پوښتنې د دې لپاره:",
+  ),
   describePlaceholder: c(
     "Example: I have had a headache for two days. I take no medicines.",
     "مثال: مجھے دو دن سے سر درد ہے۔ میں کوئی دوا نہیں لیتا۔",
@@ -313,12 +342,6 @@ export const APP_COPY = {
     "Baraye meharbani intezar karein…",
     "مهرباني وکړئ انتظار وکړئ…",
   ),
-  nothingPickedYet: c(
-    "Nothing yet. The main points will show here.",
-    "ابھی کچھ نہیں۔ اہم باتیں یہاں نظر آئیں گی۔",
-    "Abhi kuch nahi. Aham baatein yahan nazar aayengi.",
-    "تر اوسه هېڅ نشته. مهمې خبرې به دلته ښکاره شي.",
-  ),
   followUpHint: c(
     "A short question about something you did not mention.",
     "اس بات پر ایک مختصر سوال جو آپ نے نہیں بتائی۔",
@@ -335,12 +358,84 @@ export const APP_COPY = {
     "خپل لنډیز وګورئ",
   ),
   summaryWaiting: c(
-    "Your summary appears here when the questions are done.",
-    "سوالات مکمل ہونے پر خلاصہ یہاں نظر آئے گا۔",
-    "Sawalat mukammal hone par khulasa yahan nazar aayega.",
-    "له پوښتنو وروسته به لنډیز دلته ښکاره شي.",
+    "It builds as you answer, with your main problem on top.",
+    "آپ کے جوابات کے ساتھ یہ بنتا جاتا ہے، اور آپ کا اصل مسئلہ سب سے اوپر ہوتا ہے۔",
+    "Aap ke jawabat ke saath ye banta jata hai, aur aap ka asal masla sab se upar hota hai.",
+    "ستاسو له ځوابونو سره جوړېږي، او ستاسو اصلي ستونزه تر ټولو پورته وي.",
   ),
-  startAgain: c("Start again", "دوبارہ شروع کریں", "Dobara shuru karein", "بیا پیل کړئ"),
+  listeningIn: c(
+    "Listening in: {language}",
+    "سننے کی زبان: {language}",
+    "Sunne ki zubaan: {language}",
+    "د اورېدو ژبه: {language}",
+  ),
+  recordAgain: c(
+    "Record again",
+    "دوبارہ ریکارڈ کریں",
+    "Dobara record karein",
+    "بیا یې ثبت کړئ",
+  ),
+  clearText: c("Clear", "صاف کریں", "Saaf karein", "پاک یې کړئ"),
+  cancelRecording: c("Cancel", "منسوخ کریں", "Cancel karein", "لغوه یې کړئ"),
+  change: c("Change", "بدلیں", "Badlein", "بدل یې کړئ"),
+  answerNow: c("Answer now", "ابھی جواب دیں", "Abhi jawab dein", "اوس ځواب ورکړئ"),
+  editWords: c(
+    "Edit my words",
+    "میرے الفاظ درست کریں",
+    "Mere alfaaz durust karein",
+    "زما خبرې سمې کړئ",
+  ),
+  editWordsWarning: c(
+    "When you continue, the questions start again and your earlier answers are deleted.",
+    "آگے بڑھنے پر سوالات دوبارہ شروع ہوں گے اور آپ کے پچھلے جوابات مٹ جائیں گے۔",
+    "Aage barhne par sawalat dobara shuru honge aur aap ke pichle jawabat mit jayenge.",
+    "کله چې دوام ورکړئ، پوښتنې به بیا پیل شي او ستاسو مخکیني ځوابونه به ړنګ شي.",
+  ),
+  // Names the Remove draft button, so keep the two the same.
+  editWordsWarned: c(
+    "The warning stays when you continue: your earlier answers are deleted and no questions are asked. If a mistake caused the warning, go back, choose “Remove draft” and start again.",
+    "آگے بڑھنے پر بھی انتباہ رہے گا: آپ کے پچھلے جوابات مٹ جائیں گے اور کوئی سوال نہیں پوچھا جائے گا۔ اگر انتباہ غلطی سے آیا ہے تو واپس جائیں، ”یہ جوابات ہٹائیں“ دبائیں اور دوبارہ شروع کریں۔",
+    "Aage barhne par bhi warning rahegi: aap ke pichle jawabat mit jayenge aur koi sawal nahi poocha jayega. Agar warning ghalti se aayi hai to wapas jayein, “Ye jawabat hatayein” dabayein aur dobara shuru karein.",
+    "که دوام ورکړئ، خبرداری به پاتې وي: ستاسو مخکیني ځوابونه به ړنګ شي او پوښتنې به نه کېږي. که خبرداری د تېروتنې له امله وي، بېرته لاړ شئ، «دا ځوابونه لرې کړئ» کېکاږئ او له سره پیل وکړئ.",
+  ),
+  backToAnswers: c(
+    "Back to my answers",
+    "میرے جوابات پر واپس",
+    "Mere jawabat par wapas",
+    "بېرته زما ځوابونو ته",
+  ),
+  changeDone: c("Done", "ہو گیا", "Ho gaya", "وشو"),
+  undoChange: c("Undo", "تبدیلی واپس لیں", "Tabdeeli wapas lein", "بدلون بېرته کړئ"),
+  changedNotSent: c(
+    "Changed. Not sent yet.",
+    "بدل دیا گیا۔ ابھی بھیجا نہیں گیا۔",
+    "Badal diya gaya. Abhi bheja nahi gaya.",
+    "بدل شو. لا نه دی لیږل شوی.",
+  ),
+  checkAndSendTo: c(
+    "Check and send to {doctor}",
+    "دیکھیں اور {doctor} کو بھیجیں",
+    "Dekhein aur {doctor} ko bhejein",
+    "وګورئ او {doctor} ته یې ولیږئ",
+  ),
+  sendTo: c(
+    "Send to {doctor}",
+    "{doctor} کو بھیجیں",
+    "{doctor} ko bhejein",
+    "{doctor} ته یې ولیږئ",
+  ),
+  removeDraft: c(
+    "Remove draft",
+    "یہ جوابات ہٹائیں",
+    "Ye jawabat hatayein",
+    "دا ځوابونه لرې کړئ",
+  ),
+  removeDraftAsk: c(
+    "Remove this draft? Your words, answers and summary are deleted for good.",
+    "یہ جوابات ہٹائیں؟ آپ کے الفاظ، جوابات اور خلاصہ ہمیشہ کے لیے مٹ جائیں گے۔",
+    "Ye jawabat hatayein? Aap ke alfaaz, jawabat aur khulasa hamesha ke liye mit jayenge.",
+    "دا ځوابونه لرې کړئ؟ ستاسو خبرې، ځوابونه او لنډیز به د تل لپاره ړنګ شي.",
+  ),
   skipForNow: c("Skip for now", "ابھی چھوڑ دیں", "Abhi chhor dein", "اوس یې پرېږدئ"),
   skipForNowHint: c(
     "You can add your answers later from Appointments.",
@@ -406,11 +501,17 @@ export const APP_COPY = {
     "Aap ke alfaz se",
     "ستاسو له ټکو",
   ),
-  submitReport: c(
-    "Send my answers",
-    "میرے جوابات بھیجیں",
-    "Mere jawabat bhejein",
-    "زما ځوابونه ولیږئ",
+  sendChanges: c(
+    "Send changes",
+    "تبدیلیاں بھیجیں",
+    "Tabdeeliyan bhejein",
+    "بدلونونه ولیږئ",
+  ),
+  changesSent: c(
+    "Saved. Your doctor will see this version.",
+    "محفوظ ہو گیا۔ ڈاکٹر یہی نئی بات دیکھے گا۔",
+    "Mehfooz ho gaya. Doctor yehi nayi baat dekhega.",
+    "خوندي شو. ډاکټر به همدا نوې بڼه وویني.",
   ),
   saveAnswers: c(
     "Save my answers",
@@ -449,7 +550,12 @@ export const APP_COPY = {
   statusCancelled: c("Cancelled", "منسوخ", "Mansookh", "لغوه شوې"),
   statusMissed: c("Missed", "رہ گئی", "Reh gayi", "پاتې شوې"),
   join: c("Join call", "کال میں شامل ہوں", "Call join karein", "کال ته ورشئ"),
-  viewReport: c("View report", "رپورٹ دیکھیں", "Report dekhein", "راپور وګورئ"),
+  viewOrChange: c(
+    "View or change",
+    "دیکھیں یا بدلیں",
+    "Dekhein ya badlein",
+    "وګورئ یا یې بدل کړئ",
+  ),
   tellDoctorProblem: c(
     "Tell the doctor your problem",
     "ڈاکٹر کو اپنا مسئلہ بتائیں",
@@ -718,6 +824,12 @@ export const APP_COPY = {
     "Mareez ne apne jawabat bhej diye hain. Call se pehle parh lein.",
     "ناروغ خپل ځوابونه لیږلي دي. له کال مخکې یې ولولئ.",
   ),
+  notice_report_changed: c(
+    "A patient changed the answers they sent you. Please read them again before the call.",
+    "مریض نے آپ کو بھیجے ہوئے جوابات بدل دیے ہیں۔ کال سے پہلے دوبارہ پڑھ لیں۔",
+    "Mareez ne aap ko bheje hue jawabat badal diye hain. Call se pehle dobara parh lein.",
+    "ناروغ تاسو ته لیږلي ځوابونه بدل کړي دي. له کال مخکې یې بیا ولولئ.",
+  ),
   notice_appointment_booked: c(
     "A visit was booked.",
     "اپائنٹمنٹ بک ہوئی۔",
@@ -883,6 +995,18 @@ export const APP_COPY = {
     "Awaz likhai mein nahi badal saki. Baraye meharbani likhein.",
     "غږ په لیکنه وانه ووښت. مهرباني وکړئ ولیکئ.",
   ),
+  err_already_saved: c(
+    "You already saved these answers. Open your summary to change a line.",
+    "آپ یہ جوابات پہلے ہی محفوظ کر چکے ہیں۔ کوئی لائن بدلنے کے لیے اپنا خلاصہ کھولیں۔",
+    "Aap ye jawabat pehle hi mehfooz kar chuke hain. Koi line badalne ke liye apna khulasa kholein.",
+    "تاسو دا ځوابونه مخکې خوندي کړي دي. د کومې کرښې د بدلولو لپاره خپل لنډیز پرانیزئ.",
+  ),
+  err_already_sent: c(
+    "These answers were sent to a doctor, so they cannot be removed.",
+    "یہ جوابات ڈاکٹر کو بھیجے جا چکے ہیں، اس لیے ہٹائے نہیں جا سکتے۔",
+    "Ye jawabat doctor ko bheje ja chuke hain, is liye hataye nahi ja sakte.",
+    "دا ځوابونه ډاکټر ته لیږل شوي دي، ځکه نه شي لرې کېدای.",
+  ),
   err_already_reviewed: c(
     "The doctor has already read this, so you cannot change it now.",
     "ڈاکٹر یہ پڑھ چکا ہے، اب آپ اسے بدل نہیں سکتے۔",
@@ -993,7 +1117,12 @@ export const APP_COPY = {
     "Apne email ya mobile number ki tasdeeq ke liye 6 hindson ka code darj karein. Is ke baad aap doctor book kar sakein ge.",
     "د خپل ایمیل یا موبایل شمېرې د تایید لپاره ۶ عددي کوډ ولیکئ. له دې وروسته تاسو ډاکټر ټاکلی شئ.",
   ),
-  sendCode: c("Send me a code", "مجھے کوڈ بھیجیں", "Mujhe code bhejein", "ماته کوډ راولېږئ"),
+  sendCode: c(
+    "Send me a code",
+    "مجھے کوڈ بھیجیں",
+    "Mujhe code bhejein",
+    "ماته کوډ راولېږئ",
+  ),
   codeLabel: c("6-digit code", "6 ہندسوں کا کوڈ", "6 hindson ka code", "۶ عددي کوډ"),
   confirm: c("Confirm", "تصدیق کریں", "Tasdeeq karein", "تایید کړئ"),
   testModeCode: c(
@@ -1049,10 +1178,10 @@ export const APP_COPY = {
     "خپلې نښې ووایئ",
   ),
   stepReview: c(
-    "Check your AI draft",
-    "اپنا اے آئی مسودہ دیکھیں",
-    "Apna AI musawwada dekhein",
-    "خپل AI مسوده وګورئ",
+    "Check your summary",
+    "اپنا خلاصہ دیکھیں",
+    "Apna khulasa dekhein",
+    "خپل لنډیز وګورئ",
   ),
   stepPay: c("Pay", "ادائیگی کریں", "Adaigi karein", "پیسې ورکړئ"),
   stepSent: c(
@@ -1067,7 +1196,7 @@ export const APP_COPY = {
     "Alamaat bayan karein",
     "نښې ووایئ",
   ),
-  openDraft: c("Open the draft", "مسودہ کھولیں", "Musawwada kholein", "مسوده پرانیزئ"),
+  openDraft: c("Open the summary", "خلاصہ کھولیں", "Khulasa kholein", "لنډیز پرانیزئ"),
   payNow: c("Pay now", "ابھی ادائیگی کریں", "Abhi adaigi karein", "همدا اوس پیسې ورکړئ"),
   payFee: c("Consultation fee", "مشورے کی فیس", "Mashwaray ki fees", "د مشورې فیس"),
   payTestMode: c(
@@ -1119,50 +1248,32 @@ export const APP_COPY = {
     "دا تادیه ونه موندل شوه.",
   ),
 
-  // The three blocks of the AI draft
+  // The summary: the main complaint, then these two blocks
+  blockAnswersTitle: c(
+    "Questions and answers",
+    "سوالات اور جوابات",
+    "Sawalat aur jawabat",
+    "پوښتنې او ځوابونه",
+  ),
+  blockAnswersHint: c(
+    "Only what you told us. Nothing here is a diagnosis.",
+    "صرف وہ جو آپ نے بتایا۔ اس میں کوئی تشخیص نہیں۔",
+    "Sirf wo jo aap ne bataya. Is mein koi tashkhees nahi.",
+    "یوازې هغه چې تاسو ویلي. دلته هېڅ تشخیص نشته.",
+  ),
   blockWordsTitle: c(
-    "1. What you told us",
-    "1. آپ نے ہمیں کیا بتایا",
-    "1. Aap ne humein kya bataya",
-    "1. تاسو موږ ته څه وویل",
+    "Your own words",
+    "آپ کے اپنے الفاظ",
+    "Aap ke apne alfaaz",
+    "ستاسو خپلې خبرې",
   ),
   blockWordsHint: c(
-    "Your words, exactly as you wrote or said them.",
-    "آپ کے الفاظ، بالکل ویسے جیسے آپ نے لکھے یا کہے۔",
-    "Aap ke alfaaz, bilkul waise jaise aap ne likhe ya kahe.",
-    "ستاسو خبرې، په همغه ډول چې تاسو ولیکلې یا وویلې.",
-  ),
-  blockPointsTitle: c(
-    "2. The key points",
-    "2. اہم نکات",
-    "2. Aham nukaat",
-    "2. مهم ټکي",
-  ),
-  blockPointsHint: c(
-    "Only what you reported, picked out of your words.",
-    "صرف وہ جو آپ نے بتایا، آپ کے الفاظ میں سے چنا گیا۔",
-    "Sirf wo jo aap ne bataya, aap ke alfaaz mein se chuna gaya.",
-    "یوازې هغه چې تاسو ویلي، ستاسو له خبرو څخه ټاکل شوي.",
-  ),
-  blockDetailTitle: c(
-    "3. Those points in detail",
-    "3. ان نکات کی تفصیل",
-    "3. In nukaat ki tafseel",
-    "3. د دې ټکو تفصیل",
-  ),
-  blockDetailHint: c(
-    "Each point with the words it came from. Nothing here is a diagnosis.",
-    "ہر نکتہ ان الفاظ کے ساتھ جن سے لیا گیا۔ اس میں کوئی تشخیص نہیں۔",
-    "Har nukta un alfaaz ke saath jin se liya gaya. Is mein koi tashkhees nahi.",
-    "هر ټکی د هغو خبرو سره چې له هغو اخیستل شوی. دلته هېڅ تشخیص نشته.",
+    "Exactly as you wrote or said them. The marked parts are used above.",
+    "بالکل ویسے جیسے آپ نے لکھے یا کہے۔ نشان لگے حصے اوپر استعمال ہوئے ہیں۔",
+    "Bilkul waise jaise aap ne likhe ya kahe. Nishan lage hisse upar istemal hue hain.",
+    "په همغه ډول چې تاسو ولیکلې یا وویلې. نښه شوې برخې پورته کارول شوې دي.",
   ),
   notMentioned: c("Not mentioned", "ذکر نہیں کیا", "Zikr nahi kiya", "نه دی یاد شوی"),
-  checkAndCorrect: c(
-    "Check and correct",
-    "دیکھیں اور درست کریں",
-    "Dekhein aur durust karein",
-    "وګورئ او سم یې کړئ",
-  ),
 
   // The lifelong medical log
   logAccountCreated: c(

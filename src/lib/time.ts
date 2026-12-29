@@ -5,9 +5,13 @@
  */
 export const CLINIC_TIME_ZONE = "Asia/Karachi";
 
-/** `roman_ur` is a product locale, not a BCP-47 tag: Intl cannot parse it. */
+/**
+ * `roman_ur` is a product locale, not a BCP-47 tag: Intl cannot parse it. Pashto
+ * without a country means Afghanistan's, which counts days in another calendar.
+ */
 function intlTag(locale: string): string {
-  return locale === "roman_ur" ? "en-GB" : locale;
+  if (locale === "roman_ur") return "en-GB";
+  return locale === "ps" ? "ps-PK" : locale;
 }
 
 export function formatInClinicTime(value: string, locale = "en-GB"): string {
@@ -15,6 +19,7 @@ export function formatInClinicTime(value: string, locale = "en-GB"): string {
     weekday: "short",
     day: "numeric",
     month: "short",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     timeZone: CLINIC_TIME_ZONE,

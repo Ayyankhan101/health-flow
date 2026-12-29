@@ -36,7 +36,8 @@ export default function Header({
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [read, setRead] = useState(false);
+  // By id: the header stays on screen while new notices, or another person, come in.
+  const [seen, setSeen] = useState<string[]>([]);
   useEffect(() => setOpen(false), [pathname]);
 
   const patientNav: [string, CopyKey][] = [
@@ -82,7 +83,7 @@ export default function Header({
     router.refresh();
   }
 
-  const unread = !read && notices.some((notice) => notice.unread);
+  const unread = notices.some((notice) => notice.unread && !seen.includes(notice.id));
 
   return (
     <header className="bar noprint">
@@ -150,8 +151,9 @@ export default function Header({
               className="bell"
               label={t("notifications")}
               onOpen={() => {
-                setRead(true);
-                void send("/api/notifications", {});
+                const shown = notices.map((notice) => notice.id);
+                setSeen(shown);
+                void send("/api/notifications", { shown });
               }}
               trigger={
                 <>

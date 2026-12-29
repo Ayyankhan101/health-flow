@@ -59,9 +59,17 @@ describe("question bank", () => {
     }
   });
 
-  it("keeps question ids unique across the whole bank", () => {
-    const ids = allTemplates().flatMap((template) => template.questions.map((question) => question.id));
-    expect(new Set(ids).size).toBe(ids.length);
+  it("never uses one id for two different questions", () => {
+    const seen = new Map<string, string>();
+    for (const template of allTemplates()) {
+      const ids = template.questions.map((question) => question.id);
+      expect(new Set(ids).size, template.id).toBe(ids.length);
+      for (const question of template.questions) {
+        const meaning = JSON.stringify([question.slot, question.text]);
+        expect(seen.get(question.id) ?? meaning, question.id).toBe(meaning);
+        seen.set(question.id, meaning);
+      }
+    }
   });
 
   it("has a label for every slot in every locale", () => {

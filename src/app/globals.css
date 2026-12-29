@@ -320,6 +320,8 @@ main:focus{outline:none}
 select{padding-inline-end:40px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23345c61' stroke-linecap='round' stroke-width='1.6'/%3E%3C/svg%3E") right 13px center/16px no-repeat}
 
 [dir=rtl] select{background-position:left 13px center}
+/* The staff screens stay in English inside a right-to-left page. */
+[dir=rtl] [dir=ltr] select{background-position:right 13px center}
 
 label.field{display:grid;font-weight:700;font-size:.92rem;gap:6px;align-content:start;min-width:0}
 
@@ -792,39 +794,52 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .tabrow button{padding:6px 12px;font-size:.89rem}
 
-.step .hint{color:#526763;font-size:.89rem;line-height:1.5}
+:is(.step,.line-edit) .hint{color:#526763;font-size:.89rem;line-height:1.5}
 
 .step .quote{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:1rem}
 
 .step .transcript{min-height:110px;line-height:1.55;resize:vertical;padding:13px}
 
-.step .excerpt-list{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;min-width:0}
+/* The summary: the main complaint is the largest thing in it. */
+.summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
-.step mark{display:inline-flex;gap:6px;align-items:center;white-space:pre-wrap;max-width:100%;overflow-wrap:anywhere;background:#fff1c4;color:#614306;border-radius:6px;padding:5px 10px;font-weight:700;font-size:.94rem}
+.summary .complaint{background:#fffdf7;border-color:#f0d48a}
 
-.step mark .excerpt{min-width:0;overflow-wrap:anywhere}
+.summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
-/* A long answer beside it must not squeeze the label until its words break. */
-.step mark .small{overflow-wrap:break-word}
+.summary dt{font-weight:700}
 
-.step mark button{flex:none;border-radius:6px;color:#78621f;padding:2px}
+.summary ul{margin:4px 0 0;padding-inline-start:20px}
 
-.step mark button:hover{background:#f6db82;color:#452408}
+.summary blockquote{margin:0;padding-inline-start:12px;border-inline-start:3px solid var(--line);line-height:1.65}
 
-.step mark button .ic{height:16px;width:16px}
+.summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
-.step .voice-box{display:flex;gap:16px;align-items:center}
+.voice-box{display:flex;gap:16px;align-items:center}
 
-.step .voice-box textarea{flex:1;min-width:0}
+.voice-box textarea{flex:1;min-width:0}
 
 /* The Voice button stays on the right in right-to-left languages too. */
-[dir=rtl] .step .voice-box{flex-direction:row-reverse}
+[dir=rtl] .voice-box{flex-direction:row-reverse}
 
-.step .voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
+.btn.voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
 
-.step .voice-btn .ic{width:34px;height:34px}
+.voice-btn .ic{width:34px;height:34px}
 
-.step .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
+.voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+
+/* Small beside the main buttons, and still easy to hit with a thumb. */
+.voice-tools .btn,.summary .btn:not(.voice-btn){min-height:44px;padding:8px 15px;font-size:.89rem}
+
+.summary li:has(.btn){margin-block:8px}
+
+/* The summary on the doctor's page, between the patient's details and the visit. */
+.visit-report{margin-block:24px}
+
+/* A line of the summary while the patient rewrites it. */
+.line-edit{margin-block:6px}
+
+:is(.step,.line-edit) .wordcount{justify-self:start;font-size:.83rem;color:var(--profile-muted);white-space:nowrap}
 
 .step .consent{border-top:1px solid var(--line);padding-top:12px;font-size:.9rem}
 
@@ -837,8 +852,8 @@ button:focus:not(:focus-visible){outline:none}
 .step summary{color:var(--deep)}
 
 /* The ring stays when reduced motion turns the pulse off. */
-.step .voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
-.step .voice-btn.speaking:hover{background:#a02f25}
+.voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.voice-btn.speaking:hover{background:#a02f25}
 
 @keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 
@@ -866,7 +881,7 @@ button:focus:not(:focus-visible){outline:none}
 
 .packet .s2{background:#fffdf7;border-color:#f2e8cd}
 
-.packet .step .quote,.step .excerpt-list{unicode-bidi:plaintext}
+.packet .step .quote{unicode-bidi:plaintext}
 
 .share-caption{display:flex;align-items:flex-start;gap:11px}
 
@@ -885,9 +900,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step-head .tabrow button{padding:7px}
 
- .step .voice-box{gap:12px}
+ .voice-box{gap:12px}
 
- .step .voice-btn{width:64px;height:64px}
+ .btn.voice-btn{width:64px;height:64px}
 
  .step .transcript{min-height:142px}
 
@@ -897,7 +912,7 @@ button:focus:not(:focus-visible){outline:none}
 
  .sheet-actions span{font-size:.84rem}
 
- .sheet-actions button{width:100%}
+ .sheet-actions button:not(.circle-btn){width:100%}
 
  .step .consent,.step .hint{font-size:.89rem}
 
@@ -917,7 +932,7 @@ button:focus:not(:focus-visible){outline:none}
 
 .booked-banner h3{font-size:1.1rem}
 
-.step .hint:empty{display:none}
+:is(.step,.line-edit) .hint:empty{display:none}
 
 #manualQuote{flex-wrap:wrap;gap:6px}
 

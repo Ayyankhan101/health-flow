@@ -60,6 +60,9 @@ export default function VideoCall({
   const outbox = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<number | undefined>(undefined);
   const live = useRef(false);
+  /** The page was left: what was still being waited for must not start the call. */
+  const gone = useRef(false);
+  const [joining, setJoining] = useState(false);
 
   /** One at a time, so a candidate never overtakes the offer it belongs to. */
   function signal(kind: Signal["kind"], payload: unknown = {}) {
@@ -144,6 +147,7 @@ export default function VideoCall({
       undefined,
       "GET",
     );
+    if (!live.current) return;
     let last = after;
     if (result.ok) {
       for (const entry of result.data.signals) {
@@ -157,21 +161,38 @@ export default function VideoCall({
     if (live.current) timer.current = window.setTimeout(() => poll(last), POLL_MS);
   }
 
+  /** Turns the camera and the microphone off, also before the call has begun. */
+  function release() {
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = null;
+  }
+
   function stop() {
+    release();
     if (!live.current) return;
     live.current = false;
     window.clearTimeout(timer.current);
     signal("leave");
     hangUp();
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
   }
 
   // Leaving the page ends this side of the call.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => stop, []);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function join() {
+    setJoining(true);
+    await begin();
+    setJoining(false);
+  }
+
+  async function begin() {
     setProblem("");
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({
@@ -182,10 +203,16 @@ export default function VideoCall({
       setProblem(t("noMedia"));
       return;
     }
+    if (gone.current) return release();
     if (local.current) local.current.srcObject = stream.current;
     const result = await send<{ id: number }>(url, { kind: "join", payload: {} });
+    if (gone.current) {
+      // The other side was told of a join, so tell them that nobody is here.
+      if (result.ok) signal("leave");
+      return;
+    }
     if (!result.ok) {
-      stream.current.getTracks().forEach((track) => track.stop());
+      release();
       setProblem(errorText(locale, result.code));
       return;
     }
@@ -242,7 +269,7 @@ export default function VideoCall({
             />
             <span>{t("audioOnly")}</span>
           </label>
-          <button type="button" className="btn" onClick={join}>
+          <button type="button" className="btn" onClick={join} disabled={joining}>
             <Icon name="video" />
             {t("joinCall")}
           </button>

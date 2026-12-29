@@ -1,4 +1,5 @@
-import type { QuestionDefinition, TemplateDefinition } from "./types";
+import { SPECIALTY_QUESTIONS } from "./specialty-questions";
+import type { QuestionDefinition, SlotKey, TemplateDefinition } from "./types";
 
 const YES_NO = [
   {
@@ -102,7 +103,8 @@ const GENERAL_QUESTIONS: readonly QuestionDefinition[] = [
     text: {
       en: "Since then, is it getting better, staying the same, or getting worse?",
       ur: "اس کے بعد سے یہ بہتر ہو رہا ہے، ویسا ہی ہے یا زیادہ خراب ہو رہا ہے؟",
-      roman_ur: "Us ke baad se ye behtar ho raha hai, wesa hi hai ya zyada kharab ho raha hai?",
+      roman_ur:
+        "Us ke baad se ye behtar ho raha hai, wesa hi hai ya zyada kharab ho raha hai?",
       ps: "له هغې راهیسې ښه کیږي، همداسې دی که بد کیږي؟",
     },
   },
@@ -176,7 +178,8 @@ const GENERAL_QUESTIONS: readonly QuestionDefinition[] = [
     helper: {
       en: "Include anything you take without a prescription, and say if you take none.",
       ur: "بغیر نسخے کی دوائیں بھی شامل کریں، اور اگر کوئی نہیں لیتے تو بتائیں۔",
-      roman_ur: "Baghair nuskhe ki dawiyan bhi shamil karein, aur agar koi nahi lete to batayen.",
+      roman_ur:
+        "Baghair nuskhe ki dawiyan bhi shamil karein, aur agar koi nahi lete to batayen.",
       ps: "هغه درمل هم شامل کړئ چې پرته له نسخې خورئ، او که هیڅ نه خورئ ووایاست.",
     },
   },
@@ -245,7 +248,8 @@ const MENTAL_HEALTH_QUESTIONS: readonly QuestionDefinition[] = [
     text: {
       en: "Please tell me in your own words what has been troubling you.",
       ur: "براہِ کرم اپنی زبان میں بتائیں کہ کیا بات پریشان کر رہی ہے۔",
-      roman_ur: "Baraye meharbani apni zaban mein batayen ke kya baat pareshan kar rahi hai.",
+      roman_ur:
+        "Baraye meharbani apni zaban mein batayen ke kya baat pareshan kar rahi hai.",
       ps: "مهرباني وکړئ په خپله ژبه ووایاست چې څه شی ستاسو په فکر کې دي.",
     },
     helper: {
@@ -371,13 +375,15 @@ const MENTAL_HEALTH_QUESTIONS: readonly QuestionDefinition[] = [
     text: {
       en: "In the last two weeks, have you had thoughts of harming yourself or that you would be better off dead?",
       ur: "پچھلے دو ہفتوں میں، کیا آپ کو خود کو نقصان پہنچانے یا مر جانے کے خیال آئے؟",
-      roman_ur: "Pichhle do hafton mein, kya aap ko khud ko nuqsan pohanchane ya mar jaane ke khayal aaye?",
+      roman_ur:
+        "Pichhle do hafton mein, kya aap ko khud ko nuqsan pohanchane ya mar jaane ke khayal aaye?",
       ps: "په تیرو دوو اونیو کې، ایا ځان ته د زیان رسولو یا د مړینې فکرونه درلودل؟",
     },
     helper: {
       en: "This question is asked of every patient. If you need help right now, contact emergency services.",
       ur: "یہ سوال ہر مریض سے پوچھا جاتا ہے۔ اگر آپ کو ابھی مدد چاہیے تو ایمرجنسی سے رابطہ کریں۔",
-      roman_ur: "Ye sawal har mareez se poocha jata hai. Agar aap ko abhi madad chahiye to emergency se rabta karein.",
+      roman_ur:
+        "Ye sawal har mareez se poocha jata hai. Agar aap ko abhi madad chahiye to emergency se rabta karein.",
       ps: "دا پوښتنه له هر ناروغ څخه کیږي. که اوس مرستې ته اړتیا لرئ، له بیړنیو خدماتو سره اړیکه ونیسئ.",
     },
   },
@@ -474,30 +480,74 @@ const FOLLOW_UP_QUESTIONS: readonly QuestionDefinition[] = [
  * The patient describes the problem once; only what the description left out is
  * asked afterwards, in the order of `completionSlots`.
  */
-const INTAKE_SLOTS = [
+const FIRST_INTAKE_SLOTS: readonly SlotKey[] = [
   "chief_complaint",
   "duration",
   "severity",
   "current_medicines",
   "allergies",
-  "associated_symptoms",
-  "past_conditions",
 ];
 
+/** Asked of every patient, before the questions for the doctor's field. */
+const COMMON_SLOTS: readonly SlotKey[] = [...FIRST_INTAKE_SLOTS, "prior_consultation"];
+
+/** Filled when the patient mentions them. Never asked. */
+const MENTIONED_SLOTS: readonly SlotKey[] = ["associated_symptoms", "past_conditions"];
+
+const INTAKE_NAME = {
+  en: "Symptom intake",
+  ur: "علامات کا اندراج",
+  roman_ur: "Alamat ka indraj",
+  ps: "د نښو ثبت",
+};
+
+function intakeQuestions(slots: readonly SlotKey[]): QuestionDefinition[] {
+  return GENERAL_QUESTIONS.filter((question) =>
+    [...slots, ...MENTIONED_SLOTS].includes(question.slot),
+  ).map((question) => ({ ...question, id: question.id.replace("general.", "intake.") }));
+}
+
+/** For a doctor whose field has no list of its own. */
+const COMMON_TEMPLATE: TemplateDefinition = {
+  id: "intake.common",
+  name: INTAKE_NAME,
+  completionSlots: COMMON_SLOTS,
+  questions: intakeQuestions(COMMON_SLOTS),
+};
+
+const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.map(
+  (set) => {
+    const asked = set.questions.filter((question) => !question.retired);
+    return {
+      id: `intake.${set.specialty.toLowerCase().replace(/ /g, "_")}`,
+      specialty: set.specialty,
+      name: INTAKE_NAME,
+      completionSlots: [...COMMON_SLOTS, ...asked.map((question) => question.key)],
+      questions: [
+        ...COMMON_TEMPLATE.questions,
+        ...set.questions.map((question, index) => ({
+          id: `intake.${question.key}`,
+          slot: question.key,
+          priority: 200 + index,
+          required: false,
+          retired: question.retired,
+          text: question.text,
+        })),
+      ],
+    };
+  },
+);
+
 const TEMPLATES: readonly TemplateDefinition[] = [
+  // Drafts and reports made before the questions differed by field still use this.
   {
     id: "intake",
-    name: {
-      en: "Symptom intake",
-      ur: "علامات کا اندراج",
-      roman_ur: "Alamat ka indraj",
-      ps: "د نښو ثبت",
-    },
-    completionSlots: ["chief_complaint", "duration", "severity", "current_medicines", "allergies"],
-    questions: GENERAL_QUESTIONS.filter((question) => INTAKE_SLOTS.includes(question.slot)).map(
-      (question) => ({ ...question, id: question.id.replace("general.", "intake.") }),
-    ),
+    name: INTAKE_NAME,
+    completionSlots: FIRST_INTAKE_SLOTS,
+    questions: intakeQuestions(FIRST_INTAKE_SLOTS),
   },
+  COMMON_TEMPLATE,
+  ...SPECIALTY_TEMPLATES,
   {
     id: "general",
     name: {
@@ -517,7 +567,13 @@ const TEMPLATES: readonly TemplateDefinition[] = [
       roman_ur: "Zeheni sehat ka mashwara",
       ps: "رواني روغتیا مشوره",
     },
-    completionSlots: ["main_concern", "duration", "sleep_hours", "sleep_onset", "safety_thoughts"],
+    completionSlots: [
+      "main_concern",
+      "duration",
+      "sleep_hours",
+      "sleep_onset",
+      "safety_thoughts",
+    ],
     questions: MENTAL_HEALTH_QUESTIONS,
   },
   {
@@ -539,6 +595,20 @@ const TEMPLATE_BY_ID = new Map(TEMPLATES.map((template) => [template.id, templat
 
 export function getTemplate(id: string): TemplateDefinition | undefined {
   return TEMPLATE_BY_ID.get(id);
+}
+
+/** The first demo doctors were stored under the name of the field, not of the doctor. */
+const OTHER_NAMES: Record<string, string> = {
+  Cardiology: "Cardiologist",
+  Dermatology: "Dermatologist",
+};
+
+/** The questions to ask a patient who will see a doctor of this field. */
+export function intakeTemplateFor(specialty: string | null): TemplateDefinition {
+  const name = specialty === null ? null : (OTHER_NAMES[specialty] ?? specialty);
+  return (
+    SPECIALTY_TEMPLATES.find((template) => template.specialty === name) ?? COMMON_TEMPLATE
+  );
 }
 
 export function allTemplates(): readonly TemplateDefinition[] {

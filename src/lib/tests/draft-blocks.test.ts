@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportContent, ReportEntry } from "../server/reports";
-import { draftBlocks } from "../draft-blocks";
+import { draftBlocks, withChanges } from "../draft-blocks";
 
 const entry = (
   overrides: Partial<ReportEntry> & Pick<ReportEntry, "slot">,
@@ -13,100 +13,106 @@ const entry = (
   ...overrides,
 });
 
+const said = (slot: ReportEntry["slot"], value: string, quote: string | null) =>
+  entry({ slot, value, quote, status: "provided", verified: quote !== null });
+
 const content: ReportContent = {
-  templateId: "intake",
+  templateId: "intake.gynecologist",
   locale: "en",
   bankVersion: "test",
   redFlag: null,
   originalWords: [
-    "I have had a cough for two days and it keeps me awake. It is about 3 out of 10.",
+    "I have had a cough for two days and it keeps me awake.",
+    "About 3 out of 10",
+    "No",
   ],
   items: [
-    entry({
-      slot: "chief_complaint",
-      value: "a cough that keeps me awake",
-      quote: "a cough for two days and it keeps me awake",
-      status: "provided",
-      verified: true,
-    }),
-    entry({
-      slot: "duration",
-      value: "two days",
-      quote: "for two days",
-      status: "provided",
-      verified: true,
-    }),
-    entry({ slot: "severity", value: "3", status: "provided", verified: false }),
+    // Not first in the stored list, so its place never depends on the order.
+    said("duration", "2 days", "for two days"),
+    said("chief_complaint", "Cough at night", "a cough"),
+    said("severity", "3 / 10", "3"),
+    said("gyn_pregnant", "Not pregnant", "No"),
     entry({ slot: "allergies" }),
     entry({ slot: "current_medicines" }),
   ],
 };
 
-describe("the three blocks of the AI draft", () => {
-  it("shows the patient's words exactly as written in the first block", () => {
-    expect(draftBlocks(content, "en").words).toEqual(content.originalWords);
-  });
+/** An Urdu speaker's report: the AI writes its values in English. */
+const urdu: ReportContent = {
+  ...content,
+  locale: "ur",
+  originalWords: ["مجھے دو دن سے کھانسی ہے۔ رات کو نیند نہیں آتی۔"],
+  items: [
+    said("chief_complaint", "Cough", "کھانسی"),
+    said("duration", "2 days", "دو دن سے"),
+  ],
+};
 
-  it("keeps only what was reported in the second block", () => {
-    const { keyPoints } = draftBlocks(content, "en");
-    expect(keyPoints.map((point) => point.slot)).toEqual([
-      "chief_complaint",
+const used = (parts: { text: string; used: boolean }[]) =>
+  parts.filter((part) => part.used).map((part) => part.text);
+
+describe("the summary of a report", () => {
+  it("puts the main complaint on its own, wherever the report stored it", () => {
+    const blocks = draftBlocks(content, "en");
+    expect(blocks.complaint).toMatchObject({ slot: "chief_complaint", text: "a cough" });
+    expect(blocks.answers.map((line) => line.slot)).toEqual([
       "duration",
       "severity",
+      "gyn_pregnant",
     ]);
-    expect(keyPoints[1]).toMatchObject({
-      label: "How long it has lasted",
-      value: "two days",
-    });
   });
 
-  it("explains each point under its section, with the patient's own quote, in the third", () => {
-    const { details } = draftBlocks(content, "en");
-    const flat = details.flatMap((section) => section.points);
-    expect(flat.map((point) => point.slot)).toEqual([
-      "chief_complaint",
-      "duration",
-      "severity",
-    ]);
-    expect(flat.find((point) => point.slot === "duration")).toMatchObject({
-      quote: "for two days",
+  it("has no main complaint to show when none was given", () => {
+    const none = { ...content, items: [entry({ slot: "chief_complaint" })] };
+    expect(draftBlocks(none, "en").complaint).toBeNull();
+  });
+
+  it("names each answer in the reader's language, a doctor's question by its text", () => {
+    const { answers } = draftBlocks(content, "en");
+    expect(answers[0]!.label).toBe("How long it has lasted");
+    expect(answers[2]!.label).toMatch(/pregnant.*\?$/i);
+    expect(draftBlocks(urdu, "ur").answers[0]!.label).not.toBe("How long it has lasted");
+  });
+
+  it("shows patients their own words, not the English the AI wrote for the doctor", () => {
+    const blocks = draftBlocks(urdu, "ur");
+    expect(blocks.complaint).toMatchObject({ text: "کھانسی", words: null });
+    expect(blocks.answers[0]).toMatchObject({ text: "دو دن سے", words: null });
+  });
+
+  it("shows a doctor the English, with the patient's words under it", () => {
+    const blocks = draftBlocks(urdu, "en", "doctor");
+    expect(blocks.complaint).toMatchObject({ text: "Cough", words: "کھانسی" });
+    expect(blocks.answers[0]).toMatchObject({ text: "2 days", words: "دو دن سے" });
+  });
+
+  it("does not repeat words that are the same as the answer", () => {
+    const same = { ...content, items: [said("duration", "Two days", "two days")] };
+    expect(draftBlocks(same, "en", "doctor").answers[0]!.words).toBeNull();
+  });
+
+  it("keeps the scale on a score, for the patient too", () => {
+    const score = draftBlocks(content, "en").answers.find(
+      (line) => line.slot === "severity",
+    );
+    expect(score!.text).toBe("3 / 10");
+  });
+
+  it("shows a line a person rewrote as they wrote it", () => {
+    const fixed: ReportContent = {
+      ...urdu,
+      items: [{ ...said("duration", "تین دن", null), by: "patient", verified: true }],
+    };
+    expect(draftBlocks(fixed, "ur").answers[0]).toMatchObject({
+      text: "تین دن",
+      words: null,
       confirmed: true,
     });
-    expect(flat.find((point) => point.slot === "severity")).toMatchObject({
-      quote: null,
-      confirmed: false,
-    });
-    expect(details.map((section) => section.section)).toEqual(["A", "B", "C"]);
-    expect(details[0]!.heading).toBe("Main complaint");
   });
 
-  it("shows the whole sentence each point came from, as the patient wrote it", () => {
-    const { details } = draftBlocks(content, "en");
-    const flat = details.flatMap((section) => section.points);
-    expect(flat.find((point) => point.slot === "duration")!.context).toBe(
-      "I have had a cough for two days and it keeps me awake.",
-    );
-    // No supporting words, so there is no sentence to show.
-    expect(flat.find((point) => point.slot === "severity")!.context).toBeNull();
-  });
-
-  it("finds the sentence in Urdu text too", () => {
-    const urdu: ReportContent = {
-      ...content,
-      originalWords: ["مجھے دو دن سے کھانسی ہے۔ رات کو نیند نہیں آتی۔"],
-      items: [
-        entry({
-          slot: "duration",
-          value: "دو دن",
-          quote: "دو دن سے",
-          status: "provided",
-          verified: true,
-        }),
-      ],
-    };
-    expect(draftBlocks(urdu, "ur").details[0]!.points[0]!.context).toBe(
-      "مجھے دو دن سے کھانسی ہے۔",
-    );
+  it("says when an answer could not be confirmed", () => {
+    const unsure = { ...content, items: [said("duration", "2 days", null)] };
+    expect(draftBlocks(unsure, "en").answers[0]!.confirmed).toBe(false);
   });
 
   it("lists what was not mentioned separately instead of hiding it", () => {
@@ -114,24 +120,95 @@ describe("the three blocks of the AI draft", () => {
     expect(missing.map((item) => item.slot)).toEqual(["allergies", "current_medicines"]);
   });
 
-  it("writes labels in the patient's language", () => {
-    const { keyPoints } = draftBlocks(content, "ur");
-    expect(keyPoints[1]!.label).not.toBe("How long it has lasted");
+  it("never adds words of its own to what the patient reported", () => {
+    const reported = new Set(
+      content.items.flatMap((item) => [item.value, item.quote, null]),
+    );
+    for (const viewer of ["patient", "doctor"] as const) {
+      const { complaint, answers } = draftBlocks(content, "en", viewer);
+      for (const line of [complaint!, ...answers]) {
+        expect(reported.has(line.text)).toBe(true);
+        expect(reported.has(line.words)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("changes the patient has not sent yet", () => {
+  const after = (changes: Parameters<typeof withChanges>[1]) =>
+    draftBlocks(withChanges(urdu, changes), "ur");
+
+  it("show in the summary as the patient wrote them", () => {
+    const { complaint, answers } = after({ duration: " تین دن " });
+    expect(answers[0]).toMatchObject({ text: "تین دن", confirmed: true });
+    expect(complaint!.text).toBe("کھانسی");
   });
 
-  it("never adds words of its own to what the patient reported", () => {
-    const blocks = draftBlocks(content, "en");
-    const reported = new Set([
-      ...content.originalWords,
-      ...content.items.flatMap((item) => [item.value, item.quote]),
+  it("move an emptied line to what was not mentioned, and an answered one out of it", () => {
+    expect(after({ duration: " " }).missing.map((item) => item.slot)).toEqual([
+      "duration",
     ]);
-    const shown = [
-      ...blocks.words,
-      ...blocks.keyPoints.map((point) => point.value),
-      ...blocks.details.flatMap((section) =>
-        section.points.flatMap((point) => [point.value, point.quote]),
-      ),
-    ].filter((text): text is string => text !== null);
-    for (const text of shown) expect(reported.has(text)).toBe(true);
+    const answered = draftBlocks(withChanges(content, { allergies: "Dust" }), "en");
+    expect(answered.answers.map((line) => line.text)).toContain("Dust");
+    expect(answered.missing.map((item) => item.slot)).toEqual(["current_medicines"]);
+  });
+
+  it("leave the report itself as it is", () => {
+    const before = structuredClone(urdu);
+    after({ duration: "تین دن" });
+    expect(urdu).toEqual(before);
+  });
+});
+
+describe("the patient's own words in the summary", () => {
+  it("are complete and unchanged", () => {
+    const { words } = draftBlocks(content, "en");
+    expect(words.map((parts) => parts.map((part) => part.text).join(""))).toEqual(
+      content.originalWords,
+    );
+  });
+
+  it("mark the parts the summary uses", () => {
+    const { words } = draftBlocks(content, "en");
+    expect(used(words[0]!)).toEqual(["a cough", "for two days"]);
+    expect(used(words[1]!)).toEqual(["3"]);
+  });
+
+  it("mark parts in Urdu too", () => {
+    expect(used(draftBlocks(urdu, "ur").words[0]!)).toEqual(["دو دن سے", "کھانسی"]);
+  });
+
+  it("mark a short answer where it was given, not inside other words", () => {
+    const elsewhere = {
+      ...content,
+      originalWords: ["Nothing helps, and I have no idea why.", "No"],
+      items: [said("gyn_pregnant", "Not pregnant", "No")],
+    };
+    const { words } = draftBlocks(elsewhere, "en");
+    expect(used(words[0]!)).toEqual([]);
+    expect(used(words[1]!)).toEqual(["No"]);
+  });
+
+  it("never mark half a word", () => {
+    const half = {
+      ...content,
+      originalWords: ["Nothing helps"],
+      items: [said("allergies", "None", "no")],
+    };
+    expect(used(draftBlocks(half, "en").words[0]!)).toEqual([]);
+  });
+
+  it("mark parts that overlap as one", () => {
+    const overlapping = {
+      ...content,
+      originalWords: ["a bad cough for two days"],
+      items: [
+        said("chief_complaint", "Bad cough", "a bad cough for"),
+        said("duration", "2 days", "for two days"),
+      ],
+    };
+    expect(used(draftBlocks(overlapping, "en").words[0]!)).toEqual([
+      "a bad cough for two days",
+    ]);
   });
 });

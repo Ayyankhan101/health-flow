@@ -135,6 +135,9 @@ describe("intake", () => {
     expect(draft.question?.slot).toBe("allergies");
 
     draft = await answerFollowUp(patientId, draft.submissionId, { skip: true });
+    expect(draft.question?.slot).toBe("prior_consultation");
+
+    draft = await answerFollowUp(patientId, draft.submissionId, { skip: true });
     expect(draft.question).toBeNull();
     expect(draft.status).toBe("ready");
 
@@ -162,6 +165,7 @@ describe("intake", () => {
     draft = await answerFollowUp(patientId, draft.submissionId, {
       text: "none that I know",
     });
+    draft = await answerFollowUp(patientId, draft.submissionId, { skip: true });
     const report = await patientReport(patientId, draft.submissionId);
     expect(report.content.items.find((i) => i.slot === "severity")!.value).toBe(
       "very bad at night",
@@ -247,7 +251,7 @@ describe("the report", () => {
   async function aReadyReport() {
     const patientId = await aConsentingPatient();
     const draft = await startIntake(patientId, {
-      description: `${DESCRIPTION} It is 5/10. No known allergies.`,
+      description: `${DESCRIPTION} It is 5/10. No known allergies. I have not seen a doctor.`,
       locale: "en",
     });
     expect(draft.status).toBe("ready");

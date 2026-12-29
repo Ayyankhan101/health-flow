@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const WORDS =
-  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 
 async function aBookedVisit() {
   const patientId = await aPatient("Amina Khan");

@@ -9,6 +9,9 @@ export async function POST(request: Request) {
     return startIntake(user.id, {
       description: text(data.description),
       locale: text(data.locale),
+      appointmentId: text(data.appointmentId),
+      specialty: text(data.specialty),
+      replaces: text(data.replaces),
     });
   });
 }

@@ -3,6 +3,7 @@ import { translator, type CopyKey } from "@/i18n/app";
 import type { RecordIntake as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
+import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 
 const SHOWN_CHARS = 280;
@@ -23,11 +24,12 @@ export default function RecordIntake({
   locale: Locale;
 }) {
   const t = translator(locale);
-  // Saved answers count as sent once any appointment has held them.
-  const status =
-    entry.status === "submitted" && entry.sent
-      ? { key: "answersSent" as const, tag: "tag" }
-      : STATUS[entry.status];
+  // Saved answers count as sent once any appointment has held them, but not while the
+  // one holding them now waits for payment: its doctor cannot open them yet.
+  const sent = entry.status === "submitted" && entry.sent && !entry.awaitsPayment;
+  const status = sent
+    ? { key: "answersSent" as const, tag: "tag" }
+    : STATUS[entry.status];
   const said = entry.report?.originalWords[0] ?? entry.words ?? "";
   // An unfinished one is picked up on the intake page; the rest open as a report.
   const href =
@@ -52,13 +54,11 @@ export default function RecordIntake({
         <span className="row">
           <span className={status.tag}>{t(status.key)}</span>
           {/* A doctor can only have checked it, or be about to, while an appointment holds it. */}
-          {entry.status === "submitted" &&
-            entry.sent &&
-            (entry.live || entry.reviewed) && (
-              <span className={entry.reviewed ? "tag" : "tag pending"}>
-                {entry.reviewed ? t("reviewed") : t("notReviewed")}
-              </span>
-            )}
+          {sent && (entry.live || entry.reviewed) && (
+            <span className={entry.reviewed ? "tag" : "tag pending"}>
+              {entry.reviewed ? t("reviewed") : t("notReviewed")}
+            </span>
+          )}
         </span>
       </div>
       {said && (
@@ -72,11 +72,24 @@ export default function RecordIntake({
           <DraftBlocks content={entry.report} locale={locale} />
         </details>
       )}
-      {href && (
-        <Link className="more" href={href}>
-          {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
-        </Link>
-      )}
+      <div className="tools">
+        {href && (
+          <Link className="btn outline" href={href}>
+            {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
+          </Link>
+        )}
+        {!entry.sent && (
+          <ActionButton
+            url={`/api/intake/${entry.submissionId}`}
+            method="DELETE"
+            ask={t("removeDraftAsk")}
+            className="btn danger"
+            locale={locale}
+          >
+            {t("removeDraft")}
+          </ActionButton>
+        )}
+      </div>
     </article>
   );
 }

@@ -27,7 +27,7 @@ const DOCTORS = [
   {
     fullName: "Dr. Demo Bilal",
     email: "bilal.doctor@example.test",
-    specialty: "Cardiology",
+    specialty: "Cardiologist",
     city: "Lahore",
     qualifications: "MBBS, MRCP",
     registrationNumber: "DEMO-0002",
@@ -39,7 +39,7 @@ const DOCTORS = [
   {
     fullName: "Dr. Demo Hina",
     email: "hina.doctor@example.test",
-    specialty: "Dermatology",
+    specialty: "Dermatologist",
     city: "Karachi",
     qualifications: "MBBS",
     registrationNumber: "DEMO-0003",

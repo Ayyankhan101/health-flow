@@ -25,7 +25,7 @@ const NETWORKS = {
 const URDU = ["/", "/doctors", "/intake", "/appointments", "/report/[id]"];
 
 const WORDS =
-  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 
 async function sessionFor(browser: Browser, email: string) {
   const context = await browser.newContext();

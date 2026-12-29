@@ -157,7 +157,10 @@ export async function book(page: Page, doctorName: string) {
 
 /** Skips every follow-up question until the report can be checked. */
 export async function finishQuestions(page: Page) {
-  const review = page.getByRole("link", { name: t("reviewDetails") });
+  // With a booking the link names the doctor the summary goes to.
+  const review = page
+    .getByRole("link", { name: t("reviewDetails") })
+    .or(page.getByRole("link", { name: t("checkAndSendTo").replace("{doctor}", "") }));
   const skip = page.getByRole("button", { name: t("skip"), exact: true });
   for (let question = 0; question < 20; question += 1) {
     await expect(review.or(skip)).toBeVisible();

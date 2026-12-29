@@ -3,6 +3,7 @@ import type { ExtractionResult } from "@/packages/clinical-protocol";
 
 const extractionSchema = z.object({
   intent: z.enum(["answer", "skip", "stop", "emergency"]).catch("answer"),
+  answered: z.boolean().optional().catch(undefined),
   updates: z
     .array(
       z.object({
@@ -25,6 +26,7 @@ export function parseExtractionJson(text: string): ExtractionResult {
 
   return {
     intent: parsed.intent,
+    ...(parsed.answered === undefined ? {} : { answered: parsed.answered }),
     updates: parsed.updates.map((update) => ({
       slot: update.slot as ExtractionResult["updates"][number]["slot"],
       value: update.value,

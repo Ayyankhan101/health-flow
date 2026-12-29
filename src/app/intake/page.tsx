@@ -38,6 +38,7 @@ export default async function IntakePage({
       <Intake
         locale={locale}
         initial={draft}
+        loadedAt={Date.now()}
         initialStarted={draft ? formatInClinicTime(draft.startedAt, locale) : null}
         consented={Boolean(consent)}
         appointment={
@@ -45,6 +46,7 @@ export default async function IntakePage({
             ? {
                 id: target.id,
                 doctorName: target.doctorName,
+                specialty: target.specialty,
                 when: formatInClinicTime(target.startsAt.toISOString(), locale),
               }
             : null
@@ -53,6 +55,7 @@ export default async function IntakePage({
           saved
             ? {
                 submissionId: saved.submissionId,
+                specialty: saved.specialty,
                 when: formatInClinicTime(saved.submittedAt.toISOString(), locale),
                 words: saved.words,
               }

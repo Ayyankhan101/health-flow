@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or } from "drizzle-orm";
 import { db } from "@/db/client";
-import { slotValue, symptomSubmission, utterance } from "@/db/schema";
+import {
+  appointment,
+  reportVersion,
+  slotValue,
+  symptomSubmission,
+  utterance,
+} from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
 import {
   BANK_VERSION,
@@ -9,18 +15,28 @@ import {
   findUnsafeContent,
   getSlot,
   getTemplate,
+  intakeTemplateFor,
   isLocale,
+  normalizeText,
   type ExtractionResult,
   type Locale,
   type QuestionDefinition,
   type SlotAnswer,
   type SlotKey,
+  type SpecialtyName,
+  type TemplateDefinition,
 } from "@/packages/clinical-protocol";
-import { applyTurn, initialState, type EngineState } from "@/packages/interview-engine";
+import {
+  applyTurn,
+  initialState,
+  reopenQuestion,
+  type EngineState,
+} from "@/packages/interview-engine";
 import {
   ExactAnswerLlmProvider,
   FakeLlmProvider,
   createLlmProvider,
+  isYesOrNo,
   type ExtractionRequest,
   type LlmProvider,
 } from "@/packages/llm";
@@ -30,12 +46,15 @@ import {
   createSpeechProvider,
   type SpeechProvider,
 } from "@/packages/speech";
-import { appendAuditTx, type Tx } from "./audit";
+import { appointmentForReport } from "./appointments";
+import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
 import { assertVerified } from "./verification";
 import {
+  deleteSubmissions,
+  lockReport,
   ownSubmission,
   redFlagFor,
   writeVersion,
@@ -43,7 +62,6 @@ import {
   type ReportContent,
 } from "./reports";
 
-const TEMPLATE_ID = "intake";
 export const MAX_DESCRIPTION = 3000;
 export const MAX_ANSWER = 1000;
 // Sent as base64 JSON; Vercel refuses request bodies over 4.5 MB.
@@ -64,11 +82,17 @@ export interface Draft {
   /** When the patient began, as an ISO time: the draft reaches the browser as JSON. */
   startedAt: string;
   locale: Locale;
+  /** The type of doctor the questions are for, or null for the common ones only. */
+  specialty: SpecialtyName | null;
   question: { id: string; slot: SlotKey; text: Record<Locale, string> } | null;
+  /** Which question this is, out of how many; null once nothing is left to ask. */
+  progress: { number: number; total: number } | null;
+  /** The last answer was about something else, so the same question is asked again. */
+  askedAgain: boolean;
   redFlag: RedFlag | null;
   description: string;
-  /** What was picked out of the patient's words, quoted back to them. */
-  excerpts: { slot: SlotKey; quote: string }[];
+  /** The report as it stands: the one the patient checks and sends at the end. */
+  summary: ReportContent;
 }
 
 interface StoredAnswer {
@@ -87,19 +111,43 @@ async function limitModelCalls(patientId: string): Promise<void> {
   if (!limit.allowed) throw new AppError("rate_limited", 429);
 }
 
-function questions(): readonly QuestionDefinition[] {
-  return getTemplate(TEMPLATE_ID)!.questions;
+/**
+ * The questions for this patient. The booked doctor decides them; without a
+ * booking, the type of doctor the patient picked does.
+ */
+async function templateFor(
+  patientId: string,
+  input: { appointmentId?: string; specialty?: string },
+): Promise<TemplateDefinition> {
+  const booked = input.appointmentId
+    ? await appointmentForReport(patientId, input.appointmentId)
+    : null;
+  return intakeTemplateFor(booked?.specialty ?? input.specialty ?? null);
 }
 
-/** The next thing the description left out, in the order the doctor needs it. */
-function nextFollowUp(state: EngineState): QuestionDefinition | null {
-  for (const slot of getTemplate(state.templateId)!.completionSlots) {
-    const question = questions().find((entry) => entry.slot === slot);
-    if (!question || state.answers[slot] || state.askedQuestionIds.includes(question.id))
-      continue;
-    return question;
-  }
-  return null;
+/** What the description left out, in the order the doctor needs it. */
+function followUps(state: EngineState): QuestionDefinition[] {
+  const template = getTemplate(state.templateId)!;
+  return template.completionSlots.flatMap(
+    (slot) =>
+      template.questions.find(
+        (question) =>
+          question.slot === slot &&
+          !state.answers[slot] &&
+          !state.askedQuestionIds.includes(question.id),
+      ) ?? [],
+  );
+}
+
+/** Which question this is, out of how many. The opening one does not count. */
+function progressOf(
+  state: EngineState,
+  question: QuestionDefinition,
+): { number: number; total: number } {
+  const number = state.askedQuestionIds.length;
+  // One being changed can be a line that is never asked by itself.
+  const after = followUps(state).filter((entry) => entry.id !== question.id);
+  return { number, total: number + after.length };
 }
 
 function extractionRequest(
@@ -124,14 +172,17 @@ function extractionRequest(
         label: choice.label[locale],
       })),
     },
-    allowedSlots: questions().map((entry) => ({
-      key: entry.slot,
-      kind: getSlot(entry.slot)!.kind,
-      options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
-        value: option.value,
-        label: option.label[locale],
+    allowedSlots: getTemplate(state.templateId)!
+      .questions.filter((entry) => !entry.retired || entry.id === question.id)
+      .map((entry) => ({
+        key: entry.slot,
+        kind: getSlot(entry.slot)!.kind,
+        asks: entry.text.en,
+        options: (getSlot(entry.slot)!.options ?? []).map((option) => ({
+          value: option.value,
+          label: option.label[locale],
+        })),
       })),
-    })),
     alreadyProvided: Object.values(state.answers)
       .filter((answer) => answer.status === "provided")
       .map((answer) => ({ slot: answer.slot, value: String(answer.value) })),
@@ -165,6 +216,12 @@ function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["up
     );
 }
 
+/** For comparing two quotes, whatever their case, spacing and punctuation. */
+const wordsOnly = (quote: string) =>
+  normalizeText(quote)
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+
 /** Files the patient's own words as the answer when nothing else could be read. */
 function verbatim(
   state: EngineState,
@@ -192,8 +249,9 @@ function verbatim(
 
 async function loadState(
   submission: typeof symptomSubmission.$inferSelect,
+  executor: Tx | typeof db = db,
 ): Promise<EngineState> {
-  const rows = await db
+  const rows = await executor
     .select()
     .from(slotValue)
     .where(eq(slotValue.submissionId, submission.id));
@@ -232,6 +290,44 @@ async function spoken(executor: Tx | typeof db, submissionId: string) {
   }));
 }
 
+async function wasAnsweredBefore(submissionId: string, questionId: string) {
+  const [row] = await db
+    .select({ id: utterance.id })
+    .from(utterance)
+    .where(
+      and(eq(utterance.submissionId, submissionId), eq(utterance.questionId, questionId)),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+/** The report these answers make. The doctor reads English, so its values are too. */
+function reportContent(
+  state: EngineState,
+  utterances: Awaited<ReturnType<typeof spoken>>,
+  redFlag: RedFlag | null,
+): ReportContent {
+  const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  return {
+    templateId: state.templateId,
+    locale: state.locale,
+    items: report.sections
+      .filter((section) => section.section !== "G")
+      .flatMap((section) => section.items)
+      .map((item) => ({
+        slot: item.slot as SlotKey,
+        value: item.status === "provided" ? item.value : null,
+        quote: state.answers[item.slot]?.quote ?? null,
+        status: item.status,
+        verified: item.verified,
+        by: "ai",
+      })),
+    originalWords: utterances.map((entry) => entry.text),
+    redFlag,
+    bankVersion: BANK_VERSION,
+  };
+}
+
 /** Saves the answers so far; once nothing is left to ask, writes the AI draft. */
 async function persist(
   tx: Tx,
@@ -260,26 +356,7 @@ async function persist(
   }
   if (!ready) return;
 
-  const utterances = await spoken(tx, submissionId);
-  const report = assembleReport({ state, locale: "en", utterances, redFlag });
-  const content: ReportContent = {
-    templateId: state.templateId,
-    locale: state.locale,
-    items: report.sections
-      .filter((section) => section.section !== "G")
-      .flatMap((section) => section.items)
-      .map((item) => ({
-        slot: item.slot as SlotKey,
-        value: item.status === "provided" ? item.value : null,
-        quote: state.answers[item.slot]?.quote ?? null,
-        status: item.status,
-        verified: item.verified,
-        by: "ai",
-      })),
-    originalWords: utterances.map((entry) => entry.text),
-    redFlag,
-    bankVersion: BANK_VERSION,
-  };
+  const content = reportContent(state, await spoken(tx, submissionId), redFlag);
   await writeVersion(tx, submissionId, "ai", null, content);
 }
 
@@ -290,25 +367,29 @@ async function draftView(submissionId: string): Promise<Draft> {
     .where(eq(symptomSubmission.id, submissionId));
   const state = await loadState(submission!);
   const utterances = await spoken(db, submissionId);
-  const question = questions().find(
+  const template = getTemplate(submission!.templateId)!;
+  const question = template.questions.find(
     (entry) => entry.id === submission!.currentQuestionId,
   );
+  const redFlag = redFlagFor(submission!.redFlagRuleId);
   return {
     submissionId,
+    specialty: template.specialty ?? null,
+    progress: question ? progressOf(state, question) : null,
+    askedAgain: question ? await wasAnsweredBefore(submissionId, question.id) : false,
     status: submission!.status === "in_progress" ? "in_progress" : "ready",
     startedAt: submission!.createdAt.toISOString(),
     locale: submission!.locale,
     question: question
       ? { id: question.id, slot: question.slot, text: question.text }
       : null,
-    redFlag: redFlagFor(submission!.redFlagRuleId),
+    redFlag,
     description: utterances[0]?.text ?? "",
-    excerpts: Object.values(state.answers)
-      .filter((answer) => answer.quote)
-      .map((answer) => ({ slot: answer.slot, quote: answer.quote! })),
+    summary: reportContent(state, utterances, redFlag),
   };
 }
 
+/** The draft the patient left off, when they come back to it. */
 export async function currentDraft(patientId: string): Promise<Draft | null> {
   const [row] = await db
     .select({ id: symptomSubmission.id })
@@ -321,13 +402,37 @@ export async function currentDraft(patientId: string): Promise<Draft | null> {
     )
     .orderBy(desc(symptomSubmission.createdAt))
     .limit(1);
-  return row ? draftView(row.id) : null;
+  if (!row) return null;
+  await appendAudit({
+    actorType: "patient",
+    actorId: patientId,
+    action: "intake.viewed",
+    subjectType: "symptom_submission",
+    subjectId: row.id,
+  });
+  return draftView(row.id);
 }
+
+/**
+ * What the warning check reads: the patient's words, and the lines made from them. The
+ * English of "seene mein bahut dard" names chest pain in words the rules know.
+ */
+const withReading = (text: string, answers: Record<string, SlotAnswer>) =>
+  [text, ...Object.values(answers).map((answer) => answer.value ?? "")].join("\n");
 
 /** Reads the patient's whole description and works out what is still missing. */
 export async function startIntake(
   patientId: string,
-  input: { description: string; locale: string },
+  input: {
+    description: string;
+    locale: string;
+    /** The visit these answers are for, when the patient came from booking. */
+    appointmentId?: string;
+    /** The type of doctor the patient picked, used when there is no visit. */
+    specialty?: string;
+    /** The draft whose first words the patient rewrote. Only its warning is kept. */
+    replaces?: string;
+  },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const { locale } = input;
@@ -340,9 +445,10 @@ export async function startIntake(
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 
-  const opening = questions().find((entry) => entry.slot === "chief_complaint")!;
+  const template = await templateFor(patientId, input);
+  const opening = template.questions.find((entry) => entry.slot === "chief_complaint")!;
   const utteranceId = randomUUID();
-  let state = initialState(TEMPLATE_ID, locale);
+  let state = initialState(template.id, locale);
   const result = await extract(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
@@ -355,28 +461,46 @@ export async function startIntake(
   });
   state = verbatim(state, opening, text, utteranceId);
 
-  const redFlag = redFlagFor(
-    evaluateRedFlagsAnyLanguage(text, locale, Object.values(state.answers))?.id ?? null,
+  const raised = redFlagFor(
+    evaluateRedFlagsAnyLanguage(
+      withReading(text, state.answers),
+      locale,
+      Object.values(state.answers),
+    )?.id ?? null,
   );
-  const question = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
 
   const submissionId = await db
     .transaction(async (tx) => {
+      const open = and(
+        eq(symptomSubmission.patientId, patientId),
+        inArray(symptomSubmission.status, ["in_progress", "ready"]),
+      );
+      // Only while it is still a draft: it can have been saved in another tab.
+      const [old] = await tx
+        .select({ id: symptomSubmission.id, ruleId: symptomSubmission.redFlagRuleId })
+        .from(symptomSubmission)
+        .where(open)
+        .for("update");
+      // Rewriting the words does not take back the warning they raised, also when
+      // another tab rewrote them first and this one still names the draft before.
+      const before = old && input.replaces ? redFlagFor(old.ruleId) : null;
+      const redFlag = before && raised?.severity !== "emergency" ? before : raised;
+      if (old && old.id === input.replaces) {
+        await deleteSubmissions(tx, eq(symptomSubmission.id, old.id));
+        await auditRemoval(tx, patientId, old.id);
+      }
+      const question =
+        redFlag?.severity === "emergency" ? null : (followUps(state)[0] ?? null);
       await tx
         .update(symptomSubmission)
         .set({ status: "discarded", updatedAt: new Date() })
-        .where(
-          and(
-            eq(symptomSubmission.patientId, patientId),
-            inArray(symptomSubmission.status, ["in_progress", "ready"]),
-          ),
-        );
+        .where(open);
       const [row] = await tx
         .insert(symptomSubmission)
         .values({
           patientId,
           consentRecordId: consent.id,
-          templateId: TEMPLATE_ID,
+          templateId: template.id,
           locale,
           status: question ? "in_progress" : "ready",
           currentQuestionId: question?.id ?? null,
@@ -415,14 +539,21 @@ export async function startIntake(
 export async function answerFollowUp(
   patientId: string,
   submissionId: string,
-  input: { text?: string; skip?: boolean },
+  /** `question` is the id of the one on the patient's screen. */
+  input: { text?: string; skip?: boolean; question?: string },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const consent = await requireConsent(patientId);
   const submission = await ownSubmission(patientId, submissionId);
-  const question = questions().find((entry) => entry.id === submission.currentQuestionId);
+  const question = getTemplate(submission.templateId)!.questions.find(
+    (entry) => entry.id === submission.currentQuestionId,
+  );
   if (submission.status !== "in_progress" || !question) {
     throw new AppError("not_in_progress", 409);
+  }
+  // Another tab moved on: this reply is to a question that is no longer open.
+  if (input.question && input.question !== question.id) {
+    throw new AppError("stale_question", 409);
   }
 
   const skip = input.skip === true;
@@ -433,41 +564,91 @@ export async function answerFollowUp(
   const utteranceId = randomUUID();
   let state = await loadState(submission);
   let extraction: ExtractionResult = { intent: "skip", updates: [] };
+  let answered = true;
+  let offTopic = false;
   if (!skip) {
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
-    extraction =
-      result.intent === "skip" || result.intent === "stop"
-        ? { intent: "skip", updates: [] }
-        : { intent: "answer", updates: trustworthy(result.updates) };
+    if (result.intent !== "skip" && result.intent !== "stop") {
+      const answer = result.updates.find((update) => update.slot === question.slot);
+      // A model can say that the question was answered and still file only the rest.
+      answered = answer !== undefined || result.answered === true;
+      offTopic = result.answered === false;
+      // The words that answer this question fill no line that has its own question: a
+      // model can spread one "nothing at all" over several, and those would then never
+      // be asked. A line without a question keeps what they say, but not a "no".
+      const spent = answer && wordsOnly(answer.quote);
+      const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
+      extraction = {
+        intent: "answer",
+        updates: trustworthy(
+          result.updates.filter(
+            (update) =>
+              update === answer ||
+              wordsOnly(update.quote) !== spent ||
+              !(ownQuestion.includes(update.slot) || isYesOrNo(update.value)),
+          ),
+        ),
+      };
+    }
   }
-  state = applyTurn(state, {
+  // Read on its own first: what was said, whether or not that line was filled before.
+  const heard = applyTurn(initialState(state.templateId, state.locale), {
     questionId: question.id,
     utteranceId,
     utteranceText: text,
     extraction,
-  });
-  if (!skip) state = verbatim(state, question, text, utteranceId);
+  }).answers;
+  // The patient spoke about something else, so ask once more. The second time, and
+  // whenever the model could not read them at all, their words are the answer.
+  const askAgain =
+    !answered &&
+    (offTopic || Object.keys(heard).length > 0) &&
+    !(await wasAnsweredBefore(submission.id, question.id));
+  const taken = Object.values(heard).filter(
+    (answer) =>
+      answer.slot === question.slot || state.answers[answer.slot]?.status !== "provided",
+  );
+  state = {
+    ...state,
+    answers: {
+      ...state.answers,
+      ...Object.fromEntries(taken.map((answer) => [answer.slot, answer])),
+    },
+  };
+  if (!askAgain) {
+    state = {
+      ...state,
+      askedQuestionIds: [...new Set([...state.askedQuestionIds, question.id])],
+    };
+    if (!skip) state = verbatim(state, question, text, utteranceId);
+  }
 
   let redFlag = redFlagFor(submission.redFlagRuleId);
   if (!skip && redFlag?.severity !== "emergency") {
     const found = evaluateRedFlagsAnyLanguage(
-      text,
+      withReading(text, heard),
       submission.locale,
       Object.values(state.answers),
     );
     if (found) redFlag = redFlagFor(found.id);
   }
-  const next = redFlag?.severity === "emergency" ? null : nextFollowUp(state);
+  const next =
+    redFlag?.severity === "emergency"
+      ? null
+      : askAgain
+        ? question
+        : (followUps(state)[0] ?? null);
 
   await db.transaction(async (tx) => {
-    // Two tabs answering the same question: only the first one counts.
+    // Two tabs on one draft: only the first one counts. This reply was read together
+    // with the answers of that moment, so any change since makes it out of date.
     const [locked] = await tx
       .select()
       .from(symptomSubmission)
       .where(eq(symptomSubmission.id, submission.id))
       .for("update");
-    if (locked?.status !== "in_progress" || locked.currentQuestionId !== question.id) {
+    if (locked?.updatedAt.getTime() !== submission.updatedAt.getTime()) {
       throw new AppError("stale_question", 409);
     }
     if (!skip) {
@@ -476,7 +657,8 @@ export async function answerFollowUp(
         id: utteranceId,
         submissionId: submission.id,
         consentRecordId: consent.id,
-        seq: previous.length + 1,
+        // Not the count: changing an answer can have removed one in the middle.
+        seq: (previous.at(-1)?.seq ?? 0) + 1,
         textCipher: encryptString(text),
         locale: submission.locale,
         questionId: question.id,
@@ -496,6 +678,115 @@ export async function answerFollowUp(
   });
 
   return draftView(submission.id);
+}
+
+/**
+ * Asks one question again and forgets what was said to it, so a mistake does not
+ * stay in the summary. Only before the first save: after it, asking again would
+ * lose the patient's own corrections, so the line itself is edited instead.
+ */
+export async function changeAnswer(
+  patientId: string,
+  submissionId: string,
+  slot: string,
+): Promise<Draft> {
+  const { id, templateId } = await ownSubmission(patientId, submissionId);
+  const question = getTemplate(templateId)!.questions.find(
+    (entry) => entry.slot === slot,
+  );
+  // The whole intake starts from the main problem: that one is edited, not re-asked.
+  if (!question || slot === "chief_complaint") throw new AppError("invalid_field");
+
+  await db.transaction(async (tx) => {
+    const [submission] = await tx
+      .select()
+      .from(symptomSubmission)
+      .where(eq(symptomSubmission.id, id))
+      .for("update");
+    if (!submission) throw new AppError("not_found", 404);
+    if (
+      submission.submittedAt ||
+      (submission.status !== "in_progress" && submission.status !== "ready")
+    ) {
+      throw new AppError("already_saved", 409);
+    }
+
+    const before = await loadState(submission, tx);
+    const { state } = reopenQuestion(before, question.id);
+    await persist(tx, id, state, redFlagFor(submission.redFlagRuleId), false);
+
+    // Said to this question, or behind its answer.
+    const source = before.answers[slot]?.sourceUtteranceId;
+    const toThis = eq(utterance.questionId, question.id);
+    const stillUsed = Object.values(state.answers).flatMap(
+      (answer) => answer.sourceUtteranceId ?? [],
+    );
+    await tx
+      .delete(utterance)
+      .where(
+        and(
+          eq(utterance.submissionId, id),
+          source ? or(toThis, eq(utterance.id, source)) : toThis,
+          notInArray(utterance.id, stillUsed),
+        ),
+      );
+    // What another line rests on stays, but no longer counts as a try at this one.
+    await tx
+      .update(utterance)
+      .set({ questionId: null })
+      .where(and(eq(utterance.submissionId, id), toThis));
+    // Nobody has saved it, so these are the AI's alone and quote the old words.
+    await tx.delete(reportVersion).where(eq(reportVersion.submissionId, id));
+    await tx
+      .update(symptomSubmission)
+      .set({
+        status: "in_progress",
+        currentQuestionId: question.id,
+        askedQuestionIds: state.askedQuestionIds,
+        updatedAt: new Date(),
+      })
+      .where(eq(symptomSubmission.id, id));
+    await appendAuditTx(tx, {
+      actorType: "patient",
+      actorId: patientId,
+      action: "intake.answer_reopened",
+      subjectType: "symptom_submission",
+      subjectId: id,
+    });
+  });
+  return draftView(id);
+}
+
+const auditRemoval = (tx: Tx, patientId: string, submissionId: string) =>
+  appendAuditTx(tx, {
+    actorType: "patient",
+    actorId: patientId,
+    action: "intake.removed",
+    subjectType: "symptom_submission",
+    subjectId: submissionId,
+  });
+
+/**
+ * Deletes answers no doctor has had, for good. It needs no permission: a patient
+ * who took theirs back can still remove their words.
+ */
+export async function removeDraft(
+  patientId: string,
+  submissionId: string,
+): Promise<void> {
+  const { id } = await ownSubmission(patientId, submissionId);
+  await db.transaction(async (tx) => {
+    await lockReport(tx, id, "update");
+    // A cancelled visit counts too: its doctor may have read them.
+    const [held] = await tx
+      .select({ id: appointment.id })
+      .from(appointment)
+      .where(eq(appointment.submissionId, id))
+      .limit(1);
+    if (held) throw new AppError("already_sent", 409);
+    await deleteSubmissions(tx, eq(symptomSubmission.id, id));
+    await auditRemoval(tx, patientId, id);
+  });
 }
 
 /**

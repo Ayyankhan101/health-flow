@@ -1,5 +1,5 @@
 import { ORIGIN } from "./env";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, rateLimit, symptomSubmission, userAccount } from "@/db/schema";
@@ -7,7 +7,7 @@ import { errorText, translator } from "@/i18n/app";
 import { contactIndex } from "@/lib/crypto";
 import { finishConsultation } from "@/lib/server/consultation";
 import { appointmentReport, reviewReport } from "@/lib/server/review";
-import { EMERGENCY_COPY } from "@/packages/clinical-protocol";
+import { EMERGENCY_COPY, SPECIALTY_QUESTIONS } from "@/packages/clinical-protocol";
 import {
   aDoctor,
   book,
@@ -25,6 +25,22 @@ test.beforeEach(async () => {
 const SYMPTOMS =
   "Headache for three days, worse in the evening, no fever. I take no regular medicine.";
 
+/** Rewrites the main complaint on the summary page. It is not sent yet. */
+async function changeFirstLine(page: Page, text: string) {
+  await page
+    .getByRole("button", { name: `${t("change")}: ` })
+    .first()
+    .click();
+  await page.locator(".line-edit").getByRole("textbox").fill(text);
+  await page.getByRole("button", { name: t("changeDone"), exact: true }).click();
+  await expect(page.locator("mark").first()).toHaveText(text);
+}
+
+async function describe(page: Page, words: string) {
+  await page.getByRole("textbox", { name: t("ownWords") }).fill(words);
+  await page.getByRole("button", { name: t("continue") }).click();
+}
+
 test("a patient goes from a new account to a finished visit", async ({ page }) => {
   const doctor = await aDoctor();
   await registerAndVerify(page);
@@ -35,17 +51,28 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   await page.getByRole("button", { name: t("continue") }).click();
   await (await finishQuestions(page)).click();
 
-  // Check the draft, correct a line, send it, then pay.
+  // Check the summary, correct a line, send it, then pay.
   await expect(page).toHaveURL(/\/report\//);
-  const line = page.locator("form").getByRole("textbox").first();
-  await line.fill("Headache for four days");
-  await page.getByRole("button", { name: t("submitReport") }).click();
+  await changeFirstLine(page, "Headache for four days");
+  await page
+    .getByRole("button", { name: t("sendTo").replace("{doctor}", doctor.name) })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}$`));
   await page.getByRole("button", { name: t("payNow") }).click();
   await expect(page.getByText(t("paidDone"))).toBeVisible();
+  const sentFirst = await appointmentReport(doctor.id, id);
+  expect(JSON.stringify(sentFirst.content)).toContain("Headache for four days");
+
+  // It was still wrong: change it again, from the appointment.
+  await page.goto("/appointments");
+  await expect(page.getByText(t("answersSent"))).toBeVisible();
+  await page.getByRole("link", { name: t("viewOrChange") }).click();
+  await changeFirstLine(page, "Headache for five days");
+  await page.getByRole("button", { name: t("sendChanges") }).click();
+  await expect(page.getByText(t("changesSent"))).toBeVisible();
 
   const report = await appointmentReport(doctor.id, id);
-  expect(JSON.stringify(report.content)).toContain("Headache for four days");
+  expect(JSON.stringify(report.content)).toContain("Headache for five days");
   await reviewReport(
     doctor.id,
     id,
@@ -81,6 +108,136 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   expect(sent).not.toContain("PRIVATE-REASON");
 });
 
+test("a voice mistake is recorded again or cleared, not added to", async ({ page }) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  const box = page.getByRole("textbox", { name: t("ownWords") });
+  const record = async (button: string) => {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    // A clip needs some sound in it before it is stopped.
+    await page.waitForTimeout(600);
+    const heard = page.waitForResponse((r) => r.url().endsWith("/transcribe"));
+    await page.getByRole("button", { name: t("stopRecording") }).click();
+    await heard;
+    await expect(page.getByText(t("checkTranscript"))).toBeVisible();
+  };
+
+  await record(t("dictate"));
+  await expect(box).toHaveValue("mock transcript");
+  await record(t("recordAgain"));
+  await expect(box).toHaveValue("mock transcript");
+  await record(t("dictate"));
+  await expect(box).toHaveValue("mock transcript mock transcript");
+  await page.getByRole("button", { name: t("clearText"), exact: true }).click();
+  await expect(box).toHaveValue("");
+});
+
+test("a patient answers their doctor's questions, fixes them and removes the draft", async ({
+  page,
+}) => {
+  const patientId = await registerAndVerify(page);
+  const drafts = () =>
+    db.$count(symptomSubmission, eq(symptomSubmission.patientId, patientId));
+  await page.goto("/intake");
+  await page.getByLabel(t("doctorType")).selectOption("Gynecologist");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, SYMPTOMS);
+
+  // The summary is on top from the first words on, with the main complaint marked.
+  await expect(page.getByRole("heading", { name: t("summaryTitle") })).toBeVisible();
+  await expect(page.locator(".complaint mark")).toContainText("Headache");
+  const [{ questions }] = SPECIALTY_QUESTIONS.filter(
+    (set) => set.specialty === "Gynecologist",
+  ) as [(typeof SPECIALTY_QUESTIONS)[number]];
+  const asked: string[] = [];
+  const answer = page.locator("#follow-up-answer");
+  const review = page.getByRole("link", { name: t("reviewDetails") });
+  while (!(await review.isVisible())) {
+    asked.push(await page.locator('label[for="follow-up-answer"]').innerText());
+    await answer.fill(`Reply number ${asked.length}`);
+    const saved = page.waitForResponse((r) => /\/api\/intake\//.test(r.url()));
+    await page.getByRole("button", { name: t("send"), exact: true }).click();
+    await saved;
+    await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
+  }
+  expect(asked.slice(-5)).toEqual(questions.map(({ text }) => text.en));
+
+  // One answer was wrong: it is asked again and the others stay.
+  const wrong = questions[1]!.text.en;
+  await page.getByRole("button", { name: `${t("change")}: ${wrong}` }).click();
+  await expect(page.locator('label[for="follow-up-answer"]')).toHaveText(wrong);
+  await answer.fill("Every four weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(review).toBeVisible();
+  await expect(page.locator(".summary").first()).toContainText("Every four weeks");
+  await expect(page.locator("body")).not.toContainText(
+    `Reply number ${asked.length - 3}`,
+  );
+  await expect(page.locator("body")).toContainText(`Reply number ${asked.length}`);
+
+  // The first words were wrong: they are rewritten in the box, and no copy is left.
+  await page.getByRole("button", { name: t("editWords") }).click();
+  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue(SYMPTOMS);
+  await describe(page, "Back pain for two weeks");
+  await expect(page.locator(".complaint mark")).toContainText("Back pain");
+  await expect(page.locator("body")).not.toContainText("Headache");
+  expect(await drafts()).toBe(1);
+
+  await page.getByRole("button", { name: t("removeDraft") }).click();
+  await page
+    .getByRole("dialog", { name: t("removeDraftAsk") })
+    .getByRole("button", { name: t("removeDraft") })
+    .click();
+  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+  expect(await drafts()).toBe(0);
+});
+
+test("a second tab does not answer a question twice", async ({ page }) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  const question = page.locator('label[for="follow-up-answer"]');
+  await expect(question).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/intake");
+  const first = await question.innerText();
+  await other.locator("#follow-up-answer").fill("Two weeks");
+  await other.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(other.locator('label[for="follow-up-answer"]')).not.toHaveText(first);
+
+  await page.locator("#follow-up-answer").fill("Three weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: errorText("en", "stale_question") }),
+  ).toBeVisible();
+  await expect(question).not.toHaveText(first);
+  await expect(page.locator("body")).toContainText("Two weeks");
+  await expect(page.locator("body")).not.toContainText("Three weeks");
+});
+
+test("a tab lets go of a draft that was removed in another one", async ({ page }) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  await expect(page.locator("#follow-up-answer")).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/intake");
+  await other.getByRole("button", { name: t("removeDraft") }).click();
+  await other
+    .getByRole("dialog", { name: t("removeDraftAsk") })
+    .getByRole("button", { name: t("removeDraft") })
+    .click();
+  await expect(other.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+
+  await page.locator("#follow-up-answer").fill("Three weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+  await expect(page.locator("#follow-up-answer")).toHaveCount(0);
+});
+
 test("emergency words show the warning and numbers to call", async ({ page }) => {
   await registerAndVerify(page);
   await page.goto("/intake");
@@ -93,6 +250,11 @@ test("emergency words show the warning and numbers to call", async ({ page }) =>
   const warning = page.getByRole("alert").filter({ hasText: EMERGENCY_COPY.en.title });
   await expect(warning).toBeVisible();
   await expect(warning.locator('a[href^="tel:"]').first()).toBeVisible();
+
+  // No questions follow a warning, so rewriting the words must not promise any.
+  await page.getByRole("button", { name: t("editWords") }).click();
+  await expect(page.getByText(t("editWordsWarned"))).toBeVisible();
+  await expect(page.getByText(t("editWordsWarning"))).toHaveCount(0);
 });
 
 test("a patient moves a visit and then cancels it", async ({ page }) => {

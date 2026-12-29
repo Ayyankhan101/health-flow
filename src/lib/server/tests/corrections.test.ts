@@ -11,7 +11,7 @@ import { startIntake } from "../intake";
 import { healthRecord, patientHistory } from "../records";
 import { patientReport, saveReport, type ReportContent } from "../reports";
 import { appointmentReport, reviewReport } from "../review";
-import { aPatient, aSlot, anApprovedDoctor } from "./fixtures";
+import { aPatient, aSlot, anApprovedDoctor, overlapping } from "./fixtures";
 
 const REASON = "Patient reports chest pain";
 const VALUE = "3 days on questioning";
@@ -26,7 +26,7 @@ async function aVisit() {
   await grantConsent(patientId, { locale: "en" });
   const { submissionId } = await startIntake(patientId, {
     description:
-      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.",
+      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
     locale: "en",
   });
   await saveReport(patientId, submissionId, {});
@@ -42,29 +42,6 @@ async function versions(submissionId: string): Promise<ReportContent[]> {
     .where(eq(reportVersion.submissionId, submissionId))
     .orderBy(asc(reportVersion.version));
   return rows.map((row) => JSON.parse(decryptString(row.contentCipher)));
-}
-
-/**
- * Starts two saves so that both are in flight at once: the audit lock is held, so
- * the first stops just before committing while the second starts.
- */
-async function overlapping(first: () => Promise<void>, second: () => Promise<void>) {
-  const gate = await getPool().connect();
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
-  try {
-    await gate.query("begin");
-    await gate.query("select pg_advisory_xact_lock(918273645)");
-    const a = first();
-    a.catch(() => {});
-    await pause();
-    const b = second();
-    b.catch(() => {});
-    await pause();
-    await gate.query("commit");
-    return await Promise.allSettled([a, b]);
-  } finally {
-    gate.release();
-  }
 }
 
 const line = (content: ReportContent, slot: string) =>

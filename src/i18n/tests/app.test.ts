@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOCALES } from "@/packages/clinical-protocol";
+import { LOCALES, intakeTemplateFor } from "@/packages/clinical-protocol";
 import {
   APP_COPY,
   SPECIALTIES,
@@ -19,6 +19,16 @@ describe("application copy", () => {
     expect(gaps).toEqual([]);
   });
 
+  it("keeps the blanks to fill in, such as {n}, in every language", () => {
+    const blanks = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    const gaps = Object.entries(APP_COPY).flatMap(([key, copy]) =>
+      LOCALES.filter((locale) => blanks(copy[locale]) !== blanks(copy.en)).map(
+        (locale) => `${key}.${locale}`,
+      ),
+    );
+    expect(gaps).toEqual([]);
+  });
+
   it("names every specialty in every language", () => {
     const gaps = SPECIALTIES.flatMap((specialty) =>
       LOCALES.filter(
@@ -26,6 +36,12 @@ describe("application copy", () => {
       ).map((locale) => `${specialty.value}.${locale}`),
     );
     expect(gaps).toEqual([]);
+  });
+
+  it("has questions for every specialty a doctor can have", () => {
+    for (const specialty of SPECIALTIES) {
+      expect(intakeTemplateFor(specialty.value).specialty).toBe(specialty.value);
+    }
   });
 
   it("says the service is not for emergencies in each language", () => {
@@ -83,10 +99,13 @@ describe("application copy", () => {
       "serviceIntakeAction",
       "intakeTitle",
       "intakeLead",
-      "keyExcerpts",
-      "expandedSummary",
+      "questionsTitle",
+      "questionsWaiting",
+      "askedAgain",
+      "summaryWaiting",
+      "blockAnswersHint",
+      "blockWordsHint",
       "reviewDetails",
-      "nothingPickedYet",
       "consentTitle",
       "withdrawConsent",
       "consentGiven",
@@ -104,7 +123,12 @@ describe("application copy", () => {
       "reviewed",
       "summaryTitle",
       "reportLead",
-      "submitReport",
+      "sendTo",
+      "checkAndSendTo",
+      "sendChanges",
+      "changesSent",
+      "changedNotSent",
+      "viewOrChange",
       "saveAnswers",
       "answersSaved",
       "answersSent",

@@ -1,26 +1,55 @@
 import type { ExtractionRequest } from "./types";
 
-export const EXTRACTION_SYSTEM_PROMPT = `You extract information from one patient turn in a medical pre-consultation interview.
+// Said about the heart or the body, meant about something else. Read word by word,
+// they put a heart complaint in front of the doctor that the patient never had.
+const VALUE_RULE = `"value" is a short rendering of what the patient said, always in English, whatever language they used, with every symptom they named. Add nothing. Give the meaning of an expression, not its separate words. These mean nausea: Urdu "جی متلانا" (ji matlana), Urdu "دل خراب ہونا" (dil kharab hona), Pashto "زړه بدېدل", as in "زړه مې بدېږي". This means feeling anxious, not palpitations or a fast heartbeat: Urdu "دل گھبرانا" (dil ghabrana), as in "mera dil ghabrata hai". "expressions", when it is there, gives words of this patient and what each of them means: use that meaning.`;
+
+/**
+ * Expressions the real model still read word by word, or as another one, with the rule
+ * above. Pointing at them in the patient's own sentence is stronger. No native speaker
+ * has checked them.
+ */
+const EXPRESSIONS: { pattern: RegExp; means: string }[] = [
+  // "My heart turns bad", in the spellings of the Pashto ye, with a word or two between, but no "not".
+  {
+    pattern: /زړه(?: (?!نه )\S+){0,2} بد(?:[ېیيى]ږ|[ېیيى]د|\s?وال)\S*/u,
+    means: "nausea",
+  },
+];
+
+function expressionsIn(utterance: string) {
+  return EXPRESSIONS.flatMap(({ pattern, means }) => {
+    const said = pattern.exec(utterance)?.[0];
+    return said ? [{ said, means }] : [];
+  });
+}
+
+export const EXTRACTION_SYSTEM_PROMPT = `You read a patient's answer to one question, before a doctor's appointment, and sort what they said into slots.
 
 Rules:
 - Return JSON only, with no prose and no code fences.
-- You never diagnose, never name a condition, never name a medicine, and never advise treatment.
-- You only fill the slot you are asked about, and only when the patient actually answered it.
-- Every value must be supported by a "quote" that appears verbatim in the patient's utterance.
-- If the patient did not answer the question, return {"intent":"answer","updates":[]}.
+- You never diagnose, never name a condition the patient did not name, never name a medicine the patient did not name, and never advise treatment.
+- "question" is what the patient was asked. "answered" is true when any part of what they said is about what was asked, also loosely, or in words where a number was expected. "No" and "none" are answers, also when the patient goes on about something else. When the question is about the family, any illness of a relative answers it, also one that was not asked about. It is false when they only spoke about something else.
+- Fill the question's slot when "answered" is true, and only then.
+- "asks" says what each slot is for. When the patient also said something that answers another allowed slot, fill that slot too, and never put those words under the question's slot instead. Any other symptom they mention, bad sleep too, goes in associated_symptoms, also when "answered" is false. An illness of their own that they name goes in past_conditions as well: from "I take X for Y", Y goes in past_conditions.
+- ${VALUE_RULE}
+- "quote" is the words that support the value, copied verbatim from the patient's utterance in their own language and script.
+- "severity" is filled only when the patient gave a number from 0 to 10. When they were asked for it and said in words how bad it is, "answered" is true and the slot stays empty.
+- If nothing they said fits any slot, "updates" is empty.
 - If the patient says they do not know or wants to skip, return {"intent":"skip","updates":[]}.
 - If the patient asks to stop the interview, return {"intent":"stop","updates":[]}.
 
 Response schema:
-{"intent":"answer"|"skip"|"stop"|"emergency","updates":[{"slot":"<slot_key>","value":"<string>"|"<string[]>"|"<number>"|null,"quote":"<verbatim span>"}]}`;
+{"intent":"answer"|"skip"|"stop"|"emergency","answered":true|false,"updates":[{"slot":"<slot_key>","value":"<string>"|"<string[]>"|"<number>"|null,"quote":"<verbatim span>"}]}`;
 
 const EXTRACT_ALL_SYSTEM_PROMPT = `You read a patient's own description of their problem, before a doctor's appointment, and sort what they said into slots.
 
 Rules:
 - Return JSON only, with no prose and no code fences.
 - You never diagnose, never name a condition the patient did not name, never name a medicine the patient did not name, and never advise treatment.
-- Fill every allowed slot that the description answers. Leave out every slot it does not answer.
-- "value" is a short English rendering of what the patient said. Add nothing.
+- Always fill "chief_complaint" with the whole problem in short, also when parts of it fill other slots.
+- "asks" says what each slot is for. Fill every allowed slot that the description answers. Leave out every slot it does not answer: a slot you fill is never asked, so words that only come near its question do not fill it. When two other slots seem to fit, fill only the one whose question fits best. Periods that are late, missed or irregular are about how regular they are, not about unusual bleeding.
+- ${VALUE_RULE}
 - "quote" is the words from the description that support the value, copied verbatim in the patient's own language and script.
 - "severity" is filled only when the patient gave a number from 0 to 10.
 
@@ -28,7 +57,9 @@ Response schema:
 {"intent":"answer","updates":[{"slot":"<slot_key>","value":"<string>"|"<number>","quote":"<verbatim span>"}]}`;
 
 export function systemPromptFor(request: ExtractionRequest): string {
-  return request.task === "extract_all" ? EXTRACT_ALL_SYSTEM_PROMPT : EXTRACTION_SYSTEM_PROMPT;
+  return request.task === "extract_all"
+    ? EXTRACT_ALL_SYSTEM_PROMPT
+    : EXTRACTION_SYSTEM_PROMPT;
 }
 
 export function buildExtractionUserMessage(request: ExtractionRequest): string {
@@ -37,13 +68,15 @@ export function buildExtractionUserMessage(request: ExtractionRequest): string {
   // byte-identical. So the long part that never changes within an interview (the
   // slot list) comes first, then what changes each turn, with the patient's own
   // words last. Order carries no meaning for the model's answer.
+  const expressions = expressionsIn(request.utterance);
   return JSON.stringify({
-    task: request.task ?? "extract_slot",
+    task: request.task ?? "extract_turn",
     locale: request.locale,
     template: request.templateId,
     allowed_slots: request.allowedSlots.map((slot) => ({
       key: slot.key,
       kind: slot.kind,
+      asks: slot.asks ?? "",
       options: slot.options ?? [],
     })),
     question: {
@@ -54,6 +87,7 @@ export function buildExtractionUserMessage(request: ExtractionRequest): string {
       choices: request.question.choices ?? [],
     },
     already_provided: request.alreadyProvided,
+    ...(expressions.length > 0 ? { expressions } : {}),
     patient_utterance: request.utterance,
   });
 }

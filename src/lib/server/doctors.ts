@@ -162,15 +162,22 @@ export async function assertApprovedDoctor(
   tx: Tx | typeof db,
   doctorId: string,
 ): Promise<void> {
+  if (!(await isApprovedDoctor(tx, doctorId))) {
+    throw new AppError("doctor_not_approved", 403);
+  }
+}
+
+export async function isApprovedDoctor(
+  tx: Tx | typeof db,
+  doctorId: string,
+): Promise<boolean> {
   const [row] = await tx
     .select({ status: doctorProfile.status, active: userAccount.active })
     .from(doctorProfile)
     .innerJoin(userAccount, eq(userAccount.id, doctorProfile.userId))
     .where(eq(doctorProfile.userId, doctorId))
     .limit(1);
-  if (!row || !row.active || row.status !== "approved") {
-    throw new AppError("doctor_not_approved", 403);
-  }
+  return row !== undefined && row.active && row.status === "approved";
 }
 
 export async function addSlots(

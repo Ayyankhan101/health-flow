@@ -6,6 +6,7 @@ import {
   isComplete,
   nextQuestion,
   progress,
+  reopenQuestion,
   stepBack,
   type ApplyTurnInput,
   type EngineState,
@@ -188,6 +189,51 @@ describe("interview progress", () => {
     }
     expect(isComplete(state)).toBe(true);
     expect(progress(state)).toEqual({ answered: unconditional, total: unconditional });
+  });
+});
+
+describe("reopenQuestion", () => {
+  const complaint = (updates: ApplyTurnInput["extraction"]["updates"] = []) =>
+    turn(
+      initialState("general", "en"),
+      "general.chief_complaint",
+      "headache since yesterday",
+      [{ slot: "chief_complaint", value: "headache", quote: "headache" }, ...updates],
+    );
+
+  it("forgets one earlier answer and keeps the ones after it", () => {
+    let state = turn(complaint(), "general.onset", "yesterday", [
+      { slot: "onset", value: "yesterday", quote: "yesterday" },
+    ]);
+    state = turn(state, "general.duration", "one day", [
+      { slot: "duration", value: "one day", quote: "one day" },
+    ]);
+    const back = reopenQuestion(state, "general.onset");
+    expect(back.removedSlots).toEqual(["onset"]);
+    expect(Object.keys(back.state.answers)).toEqual(["chief_complaint", "duration"]);
+    expect(back.state.askedQuestionIds).toEqual([
+      "general.chief_complaint",
+      "general.duration",
+    ]);
+  });
+
+  it("forgets only that line when its words also answer a question that was asked", () => {
+    const state = complaint([
+      { slot: "onset", value: "yesterday", quote: "since yesterday" },
+      { slot: "duration", value: "one day", quote: "since yesterday" },
+    ]);
+    const back = reopenQuestion(state, "general.onset");
+    expect(back.removedSlots).toEqual(["onset"]);
+    expect(Object.keys(back.state.answers)).toEqual(["chief_complaint", "duration"]);
+  });
+
+  it("changes nothing for a question that is not in the list", () => {
+    const state = complaint();
+    expect(reopenQuestion(state, "general.nothing")).toEqual({
+      state,
+      questionId: null,
+      removedSlots: [],
+    });
   });
 });
 

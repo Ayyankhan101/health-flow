@@ -1,9 +1,12 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
   reportVersion,
+  slotValue,
   symptomSubmission,
+  userAccount,
+  utterance,
   type ReportKind,
 } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
@@ -13,10 +16,12 @@ import {
   type Locale,
   type SlotKey,
 } from "@/packages/clinical-protocol";
+import { awaitsPayment } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
+import { notify } from "./notifications";
 
 export const MAX_FIELD = 2000;
 export const MAX_REASON = 500;
@@ -92,7 +97,12 @@ export async function latestVersion(executor: Tx | typeof db, submissionId: stri
  * Makes saves of one report take turns: without it a patient's save and a doctor's
  * review can each build on the version the other is replacing. Take it first.
  */
-export async function lockReport(tx: Tx, submissionId: string) {
+export async function lockReport(
+  tx: Tx,
+  submissionId: string,
+  /** "update" also keeps an appointment from taking the report: use it to delete. */
+  strength: "no key update" | "update" = "no key update",
+) {
   const [row] = await tx
     .select({
       status: symptomSubmission.status,
@@ -100,9 +110,24 @@ export async function lockReport(tx: Tx, submissionId: string) {
     })
     .from(symptomSubmission)
     .where(eq(symptomSubmission.id, submissionId))
-    .for("no key update");
+    .for(strength);
   if (!row) throw new AppError("not_found", 404);
   return row;
+}
+
+/**
+ * Deletes intakes with every word, answer and summary in them. The order matters:
+ * the database refuses to drop words that an answer still rests on.
+ */
+export async function deleteSubmissions(tx: Tx, which: SQL): Promise<void> {
+  const ids = tx
+    .select({ id: symptomSubmission.id })
+    .from(symptomSubmission)
+    .where(which);
+  await tx.delete(slotValue).where(inArray(slotValue.submissionId, ids));
+  await tx.delete(utterance).where(inArray(utterance.submissionId, ids));
+  // Takes every version of the reports with it.
+  await tx.delete(symptomSubmission).where(which);
 }
 
 /** Versions are only ever added: nothing a report said before is overwritten. */
@@ -176,7 +201,9 @@ export function applyEdits(
     };
   });
 
-  const written = Object.values(edits).join("\n");
+  // Every line, not only the changed ones: an English line can match a rule that the
+  // patient's own words, checked when they said them, did not.
+  const written = items.flatMap((item) => item.value ?? []).join("\n");
   const found = evaluateRedFlagsAnyLanguage(written, content.locale);
   const redFlag =
     found && content.redFlag?.severity !== "emergency"
@@ -210,16 +237,81 @@ export async function patientReport(
   };
 }
 
-/** The patient's corrections and submission, stored as a new version. */
+/** Where the patient's report is, which decides what they can still do with it. */
+export interface ReportHolder {
+  /** The doctor whose open or finished visit holds it now. */
+  doctorName: string | null;
+  /** Some visit has held it, even one cancelled since, so it cannot be removed. */
+  sent: boolean;
+  /** That doctor cannot open it before the visit is paid. */
+  awaitsPayment: boolean;
+  /** A doctor has checked it, so it cannot be changed. */
+  reviewed: boolean;
+}
+
+export async function reportHolder(
+  patientId: string,
+  submissionId: string,
+): Promise<ReportHolder> {
+  const rows = await db
+    .select({
+      doctorName: userAccount.fullName,
+      status: appointment.status,
+      reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
+    })
+    .from(appointment)
+    .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
+    .where(
+      and(
+        eq(appointment.submissionId, submissionId),
+        eq(appointment.patientId, patientId),
+      ),
+    );
+  const live = rows.find(
+    (row) => row.status === "confirmed" || row.status === "completed",
+  );
+  return {
+    doctorName: live?.doctorName ?? null,
+    sent: rows.length > 0,
+    awaitsPayment: Boolean(live && awaitsPayment(live)),
+    reviewed: rows.some((row) => row.reviewedAt !== null),
+  };
+}
+
+/** The doctor may have read it already. One they cannot open yet needs no notice. */
+async function tellDoctorOfChange(tx: Tx, submissionId: string): Promise<void> {
+  const [visit] = await tx
+    .select()
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.submissionId, submissionId),
+        eq(appointment.status, "confirmed"),
+      ),
+    );
+  if (!visit || awaitsPayment(visit)) return;
+  await notify(tx, {
+    userId: visit.doctorId,
+    kind: "report_changed",
+    appointmentId: visit.id,
+  });
+}
+
+/**
+ * The patient's corrections and submission, stored as a new version. Gives back the
+ * warning it carries now, because the last check can raise one.
+ */
 export async function saveReport(
   patientId: string,
   submissionId: string,
   edits: Record<string, unknown>,
-): Promise<void> {
+): Promise<{ redFlag: RedFlag | null }> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // Read under the lock: the draft can be discarded while this save waits.
     const current = await lockReport(tx, submission.id);
     if (current.status !== "ready" && current.status !== "submitted") {
@@ -250,6 +342,9 @@ export async function saveReport(
         updatedAt: new Date(),
       })
       .where(eq(symptomSubmission.id, submission.id));
+    if (content.items.some((item, index) => item !== latest.content.items[index])) {
+      await tellDoctorOfChange(tx, submission.id);
+    }
     await appendAuditTx(tx, {
       actorType: "patient",
       actorId: patientId,
@@ -258,5 +353,6 @@ export async function saveReport(
       subjectId: submission.id,
       metadata: { version: version.version },
     });
+    return { redFlag: content.redFlag };
   });
 }

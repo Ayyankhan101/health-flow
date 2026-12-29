@@ -1,3 +1,4 @@
+import { clausesOf, isDenied, normalizeText } from "./denial";
 import { LOCALES, type Locale, type RedFlagRule, type SlotAnswer } from "./types";
 
 /**
@@ -43,7 +44,12 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: ["heavy bleeding", "bleeding a lot", "severe bleeding", "blood is not stopping"],
+      en: [
+        "heavy bleeding",
+        "bleeding a lot",
+        "severe bleeding",
+        "blood is not stopping",
+      ],
       ur: ["زیادہ خون بہنا", "خون رک نہیں رہا"],
       roman_ur: ["khoon bahut aa raha", "khoon ruk nahi raha", "zyada khoon"],
       ps: ["ډېره وینه", "وینه نه بندېږي"],
@@ -56,7 +62,12 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: ["face drooping", "slurred speech", "cannot move my arm", "weakness on one side"],
+      en: [
+        "face drooping",
+        "slurred speech",
+        "cannot move my arm",
+        "weakness on one side",
+      ],
       ur: ["منہ ٹیڑھا", "زبان لڑکھڑا", "ایک طرف کمزوری"],
       roman_ur: ["munh tedha", "zaban ladkhadana", "ek taraf kamzori"],
       ps: ["خوله کږه", "ژبه ګنګسیږي", "په یوه خوا کمزوري"],
@@ -82,13 +93,7 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
     version: 1,
     severity: "emergency",
     keywords: {
-      en: [
-        "kill myself",
-        "end my life",
-        "harm myself",
-        "better off dead",
-        "want to die",
-      ],
+      en: ["kill myself", "end my life", "harm myself", "better off dead", "want to die"],
       ur: ["خودکشی", "خود کو نقصان", "مر جانا چاہتا"],
       roman_ur: ["khudkushi", "khud ko nuqsan", "mar jaana chahta", "marna chahta"],
       ps: ["ځان وژنه", "ځان ته زیان", "مړ کېدل غواړم"],
@@ -150,66 +155,6 @@ export const RED_FLAG_RULES: readonly RedFlagRule[] = [
   },
 ];
 
-const NEGATIONS: Partial<Record<Locale, readonly string[]>> = {
-  en: ["no", "not", "never", "without", "denies"],
-  ur: ["نہیں", "نہ", "کوئی نہیں"],
-  roman_ur: ["nahi", "nahin", "na", "koi nahi"],
-  ps: ["نه", "نشته", "هیڅ"],
-};
-
-const CLAUSE_SPLIT =
-  /[.,;:!?،۔\n]+|\b(?:but|however|and|or|lekin|magar|aur|ya|او)\b/gi;
-
-export function normalizeText(text: string): string {
-  return text
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/[\u200c\u200d]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isWordToken(token: string): boolean {
-  return /^[a-z0-9]+$/i.test(token);
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Word-boundary matching for Latin scripts; plain containment otherwise. */
-function mentionsToken(haystack: string, token: string): boolean {
-  if (!token) return false;
-  if (isWordToken(token)) {
-    return new RegExp(`\\b${escapeRegExp(token)}\\b`, "i").test(haystack);
-  }
-  return haystack.includes(token);
-}
-
-/**
- * Negation is clause-local. English negates before the symptom ("no chest
- * pain"); Urdu, Roman Urdu and Pashto also negate after it ("dard nahi hai").
- * Splitting into clauses first stops "no fever, but I cannot breathe" from
- * silencing the breathing rule.
- */
-function clauseIsNegated(
-  clause: string,
-  keywordIndex: number,
-  keywordLength: number,
-  locale: Locale,
-): boolean {
-  const tokens = (NEGATIONS[locale] ?? []).map((token) => normalizeText(token));
-  const before = clause.slice(0, keywordIndex);
-  if (tokens.some((token) => mentionsToken(before, token))) return true;
-
-  if (locale !== "en") {
-    const after = clause.slice(keywordIndex + keywordLength, keywordIndex + keywordLength + 12);
-    if (tokens.some((token) => mentionsToken(after, token))) return true;
-  }
-
-  return false;
-}
-
 /**
  * Returns the first matching rule. Emergency rules win over urgent ones so a
  * patient who mentions both gets the emergency route.
@@ -219,24 +164,23 @@ export function evaluateRedFlags(
   locale: Locale,
   answers: readonly SlotAnswer[] = [],
 ): RedFlagRule | null {
-  const normalized = normalizeText(text);
+  const clauses = clausesOf(text);
   const ordered = [...RED_FLAG_RULES].sort((a, b) =>
     a.severity === b.severity ? 0 : a.severity === "emergency" ? -1 : 1,
   );
 
   for (const rule of ordered) {
     const keywords = rule.keywords[locale] ?? [];
-    const clauses = normalized.split(CLAUSE_SPLIT).filter(Boolean);
     for (const keyword of keywords) {
       const needle = normalizeText(keyword);
       if (!needle) continue;
-      for (const clause of clauses) {
-        let index = clause.indexOf(needle);
-        while (index !== -1) {
-          if (!clauseIsNegated(clause, index, needle.length, locale)) {
-            return rule;
-          }
-          index = clause.indexOf(needle, index + 1);
+      for (const [at, clause] of clauses.entries()) {
+        // A line break can fall inside the words of a symptom.
+        const line = clause.replace(/\n/g, " ");
+        let start = line.indexOf(needle);
+        while (start !== -1) {
+          if (!isDenied(clauses, at, start, needle, locale)) return rule;
+          start = line.indexOf(needle, start + 1);
         }
       }
     }
@@ -244,12 +188,16 @@ export function evaluateRedFlags(
     if (rule.slotCondition) {
       const answer = answers.find((entry) => entry.slot === rule.slotCondition?.slot);
       if (answer && answer.status === "provided") {
-        const values = Array.isArray(answer.value) ? answer.value.map(String) : [String(answer.value)];
+        const values = Array.isArray(answer.value)
+          ? answer.value.map(String)
+          : [String(answer.value)];
         const equals = rule.slotCondition.equals ?? [];
         const contains = rule.slotCondition.containsAny ?? [];
         if (
           values.some((value) => equals.includes(value)) ||
-          values.some((value) => contains.some((term) => normalizeText(value).includes(normalizeText(term))))
+          values.some((value) =>
+            contains.some((term) => normalizeText(value).includes(normalizeText(term))),
+          )
         ) {
           return rule;
         }

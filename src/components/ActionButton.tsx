@@ -16,6 +16,8 @@ export default function ActionButton({
   ask,
   noteLabel,
   className = "btn",
+  disabled = false,
+  onDone,
   children,
 }: {
   url: string;
@@ -26,6 +28,9 @@ export default function ActionButton({
   /** Adds an optional text box to the question, sent as `note`. Needs `ask`. */
   noteLabel?: string;
   className?: string;
+  disabled?: boolean;
+  /** For a page that keeps its own state: runs in place of loading the page again. */
+  onDone?: () => void;
   children: ReactNode;
 }) {
   const t = translator(locale);
@@ -45,8 +50,13 @@ export default function ActionButton({
       method,
     );
     setBusy(false);
-    if (!result.ok) return setProblem(errorText(locale, result.code));
-    router.refresh();
+    if (!result.ok) {
+      // The page shows an older report than the one saved: load that one to read.
+      if (result.code === "report_changed") router.refresh();
+      return setProblem(errorText(locale, result.code));
+    }
+    if (onDone) onDone();
+    else router.refresh();
   }
 
   return (
@@ -54,7 +64,7 @@ export default function ActionButton({
       <button
         type="button"
         className={className}
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={() => (ask ? setAsking(true) : act())}
       >
         {children}

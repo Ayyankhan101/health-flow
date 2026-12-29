@@ -1,88 +1,145 @@
-import type { ReportContent } from "@/lib/server/reports";
-import {
-  SECTIONS,
-  SECTION_LABELS,
-  getSlot,
-  type Locale,
-  type Section,
-  type SlotKey,
-} from "@/packages/clinical-protocol";
+import type { ReportContent, ReportEntry } from "@/lib/server/reports";
+import { getSlot, type Locale, type SlotKey } from "@/packages/clinical-protocol";
 
-export interface KeyPoint {
+export interface SummaryLine {
   slot: SlotKey;
   label: string;
-  value: string;
-}
-
-export interface DetailPoint extends KeyPoint {
-  /** The patient's own words behind the value; null once a person rewrote it. */
-  quote: string | null;
+  text: string;
+  /** For a doctor: the patient's own words, when they differ from `text`. */
+  words: string | null;
   /** False when the supporting words could not be confirmed. */
   confirmed: boolean;
-  /** The whole sentence of the patient's words that holds the quote; null when none does. */
-  context: string | null;
+}
+
+/** A stretch of the patient's own words; `used` when a line of the summary rests on it. */
+export interface WordPart {
+  text: string;
+  used: boolean;
 }
 
 export interface DraftBlocks {
-  /** Block 1: what the patient said, exactly as they said it. */
-  words: string[];
-  /** Block 2: only the points the patient actually reported. */
-  keyPoints: KeyPoint[];
-  /** Block 3: the same points by section, each beside the words that support it. */
-  details: { section: Section; heading: string; points: DetailPoint[] }[];
+  /** Block 1: the main complaint. */
+  complaint: SummaryLine | null;
+  /** Block 2: what was asked and answered. */
+  answers: SummaryLine[];
   /** What was not mentioned, listed so its absence is visible rather than hidden. */
   missing: { slot: SlotKey; label: string }[];
+  /** Block 3: everything the patient said, unchanged, one entry for each time they spoke. */
+  words: WordPart[][];
 }
 
-/** The sentence of the patient's own words that contains the quote, copied unchanged. */
-function sentenceAround(words: string[], quote: string | null): string | null {
-  if (!quote) return null;
-  const needle = quote.trim().toLowerCase();
-  if (!needle) return null;
-  for (const text of words) {
-    const sentences = text.match(/[^.!?؟۔\n]+[.!?؟۔]?/g) ?? [];
-    const hit = sentences.find((sentence) => sentence.toLowerCase().includes(needle));
-    if (hit) return hit.trim();
+const WORD_CHARACTER = /[\p{L}\p{M}\p{N}]/u;
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Where the quote stands in the text as whole words, whatever its case and spacing. */
+function placeOf(quote: string, text: string): [number, number] | null {
+  if (!quote.trim()) return null;
+  const words = quote
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("\\s+");
+  // Not matchAll: older phones do not have it.
+  const pattern = new RegExp(words, "giu");
+  for (let hit = pattern.exec(text); hit; hit = pattern.exec(text)) {
+    const end = hit.index + hit[0].length;
+    const insideWord = [text[hit.index - 1], text[end]].some(
+      (next) => next !== undefined && WORD_CHARACTER.test(next),
+    );
+    if (!insideWord) return [hit.index, end];
   }
   return null;
 }
 
-/**
- * The AI draft as three blocks. Everything shown is something the patient said or
- * wrote: the second and third blocks only arrange it, so they cannot name a
- * condition, a medicine or a treatment the patient did not.
- */
-export function draftBlocks(content: ReportContent, locale: Locale): DraftBlocks {
-  const labelOf = (slot: SlotKey) => getSlot(slot)?.label[locale] ?? slot;
-  const provided = content.items.filter(
-    (item) => item.status === "provided" && item.value,
-  );
-
-  const keyPoints = provided.map((item) => ({
-    slot: item.slot,
-    label: labelOf(item.slot),
-    value: item.value!,
-  }));
-
-  const details = SECTIONS.flatMap((section) => {
-    const points = provided
-      .filter((item) => getSlot(item.slot)?.section === section)
-      .map((item) => ({
-        slot: item.slot,
-        label: labelOf(item.slot),
-        value: item.value!,
-        quote: item.quote,
-        confirmed: item.verified,
-        context: sentenceAround(content.originalWords, item.quote),
-      }));
-    return points.length > 0
-      ? [{ section, heading: SECTION_LABELS[section][locale], points }]
-      : [];
+/** The patient's words, cut where a quoted part begins and ends. */
+function markedWords(texts: string[], quotes: string[]): WordPart[][] {
+  const places = texts.map((): [number, number][] => []);
+  for (const quote of quotes) {
+    // "No" belongs to the answer that was only "No", not to the first "no" said.
+    const whole = texts.findIndex((text) => same(text, quote));
+    for (const index of whole < 0 ? texts.keys() : [whole]) {
+      const place = placeOf(quote, texts[index]!);
+      if (!place) continue;
+      places[index]!.push(place);
+      break;
+    }
+  }
+  return texts.map((text, index) => {
+    const parts: WordPart[] = [];
+    let done = 0;
+    for (const [start, end] of places[index]!.sort((a, b) => a[0] - b[0])) {
+      if (end <= done) continue;
+      const last = parts.at(-1);
+      if (last?.used && start <= done) {
+        last.text += text.slice(done, end);
+      } else {
+        if (start > done) parts.push({ text: text.slice(done, start), used: false });
+        parts.push({ text: text.slice(start, end), used: true });
+      }
+      done = end;
+    }
+    if (done < text.length) parts.push({ text: text.slice(done), used: false });
+    return parts;
   });
+}
 
-  const missing = content.items
-    .filter((item) => item.status !== "provided" || !item.value)
-    .map((item) => ({ slot: item.slot, label: labelOf(item.slot) }));
+/** The report with lines the patient rewrote but has not sent. An empty text clears one. */
+export function withChanges(
+  content: ReportContent,
+  changes: Partial<Record<SlotKey, string>>,
+): ReportContent {
+  const items = content.items.map((item): ReportEntry => {
+    const text = changes[item.slot]?.trim();
+    if (text === undefined) return item;
+    return {
+      slot: item.slot,
+      value: text || null,
+      quote: null,
+      status: text ? "provided" : "not_provided",
+      verified: Boolean(text),
+      by: "patient",
+    };
+  });
+  return { ...content, items };
+}
 
-  return { words: content.originalWords, keyPoints, details, missing };
+/**
+ * A report as its reader sees it, the main complaint first. Everything shown is
+ * something the patient said or a person wrote: the blocks only arrange it, so they
+ * cannot name a condition, a medicine or a treatment the patient did not. Patients
+ * read their own words; a doctor reads the English and has those words under it.
+ */
+export function draftBlocks(
+  content: ReportContent,
+  locale: Locale,
+  viewer: "patient" | "doctor" = "patient",
+): DraftBlocks {
+  const labelOf = (slot: SlotKey) => getSlot(slot)?.label[locale] ?? slot;
+  const lineOf = (item: ReportEntry): SummaryLine => {
+    const value = item.value!;
+    // A score keeps its "/ 10", which the patient's own words seldom have.
+    const own = getSlot(item.slot)?.kind === "scale" ? value : (item.quote ?? value);
+    const forDoctor = viewer === "doctor";
+    return {
+      slot: item.slot,
+      label: labelOf(item.slot),
+      text: forDoctor ? value : own,
+      words: forDoctor && item.quote && !same(item.quote, value) ? item.quote : null,
+      confirmed: item.verified,
+    };
+  };
+
+  const given = content.items.filter((item) => item.status === "provided" && item.value);
+  const complaint = given.find((item) => item.slot === "chief_complaint");
+  return {
+    complaint: complaint ? lineOf(complaint) : null,
+    answers: given.filter((item) => item !== complaint).map(lineOf),
+    missing: content.items
+      .filter((item) => !given.includes(item))
+      .map((item) => ({ slot: item.slot, label: labelOf(item.slot) })),
+    words: markedWords(
+      content.originalWords,
+      given.flatMap((item) => item.quote ?? []),
+    ),
+  };
 }

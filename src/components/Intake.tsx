@@ -2,40 +2,39 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from "react";
-import { errorText, LANGUAGE_NAMES, translator } from "@/i18n/app";
+  errorText,
+  LANGUAGE_NAMES,
+  SPECIALTIES,
+  specialtyLabel,
+  translator,
+} from "@/i18n/app";
 import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
 import {
   EMERGENCY_COPY,
-  getSlot,
   LOCALES,
   URGENT_COPY,
   type Locale,
+  type SlotKey,
 } from "@/packages/clinical-protocol";
-import Icon from "./Icon";
-import { fileToBase64, send } from "./request";
+import ActionButton from "./ActionButton";
+import DraftBlocks from "./DraftBlocks";
+import { send } from "./request";
+import { useConsent } from "./useConsent";
+import VoiceInput, { useVoice } from "./VoiceInput";
 
-/** A voice clip stops itself after two minutes (FR-07). */
-const MAX_RECORDING_MS = 120_000;
-/** The server gives up on a clip after 60 seconds; a lost connection never answers. */
-const MAX_TRANSCRIBE_MS = 75_000;
 const MAX_DESCRIPTION = 3000;
 const MAX_ANSWER = 1000;
-
-type VoiceState = "idle" | "starting" | "recording" | "transcribing" | "check";
+/** Refusals that mean the draft on this page is not the one on the server any more. */
+const OUTDATED = ["stale_question", "not_in_progress", "already_saved", "not_found"];
 
 /** The appointment just booked, when the patient came here straight from booking. */
 export interface BookedAppointment {
   id: string;
   doctorName: string;
+  specialty: string;
   /** Formatted on the server: browsers and Node format some languages differently. */
   when: string;
 }
@@ -43,6 +42,8 @@ export interface BookedAppointment {
 /** A report the patient finished earlier and has not sent anywhere yet. */
 export interface SavedReport {
   submissionId: string;
+  /** The type of doctor it was answered for, so it is not sent to another by mistake. */
+  specialty: string | null;
   /** Formatted on the server, like `BookedAppointment.when`. */
   when: string;
   words: string;
@@ -52,6 +53,7 @@ export interface SavedReport {
 export default function Intake({
   locale,
   initial,
+  loadedAt = 0,
   consented,
   initialStarted = null,
   appointment = null,
@@ -59,6 +61,8 @@ export default function Intake({
 }: {
   locale: Locale;
   initial: Draft | null;
+  /** When the server read `initial`. A new value means that it was read again. */
+  loadedAt?: number;
   consented: boolean;
   /** When `initial` was started, formatted on the server. */
   initialStarted?: string | null;
@@ -68,38 +72,47 @@ export default function Intake({
   const t = translator(locale);
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
-  const [agreed, setAgreed] = useState(consented);
-  const [granted, setGranted] = useState(consented);
   const [description, setDescription] = useState(initial?.description ?? "");
+  // The first words are open again. The draft stays as it is until they are sent.
+  const [rewriting, setRewriting] = useState(false);
+  const [doctorType, setDoctorType] = useState(SPECIALTIES[0]!.value);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const [voice, setVoice] = useState<VoiceState>("idle");
-  const [voiceProblem, setVoiceProblem] = useState("");
-  const recorder = useRef<MediaRecorder | null>(null);
-  const gone = useRef(false);
-  // Moving on now would lose the words still being spoken or written out.
-  const listening = voice !== "idle" && voice !== "check";
+  const consent = useConsent(locale, consented, setProblem);
+  const voice = useVoice(
+    locale,
+    () => {
+      setProblem("");
+      return consent.ensure();
+    },
+    consent.refused,
+  );
+  const { listening } = voice;
+  const describing = !draft || rewriting;
 
-  // Leaving the page turns the microphone off, and that clip is sent nowhere.
+  // Another tab changed the draft: take over what the server sends instead of it.
+  // Compared by load, because a draft removed there leaves nothing to compare.
+  const [outdated, setOutdated] = useState<number | null>(null);
+  if (outdated !== null && loadedAt !== outdated) {
+    setOutdated(null);
+    setDraft(initial);
+    setDescription(initial?.description ?? "");
+    setAnswer("");
+    voice.reset();
+  }
+
+  // The summary above grows with each answer and would push the next question away.
+  const questionForm = useRef<HTMLFormElement>(null);
+  const answered = draft !== initial;
   useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
-      if (recorder.current?.state === "recording") recorder.current.stop();
-    };
-  }, []);
+    if (answered) questionForm.current?.scrollIntoView({ block: "nearest" });
+  }, [draft, answered]);
 
-  async function ensureConsent(): Promise<boolean> {
-    if (granted) return true;
-    if (!agreed) {
-      setProblem(errorText(locale, "consent_required"));
-      return false;
-    }
-    const result = await send("/api/consent", {});
-    if (result.ok) setGranted(true);
-    else setProblem(errorText(locale, result.code));
-    return result.ok;
+  /** Puts the open box and the microphone back to how a new question finds them. */
+  function resetBox() {
+    setAnswer("");
+    voice.reset();
   }
 
   async function run(
@@ -107,35 +120,66 @@ export default function Intake({
   ) {
     setBusy(true);
     setProblem("");
-    setVoiceProblem("");
+    voice.clearProblem();
     const result = await work();
     setBusy(false);
     if (!result.ok) {
+      consent.refused(result.code);
       setProblem(errorText(locale, result.code));
-      if (result.code === "stale_question" || result.code === "not_in_progress")
+      // Not while describing: loading the draft again would drop the words typed.
+      if (!describing && OUTDATED.includes(result.code)) {
+        setOutdated(loadedAt);
         router.refresh();
-      return false;
+      }
+      return;
     }
     setDraft(result.data);
-    setVoice("idle");
-    return true;
+    setRewriting(false);
+    resetBox();
   }
 
   async function start() {
     setProblem("");
-    if (!(await ensureConsent())) return;
-    await run(() => send<Draft>("/api/intake", { description, locale }));
+    if (!(await consent.ensure())) return;
+    await run(() =>
+      send<Draft>("/api/intake", {
+        description,
+        locale,
+        // The server asks what the booked doctor needs, or this type of doctor.
+        appointmentId: appointment?.id,
+        specialty: doctorType,
+        replaces: draft?.submissionId,
+      }),
+    );
   }
 
   async function reply(skip: boolean) {
     if (!draft) return;
     setProblem("");
     // A draft can be older than the current consent text, or the permission withdrawn.
-    if (!(await ensureConsent())) return;
-    const sent = await run(() =>
-      send<Draft>(`/api/intake/${draft.submissionId}`, { text: answer, skip }),
+    if (!(await consent.ensure())) return;
+    await run(() =>
+      send<Draft>(`/api/intake/${draft.submissionId}`, {
+        text: answer,
+        skip,
+        question: draft.question?.id,
+      }),
     );
-    if (sent) setAnswer("");
+  }
+
+  /** Asks an earlier question again; the old answer to it is deleted. */
+  async function change(slot: SlotKey) {
+    if (!draft) return;
+    await run(() => send<Draft>(`/api/intake/${draft.submissionId}`, { change: slot }));
+  }
+
+  function editWords() {
+    if (!draft) return;
+    setDescription(draft.description);
+    if (draft.specialty) setDoctorType(draft.specialty);
+    setProblem("");
+    resetBox();
+    setRewriting(true);
   }
 
   async function sendSaved() {
@@ -143,7 +187,7 @@ export default function Intake({
     setBusy(true);
     setProblem("");
     // Permission may have been taken back since the answers were saved.
-    if (!(await ensureConsent())) return setBusy(false);
+    if (!(await consent.ensure())) return setBusy(false);
     const result = await send(`/api/appointments/${appointment.id}/attach`, {
       submissionId: saved.submissionId,
     });
@@ -153,79 +197,32 @@ export default function Intake({
       return;
     }
     setBusy(false);
+    consent.refused(result.code);
     setProblem(errorText(locale, result.code));
   }
 
-  /** Records a clip and adds what was said to the box `write` belongs to. */
-  async function dictate(write: Dispatch<SetStateAction<string>>) {
-    if (voice === "recording") return recorder.current?.stop();
-    setProblem("");
-    setVoiceProblem("");
-    // Set before the first wait, so a second press cannot start a second recording.
-    setVoice("starting");
-    if (!(await ensureConsent())) return setVoice("idle");
-    let stream: MediaStream | undefined;
-    const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (gone.current) return microphoneOff();
-      // Speech needs little: two minutes stays about 1 MB, well under the cap.
-      const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
-      const chunks: Blob[] = [];
-      const limit = window.setTimeout(() => media.stop(), MAX_RECORDING_MS);
-      media.ondataavailable = (event) => chunks.push(event.data);
-      media.onstop = async () => {
-        window.clearTimeout(limit);
-        microphoneOff();
-        if (gone.current) return;
-        setVoice("transcribing");
-        const clip = new Blob(chunks, { type: media.mimeType });
-        const result = await send<{ text: string }>(
-          "/api/intake/transcribe",
-          {
-            // An unreadable clip is refused by the server like any other bad one.
-            audio: await fileToBase64(clip).catch(() => ""),
-            contentType: clip.type,
-            locale,
-          },
-          "POST",
-          // Missing before Safari 16 and Chrome 103: those wait without a limit.
-          AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
-        );
-        if (!result.ok) {
-          setVoice("idle");
-          setVoiceProblem(errorText(locale, result.code));
-          return;
-        }
-        write((before) => [before, result.data.text].filter(Boolean).join(" "));
-        setVoice("check");
-      };
-      recorder.current = media;
-      media.start();
-      setVoice("recording");
-    } catch {
-      microphoneOff();
-      setVoice("idle");
-      setVoiceProblem(t("micUnavailable"));
-    }
-  }
+  const lineAction = (line: { slot: SlotKey; label: string }, missing: boolean) => {
+    // The questions follow from the main problem, so that one is rewritten instead.
+    const first = line.slot === "chief_complaint";
+    const label = first ? t("editWords") : missing ? t("answerNow") : t("change");
+    return (
+      <button
+        type="button"
+        className="btn outline"
+        aria-label={first ? undefined : `${label}: ${line.label}`}
+        disabled={busy || listening}
+        onClick={() => (first ? editWords() : change(line.slot))}
+      >
+        {label}
+      </button>
+    );
+  };
 
   // Only a draft picked up from an earlier visit to the page, not one begun just now.
   const resumed = Boolean(
     draft && initial && draft.submissionId === initial.submissionId && initialStarted,
   );
   const emergency = draft?.redFlag?.severity === "emergency";
-  const consentBox = !granted && (
-    <label className="check consent">
-      <input
-        type="checkbox"
-        checked={agreed}
-        onChange={(event) => setAgreed(event.target.checked)}
-      />
-      <span>{t("consentLabel")}</span>
-    </label>
-  );
-
   return (
     <div className="intake-page">
       <div className="intake-sheet">
@@ -274,13 +271,19 @@ export default function Intake({
             <h3>{t("savedAnswersTitle")}</h3>
             <p className="small muted">
               {t("savedOn")} {saved.when}
+              {saved.specialty && (
+                <>
+                  <br />
+                  {t("questionsFor")} {specialtyLabel(saved.specialty, locale)}
+                </>
+              )}
             </p>
             {saved.words && (
               <p className="quote" dir="auto">
                 {saved.words}
               </p>
             )}
-            {consentBox}
+            {consent.box}
             <button
               type="button"
               className="btn"
@@ -297,28 +300,69 @@ export default function Intake({
           </p>
         )}
 
-        <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
-          {draft ? (
-            <>
-              {resumed && (
-                <p className="hint">
-                  {t("startedOn")} {initialStarted}
+        {draft && !describing && (
+          <section className="stack">
+            <h2>{t("summaryTitle")}</h2>
+            {resumed && (
+              <p className="small muted">
+                {t("startedOn")} {initialStarted}
+              </p>
+            )}
+            {draft.specialty && (
+              <p className="small muted">
+                {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
+              </p>
+            )}
+            <DraftBlocks
+              content={draft.summary}
+              locale={locale}
+              unfinished={draft.status === "in_progress"}
+              action={lineAction}
+            />
+            {draft.status === "ready" && (
+              <Link
+                className="btn big"
+                href={`/report/${draft.submissionId}${appointment ? `?appointment=${appointment.id}` : ""}`}
+              >
+                {appointment
+                  ? t("checkAndSendTo").replace("{doctor}", appointment.doctorName)
+                  : t("reviewDetails")}
+              </Link>
+            )}
+          </section>
+        )}
+
+        {describing && (
+          <>
+            <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
+              {rewriting && (
+                <p className="warn">
+                  {t(emergency ? "editWordsWarned" : "editWordsWarning")}
                 </p>
               )}
-              <p className="quote" dir="auto">
-                {draft.description}
-              </p>
-            </>
-          ) : (
-            <>
+              {appointment ? (
+                <p className="hint">
+                  {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
+                </p>
+              ) : (
+                <label className="field doctor-type">
+                  {t("doctorType")}
+                  <select
+                    value={doctorType}
+                    onChange={(event) => setDoctorType(event.target.value)}
+                  >
+                    {SPECIALTIES.map((entry) => (
+                      <option key={entry.value} value={entry.value}>
+                        {entry.label[locale]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <VoiceInput
-                locale={locale}
-                state={voice}
+                {...voice.boxFor(description, setDescription)}
                 disabled={busy}
-                length={description.length}
                 max={MAX_DESCRIPTION}
-                problem={voiceProblem}
-                onPress={() => dictate(setDescription)}
               >
                 <textarea
                   className="transcript"
@@ -331,31 +375,26 @@ export default function Intake({
                   onChange={(event) => setDescription(event.target.value)}
                 />
               </VoiceInput>
-            </>
-          )}
-          {/* A finished draft is sent from the report page, which asks there. */}
-          {draft?.status !== "ready" && consentBox}
-        </Step>
+              {consent.box}
+            </Step>
+            <Step number={2} title={t("questionsTitle")}>
+              <p className="subtle">{t("questionsWaiting")}</p>
+            </Step>
+            <Step number={3} title={t("summaryTitle")}>
+              <p className="subtle">{t("summaryWaiting")}</p>
+            </Step>
+          </>
+        )}
 
-        <Step number={2} title={t("keyExcerpts")}>
-          <div className="excerpt-list">
-            {draft?.excerpts.length ? (
-              draft.excerpts.map((entry) => (
-                <mark key={entry.slot}>
-                  <span className="small">
-                    {getSlot(entry.slot)?.label[locale] ?? entry.slot}:
-                  </span>
-                  <span className="excerpt" dir="auto">
-                    {entry.quote}
-                  </span>
-                </mark>
-              ))
-            ) : (
-              <p className="subtle">{t("nothingPickedYet")}</p>
-            )}
-          </div>
-          {draft?.question && (
+        {!describing && draft?.question && draft.progress && (
+          <Step
+            title={t("questionCount")
+              .replace("{n}", String(draft.progress.number))
+              .replace("{total}", String(draft.progress.total))}
+            aside={<Languages locale={locale} />}
+          >
             <form
+              ref={questionForm}
               className="stack"
               // A spoken answer can pass the limit; our own message is translated.
               noValidate
@@ -364,18 +403,16 @@ export default function Intake({
                 void reply(false);
               }}
             >
-              <p className="hint">{t("followUpHint")}</p>
+              <p className={draft.askedAgain ? "warn" : "hint"} role="status">
+                {draft.askedAgain ? t("askedAgain") : t("followUpHint")}
+              </p>
               <label className="field" htmlFor="follow-up-answer">
                 {draft.question.text[locale]}
               </label>
               <VoiceInput
-                locale={locale}
-                state={voice}
+                {...voice.boxFor(answer, setAnswer)}
                 disabled={busy}
-                length={answer.length}
                 max={MAX_ANSWER}
-                problem={voiceProblem}
-                onPress={() => dictate(setAnswer)}
               >
                 <textarea
                   id="follow-up-answer"
@@ -405,107 +442,60 @@ export default function Intake({
                 </button>
               </div>
             </form>
-          )}
-        </Step>
-
-        <Step number={3} title={t("expandedSummary")}>
-          <p className="subtle">
-            {draft?.status === "ready" ? t("reportLead") : t("summaryWaiting")}
-          </p>
-        </Step>
+            {consent.box}
+          </Step>
+        )}
 
         <div className="sheet-actions">
           <span>{t("notEmergencyService")}</span>
-          {!draft ? (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || listening || !description.trim()}
-              onClick={start}
-            >
-              {busy ? t("working") : t("continue")}
-            </button>
-          ) : (
+          {describing ? (
             <span className="tools">
+              {rewriting && (
+                <button
+                  type="button"
+                  className="btn outline"
+                  disabled={busy || listening}
+                  onClick={() => {
+                    setRewriting(false);
+                    setProblem("");
+                    resetBox();
+                  }}
+                >
+                  {t("backToAnswers")}
+                </button>
+              )}
               <button
                 type="button"
-                className="btn outline"
-                disabled={busy || listening}
-                onClick={() => {
-                  setDraft(null);
-                  setAnswer("");
-                  setVoice("idle");
-                  setVoiceProblem("");
-                }}
+                className="btn"
+                disabled={busy || listening || !description.trim()}
+                onClick={start}
               >
-                {t("startAgain")}
+                {busy ? t("working") : t("continue")}
               </button>
-              {draft.status === "ready" && (
-                <Link
-                  className="btn"
-                  href={`/report/${draft.submissionId}${appointment ? `?appointment=${appointment.id}` : ""}`}
-                >
-                  {t("reviewDetails")}
-                </Link>
-              )}
             </span>
+          ) : (
+            <ActionButton
+              // A new draft must not show what was said about the last one.
+              key={draft.submissionId}
+              url={`/api/intake/${draft.submissionId}`}
+              method="DELETE"
+              ask={t("removeDraftAsk")}
+              className="btn danger"
+              disabled={busy || listening}
+              locale={locale}
+              onDone={() => {
+                setDraft(null);
+                setDescription("");
+                setProblem("");
+                resetBox();
+              }}
+            >
+              {t("removeDraft")}
+            </ActionButton>
           )}
         </div>
       </div>
     </div>
-  );
-}
-
-/** A text box with the round Voice button on its right, and what is happening now. */
-function VoiceInput({
-  locale,
-  state,
-  disabled,
-  length,
-  max,
-  problem,
-  onPress,
-  children,
-}: {
-  locale: Locale;
-  state: VoiceState;
-  disabled: boolean;
-  length: number;
-  max: number;
-  problem: string;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  const t = translator(locale);
-  const recording = state === "recording";
-  return (
-    <>
-      <div className="voice-box">
-        {children}
-        <button
-          type="button"
-          className={recording ? "btn voice-btn speaking" : "btn voice-btn"}
-          aria-label={recording ? t("stopRecording") : t("dictate")}
-          disabled={disabled || state === "starting" || state === "transcribing"}
-          onClick={onPress}
-        >
-          <Icon name={recording ? "stop" : "mic"} />
-        </button>
-      </div>
-      <span className="wordcount" dir="ltr">
-        {length} / {max}
-      </span>
-      <p className="hint" role="status">
-        {recording ? `${t("speakNow")} ${t("stopRecording")}` : ""}
-        {state === "transcribing" ? t("transcribing") : ""}
-        {state === "check" ? t("checkTranscript") : ""}
-      </p>
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -515,15 +505,15 @@ function Step({
   aside,
   children,
 }: {
-  number: 1 | 2 | 3;
+  number?: 1 | 2 | 3;
   title: string;
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className={`step s${number}`}>
+    <section className={number ? `step s${number}` : "step"}>
       <div className="step-head">
-        <span className="index">{number}</span>
+        {number && <span className="index">{number}</span>}
         <h3>{title}</h3>
         {aside}
       </div>

@@ -33,7 +33,8 @@ export class AnthropicLlmProvider implements LlmProvider {
         signal: controller.signal,
         body: JSON.stringify({
           model: this.config.model,
-          max_tokens: request.task === "extract_all" ? 1500 : 600,
+          // One answer can fill several slots too. A reply cut short is no reply.
+          max_tokens: 1500,
           system: systemPromptFor(request),
           messages: [{ role: "user", content: buildExtractionUserMessage(request) }],
         }),

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db/client";
+import { db, getPool } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { createAdmin, registerDoctor, registerPatient } from "../accounts";
 import { decideDoctor } from "../admin";
@@ -91,7 +91,7 @@ export async function aSlot(doctorId: string, hours = 24) {
 }
 
 const COUGH =
-  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 
 /** A patient who has consented and submitted a short, complete report. */
 export async function aSubmittedReport(patientId: string, description = COUGH) {
@@ -110,6 +110,32 @@ export async function describeFor(
   const submissionId = await aSubmittedReport(patientId, description);
   await attachReport(patientId, appointmentId, submissionId);
   return submissionId;
+}
+
+/**
+ * Starts two saves so that both are in flight at once: the audit lock is held, so
+ * the first stops just before committing while the second starts.
+ */
+export async function overlapping(
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+) {
+  const gate = await getPool().connect();
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+  try {
+    await gate.query("begin");
+    await gate.query("select pg_advisory_xact_lock(918273645)");
+    const a = first();
+    a.catch(() => {});
+    await pause();
+    const b = second();
+    b.catch(() => {});
+    await pause();
+    await gate.query("commit");
+    return await Promise.allSettled([a, b]);
+  } finally {
+    gate.release();
+  }
 }
 
 /** The patient pays for a visit, so the doctor can open it. */

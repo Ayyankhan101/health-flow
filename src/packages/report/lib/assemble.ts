@@ -85,7 +85,9 @@ function displayValue(answer: SlotAnswer, locale: Locale): string {
     return `${answer.value} / 10`;
   }
 
-  const values = Array.isArray(answer.value) ? answer.value.map(String) : [String(answer.value)];
+  const values = Array.isArray(answer.value)
+    ? answer.value.map(String)
+    : [String(answer.value)];
 
   if (slot?.options && values.length > 0) {
     return values
@@ -102,7 +104,9 @@ function displayValue(answer: SlotAnswer, locale: Locale): string {
 export function assembleReport(input: AssembleInput): ReportDraft {
   const { state, locale } = input;
   const template = getTemplate(state.templateId);
-  const utteranceById = new Map(input.utterances.map((utterance) => [utterance.id, utterance]));
+  const utteranceById = new Map(
+    input.utterances.map((utterance) => [utterance.id, utterance]),
+  );
 
   const itemsBySection = new Map<Section, ReportItem[]>();
   for (const section of SECTIONS) {
@@ -114,6 +118,8 @@ export function assembleReport(input: AssembleInput): ReportDraft {
       const answer = state.answers[question.slot];
       const slot = getSlot(question.slot);
       if (!slot) continue;
+      // Nobody asked it, so its silence says nothing about the patient.
+      if (question.retired && answer?.status !== "provided") continue;
 
       const label = slot.label[locale];
       if (!answer) {
@@ -189,7 +195,8 @@ export function assembleReport(input: AssembleInput): ReportDraft {
 
   const quality: ReportQuality = {
     verified: allItems.filter((item) => item.verified).length,
-    unverified: allItems.filter((item) => item.status === "provided" && !item.verified).length,
+    unverified: allItems.filter((item) => item.status === "provided" && !item.verified)
+      .length,
     notProvided: allItems.filter((item) => item.status === "not_provided").length,
     total: allItems.length,
   };
@@ -199,7 +206,9 @@ export function assembleReport(input: AssembleInput): ReportDraft {
     locale,
     sections,
     quality,
-    missing: allItems.filter((item) => item.status === "not_provided").map((item) => item.label),
+    missing: allItems
+      .filter((item) => item.status === "not_provided")
+      .map((item) => item.label),
     disclaimer: REPORT_DISCLAIMER[locale],
     redFlag: input.redFlag ?? null,
     bankVersion: BANK_VERSION,

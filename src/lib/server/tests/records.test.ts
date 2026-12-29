@@ -21,7 +21,7 @@ beforeEach(async () => {
 });
 
 const FULL =
-  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies.";
+  "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 
 async function anIntake(patientId: string, description: string, send = false) {
   await grantConsent(patientId, { locale: "en" });

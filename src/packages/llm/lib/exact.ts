@@ -6,6 +6,53 @@ import type { ExtractionRequest, LlmProvider } from "./types";
 const SKIP_PHRASE =
   /^(skip|no idea|i don'?t know|don'?t know|not sure|nahi pata|maloom nahi|نہیں پتہ|نه پوهیږم)/i;
 
+// Not knowing is an answer: asking the same thing again would not help.
+const NOT_KNOWN = new RegExp(
+  [
+    "^(i )?(do not|don['’]?t) (know|remember)|^not sure|^no idea",
+    "^(mujhe )?((pata|maloom|yaad) nahi|nahin? (pata|maloom|yaad))",
+    "^(مجھے )?((پتہ|پتا|معلوم|یاد) نہیں|نہیں (پتہ|پتا|معلوم|یاد))",
+    "^(زه )?نه پوهیږم",
+  ].join("|"),
+  "i",
+);
+
+// Yes and No in the four languages, and the small words around them. "na" is left
+// out: in "hai na" it only asks for agreement.
+const YES = ["yes", "yeah", "haan", "han", "ہاں", "هو"];
+const NO = [
+  ...["no", "not", "none", "nothing", "never", "nah", "nai", "nahi", "nahin"],
+  ...["نہیں", "نہ", "نه", "نشته", "هیڅ"],
+];
+// On their own, "ji" and "bilkul" are a yes too.
+const POLITE = ["ji", "jee", "جی", "hai", "ہے", "bilkul", "بالکل"];
+const AROUND = [
+  ...POLITE,
+  ...["koi", "kuch", "bhi", "abhi", "any", "yet", "at", "all"],
+  ...["کوئی", "کچھ", "بھی", "ابھی"],
+];
+
+/** Whether words start with a yes or a no, hold one anywhere, and hold nothing else. */
+function plainReply(utterance: string) {
+  const words: string[] = utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+  const kinds = words.map((word) => {
+    if (YES.includes(word)) return "yes";
+    if (NO.includes(word)) return "no";
+    return AROUND.includes(word) ? "around" : "other";
+  });
+  const start =
+    kinds.find((kind) => kind !== "around") ??
+    (words.some((word) => POLITE.includes(word)) ? "yes" : "other");
+  return {
+    start,
+    holds: start !== "other" || kinds.some((kind) => kind === "yes" || kind === "no"),
+    only: kinds.every((kind) => kind === start || kind === "around"),
+  };
+}
+
+/** Whether a value the model gave is a yes or a no, such as "No known allergies". */
+export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "other";
+
 /**
  * Guards around whichever model is configured:
  *
@@ -17,7 +64,8 @@ const SKIP_PHRASE =
  *    then shows e.g. Allergies = "Some dizziness" under the quote "No allergies
  *    that I know of"). Such a copy is dropped.
  * 3. If nothing valid is left for a free-text question, the patient's own words
- *    are recorded verbatim: always faithful, never silently lost.
+ *    are recorded verbatim: always faithful, never silently lost. Only when the
+ *    model says that they do not answer the question is that left to the caller.
  */
 export class ExactAnswerLlmProvider implements LlmProvider {
   readonly id: string;
@@ -39,36 +87,69 @@ function norm(value: unknown): string {
     .toLowerCase();
 }
 
-function guardOutput(request: ExtractionRequest, inbound: ExtractionResult): ExtractionResult {
+function guardOutput(
+  request: ExtractionRequest,
+  inbound: ExtractionResult,
+): ExtractionResult {
   // A skip the patient did not ask for is an answer the model misread. (The
   // Skip button never reaches the model, so this only sees typed or spoken text.)
   const misreadSkip =
-    inbound.intent === "skip" && request.utterance.trim() && !SKIP_PHRASE.test(request.utterance.trim());
-  const result: ExtractionResult = misreadSkip ? { intent: "answer", updates: [] } : inbound;
+    inbound.intent === "skip" &&
+    request.utterance.trim() &&
+    !SKIP_PHRASE.test(request.utterance.trim());
+  const result: ExtractionResult = misreadSkip
+    ? { intent: "answer", updates: [] }
+    : inbound;
   if (result.intent !== "answer") return result;
 
-  const utterance = norm(request.utterance);
-  const earlier = new Set(
-    request.alreadyProvided.map((entry) => norm(entry.value)).filter((value) => value.length > 0),
-  );
+  const text = request.utterance.trim();
+  const utterance = norm(text);
+  const reply = plainReply(utterance);
+  // A list or a duration can hold the patient's words; a score or a choice cannot.
+  const takesWords = !["scale", "choice"].includes(request.question.kind);
 
   // Drop (a) a blank value, which is not an answer, and (b) a value that equals
   // another slot's earlier answer and that the patient did not say this turn.
-  const updates = result.updates.filter((update) => {
-    const value = norm(Array.isArray(update.value) ? update.value.join(", ") : update.value);
-    if (value.length === 0) return false;
-    return !(earlier.has(value) && !utterance.includes(value));
+  // The same slot read again is not such a copy: it tells the caller that the
+  // patient spoke about that, and not about the question.
+  const updates = result.updates.flatMap((update) => {
+    const value = norm(
+      Array.isArray(update.value) ? update.value.join(", ") : update.value,
+    );
+    if (value.length === 0) return [];
+    // A bare yes or no answers what was asked and nothing else. Filed under another
+    // line as well, that line would never be asked.
+    const asked = update.slot === request.question.slot;
+    const quoted = plainReply(norm(update.quote));
+    if (!asked && quoted.start !== "other" && quoted.only) return [];
+    const copied = request.alreadyProvided.some(
+      (entry) => entry.slot !== update.slot && norm(entry.value) === value,
+    );
+    if (!copied) return [update];
+    const { start, only } = plainReply(value);
+    if (start === "other" || !only) return utterance.includes(value) ? [update] : [];
+    // Many questions share a plain yes or no, so an equal one is no copy when it is
+    // all the patient said. With more words it can hide something, such as the one
+    // allergy they named after a "no". Their own words are the answer then.
+    if (reply.only && reply.start === start) return [update];
+    return quoted.holds && asked && takesWords
+      ? [{ ...update, value: text, quote: text }]
+      : [];
   });
 
-  if (updates.length === 0 && request.question.kind === "text" && request.utterance.trim()) {
-    const text = request.utterance.trim();
+  // A bare yes or no, and not knowing, answer what was asked, whatever the model says.
+  const plain = (reply.start !== "other" && reply.only) || NOT_KNOWN.test(text);
+  const answered = result.answered === false && plain ? true : result.answered;
+  const said = answered === undefined ? {} : { answered };
+  if (updates.length === 0 && takesWords && text && answered !== false) {
     return {
       intent: "answer",
+      ...said,
       updates: [{ slot: request.question.slot, value: text, quote: text }],
     };
   }
 
-  return { ...result, updates };
+  return { ...result, ...said, updates };
 }
 
 function exactAnswer(request: ExtractionRequest): ExtractionResult | null {
