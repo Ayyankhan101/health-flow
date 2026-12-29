@@ -3,7 +3,7 @@ import "./env";
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, rateLimit } from "@/db/schema";
+import { appointment, rateLimit, symptomSubmission } from "@/db/schema";
 import { errorText } from "@/i18n/app";
 import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
 
@@ -205,6 +205,42 @@ test("a doctor reviews a report, holds the visit and records it", async ({ page 
   await expect(page.getByText("Rest and drink water.")).toHaveCount(0);
   const medicine = page.getByRole("row").filter({ hasText: "Sample tablet" });
   await expect(medicine.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+});
+
+test("a doctor reads in English what a patient wrote in Urdu", async ({ page }) => {
+  // The stand-in reader needs the English to have nothing left to ask.
+  const words = `مجھے دو دن سے کھانسی ہے۔ ${WORDS}`;
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, words);
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto(`/appointments/${visit.id}`);
+  const english = page.getByText("Stand-in translation 1").first();
+  const button = page.getByRole("button", { name: "Translate to English" });
+  await expect(english).toBeVisible();
+  await expect(page.getByText("Translated by computer").first()).toBeVisible();
+  await expect(page.locator("body")).toContainText(words);
+  await expect(button).toHaveCount(0);
+
+  // As it is when the service did not answer while the patient sent the report.
+  await db
+    .update(symptomSubmission)
+    .set({ englishCipher: null })
+    .where(eq(symptomSubmission.patientId, visit.patientId));
+  await page.reload();
+  await expect(page.getByText("Not in English yet").first()).toBeVisible();
+  await expect(english).toHaveCount(0);
+  await button.click();
+  await expect(english).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expect(page.locator("body")).toContainText(words);
+
+  // The patient checks their own words, so their page stays as they wrote it.
+  await page.context().clearCookies();
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/signin/);
+  await page.goto("/records");
+  await expect(page.locator("body")).toContainText(words);
+  await expect(page.getByText("Stand-in translation")).toHaveCount(0);
 });
 
 test("the call stays shut until the report is reviewed", async ({ page }) => {
