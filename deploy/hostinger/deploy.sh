@@ -13,7 +13,7 @@ REPO_URL="${REPO_URL:-https://github.com/Ayyankhan101/health-flow.git}"
 AS_APP="${AS_APP-runuser -u healthflow --}"
 BACKUP_CMD="${BACKUP_CMD:-/usr/local/sbin/healthflow-backup}"
 RESTART_CMD="${RESTART_CMD:-systemctl restart healthflow.service}"
-HEALTH_CMD="${HEALTH_CMD:-curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3055/api/health}"
+HEALTH_CMD="${HEALTH_CMD:-serves_the_right_data}"
 HEALTH_TRIES="${HEALTH_TRIES:-20}"
 APP_HOME="${APP_HOME:-/var/lib/healthflow}"
 # In folders only root can write, because root opens these.
@@ -64,7 +64,9 @@ as_app git -C repo archive "$commit" | as_app tar -x -C "$release"
   as_app env HUSKY=0 npm ci --include=dev --no-audit --no-fund
 )
 
-# Loaded only now, so no dependency's install script sees the keys.
+# Loaded only now, so an install script does not simply find the keys in its environment.
+# It does run as the app's user, which can read them from the running app: dependencies
+# are trusted here, as they are when the app itself runs.
 set -a
 # shellcheck disable=SC1090
 . "$ENV_FILE"
@@ -77,13 +79,22 @@ set +a
 )
 # shellcheck disable=SC2086
 $BACKUP_CMD
-(cd "$release" && as_app env NODE_ENV=production npm run db:migrate)
+migrate() { (cd "$release" && DATABASE_URL="$1" as_app env NODE_ENV=production npm run db:migrate); }
+migrate "$DATABASE_URL"
+# The app's own migration never touches the demo database, so it is named here.
+if [ -n "${DEMO_DATABASE_URL:-}" ]; then migrate "$DEMO_DATABASE_URL"; fi
+
+# Answering is not enough: a lost DATA_MODE would show the real data instead of the demo.
+serves_the_right_data() {
+  curl -fsS --max-time 5 http://127.0.0.1:3055/api/health | grep -q "\"mode\":\"${DATA_MODE:-real}\""
+}
 
 switch_to() {
-  ln -sfn "$1" "$APP_ROOT/current.new"
-  mv -T "$APP_ROOT/current.new" "$APP_ROOT/current"
+  # Joined, because bash does not stop at a failed command inside an "if".
   # shellcheck disable=SC2086
-  $RESTART_CMD 9>&-
+  ln -sfn "$1" "$APP_ROOT/current.new" &&
+    mv -T "$APP_ROOT/current.new" "$APP_ROOT/current" &&
+    $RESTART_CMD 9>&-
 }
 healthy() {
   for _ in $(seq "$HEALTH_TRIES"); do
@@ -102,5 +113,7 @@ else
     healthy || die "$commit failed, and the previous release is not healthy either"
     die "$commit failed; went back to ${previous##*/}"
   fi
+  # Nothing is live, so the same commit can be tried again once the cause is fixed.
+  rm -f "$APP_ROOT/current"
   die "$commit failed and there is no previous release"
 fi

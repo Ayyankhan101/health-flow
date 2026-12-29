@@ -24,10 +24,49 @@ for pair in "$@"; do
   fi
 done
 
+# What this script cannot make up: the keys the demo data was encrypted with, and the
+# keys of the AI and speech services.
+env_file=/etc/healthflow/env
+secrets="$here/secrets"
+if [ ! -e "$env_file" ]; then
+  [ -r "$secrets" ] || die "put the existing keys in $secrets first, see README.md"
+  for name in DEMO_PHONE_ENCRYPTION_KEY DEMO_SESSION_SECRET LLM_PROVIDER SPEECH_PROVIDER; do
+    grep -qE "^$name=." "$secrets" || die "$name is missing in $secrets"
+  done
+  # The file is read by both systemd and a shell, which treat other characters differently.
+  if grep -qvE '^[A-Z][A-Z0-9_]*=[A-Za-z0-9_./:@,+=-]+$' "$secrets"; then
+    die "$secrets has a line that is not a plain NAME=value"
+  fi
+# The app refuses sign-ins from an address that is not in APP_ORIGIN.
+elif ! grep -qE "^APP_ORIGIN=(.*,)?https://${domain//./\\.}(,.*)?$" "$env_file"; then
+  die "this server is set up for another address: first add https://$domain to APP_ORIGIN in $env_file, separated by a comma"
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl gnupg git openssl xz-utils ufw age sudo openssh-client \
-  unattended-upgrades postgresql-common rsync libatomic1
+  unattended-upgrades postgresql-common rsync libatomic1 fail2ban
+
+# A build needs more memory than a small server has.
+if [ -z "$(swapon --show --noheadings)" ]; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
+# People sign in with a password too, so an address that keeps guessing is shut out.
+cat >/etc/fail2ban/jail.d/healthflow.local <<'JAIL'
+[sshd]
+enabled = true
+backend = systemd
+maxretry = 6
+findtime = 10m
+bantime = 30m
+JAIL
+systemctl enable fail2ban
+systemctl restart fail2ban
 
 # PostgreSQL 18 from the PostgreSQL project's own repository.
 /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
@@ -65,20 +104,24 @@ install -m 644 "$here/healthflow.service" "$here/healthflow-backup.service" \
   "$here/healthflow-backup.timer" /etc/systemd/system/
 
 # The settings file is written once: its keys must never change under existing data.
-env_file=/etc/healthflow/env
+# NODE_ENV is in it because `npm run db:reset` empties a local database unless it is
+# production, and here the local databases are the ones people use.
 if [ ! -e "$env_file" ]; then
   password="$(openssl rand -hex 24)"
   (
     umask 077
-    cat >"$env_file" <<SETTINGS
-DATABASE_URL=postgres://healthflow:$password@127.0.0.1:5432/healthflow
+    cat >"$env_file.part" <<SETTINGS
+NODE_ENV=production
+DATA_MODE=demo
 APP_ORIGIN=https://$domain
+DATABASE_URL=postgres://healthflow:$password@127.0.0.1:5432/healthflow
 SESSION_SECRET=$(openssl rand -hex 32)
 PHONE_ENCRYPTION_KEY=$(openssl rand -hex 32)
-LLM_PROVIDER=fake
-SPEECH_PROVIDER=fake
+DEMO_DATABASE_URL=postgres://healthflow:$password@127.0.0.1:5432/healthflow_demo
 SETTINGS
+    cat "$secrets" >>"$env_file.part"
   )
+  mv "$env_file.part" "$env_file"
 fi
 
 systemctl enable --now postgresql
@@ -87,9 +130,6 @@ password="$(sed -n 's#^DATABASE_URL=postgres://healthflow:\([^@]*\)@.*#\1#p' "$e
 # The statement goes over stdin so the password is not in the process list.
 if [ "$(runuser -u postgres -- psql -tAc "select 1 from pg_roles where rolname='healthflow'")" != 1 ]; then
   echo "create role healthflow login password '$password'" | runuser -u postgres -- psql -q -v ON_ERROR_STOP=1
-fi
-if [ "$(runuser -u postgres -- psql -tAc "select 1 from pg_database where datname='healthflow'")" != 1 ]; then
-  runuser -u postgres -- createdb --owner=healthflow healthflow
 fi
 
 sed "s/__DOMAIN__/$domain/" "$here/Caddyfile" >/etc/caddy/Caddyfile
@@ -101,9 +141,12 @@ for pair in "$@"; do
   id "$name" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$name"
   usermod -aG healthflow-deploy "$name"
   # As that user, so a link they planted cannot make root write somewhere else.
+  # Added, not replaced: the login may already have a key that someone needs to get in.
   # shellcheck disable=SC2016
   runuser -u "$name" -- sh -c 'umask 077; home=$(getent passwd "$(id -un)" | cut -d: -f6)
-    mkdir -p "$home/.ssh" && cat >"$home/.ssh/authorized_keys"' <"${pair#*:}"
+    keys="$home/.ssh/authorized_keys"; key=$(cat)
+    mkdir -p "$home/.ssh" && touch "$keys"
+    grep -qxF -- "$key" "$keys" || printf "%s\n" "$key" >>"$keys"' <"${pair#*:}"
 done
 echo '%healthflow-deploy ALL=(root) NOPASSWD: /usr/local/sbin/healthflow-deploy' >/etc/sudoers.d/healthflow-deploy
 chmod 440 /etc/sudoers.d/healthflow-deploy
@@ -134,4 +177,6 @@ systemctl reload caddy
 echo
 echo "Setup finished. Now:"
 echo "  1. Copy $env_file into your password manager. Without PHONE_ENCRYPTION_KEY the data cannot be read."
-echo "  2. Deploy: sudo healthflow-deploy"
+echo "  2. Delete $secrets: its values are in $env_file now."
+echo "  3. Make or restore the databases healthflow and healthflow_demo, see README.md."
+echo "  4. Deploy: sudo healthflow-deploy"

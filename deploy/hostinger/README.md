@@ -1,33 +1,76 @@
 # Running HealthFlow on a Hostinger VPS
 
 One server holds the app, PostgreSQL 18 and HTTPS (Caddy). See
-[ADR-0013](../../docs/adr/0013-hostinger-vps.md). Replace `example.com`,
+[ADR-0015](../../docs/adr/0015-hostinger-vps.md). Replace `example.com`,
 `SERVER_IP` and the names below with your own, and keep them out of this repository.
 
-**Not included yet:** a TURN server for video calls, uptime monitoring, and copying
-data from Supabase. Use test data only until translations and consent text are reviewed.
+The server holds two databases: `healthflow` with the real data and `healthflow_demo`
+with invented people. `DATA_MODE` in the settings file says which one the site shows.
+It starts as `demo`. Leave it there until translations and consent text are reviewed.
+
+**Not included yet:** a TURN server for video calls. On the first server the firewall
+already lets TURN through (3478, 5349, UDP 49152 to 49252), with nothing behind it;
+`setup.sh` does not open those. The scripts set up no monitoring either: GitHub asks the
+site every 30 minutes, see [Monitoring](../../docs/deployment.md#monitoring).
 
 ## Before you start
 
 - A VPS with **Ubuntu 24.04** (x86_64). KVM 2 leaves room to build while the app runs.
 - A domain or subdomain with an `A` record pointing to the server. HTTPS needs it.
   If the record also has an `AAAA` (IPv6) entry, it must point to the same server.
+  The free name Hostinger gives the server (`srv….hstgr.cloud`) works too.
 - One SSH public key from each person who will deploy.
+- A file `secrets` with the keys that exist already, one plain `NAME=value` per line:
+  `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET`, `LLM_PROVIDER`, `SPEECH_PROVIDER`
+  and the keys those two services need. The demo data can only be read with the demo key
+  it was written with, so never make a new one for it. Git ignores a file of this name.
 
 ## 1. Set up the server (once)
 
 ```sh
+ssh root@SERVER_IP mkdir -p -m 700 /root/setup
 scp -r deploy/hostinger alice.pub bob.pub root@SERVER_IP:/root/setup/
+scp secrets root@SERVER_IP:/root/setup/hostinger/secrets
 ssh root@SERVER_IP
 cd /root/setup/hostinger
 ./setup.sh example.com alice:/root/setup/alice.pub bob:/root/setup/bob.pub
+rm secrets
 ```
 
+A name that exists on the server already keeps its login and its other keys.
+
 Then **copy `/etc/healthflow/env` into a password manager**. It holds the database
-password and the two keys. Without `PHONE_ENCRYPTION_KEY` the stored reports, notes
+password and all keys. Without `PHONE_ENCRYPTION_KEY` the stored reports, notes
 and documents cannot be read, and a database backup does not contain it.
 
-## 2. Deploy
+## 2. Make the two databases (once)
+
+Either empty ones:
+
+```sh
+runuser -u postgres -- createdb --owner=healthflow healthflow
+runuser -u postgres -- createdb --owner=healthflow healthflow_demo
+```
+
+or copies of existing ones, from dumps made with `scripts/backup.sh`:
+
+```sh
+healthflow-restore real.dump healthflow
+healthflow-restore demo.dump healthflow_demo
+```
+
+`healthflow-restore` also takes a dump from Supabase. It refuses a name that exists.
+Count the rows of every table on both sides before you trust a copy, as the
+`healthflow` user: row level security hides the rows from everybody else but the
+superuser. Delete the dumps afterwards. For a newer copy later, restore under a new name
+and point the settings at it, as described under Backups.
+
+Contact details in an older copy may still be plain text. After the first deploy, look
+with `npm run db:seal`, which only counts, and encrypt with `npm run db:seal -- --yes`.
+Do that only to the copy on this server, never to the database another site still uses:
+the keys differ. `DATA_MODE=real` or `DATA_MODE=demo` in front chooses the database.
+
+## 3. Deploy
 
 ```sh
 ssh alice@SERVER_IP sudo healthflow-deploy             # latest main
@@ -37,34 +80,31 @@ ssh alice@SERVER_IP sudo healthflow-deploy <commit>    # a specific commit of ma
 The server reads the repository without a login, so this works only while it is
 public. A private repository needs a read-only deploy key.
 
-It builds in a new folder, takes a backup, migrates, switches over and checks
-`/api/health`. If the new release is unhealthy it goes back to the previous one.
+It builds in a new folder, backs up and migrates both databases, switches over and
+checks `/api/health`, which must also name the `DATA_MODE` of the settings file. If the
+new release is unhealthy it goes back to the previous one.
 **Migrations are not undone**, so an older release must still work with the newer schema.
 
-Then create the administrator, as root on the server:
+For a new real database, create the administrator, as root on the server:
 
 ```sh
 cd /srv/healthflow/current
 set -a; . /etc/healthflow/env; set +a
 read -rsp 'Admin password: ' ADMIN_PASSWORD; export ADMIN_PASSWORD
 ADMIN_NAME='Your Name' ADMIN_EMAIL='you@example.com' \
-  runuser -u healthflow -- env HOME=/var/lib/healthflow npm run admin:create
+  runuser -u healthflow -- env HOME=/var/lib/healthflow DATA_MODE=real npm run admin:create
 ```
 
-## 3. Turn off password sign-in
+## Signing in to the server
 
-First check in a **second terminal** that `ssh root@SERVER_IP` works with your key.
-Then on the server:
-
-```sh
-echo 'PasswordAuthentication no' >/etc/ssh/sshd_config.d/00-healthflow.conf
-sshd -t && systemctl reload ssh
-sshd -T | grep -i '^passwordauthentication'   # must say no
-```
+Signing in with a password stays on, so use a long one that is used nowhere else
+(`passwd` changes it). An address that fails six times in ten minutes is shut out for
+half an hour. `fail2ban-client status sshd` lists those, and
+`fail2ban-client set sshd unbanip ADDRESS` lets one in again.
 
 ## Backups
 
-A dump is taken daily and before every deploy, and kept 14 days in
+A dump of each database is taken daily and before every deploy, and kept 14 days in
 `/var/backups/healthflow`. That is on the same disk as the database, so copy it away:
 
 1. On your own computer: `age-keygen -o healthflow-backup.key`. Keep that file safe.
@@ -78,26 +118,29 @@ Restore into a new database, never over the live one:
 sudo healthflow-restore /var/backups/healthflow/healthflow-<time>.dump healthflow_restored
 ```
 
-To use it, change the database name in `DATABASE_URL` in `/etc/healthflow/env` and
-run `sudo systemctl restart healthflow`. Later backups follow that name. For an `.age` copy, decrypt it first with
-`age -d -i healthflow-backup.key`.
+To use it, change the database name in `DATABASE_URL` (or `DEMO_DATABASE_URL`) in
+`/etc/healthflow/env` and run `sudo systemctl restart healthflow`. Later backups follow
+that name. For an `.age` copy, decrypt it first with `age -d -i healthflow-backup.key`.
 
 ## Settings
 
 Edit `/etc/healthflow/env` as root, one `NAME=value` per line, without quotes or
 spaces in values, then `sudo systemctl restart healthflow`. The variables are listed
 in [docs/deployment.md](../../docs/deployment.md). Never change
-`PHONE_ENCRYPTION_KEY` once there is data.
+`PHONE_ENCRYPTION_KEY` or `DEMO_PHONE_ENCRYPTION_KEY` once there is data, and never
+remove `NODE_ENV=production`: without it `npm run db:reset` would empty the database.
+
+To change the data the site shows, set `DATA_MODE` to `real` or `demo` and restart.
+`curl -s http://127.0.0.1:3055/api/health` says which one is on.
 
 ## Updates
 
 Ubuntu, PostgreSQL and Caddy security updates install by themselves. **Node does not.**
-Once a month, run `setup.sh` again (it installs the newest Node 26 and restarts the app),
-and reboot when `/var/run/reboot-required` exists.
+Once a month, run `setup.sh` again with the same address (it installs the newest Node 26
+and restarts the app), and reboot when `/var/run/reboot-required` exists.
 
 A deploy writes to `/var/log/healthflow-deploy.log`. It is meant to carry on if your
-SSH connection drops, which has only been tried by closing its output: check it on the
-real server.
+SSH connection drops, which has only been tried by closing its output.
 
 ## When something is wrong
 
@@ -111,5 +154,5 @@ curl -s http://127.0.0.1:3055/api/health
 ## Changing these scripts
 
 The server runs the copies installed by `setup.sh`, so run `setup.sh` again after
-changing one. It does not rewrite `/etc/healthflow/env`. Test `deploy.sh` with
-`deploy/hostinger/test.sh`.
+changing one. It does not rewrite `/etc/healthflow/env`. Test `deploy.sh`, `backup.sh`
+and `restore.sh` with `deploy/hostinger/test.sh`, on Linux and as an ordinary user.

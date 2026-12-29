@@ -28,9 +28,11 @@ docker compose exec db createdb -U postgres healthflow_mvp_test
 npm run check
 ```
 
-## Deploy to Vercel + Supabase
+## Deploy
 
-Follow [docs/deployment.md](./docs/deployment.md).
+The live site runs on one server: see
+[deploy/hostinger/README.md](./deploy/hostinger/README.md). For a separate test site on
+Vercel and Supabase, follow [docs/deployment.md](./docs/deployment.md).
 
 ## Commands
 
