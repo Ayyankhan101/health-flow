@@ -82,6 +82,30 @@ describe("the English a doctor reads", () => {
     expect(said).toContain(message.expressions[0]!.said);
   });
 
+  // The real model gave, among others, "is vomiting" for a cough, "a runny nose" for
+  // loose stools, "chest" for the throat and "menstruation" for urine.
+  it.each([
+    ["زما زوی تبه لري او ټوخېږي", "ټوخېږي", "cough"],
+    ["وچ ټوخی لرم", "ټوخی", "cough"],
+    ["ټوخيږم", "ټوخيږم", "cough"],
+    ["کانګې کوم", "کانګې", "vomiting"],
+    ["نس ناستی مې دی", "نس ناستی", "loose stools"],
+    ["نس ناسته نه لرم", "نس ناسته", "loose stools"],
+    ["ستونی مې خوږېږي", "ستونی", "throat"],
+    ["د متیازو پر مهال سوځښت لرم", "متیازو", "urine"],
+    ["تشې متیازې مې سوځي", "تشې متیازې", "urine"],
+    ["په ډکو متیازو کې وینه ده", "ډکو متیازو", "stool"],
+    ["میاشتنی عادت مې وروسته شوی", "میاشتنی عادت", "menstrual period"],
+    ["د شپې خولې کوم", "خولې کوم", "sweating"],
+    ["زنګون مې درد کوي", "زنګون", "knee"],
+    ["لاس مې پړسېدلی دی", "پړسېدلی", "swollen"],
+  ])("gives the meaning of a Pashto symptom word: %s", (utterance, said, means) => {
+    const message = JSON.parse(
+      buildExtractionUserMessage(request("general.onset", "onset", utterance)),
+    ) as { expressions?: unknown };
+    expect(message.expressions).toEqual([{ said, means }]);
+  });
+
   it.each([
     "زما په زړه کې درد دی",
     "زما زړه درد کوي او بدن مې درد کوي",
