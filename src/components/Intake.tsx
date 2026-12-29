@@ -103,6 +103,7 @@ export default function Intake({
       ? { draft: draft.submissionId, id: draft.question.id, again: draft.askedAgain }
       : null,
     listening,
+    takesOver,
   );
 
   // Another tab changed the draft: take over what the server sends instead of it.
@@ -123,6 +124,16 @@ export default function Intake({
     if (answered) questionForm.current?.scrollIntoView({ block: "nearest" });
   }, [draft, answered]);
 
+  /** Reads the draft again when a refusal means that this one is out of date. */
+  function takesOver(code: string) {
+    // Not while describing: loading the draft again would drop the words typed.
+    if (describing || !OUTDATED.includes(code)) return false;
+    setProblem(errorText(locale, code));
+    setOutdated(loadedAt);
+    router.refresh();
+    return true;
+  }
+
   /** Puts the open box and the microphone back to how a new question finds them. */
   function resetBox() {
     setAnswer("");
@@ -140,12 +151,7 @@ export default function Intake({
     setBusy(false);
     if (!result.ok) {
       consent.refused(result.code);
-      setProblem(errorText(locale, result.code));
-      // Not while describing: loading the draft again would drop the words typed.
-      if (!describing && OUTDATED.includes(result.code)) {
-        setOutdated(loadedAt);
-        router.refresh();
-      }
+      if (!takesOver(result.code)) setProblem(errorText(locale, result.code));
       return;
     }
     setDraft(result.data);

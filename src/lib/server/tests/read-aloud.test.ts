@@ -90,6 +90,16 @@ describe("reading a question aloud", () => {
     expect(voice.speak).toHaveBeenCalledTimes(2);
   });
 
+  it("asks it only once when patients want the same words at the same moment", async () => {
+    const voice = aVoice(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return new Uint8Array([7]);
+    });
+    const patients = [await aPatient(), await aPatient(), await aPatient()];
+    await Promise.all(patients.map((id) => readAloud(id, { locale: "en" }, voice)));
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+  });
+
   it("does not keep a failure, and logs why without the patient's words", async () => {
     const { patientId, draft, question } = await aDraft();
     let broken = true;

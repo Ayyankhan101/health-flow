@@ -44,7 +44,7 @@ reviewed, and nothing makes backups by itself: see [Backups](#backups).
    | `DATABASE_CA_CERT` | the PEM text of the Supabase CA certificate (Database Settings, SSL Configuration, in the Supabase dashboard) |
    | `PHONE_ENCRYPTION_KEY` | a second `openssl rand -hex 32`, kept safe |
    | `LLM_PROVIDER` | `fake` (or a real provider with its key) |
-   | `SPEECH_PROVIDER` | `fake` (or `azure` with its key and endpoint) |
+   | `SPEECH_PROVIDER` | `azure` with its key and endpoint (`fake` types "mock transcript" and reads the questions as silence, so it is only for tests) |
 
    `APP_ORIGIN` is only needed for a custom domain; Vercel's own addresses are
    accepted automatically. A preview that has its own hosted `DATABASE_URL` needs
@@ -246,7 +246,7 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `VERIFICATION_DELIVERY` | No | Off when unset or `off`; any other unknown value stops the build. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
 | `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the payment step with a simulated pay button; no money moves. Only appointments booked while it is on need paying for. |
 | `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
-| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). Only `azure`, with an endpoint of the form `https://REGION.api.cognitive.microsoft.com`, also reads the questions aloud; without it the page shows no controls for that. |
+| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). Only `azure`, with an endpoint of the form `https://REGION.api.cognitive.microsoft.com`, also reads the questions aloud. `fake` shows the same controls but plays about four seconds of silence, for development and tests. With any other the page shows no controls for that. |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 | `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |

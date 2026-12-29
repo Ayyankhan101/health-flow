@@ -260,6 +260,24 @@ describe("questions for the doctor's field", () => {
     expect(draft.status).toBe("ready");
   });
 
+  it("keeps a line never asked so in the report, when it is filled and emptied again", async () => {
+    const patientId = await aConsentingPatient();
+    const started = await startIntake(patientId, {
+      description: "My tooth hurts.",
+      locale: "en",
+      specialty: "Dentist",
+    });
+    const { draft } = await answerAll(patientId, started);
+    const allergies = async () =>
+      (await patientReport(patientId, draft.submissionId)).content.items.find(
+        (item) => item.slot === "allergies",
+      );
+    await saveReport(patientId, draft.submissionId, { allergies: "Dust" });
+    expect(await allergies()).toMatchObject({ value: "Dust" });
+    await saveReport(patientId, draft.submissionId, { allergies: "" });
+    expect(await allergies()).toMatchObject({ value: null, asked: false });
+  });
+
   it("names the field of a resumed draft and of a saved report", async () => {
     const patientId = await aConsentingPatient();
     const started = await startIntake(patientId, {

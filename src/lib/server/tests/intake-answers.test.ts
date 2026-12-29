@@ -345,7 +345,10 @@ describe("where an answer is filed", () => {
                 answered,
                 updates: answered
                   ? denied
-                  : [{ slot: request.question.slot, value: "No", quote: text }, ...denied],
+                  : [
+                      { slot: request.question.slot, value: "No", quote: text },
+                      ...denied,
+                    ],
               },
       });
       const first = await startIntake(
@@ -360,6 +363,91 @@ describe("where an answer is filed", () => {
         expect(quoteOf(next, slot), slot).toBeUndefined();
       }
       expect(next.question?.slot).not.toBe(asked);
+    },
+  );
+
+  /** One answer to a dentist's first question, read by the model as told. */
+  async function toTheDentist(text: string, quote: string, side: Updates) {
+    const patientId = await aPatientWhoConsented();
+    let turn = 0;
+    const model = new ExactAnswerLlmProvider({
+      id: "stub",
+      extract: async (request) => ({
+        intent: "answer",
+        updates:
+          turn++ === 0
+            ? COMPLAINT_READ
+            : [{ slot: request.question.slot, value: "No", quote }, ...side],
+      }),
+    });
+    const first = await startIntake(
+      patientId,
+      { description: COMPLAINT, locale: "en", specialty: "Dentist" },
+      model,
+    );
+    return answerFollowUp(patientId, first.submissionId, { text }, model);
+  }
+
+  // The model quotes only a part of the answer, for the question or for the rest.
+  it.each([
+    ["No, nothing like that", "No, nothing like that", "nothing like that"],
+    ["No, nothing like that", "No", "nothing like that"],
+    ["Nahi, aisa kuch nahi", "Nahi, aisa kuch nahi", "aisa kuch nahi"],
+    ["Nahi, aisa kuch nahi", "Nahi", "aisa kuch nahi"],
+    ["نہیں، ایسا کچھ نہیں", "نہیں", "ایسا کچھ نہیں"],
+    ["No, not as far as I can tell", "No", "not as far as I can tell"],
+    ["Nahi doctor sahab", "Nahi", "Nahi doctor sahab"],
+  ])("files no other line from %j, read as %j and %j", async (text, quote, rest) => {
+    const next = await toTheDentist(text, quote, [
+      { slot: "current_medicines", value: "Takes no medicines", quote: rest },
+      { slot: "allergies", value: "None", quote: rest },
+      { slot: "past_conditions", value: "No long-term illness", quote: rest },
+      { slot: "prior_consultation", value: "Has not seen a doctor", quote: rest },
+    ]);
+    for (const slot of [
+      "current_medicines",
+      "allergies",
+      "past_conditions",
+      "prior_consultation",
+    ]) {
+      expect(quoteOf(next, slot), slot).toBeUndefined();
+    }
+  });
+
+  it("still asks its own question about what a vague no was spread over", async () => {
+    const next = await toTheDentist("No, nothing like that", "No", [
+      { slot: "dent_hot_cold_biting", value: "No", quote: "nothing like that" },
+    ]);
+    expect(next.question?.slot).toBe("dent_hot_cold_biting");
+  });
+
+  it.each([
+    ["allergies", "None", "I have no allergies"],
+    ["allergies", "No known allergies", "کسی چیز سے الرجی نہیں ہے"],
+    ["allergies", "None", "الرجي نه لرم"],
+    ["current_medicines", "None", "koi dawai nahi leta"],
+    ["current_medicines", "Takes nothing", "I take nothing for it"],
+    ["current_medicines", "None", "درمل نه خورم"],
+    ["past_conditions", "None", "koi purani bimari nahi"],
+    ["prior_consultation", "Has not seen a doctor", "I have not seen a doctor"],
+  ] as const)("files %s %j when the patient says it: %s", async (slot, value, quote) => {
+    const next = await toTheDentist(`No. ${quote}`, "No", [{ slot, value, quote }]);
+    expect(quoteOf(next, slot)).toBe(quote);
+  });
+
+  it.each([
+    [
+      "allergies",
+      "No allergies except penicillin",
+      "No, only penicillin gives me a rash",
+    ],
+    ["allergies", "Allergic to peanuts, nothing else", "peanuts, nothing else"],
+    ["current_medicines", "Yes, metformin", "Yes, because of the metformin"],
+  ] as const)(
+    "never loses what is named beside a yes or no: %s %j",
+    async (slot, value, text) => {
+      const next = await toTheDentist(text, text, [{ slot, value, quote: text }]);
+      expect(quoteOf(next, slot)).toBe(text);
     },
   );
 

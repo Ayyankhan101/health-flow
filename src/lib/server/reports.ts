@@ -43,7 +43,7 @@ export interface ReportEntry {
   status: "provided" | "not_provided";
   verified: boolean;
   by: ReportKind;
-  /** False when it is missing because the patient was never asked. */
+  /** False when the patient was never asked, so that empty does not mean "none". */
   asked?: false;
   /** A doctor's latest correction to this line. Never sent to the patient. */
   correction?: { from: string | null; reason: string };
@@ -206,6 +206,7 @@ export function applyEdits(
     }
     return {
       ...(correction && { correction }),
+      ...(item.asked === false && { asked: false }),
       slot: item.slot,
       value: value || null,
       quote: null,

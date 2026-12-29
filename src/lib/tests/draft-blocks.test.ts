@@ -134,7 +134,11 @@ describe("the summary of a report", () => {
     expect(slots(doctor.missing)).toEqual(["severity"]);
     expect(slots(doctor.notAsked)).toEqual(["allergies", "current_medicines"]);
     const patient = draftBlocks(unasked, "en");
-    expect(slots(patient.missing)).toEqual(["severity", "allergies", "current_medicines"]);
+    expect(slots(patient.missing)).toEqual([
+      "severity",
+      "allergies",
+      "current_medicines",
+    ]);
     expect(patient.notAsked).toEqual([]);
   });
 
@@ -169,6 +173,16 @@ describe("changes the patient has not sent yet", () => {
     const answered = draftBlocks(withChanges(content, { allergies: "Dust" }), "en");
     expect(answered.answers.map((line) => line.text)).toContain("Dust");
     expect(answered.missing.map((item) => item.slot)).toEqual(["current_medicines"]);
+  });
+
+  it("leave a line that was never asked so, when it is filled and emptied again", () => {
+    const unasked = { ...content, items: [entry({ slot: "allergies", asked: false })] };
+    const emptied = withChanges(withChanges(unasked, { allergies: "Dust" }), {
+      allergies: "",
+    });
+    const { missing, notAsked } = draftBlocks(emptied, "en", "doctor");
+    expect(missing).toEqual([]);
+    expect(notAsked.map((item) => item.slot)).toEqual(["allergies"]);
   });
 
   it("leave the report itself as it is", () => {

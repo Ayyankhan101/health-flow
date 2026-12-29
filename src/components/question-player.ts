@@ -76,9 +76,10 @@ export class QuestionPlayer {
     try {
       await sound.play();
       return true;
-    } catch {
-      // Refused for want of a tap, unless the next sound took its place meanwhile.
-      if (sound.src === address) this.prepared = false;
+    } catch (error) {
+      // Cut short by a pause or by the next sound: it was allowed to play.
+      const allowed = error instanceof DOMException && error.name === "AbortError";
+      if (!allowed) this.prepared = false;
       return false;
     }
   }

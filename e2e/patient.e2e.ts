@@ -197,6 +197,8 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
     const { play } = HTMLMediaElement.prototype;
     const seen = { questions: 0, last: null as HTMLMediaElement | null };
     Object.assign(window, { seen });
+    // Only Safari has it. It is how a page tells an iPhone what it uses sound for.
+    Object.defineProperty(navigator, "audioSession", { value: { type: "auto" } });
     HTMLMediaElement.prototype.play = function () {
       seen.last = this;
       if (this.src.startsWith("blob:")) seen.questions += 1;
@@ -210,6 +212,10 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
       const { last } = (window as never as Seen).seen;
       return Boolean(last && !last.paused && !last.error && last.src.startsWith("blob:"));
     });
+  const soundFor = () =>
+    page.evaluate(
+      () => (navigator as never as { audioSession: { type: string } }).audioSession.type,
+    );
   const clips: URL[] = [];
   page.on("response", (response) => {
     const url = new URL(response.url());
@@ -238,7 +244,9 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   await page.getByRole("button", { name: t("cancelRecording") }).click();
 
   // A new question is read by itself, and the next one after it.
+  const started = page.waitForResponse((r) => r.url().endsWith("/api/intake"));
   await describe(page, "Back pain");
+  let draftOnScreen = await (await started).json();
   const answer = page.locator("#follow-up-answer");
   await expect(answer).toBeVisible();
   await expect.poll(heard).toBe(2);
@@ -250,6 +258,14 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
       return document.elementFromPoint(x + width / 2, y + height / 2) === button;
     });
   await expect.poll(reachable).toBe(true);
+  // The answer is spoken: its end does not start the question again.
+  await page.getByRole("button", { name: t("dictate"), exact: true }).click();
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: t("stopRecording") }).click();
+  await expect(answer).toHaveValue("mock transcript");
+  await page.waitForTimeout(300);
+  expect(await heard()).toBe(2);
+  expect(await soundFor()).toBe("play-and-record");
   await answer.fill("Two weeks");
   await send.click();
   await expect.poll(heard).toBe(3);
@@ -260,7 +276,9 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   await expect.poll(speaking).toBe(true);
   await aloud.uncheck();
   await expect.poll(speaking).toBe(false);
+  const skipped = page.waitForResponse(/\/api\/intake\/[^/]+$/);
   await page.getByRole("button", { name: t("skip"), exact: true }).click();
+  draftOnScreen = await (await skipped).json();
   await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
   await page.reload();
   await expect(aloud).not.toBeChecked();
@@ -268,6 +286,88 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   await aloud.check();
   await expect.poll(speaking).toBe(true);
   expect(clips).toHaveLength(4);
+
+  // Asked once more, it is read once more, although it is the same question.
+  const before = await heard();
+  await page.route("**/api/intake/*", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fulfill({ json: { ...draftOnScreen, askedAgain: true } });
+  });
+  await answer.fill("It hurts when I sleep");
+  await send.click();
+  await expect(page.getByText(t("askedAgain"))).toBeVisible();
+  await expect.poll(heard).toBe(before + 1);
+
+  // Another page may use sound for something else, such as the video call.
+  expect(await soundFor()).toBe("playback");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("link", { name: t("navAppointments"), exact: true }).click();
+  await expect(page).toHaveURL(/\/appointments$/);
+  expect(await soundFor()).toBe("auto");
+});
+
+test("a page that is out of date lets go of the microphone, and Listen catches up", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const tracks: MediaStreamTrack[] = [];
+    Object.assign(window, { tracks });
+    const devices = navigator.mediaDevices;
+    const open = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (wanted) => {
+      const stream = await open(wanted);
+      tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  const microphones = () =>
+    page.evaluate(() =>
+      (window as never as { tracks: MediaStreamTrack[] }).tracks.map(
+        (track) => track.readyState,
+      ),
+    );
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  const question = page.locator('label[for="follow-up-answer"]');
+  await expect(question).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/intake");
+  const answerInOtherTab = async (text: string) => {
+    const before = await question.innerText();
+    await other.locator("#follow-up-answer").fill(text);
+    await other.getByRole("button", { name: t("send"), exact: true }).click();
+    await expect(other.locator('label[for="follow-up-answer"]')).not.toHaveText(before);
+    return before;
+  };
+  const outOfDate = page
+    .getByRole("alert")
+    .filter({ hasText: errorText("en", "stale_question") });
+
+  const first = await answerInOtherTab("Two weeks");
+  // The page is read again slowly, and the patient is already speaking.
+  let arrive = () => {};
+  const slowly = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/intake\?_rsc=/, async (route) => {
+    await slowly;
+    await route.continue();
+  });
+  await page.locator("#follow-up-answer").fill("Three weeks");
+  await page.getByRole("button", { name: t("send"), exact: true }).click();
+  await expect(outOfDate).toBeVisible();
+  await page.getByRole("button", { name: t("dictate"), exact: true }).click();
+  await expect(page.getByRole("button", { name: t("stopRecording") })).toBeVisible();
+  expect(await microphones()).toEqual(["live"]);
+  arrive();
+  await expect(question).not.toHaveText(first);
+  await expect.poll(microphones).toEqual(["ended"]);
+  await expect(page.locator("#follow-up-answer")).toHaveValue("");
+
+  const second = await answerInOtherTab("Still two weeks");
+  await page.getByRole("button", { name: t("listen"), exact: true }).click();
+  await expect(outOfDate).toBeVisible();
+  await expect(question).not.toHaveText(second);
 });
 
 test("a second tab does not answer a question twice", async ({ page }) => {

@@ -95,6 +95,18 @@ describe("the voice that reads the questions", () => {
     expect(heard).toEqual(["blob:1"]);
   });
 
+  it("is still prepared when the microphone cut the silence short", async () => {
+    const { player, sound, heard } = setup();
+    let cutOff = (_: Error) => {};
+    sound.play.mockImplementationOnce(() => new Promise((_, no) => (cutOff = no)));
+    player.prepare();
+    player.giveWay();
+    cutOff(new DOMException("interrupted by pause()", "AbortError"));
+    await Promise.resolve();
+    player.prepare();
+    expect(heard).toEqual([]);
+  });
+
   it("can still be prepared after the browser refused to play", async () => {
     const { player, sound, heard } = setup();
     sound.refuses = true;
