@@ -107,7 +107,9 @@ half an hour. `fail2ban-client status sshd` lists those, and
 A dump of each database is taken daily and before every deploy, and kept 14 days in
 `/var/backups/healthflow`. That is on the same disk as the database, so copy it away:
 
-1. On your own computer: `age-keygen -o healthflow-backup.key`. Keep that file safe.
+1. On your own computer: `age-keygen -pq=false -o healthflow-backup.key` (an older `age`
+   does not know `-pq=false`: leave it out). Keep that file safe. Ubuntu 24.04 cannot use
+   the newer kind of key, and with one in place every backup and deploy fails.
 2. Put the printed public key in `/etc/healthflow/backup.pub` on the server.
 3. Pull the encrypted copies regularly:
    `rsync -a alice@SERVER_IP:/var/backups/healthflow/outbox/ ~/HealthflowBackups/`
