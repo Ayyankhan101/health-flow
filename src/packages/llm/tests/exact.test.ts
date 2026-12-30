@@ -628,6 +628,13 @@ describe("whether a value names something, or is only a yes or a no", () => {
     // A denial counts for the whole list behind it, and for a name before it.
     ...["No heart disease, diabetes or BP", "Diabetes: no", "Penicillin, none"],
     ...["No other illnesses", "Nothing else", "koi dawa nahi", "koi dawai nhi"],
+    ...["NA", "NKA", "Nope", "Unknown", "Otherwise healthy", "Good health", "Yes, on it"],
+    ...["Overall healthy, no other illnesses", "Generally healthy, no illnesses"],
+    ...[
+      "No illnesses, no medicines, not seen a doctor",
+      "Has no allergies",
+      "Medicines: NA",
+    ],
   ])("names nothing: %j", (value) => {
     expect(namesSomething(value)).toBe(false);
   });
@@ -641,6 +648,13 @@ describe("whether a value names something, or is only a yes or a no", () => {
     ...["Diabetes, not controlled", "Metformin, not regularly"],
     ...["No regular medicines, takes Panadol sometimes", "No allergies, has asthma"],
     ...["Went to hospital, no improvement", "Went to hospital, nothing found"],
+    // No name, but more than a yes: the patient did see one, or does take one.
+    ...["Saw a doctor", "Yes, saw a doctor", "Takes medicine", "Has an allergy"],
+    ...["Saw a doctor, no medicines given", "On medication, not regularly"],
+    // A name, and then a "no" about something else.
+    ...["Diabetes, not taking any medicine", "High blood pressure, no medicines"],
+    ...["Asthma as a child, not now", "Saw a doctor last week, no medicines given"],
+    ...["No food allergies, allergic to dust", "Diabetes (no medicines)"],
   ])("names something: %j", (value) => {
     expect(namesSomething(value)).toBe(true);
   });

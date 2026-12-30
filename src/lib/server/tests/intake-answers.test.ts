@@ -446,6 +446,24 @@ describe("where an answer is filed", () => {
     },
   );
 
+  // This list does ask about them. One "nothing else" must not answer all three.
+  it.each([
+    ["I have a headache, nothing else", "nothing else"],
+    ["I have a headache, nothing else", "I have a headache, nothing else"],
+    ["Sar dard hai, aur kuch nahi", "aur kuch nahi"],
+  ])("still asks a list's own questions after %j, read as %j", async (text, quote) => {
+    const lines = ["current_medicines", "allergies", "prior_consultation"] as const;
+    const first = await startIntake(
+      await aPatientWhoConsented(),
+      { description: text, locale: "en" },
+      reads([
+        { slot: "chief_complaint", value: "Headache", quote: text.split(",")[0]! },
+        ...lines.map((slot) => ({ slot, value: "None", quote })),
+      ]),
+    );
+    for (const slot of lines) expect(quoteOf(first, slot), slot).toBeUndefined();
+  });
+
   it("asks once more when the reply was only a none about something else", async () => {
     const patientId = await aPatientWhoConsented();
     const text = "I have no allergies";

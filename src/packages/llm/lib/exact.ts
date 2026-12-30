@@ -86,7 +86,7 @@ export const holdsYesOrNo = (value: unknown) => plainReply(norm(value)).holds;
 const DENIAL = [
   ...NO,
   ...["nil", "nobody", "neither", "nor", "without", "denies", "denied", "negative"],
-  "nkda",
+  ...["na", "nka", "nkda", "nope", "unknown"],
 ];
 const isDenial = (word: string) => DENIAL.includes(word) || /n['’]t$/.test(word);
 
@@ -107,14 +107,27 @@ const NAMELESS = new Set([
     "seen seeing saw visit visited consult consulted go gone went show shown a an the any " +
     "anything of for to in at with that this it known aware current currently now still yet " +
     "ever so far as really all history problem problems issue issues healthy fit well fine " +
-    "normal first time koi kuch bhi"
+    "normal good health otherwise generally overall first time koi kuch bhi"
   ).split(" "),
 ]);
+/** With one of the nouns this is more than a yes: "Saw a doctor", "Takes medicine". */
+const HAPPENED =
+  "saw seen visited consulted went take takes taking took use uses used using has have had on".split(
+    " ",
+  );
 /** "Peanuts, nothing else": these deny the rest, and not the name before them. */
 const THE_REST = ["else", "other", "others", "more"];
-/** Where a denial stops: "none except peanuts", "no allergies, has asthma". */
-const DENIAL_ENDS =
-  /\b(?:except|other than|apart from|besides|but|only|just)\b|,(?=\s*(?:takes?|took|taking|uses?|using|has|have|had|is|was|on)\b)/;
+/**
+ * Where a denial stops: "none except peanuts", "no allergies, has asthma". And where
+ * one begins that is about something else: "Diabetes, no medicines".
+ */
+const DENIAL_ENDS = new RegExp(
+  [
+    "\\b(?:except|other than|apart from|besides|but|only|just)\\b",
+    ",(?=\\s*(?:takes?|took|taking|uses?|using|has|have|had|is|was|on|allergic|went|saw|visited)\\b)",
+    "[,(](?=\\s*(?:no|not|never|without)\\s+[a-z])",
+  ].join("|"),
+);
 
 /**
  * Whether a value names something, such as a medicine, or is no more than a yes or a no.
@@ -131,7 +144,10 @@ export function namesSomething(value: unknown): boolean {
     .some((part) => {
       const words = wordsOf(part);
       const at = words.findIndex(isDenial);
-      const names = (some: string[]) => some.some((word) => !NAMELESS.has(word));
+      const names = (some: string[]) =>
+        some.some((word) => !NAMELESS.has(word)) ||
+        (some.some((word) => LINE_NOUN.includes(word)) &&
+          some.some((word) => HAPPENED.includes(word)));
       if (at === -1) return names(words);
       const behind = words.slice(at + 1).filter((word) => !isDenial(word));
       const rest = behind.some((word) => THE_REST.includes(word));

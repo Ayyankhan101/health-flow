@@ -216,18 +216,28 @@ const NEVER_ASSUMED: readonly SlotKey[] = [
 ];
 
 /**
- * Whether a model filed no more than a yes or a no under such a line, while the patient
- * was asked something else and will not be asked this. What the "no" was about cannot be
- * told from the words in every language, so the line stays "not asked", also when it was
- * right: "none" then always means that the patient answered that question.
+ * The lines a model filed with no more than a yes or a no, while the patient was asked
+ * something else and will not be asked this. What the "no" was about cannot be told from
+ * the words in every language, so such a line stays "not asked", also when it was right:
+ * "none" then always means that the patient answered that question. A line that does have
+ * its own question keeps it, unless the same words fill another line too: one "nothing
+ * else" would answer them all, and none would be asked.
  */
-const guessedNone =
-  (asked: SlotKey, ownQuestion: readonly SlotKey[]) =>
-  ({ slot, value }: ExtractionResult["updates"][number]): boolean =>
-    slot !== asked &&
-    NEVER_ASSUMED.includes(slot) &&
-    !ownQuestion.includes(slot) &&
-    !namesSomething(value);
+const guessedNone = (
+  updates: ExtractionResult["updates"],
+  asked: SlotKey,
+  ownQuestion: readonly SlotKey[],
+): ExtractionResult["updates"] =>
+  updates.filter(
+    ({ slot, value, quote }) =>
+      slot !== asked &&
+      NEVER_ASSUMED.includes(slot) &&
+      !namesSomething(value) &&
+      (!ownQuestion.includes(slot) ||
+        updates.some(
+          (other) => other.slot !== slot && wordsOnly(other.quote) === wordsOnly(quote),
+        )),
+  );
 
 /** Drops what a model may not add: an unsupported score, or a name of its own. */
 function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["updates"] {
@@ -489,14 +499,14 @@ export async function startIntake(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
   );
-  const guessed = guessedNone(opening.slot, template.completionSlots);
+  const guessed = guessedNone(result.updates, opening.slot, template.completionSlots);
   state = applyTurn(state, {
     questionId: opening.id,
     utteranceId,
     utteranceText: text,
     extraction: {
       intent: "answer",
-      updates: trustworthy(result.updates.filter((update) => !guessed(update))),
+      updates: trustworthy(result.updates.filter((update) => !guessed.includes(update))),
     },
   });
   state = verbatim(state, opening, text, utteranceId);
@@ -639,7 +649,7 @@ export async function answerFollowUp(
       const read = result.updates.filter(
         (update) => update === answer || !spread(update),
       );
-      guessed = read.filter(guessedNone(question.slot, ownQuestion));
+      guessed = guessedNone(read, question.slot, ownQuestion);
       extraction = {
         intent: "answer",
         updates: trustworthy(read.filter((update) => !guessed.includes(update))),
