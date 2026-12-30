@@ -4,7 +4,7 @@ import { AppError } from "./errors";
 import { openQuestion } from "./intake";
 import { consumeRateLimit } from "./rate-limit";
 
-/** The questions are few and the same for everyone, so each is bought only once. */
+/** The questions are few and shared by many patients, so each is bought only once. */
 const MAX_CLIPS = 300;
 const clips = new Map<string, Promise<Uint8Array>>();
 

@@ -120,17 +120,37 @@ async function limitModelCalls(patientId: string): Promise<void> {
 /**
  * The questions for this patient. The booked doctor decides them, with a list of their
  * own or by their field; without a booking, the type of doctor the patient picked does.
+ * A draft whose first words are rewritten keeps its list, also where the page does not
+ * know the booking.
  */
 async function questionsFor(
   patientId: string,
-  input: { appointmentId?: string; specialty?: string },
+  input: { appointmentId?: string; specialty?: string; replaces?: string },
 ): Promise<{ template: TemplateDefinition; own: DoctorQuestion[] | null }> {
   const booked = input.appointmentId
     ? await appointmentForReport(patientId, input.appointmentId)
     : null;
   const base = intakeTemplateFor(booked?.specialty ?? input.specialty ?? null);
-  const own = booked ? await questionSetOf(booked.doctorId) : null;
+  const own = booked
+    ? await questionSetOf(booked.doctorId)
+    : await listOfDraft(patientId, base.id, input.replaces);
   return { template: doctorTemplate(base, own), own };
+}
+
+/** The doctor's list of the patient's open draft, unless they now pick another field. */
+async function listOfDraft(patientId: string, templateId: string, draftId?: string) {
+  if (!draftId) return null;
+  const [draft] = await db
+    .select({ id: symptomSubmission.id, questions: symptomSubmission.questions })
+    .from(symptomSubmission)
+    .where(
+      and(
+        eq(symptomSubmission.patientId, patientId),
+        eq(symptomSubmission.templateId, templateId),
+        inArray(symptomSubmission.status, ["in_progress", "ready"]),
+      ),
+    );
+  return draft?.id === draftId ? draft.questions : null;
 }
 
 /** What the description left out, in the order the doctor needs it. */

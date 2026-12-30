@@ -149,6 +149,35 @@ describe("a patient of a doctor with their own questions", () => {
     expect((await answerAll(early.patientId, early.draft)).asked).toEqual(DENTIST);
   });
 
+  it("keeps them when the patient rewrites the first words on a page without the booking", async () => {
+    const doctorId = await aDentist();
+    await saveQuestions(doctorId, LIST);
+    const { patientId, draft } = await anIntakeFor(doctorId);
+    const again = (specialty: string, replaces: string) =>
+      startIntake(patientId, {
+        description: "My tooth hurts a lot.",
+        locale: "en",
+        specialty,
+        replaces,
+      });
+    const rewritten = await again("Dentist", draft.submissionId);
+    expect(rewritten.question).toMatchObject({ slot: "own_1", text: SMOKE });
+
+    // Another patient's draft lends nobody its questions.
+    const stranger = await aConsentingPatient();
+    const theirs = await startIntake(stranger, {
+      description: "My tooth hurts.",
+      locale: "en",
+      specialty: "Dentist",
+      replaces: rewritten.submissionId,
+    });
+    expect((await answerAll(stranger, theirs)).asked).toEqual(DENTIST);
+
+    // Another type of doctor is another set of questions.
+    const other = await again("Cardiologist", rewritten.submissionId);
+    expect((await answerAll(patientId, other)).asked).not.toContain("own_1");
+  });
+
   it("the answer stands under the question that was asked, also after the doctor replaced it", async () => {
     const doctorId = await aDentist();
     await saveQuestions(doctorId, LIST);

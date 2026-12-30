@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { errorText } from "@/i18n/app";
 import { questionProblem } from "@/lib/question-problem";
 import type { DoctorQuestions } from "@/lib/server/questions";
@@ -30,10 +31,12 @@ interface Card {
   /** The ready question it began as. With its words changed it is the doctor's own. */
   ready?: ReadyQuestion;
   text: Record<Locale, string>;
-  /** The language typed in last, which the others are translated from. */
+  /** The language the doctor writes in, which the others are translated from. */
   from: Locale;
   /** Filled in by the AI, and not touched or saved since. */
   translated: Locale[];
+  /** The words were changed after they were translated. */
+  outdated: boolean;
   /** These words are on the server already, so somebody has checked them. */
   saved: boolean;
   checked: boolean;
@@ -49,6 +52,7 @@ const cardOf = (id: number, ready?: ReadyQuestion): Card => ({
   text: ready?.text ?? EMPTY,
   from: "en",
   translated: [],
+  outdated: false,
   saved: false,
   checked: false,
   open: false,
@@ -61,6 +65,7 @@ const isOwn = ({ ready, text }: Card) =>
 export default function QuestionsForm({ initial }: { initial: DoctorQuestions }) {
   const router = useRouter();
   const nextId = useRef(initial.questions.length);
+  const writeOwn = useRef<HTMLButtonElement>(null);
   const [cards, setCards] = useState<Card[]>(() =>
     initial.questions.map((question, id) =>
       (OWN_SLOTS as readonly string[]).includes(question.key)
@@ -105,6 +110,7 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
         ? {
             text: result.data.text,
             translated: LOCALES.filter((locale) => locale !== from),
+            outdated: false,
             saved: false,
             checked: false,
             open: true,
@@ -119,10 +125,14 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
     for (const [index, card] of cards.entries()) {
       const wrong = isOwn(card) ? questionProblem(card.text) : null;
       if (!wrong) continue;
-      changeCard(card.id, () => ({ open: true }));
-      setProblem(
-        `Question ${index + 1}, ${NAMES[wrong.locale]}: ${errorText("en", wrong.code)}`,
-      );
+      // Shown at once: a field that is still folded away cannot take the cursor.
+      flushSync(() => {
+        changeCard(card.id, () => ({ open: true }));
+        setProblem(
+          `Question ${index + 1}, ${NAMES[wrong.locale]}: ${errorText("en", wrong.code)}`,
+        );
+      });
+      document.getElementById(`question-${card.id}-${wrong.locale}`)?.focus();
       return;
     }
     setState("saving");
@@ -142,8 +152,14 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
     // What was typed while it was being saved is a new change, not a saved one.
     setCards((all) =>
       all.map((card) =>
-        cards.includes(card)
-          ? { ...card, saved: isOwn(card), translated: [], checked: false }
+        cards.some(({ id, text }) => id === card.id && text === card.text)
+          ? {
+              ...card,
+              saved: isOwn(card),
+              translated: [],
+              outdated: false,
+              checked: false,
+            }
           : card,
       ),
     );
@@ -151,16 +167,28 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
     router.refresh();
   }
 
+  function remove(id: number) {
+    flushSync(() => change((all) => all.filter((card) => card.id !== id)));
+    writeOwn.current?.focus();
+  }
+
   const field = (card: Card, locale: Locale) => (
     <div key={locale} className="field">
       <span className="tools">
         <label htmlFor={`question-${card.id}-${locale}`}>{NAMES[locale]}</label>
         {card.translated.includes(locale) && (
-          <span className="tag pending">Translated by computer. Please check.</span>
+          <span id={`note-${card.id}-${locale}`} className="tag pending">
+            {card.outdated
+              ? "Made from your earlier words. Translate again."
+              : "Translated by computer. Please check."}
+          </span>
         )}
       </span>
       <textarea
         id={`question-${card.id}-${locale}`}
+        aria-describedby={
+          card.translated.includes(locale) ? `note-${card.id}-${locale}` : undefined
+        }
         rows={2}
         lang={locale === "roman_ur" ? "ur-Latn" : locale}
         dir={locale === "ur" || locale === "ps" ? "rtl" : "ltr"}
@@ -170,9 +198,11 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
         value={card.text[locale]}
         onChange={(event) => {
           const typed = event.target.value.replace(/\s*[\r\n]+\s*/g, " ");
-          changeCard(card.id, ({ text, translated }) => ({
+          changeCard(card.id, ({ text, from, translated, outdated }) => ({
             text: { ...text, [locale]: typed },
-            from: locale,
+            // Correcting a translation does not make it the text to translate from.
+            from: translated.length ? from : locale,
+            outdated: outdated || (translated.length > 0 && locale === from),
             translated: translated.filter((entry) => entry !== locale),
             saved: false,
             checked: false,
@@ -253,7 +283,7 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
               <button
                 type="button"
                 className="btn mini outline"
-                onClick={() => change((all) => all.filter(({ id }) => id !== card.id))}
+                onClick={() => remove(card.id)}
               >
                 Remove
               </button>
@@ -284,7 +314,12 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
               >
                 Add this question
               </button>
-              <button type="button" className="btn mini outline" onClick={() => add()}>
+              <button
+                ref={writeOwn}
+                type="button"
+                className="btn mini outline"
+                onClick={() => add()}
+              >
                 Write my own question
               </button>
             </div>

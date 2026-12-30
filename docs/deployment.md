@@ -256,19 +256,25 @@ rows written earlier stay in plain text until you run it. Do each database in th
 
 Migration `0017` of [ADR-0018](./adr/0018-each-doctor-their-own-questions.md) only adds, so
 an older release runs with it. That release does not know a doctor's own questions,
-though. Do this before you start it, on the same database:
+though. Do this for each database, `healthflow` and `healthflow_demo`:
 
 1. Back it up.
-2. Finish the intakes that are waiting for an answer to a doctor's list. The patients
-   keep what they said and can send it:
+2. Stop the service.
+3. Close the intakes that are waiting for an answer to a doctor's list. Those patients
+   have to describe their problem again. What they said stays in their health record:
 
    ```sql
-   update symptom_submission set status = 'ready', current_question_id = null
+   update symptom_submission set status = 'discarded', updated_at = now()
    where status = 'in_progress' and questions is not null;
    ```
 
-In the older release the answer to an own question stands under the name `own_1` in place
-of the question. Nothing is lost: the newer release shows the question again.
+4. Start the older release.
+
+There the answer to an own question stands under the name `own_1` in place of the
+question. A sent report is not changed by it, and the newer release shows the question
+again. A finished report that is not sent yet is different: when the patient changes an
+answer in the older release, the answers to own questions leave the report, and only the
+patient's own words still hold them.
 
 ## Environment variables
 

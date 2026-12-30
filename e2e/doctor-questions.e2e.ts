@@ -47,6 +47,9 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
   // Two of the five stay; one is added from the ready ones and one is written.
   for (let count = 0; count < 3; count += 1) {
     await card(page, 1).getByRole("button", { name: "Remove" }).click();
+    await expect(
+      page.getByRole("button", { name: "Write my own question" }),
+    ).toBeFocused();
   }
   await expect(card(page, 3)).toHaveCount(0);
   await page.getByLabel("Ready questions").selectOption("allergies");
@@ -67,7 +70,7 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
       hasText: `Question 4, Urdu: ${errorText("en", "question_language_missing")}`,
     }),
   ).toBeVisible();
-  await expect(own.getByLabel("Pashto")).toBeVisible();
+  await expect(own.getByLabel("Urdu", { exact: true })).toBeFocused();
 
   await own.getByRole("button", { name: "Translate from English" }).click();
   await expect(own.getByText("Translated by computer. Please check.")).toHaveCount(3);
@@ -75,10 +78,28 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
   // The translation has to be checked again before it can be saved.
   const checked = own.getByRole("checkbox");
   await expect(checked).not.toBeChecked();
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/doctor/questions")) sent += 1;
+  });
   await page.getByRole("button", { name: "Save my questions" }).click();
-  await expect(page.getByText("Questions saved.")).toHaveCount(0);
+  await expect(checked).toBeFocused();
+  expect(sent).toBe(0);
+  await expect(own.getByLabel("Pashto")).toHaveAccessibleDescription(
+    "Translated by computer. Please check.",
+  );
+  // Other words in English: the translations belong to the words before.
+  const outdated = own.getByText("Made from your earlier words. Translate again.");
+  await english.fill("Do you smoke?");
+  await expect(outdated).toHaveCount(3);
+  await english.fill("Do you smoke, and how much?");
+  await own.getByRole("button", { name: "Translate from English" }).click();
+  await expect(outdated).toHaveCount(0);
   await checked.check();
+  // Correcting a translation does not make it the text to translate from.
+  await own.getByLabel("Roman Urdu").fill("Kya aap cigarette peete hain?");
   await own.getByLabel("Roman Urdu").fill("Kya aap cigarette peete hain, aur kitni?");
+  await expect(own.getByRole("button", { name: "Translate from English" })).toBeVisible();
   await expect(own.getByText("Translated by computer. Please check.")).toHaveCount(2);
   await checked.check();
   await save(page);
