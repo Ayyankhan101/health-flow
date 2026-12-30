@@ -14,7 +14,7 @@ export default async function AdminAppointments({
 }: {
   searchParams: Promise<{ status?: string | string[]; day?: string | string[] }>;
 }) {
-  await requirePage("admin");
+  await requirePage("admin", "/admin/appointments");
   const query = await searchParams;
   const status = oneOf(query.status, STATUSES);
   const day = clinicDay(query.day);

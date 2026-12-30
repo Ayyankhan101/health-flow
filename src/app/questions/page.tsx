@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/server/session";
 export const dynamic = "force-dynamic";
 
 export default async function MyQuestions() {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "/questions");
   const { status } = await getOwnDoctorProfile(user.id);
 
   return (

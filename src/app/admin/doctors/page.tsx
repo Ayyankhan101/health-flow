@@ -13,7 +13,7 @@ export default async function AdminDoctors({
 }: {
   searchParams: Promise<{ q?: string | string[]; status?: string | string[] }>;
 }) {
-  await requirePage("admin");
+  await requirePage("admin", "/admin/doctors");
   const query = await searchParams;
   const q = typeof query.q === "string" ? query.q : "";
   const status = oneOf(query.status, STANDING);

@@ -12,7 +12,7 @@ const when = (time: Date | null) => (time ? formatInClinicTime(time.toISOString(
 
 /** The people who booked this doctor, and nobody else's patients. */
 export default async function MyPatients() {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "/patients");
   const patients = await orNotFound(doctorPatients(user.id));
   const photos = await demoPhotos(patients.map((patient) => patient.id));
 

@@ -236,6 +236,12 @@ export const APP_COPY = {
     "Aap ka waqt book ho gaya hai.",
     "ستاسو وخت ونیول شو.",
   ),
+  onlyPatientsBook: c(
+    "Only patients can book a visit.",
+    "صرف مریض اپائنٹمنٹ بک کر سکتے ہیں۔",
+    "Sirf mareez appointment book kar sakte hain.",
+    "یوازې ناروغان لیدنه نیولای شي.",
+  ),
   signInToBook: c(
     "Sign in to book",
     "بک کرنے کے لیے سائن ان کریں",

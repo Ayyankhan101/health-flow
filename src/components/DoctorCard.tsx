@@ -62,7 +62,9 @@ export default function DoctorCard({
         <Link className="btn outline" href={href}>
           {t("viewProfile")}
         </Link>
-        <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        {doctor.nextSlot && (
+          <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        )}
       </div>
     </article>
   );

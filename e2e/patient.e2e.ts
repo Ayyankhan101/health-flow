@@ -544,7 +544,10 @@ test("a patient moves a visit and then cancels it", async ({ page }) => {
 test("a visitor is asked to sign in before booking", async ({ page }) => {
   const doctor = await aDoctor();
   const picker = await chooseTime(page, doctor.name);
-  await expect(picker.getByRole("link", { name: t("signInToBook") })).toBeVisible();
+  const signIn = picker.getByRole("link", { name: t("signInToBook") });
+  await expect(signIn).toBeVisible();
+  // Signing in leads back to this doctor.
+  await expect(signIn).toHaveAttribute("href", /\/signin\?next=%2Fdoctors%2F/);
   await expect(picker.getByRole("button", { name: t("confirmBooking") })).toHaveCount(0);
 });
 

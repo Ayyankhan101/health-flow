@@ -26,7 +26,7 @@ export default async function AdminPatients({
 }: {
   searchParams: Promise<{ q?: string | string[]; account?: string | string[] }>;
 }) {
-  await requirePage("admin");
+  await requirePage("admin", "/admin/patients");
   const query = await searchParams;
   const q = openSearch(query.q);
   const account = oneOf(query.account, ACCOUNT);

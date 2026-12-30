@@ -5,17 +5,23 @@ import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { listDoctors } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
+import { queryText } from "@/lib/server/page";
 
 export const dynamic = "force-dynamic";
 
-type Query = Record<"q" | "city" | "specialty" | "gender", string | undefined>;
+type Query = Record<"q" | "city" | "specialty" | "gender", string | string[] | undefined>;
 
 export default async function Doctors({
   searchParams,
 }: {
   searchParams: Promise<Query>;
 }) {
-  const { q = "", city = "", specialty = "", gender = "" } = await searchParams;
+  // The same name twice in the address gives a list, which no filter can use.
+  const query = await searchParams;
+  const q = queryText(query.q);
+  const city = queryText(query.city);
+  const specialty = queryText(query.specialty);
+  const gender = queryText(query.gender);
   const locale = await getLocale();
   const t = translator(locale);
   const doctors = await listDoctors({ q, city, specialty, gender });

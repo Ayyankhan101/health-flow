@@ -18,6 +18,11 @@ export async function orNotFound<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+/** A text taken from the address: one value, or nothing when the name is repeated. */
+export function queryText(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
 /** An id taken from the address: kept only when it is one well-formed id. */
 export function queryUuid(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && isUuid(value) ? value : undefined;

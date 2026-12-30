@@ -29,8 +29,8 @@ export default async function Consultation({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requirePage("doctor", "patient");
   const { id } = await params;
+  const user = await requirePage("doctor", "patient", `/appointments/${id}`);
   if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
   const row = await orNotFound(doctorsAppointment(user.id, id));
   if (row.status === "missed") return <MissedVisit row={row} />;

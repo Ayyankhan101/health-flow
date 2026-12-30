@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Role } from "@/db/schema";
+import { signInPath } from "@/lib/next-path";
 import { SESSION_MAX_MS, homePathFor } from "@/packages/tenancy";
 import { logout, sessionUser, type SessionUser } from "./accounts";
 import { sessionCookieName, sessionCookieSecure } from "./http";
@@ -33,11 +34,21 @@ export async function endSession(): Promise<void> {
   (await cookies()).delete(sessionCookieName(process.env));
 }
 
-/** For pages: send strangers to sign-in and other roles to their own home. */
-export async function requirePage(...roles: Role[]): Promise<SessionUser> {
+/** A role that may open the page, or the page's own path, to come back to after signing in. */
+type PageRule = Role | `/${string}`;
+
+const isRole = (rule: PageRule): rule is Role => !rule.startsWith("/");
+
+/**
+ * For pages: send strangers to sign-in and other roles to their own home. Name the
+ * roles, and the page's own path when it can be returned to after signing in.
+ */
+export async function requirePage(...rules: PageRule[]): Promise<SessionUser> {
+  const roles = rules.filter(isRole);
+  const path = rules.find((rule) => !isRole(rule));
   const user = await currentUser();
-  if (!user) redirect("/signin");
+  if (!user) redirect(signInPath(path));
   if (roles.length > 0 && !roles.includes(user.role)) redirect(homePathFor(user.role));
-  if (user.role === "patient" && !user.verified) redirect("/verify");
+  if (user.role === "patient" && !user.verified) redirect(signInPath(path, "/verify"));
   return user;
 }

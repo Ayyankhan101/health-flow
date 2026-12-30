@@ -64,7 +64,9 @@ export default async function DoctorProfile({
           <Icon name="video" />
           {nextSlotLabel(doctor.nextSlot, locale)} · {t("pakistanTime")}
         </p>
-        <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        {doctor.nextSlot && (
+          <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import type { Gender } from "@/db/schema";
 import { resolveLocale } from "@/i18n/locale";
 import { hashWithSessionSecret } from "@/lib/crypto";
+import { safeNext, signInPath } from "@/lib/next-path";
 import { login, registerDoctor, registerPatient } from "@/lib/server/accounts";
 import { body, publicRoute, text } from "@/lib/server/api";
 import { AppError } from "@/lib/server/errors";
@@ -11,11 +12,21 @@ import { homePathFor } from "@/packages/tenancy";
 
 export const dynamic = "force-dynamic";
 
-async function signIn(identifier: string, password: string, ipHash: string) {
+/**
+ * `next` is the page the person came from. It is taken from the request, so it is checked
+ * here whatever the form did; a page for another role sends them home by itself.
+ */
+async function signIn(
+  identifier: string,
+  password: string,
+  ipHash: string,
+  next?: unknown,
+) {
   const { token, user } = await login({ identifier, password, ipHash });
   await setSessionCookie(token);
   const unverified = user.role === "patient" && !user.verified;
-  return { home: unverified ? "/verify" : homePathFor(user.role) };
+  if (unverified) return { home: signInPath(next, "/verify") };
+  return { home: safeNext(next) ?? homePathFor(user.role) };
 }
 
 async function register(
@@ -48,7 +59,12 @@ async function register(
         : "undisclosed") as Gender,
     });
   }
-  return signIn(account.email.trim() || account.mobile, account.password, ipHash);
+  return signIn(
+    account.email.trim() || account.mobile,
+    account.password,
+    ipHash,
+    data.next,
+  );
 }
 
 export async function POST(
@@ -67,7 +83,7 @@ export async function POST(
       const identifier = text(data.identifier);
       const limit = await consumeLoginRateLimits(ipHash, identifier);
       if (!limit.allowed) throw new AppError("rate_limited", 429);
-      return signIn(identifier, text(data.password), ipHash);
+      return signIn(identifier, text(data.password), ipHash, data.next);
     }
     if (action === "register") return register("patient", data, ipHash);
     if (action === "register-doctor") return register("doctor", data, ipHash);

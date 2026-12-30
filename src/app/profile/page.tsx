@@ -15,7 +15,7 @@ import type { Locale } from "@/packages/clinical-protocol";
 export const dynamic = "force-dynamic";
 
 export default async function Profile() {
-  const user = await requirePage("patient", "doctor", "admin");
+  const user = await requirePage("patient", "doctor", "admin", "/profile");
   if (user.role === "admin") redirect("/admin");
   if (user.role === "doctor") {
     return <DoctorProfile doctorId={user.id} doctorName={user.fullName} />;

@@ -26,7 +26,7 @@ export default async function Appointments({
 }: {
   searchParams: Promise<Query>;
 }) {
-  const user = await requirePage("patient", "doctor", "admin");
+  const user = await requirePage("patient", "doctor", "admin", "/appointments");
   if (user.role === "admin") redirect("/admin/appointments");
   if (user.role === "doctor") {
     return <DoctorList doctorId={user.id} query={await searchParams} />;

@@ -7,7 +7,7 @@ import { clinicDayKey, formatInClinicTime } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 export default async function Availability() {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "/availability");
   const profile = await getOwnDoctorProfile(user.id);
   const slots = profile.status === "approved" ? await ownSlots(user.id) : [];
 

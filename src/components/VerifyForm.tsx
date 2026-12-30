@@ -7,7 +7,14 @@ import type { Locale } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
 /** Ask for a code, then type it in. While testing, the code is shown right here. */
-export default function VerifyForm({ locale }: { locale: Locale }) {
+export default function VerifyForm({
+  locale,
+  next,
+}: {
+  locale: Locale;
+  /** The page the person came from, to return to once the contact is confirmed. */
+  next?: string | null;
+}) {
   const t = translator(locale);
   const router = useRouter();
   const [shownCode, setShownCode] = useState<string | null>(null);
@@ -36,7 +43,7 @@ export default function VerifyForm({ locale }: { locale: Locale }) {
       setBusy(false);
       return;
     }
-    router.push("/doctors");
+    router.push(next ?? "/doctors");
     router.refresh();
   }
 

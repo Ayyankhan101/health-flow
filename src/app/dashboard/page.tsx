@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 /** Where a doctor lands: today, what is next, and what is still open. */
 export default async function Dashboard() {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "/dashboard");
   const profile = await getOwnDoctorProfile(user.id);
   if (profile.status !== "approved") {
     return (

@@ -8,7 +8,7 @@ import { requirePage } from "@/lib/server/session";
 export const dynamic = "force-dynamic";
 
 export default async function Records() {
-  const user = await requirePage("patient");
+  const user = await requirePage("patient", "/records");
   const locale = await getLocale();
   const t = translator(locale);
   const record = await healthRecord(user.id);

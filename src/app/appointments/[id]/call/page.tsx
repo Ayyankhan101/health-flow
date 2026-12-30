@@ -13,8 +13,8 @@ import { formatInClinicTime } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 export default async function Call({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePage("patient", "doctor");
   const { id } = await params;
+  const user = await requirePage("patient", "doctor", `/appointments/${id}/call`);
   const locale = user.role === "doctor" ? "en" : await getLocale();
   const t = translator(locale);
   const back = user.role === "doctor" ? `/appointments/${id}` : "/appointments";
