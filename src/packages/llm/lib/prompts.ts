@@ -6,6 +6,10 @@ const MEANING_RULE = `Give the meaning of an expression, not its separate words.
 
 const VALUE_RULE = `"value" is a short rendering of what the patient said, always in English, whatever language they used, with every symptom they named. Add nothing. ${MEANING_RULE}`;
 
+/** A whole word: not the end or the beginning of another one, vowel signs included. */
+const word = (body: string) =>
+  new RegExp(`(?<![\\p{L}\\p{M}\\u200c])${body}(?![\\p{L}\\p{M}])`, "u");
+
 /**
  * Words the real model still read word by word, or as another one, with the rule
  * above. Pointing at them in the patient's own sentence is stronger. No native speaker
@@ -18,17 +22,31 @@ const EXPRESSIONS: { pattern: RegExp; means: string }[] = [
     means: "nausea",
   },
   // Common symptoms that it mixed up with each other: coughing became vomiting.
-  { pattern: /(?<!\p{L})ټوخ\p{L}*/u, means: "cough" },
-  { pattern: /(?<!\p{L})[کك]ان[ګگ]\p{L}*/u, means: "vomiting" },
-  { pattern: /(?<!\p{L})نس ?ناست\p{L}*/u, means: "loose stools" },
-  { pattern: /(?<!\p{L})ستون[یيى]\p{L}*/u, means: "throat" },
-  { pattern: /(?<!\p{L})(?<!ډک\p{L}* )(?:تش\p{L}* )?مت[یي]از\p{L}*/u, means: "urine" },
-  { pattern: /(?<!\p{L})ډک\p{L}* مت[یي]از\p{L}*/u, means: "stool" },
-  { pattern: /(?<!\p{L})م[یي]اشتن[یيىۍ] عادت\p{L}*/u, means: "menstrual period" },
-  // The same word means "of the mouth", so only with the verbs of sweating.
-  { pattern: /(?<!\p{L})خول[ېی] (?:کو|کېږ|راځ)\p{L}*/u, means: "sweating" },
-  { pattern: /(?<!\p{L})زنګ(?:ون|نو|ان)\p{L}*/u, means: "knee" },
-  { pattern: /(?<!\p{L})پړس\p{L}*/u, means: "swollen" },
+  { pattern: word("ټوخ\\p{L}*"), means: "cough" },
+  // The same letters also begin the Congo virus and other names.
+  {
+    pattern: word("[کك]ان[ګگ](?:[ېيیه]|و(?! (?:و[یي]روس|وائرس|تبه|بخار)))"),
+    means: "vomiting",
+  },
+  { pattern: word("نس ?ناست\\p{L}*"), means: "loose stools" },
+  { pattern: word("ستون[یيى]\\p{L}*"), means: "throat" },
+  // "Big urine" can be stool, so that is left to the model.
+  {
+    pattern: word("(?<!(?:ډک|غټ|لوی)\\p{L}* )(?:تش\\p{L}* )?مت[یي]از\\p{L}*"),
+    means: "urine",
+  },
+  { pattern: word("ډک\\p{L}* مت[یي]از\\p{L}*"), means: "stool" },
+  { pattern: word("م[یي]اشتن[یيىۍ] عادت\\p{L}*"), means: "menstrual period" },
+  // The same word means "mouth": only with the verbs of sweating, and not "from the mouth".
+  {
+    pattern: word(
+      "(?<!(?<!\\p{L})(?:د|له|په|پر|تر) )خول[ېی] (?:کو(?:م|ي|ی|و|ئ|ې)|کېږ\\p{L}*|راځ\\p{L}*)",
+    ),
+    means: "sweating",
+  },
+  // Not "زنګونه", which are telephone calls.
+  { pattern: word("زن[ګگ](?:ون(?:ونه|ونو|و)?|نون(?:ه|و)|ان(?:ه|و))"), means: "knee" },
+  { pattern: word("پړس\\p{L}*"), means: "swollen" },
 ];
 
 function expressionsIn(utterance: string): { said: string; means: string }[] {
@@ -115,10 +133,10 @@ Rules:
 - Keep the patient's own terms: "sugar" stays "sugar" and "gas" stays "gas". Never name an illness or a medicine the patient did not name.
 - ${MEANING_RULE}
 - What is in English already stays as it is. Write a word you cannot translate as it sounds, in English letters.
-- "english" has exactly one entry for each entry of "texts", in the same order.
+- Every text has a number. Give each translation under the number of its own text, and one for every number.
 
 Response schema:
-{"english":["<translation of the first text>","<translation of the second text>"]}`;
+{"english":{"1":"<translation of text 1>","2":"<translation of text 2>"}}`;
 
 const LANGUAGE: Record<EnglishRequest["locale"], string> = {
   en: "English",
@@ -132,6 +150,7 @@ export function buildEnglishUserMessage({ texts, locale }: EnglishRequest): stri
   return JSON.stringify({
     language: LANGUAGE[locale],
     ...(expressions.length > 0 ? { expressions } : {}),
-    texts,
+    // Numbered, so that one left out in the reply cannot move the others up.
+    texts: Object.fromEntries(texts.map((text, index) => [index + 1, text])),
   });
 }

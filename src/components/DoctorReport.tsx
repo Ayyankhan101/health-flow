@@ -17,6 +17,7 @@ export default function DoctorReport({
     content: ReportContent;
     original: ReportContent;
     english: English;
+    canTranslate: boolean;
     reviewed: boolean;
     version: number;
   };
@@ -40,7 +41,9 @@ export default function DoctorReport({
         locale="en"
         viewer="doctor"
         english={english}
-        translate={<TranslateButton appointmentId={appointmentId} />}
+        translate={
+          report.canTranslate && <TranslateButton appointmentId={appointmentId} />
+        }
         action={({ slot }) => {
           const made = content.items.find((item) => item.slot === slot)?.correction;
           if (!made) return null;

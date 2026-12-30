@@ -99,6 +99,9 @@ describe("the English a doctor reads", () => {
     ["د شپې خولې کوم", "خولې کوم", "sweating"],
     ["زنګون مې درد کوي", "زنګون", "knee"],
     ["لاس مې پړسېدلی دی", "پړسېدلی", "swollen"],
+    ["زنگون مې درد کوي", "زنگون", "knee"],
+    ["زنګنونه مې درد کوي", "زنګنونه", "knee"],
+    ["په کانګو کې مې وینه وه", "کانګو", "vomiting"],
   ])("gives the meaning of a Pashto symptom word: %s", (utterance, said, means) => {
     const message = JSON.parse(
       buildExtractionUserMessage(request("general.onset", "onset", utterance)),
@@ -110,6 +113,19 @@ describe("the English a doctor reads", () => {
     "زما په زړه کې درد دی",
     "زما زړه درد کوي او بدن مې درد کوي",
     "زړه مې نه بدېږي",
+    // Words that only look like one of those above.
+    "د خولې کونج مې ټپي دی",
+    "خولې کوچني زخمونه لري",
+    "وینه مې د خولې کوي",
+    "وینه مې له خولې راځي",
+    "ډېر زنګونه مې وکړل",
+    "لویې متیازې",
+    "د کانګو ویروس",
+    "کانگو وائرس کا ڈر ہے",
+    "کانگریس",
+    "اِمتیاز صاحب نے بھیجا ہے",
+    "ایک ستون سے ٹکر لگی",
+    "یوه ستونزه لرم",
     "two days",
   ])("points to nothing when the words mean what they say: %s", (said) => {
     const message = buildExtractionUserMessage(request("general.onset", "onset", said));

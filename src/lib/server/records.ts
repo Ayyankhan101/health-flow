@@ -16,7 +16,7 @@ import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
 import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
-import { englishOf } from "./english";
+import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
@@ -296,5 +296,10 @@ export async function patientHistory(doctorId: string, patientId: string) {
     subjectId: patientId,
     metadata: { entries: records.length, shared },
   });
-  return { patient: await getPatientProfile(patientId), records, shared };
+  return {
+    patient: await getPatientProfile(patientId),
+    records,
+    shared,
+    canTranslate: canTranslate(),
+  };
 }

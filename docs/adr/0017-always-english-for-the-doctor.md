@@ -10,12 +10,14 @@ Date: 2026-12-30. Adds to 0014 (what the doctor reads).
 - **The doctor can ask again.** Such a report says "Not in English yet" and offers "Translate to English". The button works only for a doctor who may read that report, while the patient's consent stands, 20 times a day for each doctor. It leaves an audit entry without content.
 - **The English stands first, marked "Translated by computer", with the patient's words under it.** The original is what counts. The English never becomes a line's value or a quote.
 - **It is kept beside the report, not in it.** `symptom_submission.english_cipher` is one encrypted map from each text to its English. Report versions, the first AI draft and "changed by the patient" stay as they are, and a text that leaves the report takes its English with it.
-- **The AI translates in full, close to the patient's words, and names nothing new.** Asked for "word for word" it kept the word order of Pashto, which a doctor cannot read. When the English names an illness or a medicine that the word list does not find in the original, the page says so.
-- **The warning check reads the English too, at Send.** Not during the questions, where a false alarm would end them.
+- **The AI translates in full, close to the patient's words, and names nothing new.** Asked for "word for word" it kept the word order of Pashto, which a doctor cannot read. When the English names an illness or a medicine from the word list (`guardrail.ts`) that is not in the original, the page says so. The list is short: an illness that is not on it, such as "hypertension", is not noticed.
+- **Every text has a number in the request and in the reply.** One that the AI leaves out stays without English; it cannot move the others to the wrong words.
+- **The warning check reads the English too**, at Send and when a doctor asks for it later. Not during the questions, where a false alarm would end them.
 - **The patient's own pages stay in the patient's language**, because they have to be able to check their words.
 
 ## Consequences
 
+- **Only Groq translates.** Without it in `LLM_PROVIDER` the page says "Not in English yet" and offers no button.
 - **An intake in another language costs one more AI request.** An intake in English costs none, unless it holds Urdu or Pashto letters. All of them count against the daily limit of the AI service.
 - **Roman Urdu in an intake done in English is not noticed.** The letters are the same as in English. The doctor then reads it as it was typed.
 - **"Known conditions" in the patient's profile are not translated.** They are not part of a report.

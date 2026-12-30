@@ -90,18 +90,18 @@ export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProv
 
 /**
  * Who puts the patient's words into English for the doctor, or null when none of the
- * services in `LLM_PROVIDER` can. The stand-in has to be asked for by name: its text
- * must never pass for a translation on a site that has no AI service.
+ * services in `LLM_PROVIDER` can. The stand-in has a setting of its own, for the tests:
+ * a site may run with `LLM_PROVIDER=fake`, and no doctor may read made-up English there.
  */
 export function createEnglishTranslator(
   env: NodeJS.ProcessEnv = process.env,
 ): EnglishTranslator | null {
-  const names = providerNames(env);
-  if (names.includes("groq") && env.GROQ_API_KEY) {
+  if (env.ENGLISH_PROVIDER === "fake") return new FakeEnglishTranslator();
+  if (providerNames(env).includes("groq") && env.GROQ_API_KEY) {
     return new GroqEnglishTranslator({
       apiKey: env.GROQ_API_KEY,
       model: env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL,
     });
   }
-  return names.includes("fake") ? new FakeEnglishTranslator() : null;
+  return null;
 }

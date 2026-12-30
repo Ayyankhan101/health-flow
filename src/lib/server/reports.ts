@@ -167,7 +167,7 @@ export function withoutCorrections(content: ReportContent): ReportContent {
 }
 
 /** The warning a report carries once these texts are read as well. */
-function withWarning(content: ReportContent, texts: string[]): ReportContent {
+export function withWarning(content: ReportContent, texts: string[]): ReportContent {
   const found = evaluateRedFlagsAnyLanguage(texts.join("\n"), content.locale);
   return found && content.redFlag?.severity !== "emergency"
     ? { ...content, redFlag: { ruleId: found.id, severity: found.severity } }
@@ -350,6 +350,10 @@ export async function saveReport(
 ): Promise<{ redFlag: RedFlag | null }> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
+  // Checked again under the lock. Here it keeps words that will be refused from the AI.
+  if ((await reportHolder(patientId, submission.id)).reviewed) {
+    throw new AppError("already_reviewed", 409);
+  }
   const made =
     submission.status === "ready" || submission.status === "submitted"
       ? await englishForSending(patientId, submission.id, edits, translator)

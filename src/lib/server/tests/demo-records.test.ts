@@ -1,8 +1,15 @@
 /** Four fictional patients whose health record shows what one looks like. */
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db, getPool } from "@/db/client";
-import { doctorProfile, symptomSubmission, userAccount } from "@/db/schema";
+import {
+  appointment,
+  availabilitySlot,
+  doctorProfile,
+  notification,
+  symptomSubmission,
+  userAccount,
+} from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { contactIndex } from "@/lib/crypto";
 import { textsForEnglish } from "@/lib/english";
@@ -11,10 +18,17 @@ import {
   findUnsafeContent,
   hasUrduLetters,
 } from "@/packages/clinical-protocol";
-import { makeDemoRecords } from "../../../../scripts/demo-records";
+import { demoDatabaseUrl, makeDemoRecords } from "../../../../scripts/demo-records";
 import { createAdmin, login } from "../accounts";
+import { bookAppointment } from "../appointments";
 import { healthRecord, patientHistory } from "../records";
-import { PASSWORD, aPatient, aSubmittedReport, anApprovedDoctor } from "./fixtures";
+import {
+  PASSWORD,
+  aPatient,
+  aSlot,
+  aSubmittedReport,
+  anApprovedDoctor,
+} from "./fixtures";
 
 const CONFIRM = "this-is-a-demo-database";
 const EMAILS = ["en", "ur", "roman", "ps"].map(
@@ -36,7 +50,12 @@ async function aDemoDatabase({ admin = true, fields = SPECIALTY_QUESTIONS.length
   for (const [index, { specialty }] of SPECIALTY_QUESTIONS.slice(0, fields).entries()) {
     await anApprovedDoctor({ email: `doctor0${index + 1}@demo.example.test`, specialty });
   }
-  await aSubmittedReport(await aPatient("Somebody Else"));
+  // Another patient with a visit, and a time that is still open, at the family doctor.
+  const patientId = await aPatient("Somebody Else");
+  const submissionId = await aSubmittedReport(patientId);
+  const doctorId = await doctor01();
+  await bookAppointment(patientId, { slotId: (await aSlot(doctorId)).id, submissionId });
+  await aSlot(doctorId, 30);
 }
 
 const ownAccounts = () =>
@@ -85,6 +104,31 @@ async function others() {
       .select()
       .from(symptomSubmission)
       .where(own.length ? notInArray(symptomSubmission.patientId, own) : undefined),
+    // The times and notices of the doctors that do not belong to these four.
+    times: await db
+      .select()
+      .from(availabilitySlot)
+      .where(
+        own.length
+          ? sql`not exists (select 1 from appointment a
+              where a.patient_id in ${own} and a.doctor_id = ${availabilitySlot.doctorId}
+                and a.starts_at = ${availabilitySlot.startsAt})`
+          : undefined,
+      )
+      .orderBy(availabilitySlot.id),
+    notices: await db
+      .select({ notice: notification })
+      .from(notification)
+      .leftJoin(appointment, eq(appointment.id, notification.appointmentId))
+      .where(
+        own.length
+          ? and(
+              notInArray(notification.userId, own),
+              or(isNull(appointment.id), notInArray(appointment.patientId, own)),
+            )
+          : undefined,
+      )
+      .orderBy(notification.id),
   };
 }
 
@@ -235,7 +279,9 @@ describe("on a demo database", () => {
     );
     expect(today).toEqual([]);
     const { rows: unread } = await getPool().query(
-      "select 1 from notification where read_at is null and appointment_id is not null",
+      `select 1 from notification n join appointment a on a.id = n.appointment_id
+       where n.read_at is null and a.patient_id = any($1)`,
+      [own],
     );
     expect(unread).toEqual([]);
 
@@ -282,6 +328,34 @@ describe("refuses and writes nothing", () => {
       .where(and(eq(symptomSubmission.status, "in_progress")));
     expect(visits).toEqual([]);
   };
+
+  it("unless the settings say that this is the demo", () => {
+    const demo = {
+      DATA_MODE: "demo",
+      DEMO_DATABASE_URL: "postgres://demo",
+      DEMO_PHONE_ENCRYPTION_KEY: "k",
+      DEMO_SESSION_SECRET: "s",
+    };
+    expect(demoDatabaseUrl(demo)).toBe("postgres://demo");
+    for (const DATA_MODE of [undefined, "real"]) {
+      expect(() =>
+        demoDatabaseUrl({ ...demo, DATA_MODE, DATABASE_URL: "postgres://real" }),
+      ).toThrow("DATA_MODE=demo");
+    }
+  });
+
+  it("when somebody who is not a patient holds one of the addresses", async () => {
+    await aDemoDatabase();
+    const id = await anApprovedDoctor({ email: EMAILS[0] });
+    const before = await others();
+    await expect(makeDemoRecords(CONFIRM)).rejects.toThrow("not a patient");
+    expect(await others()).toEqual(before);
+    const [row] = await ownAccounts();
+    expect(row!.id).toBe(id);
+    expect((await login({ identifier: EMAILS[0]!, password: PASSWORD })).user.id).toBe(
+      id,
+    );
+  });
 
   it("without the confirmation word", async () => {
     await aDemoDatabase();

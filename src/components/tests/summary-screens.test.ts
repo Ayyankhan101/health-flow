@@ -298,6 +298,7 @@ describe("the summary on the doctor's page", () => {
           content: summary,
           original: summary,
           english: {},
+    canTranslate: true,
           reviewed: false,
           version: 2,
         },
@@ -308,6 +309,7 @@ describe("the summary on the doctor's page", () => {
     content: corrected,
     original: summary,
     english: {},
+    canTranslate: true,
     reviewed: true,
     version: 3,
   };
@@ -351,11 +353,18 @@ describe("a summary in another language, on the doctor's page", () => {
       line("duration", "jumay se", "jumay se"),
     ],
   };
-  const page = (english: Record<string, string>) =>
+  const page = (english: Record<string, string>, canTranslate = true) =>
     renderToStaticMarkup(
       createElement(DoctorReport, {
         appointmentId: "visit",
-        report: { content, original: content, english, reviewed: false, version: 2 },
+        report: {
+          content,
+          original: content,
+          english,
+          canTranslate,
+          reviewed: false,
+          version: 2,
+        },
       }),
     );
   const button = ">Translate to English</button>";
@@ -386,6 +395,12 @@ describe("a summary in another language, on the doctor's page", () => {
     expect(html).not.toContain("Translated by computer");
   });
 
+  it("offers no button when no service can translate", () => {
+    const html = page({}, false);
+    expect(html).toContain("Not in English yet");
+    expect(html).not.toContain(button);
+  });
+
   it("warns when only the translation names an illness", () => {
     const html = page({
       [words]: "I have an ulcer since Friday",
@@ -408,15 +423,21 @@ describe("a summary in another language, on the doctor's page", () => {
       note: null,
       prescription: null,
     };
-    const card = (english: Record<string, string>, audience: "doctor" | "patient") =>
+    const card = (
+      english: Record<string, string>,
+      audience: "doctor" | "patient",
+      canTranslate = true,
+    ) =>
       renderToStaticMarkup(
         createElement(RecordCard, {
           entry: { ...entry, english },
           locale: "en",
           audience,
+          canTranslate,
         }),
       );
     expect(card({}, "doctor")).toContain(button);
+    expect(card({}, "doctor", false)).not.toContain(button);
     expect(card({ [words]: "Belly pain", "jumay se": "Friday" }, "doctor")).toContain(
       "Translated by computer",
     );

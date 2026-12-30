@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
+import { symptomSubmission } from "@/db/schema";
 import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm";
 import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
@@ -9,7 +11,7 @@ import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english
 import { AppError } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
 import { canReadHistory } from "./records";
-import { latestVersion, lockReport } from "./reports";
+import { latestVersion, lockReport, withWarning } from "./reports";
 import { readableAppointment } from "./review";
 
 /**
@@ -58,8 +60,16 @@ export async function translateReport(
 
   await db.transaction(async (tx) => {
     await lockReport(tx, submissionId);
-    const now = await latestVersion(tx, submissionId);
-    await keepEnglish(tx, submissionId, now!.content, made);
+    const { content } = (await latestVersion(tx, submissionId))!;
+    const english = await keepEnglish(tx, submissionId, content, made);
+    // The doctor's list of visits reads the warning from here.
+    const { redFlag } = withWarning(content, Object.values(english));
+    if (redFlag) {
+      await tx
+        .update(symptomSubmission)
+        .set({ redFlagRuleId: redFlag.ruleId })
+        .where(eq(symptomSubmission.id, submissionId));
+    }
     await appendAuditTx(tx, {
       actorType: "doctor",
       actorId: doctorId,

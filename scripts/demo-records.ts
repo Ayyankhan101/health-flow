@@ -44,8 +44,8 @@ import { STORIES, type Story, type Telling, type Visit } from "./demo-stories";
  *
  *   DEMO_RECORDS_CONFIRM=this-is-a-demo-database npx tsx scripts/demo-records.ts
  *
- * It uses the database and the key of the app's own settings (DATA_MODE decides which
- * ones). Nothing is read from .env, so a forgotten value stops the run. It writes only
+ * It uses the demo database and the demo key of the app's own settings, and runs only
+ * with DATA_MODE=demo. Nothing is read from .env, so a forgotten value stops the run. It writes only
  * to its own four accounts, and to the doctors it needs a time and a visit with. They
  * sign in with the password the demo doctors have.
  */
@@ -360,6 +360,13 @@ async function isFinished(account: { id: string; createdAt: Date }) {
 
 /** Removes a half-made patient the way the app does, and the past times opened for them. */
 async function removeHalfMade(patientId: string) {
+  // The app tells a doctor about a coming visit that goes. Nobody has to know this one.
+  await db
+    .update(appointment)
+    .set({ status: "cancelled" })
+    .where(
+      and(eq(appointment.patientId, patientId), eq(appointment.status, "confirmed")),
+    );
   await db.delete(availabilitySlot).where(
     sql`${availabilitySlot.startsAt} < now() and exists (
       select 1 from appointment a where a.patient_id = ${patientId}
@@ -428,6 +435,12 @@ export async function makeDemoRecords(confirmation: string | undefined) {
       "This database has no demo administrator, or the key is not its own. Nothing was written.",
     );
   }
+  for (const { email } of STORIES) {
+    const holder = await accountOf(email);
+    if (holder && holder.role !== "patient") {
+      throw new Error(`${email} is not a patient here. Nothing was written.`);
+    }
+  }
   const doctors = await doctorsFor(STORIES);
   const { passwordHash } = (await accountOf(FAMILY_DOCTOR))!;
 
@@ -446,10 +459,19 @@ export async function makeDemoRecords(confirmation: string | undefined) {
   return { made, kept };
 }
 
+/** The demo database of these settings. Real data has a database of its own. */
+export function demoDatabaseUrl(env: Record<string, string | undefined> = process.env) {
+  const { mode, databaseUrl } = dataConfig(env);
+  if (mode !== "demo") {
+    throw new Error(
+      "Refusing to run without DATA_MODE=demo: this would be the real data.",
+    );
+  }
+  return databaseUrl!;
+}
+
 async function main() {
-  const { databaseUrl } = dataConfig();
-  if (!databaseUrl) throw new Error("No database is set for this DATA_MODE.");
-  const { hostname, pathname } = new URL(databaseUrl);
+  const { hostname, pathname } = new URL(demoDatabaseUrl());
   console.log(`Target database: ${hostname}${pathname}`);
   const { made, kept } = await makeDemoRecords(process.env.DEMO_RECORDS_CONFIRM);
   console.log(`Made: ${made.join(", ") || "none"}`);

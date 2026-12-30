@@ -5,7 +5,7 @@ import { db } from "@/db/client";
 import { appointment, auditEvent, reportVersion, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import type { EnglishRequest, EnglishTranslator, LlmProvider } from "@/packages/llm";
-import { bookAppointment } from "../appointments";
+import { bookAppointment, doctorAppointments } from "../appointments";
 import { grantConsent, withdrawConsent } from "../consent";
 import { finishConsultation } from "../consultation";
 import { answerFollowUp, removeDraft, startIntake } from "../intake";
@@ -129,6 +129,27 @@ describe("when the patient sends", () => {
     const { english } = await appointmentReport(doctorId, id);
     expect(english[COUGH]).toBe("I have had a cough for two days");
     expect(english["تین دن"]).toBeTruthy();
+    // Written over once more: the English of the words that are gone goes with them.
+    await saveReport(patientId, submissionId, { duration: "چار دن" }, again.translator);
+    const later = await appointmentReport(doctorId, id);
+    expect(Object.keys(later.english).sort()).toEqual([COUGH, SCHOOL, "چار دن"].sort());
+  });
+
+  it("sends nothing to the service when a doctor has checked the report", async () => {
+    const { patientId, submissionId, doctorId, id } = await atTheDoctor();
+    await reviewReport(doctorId, id, {});
+    const { asked, translator } = speaks({});
+    await expect(
+      saveReport(patientId, submissionId, { duration: "تین دن" }, translator),
+    ).rejects.toMatchObject({ code: "already_reviewed" });
+    expect(asked).toEqual([]);
+  });
+
+  it("keeps the warning from the patient's own words when the service fails", async () => {
+    const { patientId, submissionId } = await aFinishedDraft();
+    const edit = { duration: "سینے میں درد ہے اور سانس نہیں آ رہی" };
+    const saved = await saveReport(patientId, submissionId, edit, broken);
+    expect(saved.redFlag?.severity).toBe("emergency");
   });
 
   it.each([
@@ -220,6 +241,18 @@ describe("the doctor's button", () => {
     expect(JSON.stringify(events)).not.toMatch(/cough|کھانسی/);
   });
 
+  it("shows a warning that only the English gives", async () => {
+    const { doctorId, id } = await atTheDoctor();
+    expect((await appointmentReport(doctorId, id)).content.redFlag).toBeNull();
+    const { translator } = speaks({ [SCHOOL]: "I have chest pain and cannot breathe" });
+    await translateReport(doctorId, id, translator);
+    const { content } = await appointmentReport(doctorId, id);
+    expect(content.redFlag?.severity).toBe("emergency");
+    // In the doctor's list of visits as well.
+    const [visit] = (await doctorAppointments(doctorId)).filter((row) => row.id === id);
+    expect(visit!.redFlag?.severity).toBe("emergency");
+  });
+
   it("says so when it did not work, and nothing is kept", async () => {
     const { doctorId, id, submissionId } = await atTheDoctor();
     const nothing: EnglishTranslator = {
@@ -240,7 +273,12 @@ describe("the doctor's button", () => {
       id: "slow",
       toEnglish: async ({ texts }) => {
         const other = speaks({ "تین دن": "Three days" });
-        await saveReport(patientId, submissionId, { duration: "تین دن" }, other.translator);
+        await saveReport(
+          patientId,
+          submissionId,
+          { duration: "تین دن" },
+          other.translator,
+        );
         return texts.map((text) => `late ${text.length}`);
       },
     };
@@ -297,7 +335,11 @@ describe("in the patient's history", () => {
     await finishConsultation(visit.doctorId, visit.id, { notes: "Rest" }, visit.startsAt);
     const nextDoctor = await anApprovedDoctor();
     const slot = await aSlot(nextDoctor, 48);
-    return { ...visit, nextDoctor, book: () => bookAppointment(visit.patientId, { slotId: slot.id }) };
+    return {
+      ...visit,
+      nextDoctor,
+      book: () => bookAppointment(visit.patientId, { slotId: slot.id }),
+    };
   }
 
   it("a doctor reads the English, and can ask for it, while the record is shared", async () => {
@@ -305,14 +347,18 @@ describe("in the patient's history", () => {
     const { translator } = speaks({ [COUGH]: "I have had a cough for two days" });
     const refused = { code: "not_found" };
     // Not before this doctor holds a visit of their own.
-    await expect(translateReport(nextDoctor, id, translator)).rejects.toMatchObject(refused);
+    await expect(translateReport(nextDoctor, id, translator)).rejects.toMatchObject(
+      refused,
+    );
     await book();
     await translateReport(nextDoctor, id, translator);
     const [entry] = (await patientHistory(nextDoctor, patientId)).records;
     expect(entry!.english[COUGH]).toBe("I have had a cough for two days");
     // And not after the patient stopped sharing.
     await withdrawConsent(patientId);
-    await expect(translateReport(nextDoctor, id, translator)).rejects.toMatchObject(refused);
+    await expect(translateReport(nextDoctor, id, translator)).rejects.toMatchObject(
+      refused,
+    );
   });
 
   it("another doctor's report stays closed until that doctor has checked it", async () => {

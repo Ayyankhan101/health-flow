@@ -178,8 +178,9 @@ runuser -u healthflow -- env HOME=/var/lib/healthflow \
   DEMO_RECORDS_CONFIRM=this-is-a-demo-database npx tsx scripts/demo-records.ts
 ```
 
-It writes to the database that `DATA_MODE` selects and prints its address first; it
-stops when that database has no demo administrator. The Urdu, Roman Urdu and Pashto
+It runs only with `DATA_MODE=demo`, prints the address of the demo database first, and
+stops when that database has no demo administrator. The coming visits are about ten days
+ahead of the day it runs; after that they are in the past. The Urdu, Roman Urdu and Pashto
 texts were not checked by a native speaker, nor the medical content by a doctor.
 
 While the site is in demo mode:
@@ -277,7 +278,7 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. On Vercel it is set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
-| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
+| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. `groq` also puts the patient's words into English for the doctor; without it the doctor reads the original. |
 | `VERIFICATION_DELIVERY` | No | Off when unset or `off`; any other unknown value stops the build. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
 | `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the payment step with a simulated pay button; no money moves. Only appointments booked while it is on need paying for. |
 | `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |

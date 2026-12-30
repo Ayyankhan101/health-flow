@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { symptomSubmission } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
 import { textsForEnglish, type English } from "@/lib/english";
-import type { EnglishTranslator } from "@/packages/llm";
+import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm";
 import type { Tx } from "./audit";
 import type { ReportContent } from "./reports";
 
@@ -24,6 +24,9 @@ export async function englishOf(
     .where(eq(symptomSubmission.id, submissionId));
   return row?.cipher ? (JSON.parse(decryptString(row.cipher)) as English) : {};
 }
+
+/** Without a service there is nothing behind the doctor's button. */
+export const canTranslate = () => createEnglishTranslator() !== null;
 
 export const isInEnglish = (content: ReportContent, english: English) =>
   missingFrom(content, english).length === 0;

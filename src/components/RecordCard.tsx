@@ -14,11 +14,14 @@ export default function RecordCard({
   entry,
   locale,
   audience = "patient",
+  canTranslate = false,
 }: {
   /** With the English when a doctor reads it; a patient has their own words. */
   entry: RecordEntry & { english?: English };
   locale: Locale;
   audience?: Audience;
+  /** Whether a doctor can ask for the English that is missing. */
+  canTranslate?: boolean;
 }) {
   const t = translator(locale);
   const label = (key: Parameters<typeof recordLabel>[2]) =>
@@ -104,7 +107,9 @@ export default function RecordCard({
             locale={locale}
             viewer={audience}
             english={entry.english}
-            translate={<TranslateButton appointmentId={entry.appointmentId} />}
+            translate={
+              canTranslate && <TranslateButton appointmentId={entry.appointmentId} />
+            }
           />
         </details>
       )}
