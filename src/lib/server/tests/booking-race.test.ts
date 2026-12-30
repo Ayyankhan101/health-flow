@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, getPool } from "@/db/client";
-import { appointment, userAccount } from "@/db/schema";
+import { appointment, reportVersion, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { FakePaymentProvider } from "@/packages/payments";
 import { decideDoctor, setPatientActive } from "../admin";
@@ -53,6 +53,26 @@ async function whileChanging<T>(
     return running;
   } finally {
     other.release();
+  }
+}
+
+/** Starts each piece of work while a lock is held that all of them need, then lets go. */
+async function stoppedAt(lock: string, id: string, works: (() => Promise<unknown>)[]) {
+  const gate = await getPool().connect();
+  try {
+    await gate.query("begin");
+    await gate.query(lock, [id]);
+    const running: Promise<unknown>[] = [];
+    for (const work of works) {
+      const one = work();
+      one.catch(() => {});
+      running.push(one);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    await gate.query("commit");
+    return await Promise.allSettled(running);
+  } finally {
+    gate.release();
   }
 }
 
@@ -287,6 +307,106 @@ describe("a booking that meets a suspension or a deactivation at the same moment
         }
       }
       expect(await statusesOf(patientId)).not.toContain("confirmed");
+    }
+  });
+});
+
+describe("a review that meets the end of its visit at the same moment", () => {
+  const ends: [string, (visit: { doctorId: string; id: string; end: Date }) => Promise<void>][] =
+    [
+      [
+        "cancelled",
+        ({ doctorId, id }) => cancelAppointment({ id: doctorId, role: "doctor" }, id),
+      ],
+      ["missed", ({ doctorId, id, end }) => markMissed(doctorId, id, end)],
+    ];
+
+  it.each(ends)("is refused when the visit was just %s", async (status, finish) => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    const submissionId = await describeFor(patientId, id);
+    const end = new Date(slot.startsAt.getTime() + 60 * 60_000);
+
+    const [ended, reviewed] = await overlapping(
+      () => finish({ doctorId, id, end }),
+      () => reviewReport(doctorId, id, {}),
+    );
+
+    expect(ended!.status).toBe("fulfilled");
+    expect(reviewed).toMatchObject({
+      status: "rejected",
+      reason: { code: "not_confirmed" },
+    });
+    const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+    expect(visit).toMatchObject({ status, reviewedAt: null });
+    // The doctor's version is not kept either.
+    const versions = await db
+      .select({ kind: reportVersion.kind })
+      .from(reportVersion)
+      .where(eq(reportVersion.submissionId, submissionId));
+    expect(versions.map((version) => version.kind)).not.toContain("doctor");
+  });
+});
+
+describe("a suspension that meets the doctor's own work on a visit", () => {
+  const works: Record<string, (doctorId: string, id: string, start: Date) => Promise<void>> =
+    {
+      "a reviewed report": (doctorId, id) => reviewReport(doctorId, id, {}),
+      "a cancelled visit": (doctorId, id) =>
+        cancelAppointment({ id: doctorId, role: "doctor" }, id),
+      "a finished visit": (doctorId, id, start) =>
+        finishConsultation(doctorId, id, { notes: "Seen." }, start),
+    };
+
+  /** Where both are stopped half-way, so that each holds what it took before this. */
+  const stops: Record<string, string> = {
+    "the patient's account":
+      "select 1 from user_account where id = (select patient_id from appointment where id = $1) for update",
+    "the doctor's account":
+      "select 1 from user_account where id = (select doctor_id from appointment where id = $1) for update",
+    "the visit": "select 1 from appointment where id = $1 for update",
+    "the audit log":
+      "select pg_advisory_xact_lock(918273645) from appointment where id = $1",
+  };
+
+  const cases = Object.keys(works).flatMap((work) =>
+    Object.keys(stops).map((stop) => [work, stop] as const),
+  );
+
+  it.each(cases)("%s never fails for it, stopped at %s", async (name, stop) => {
+    const admin = await anAdmin();
+    for (const suspendedFirst of [true, false]) {
+      const patientId = await aPatient();
+      const doctorId = await anApprovedDoctor();
+      const slot = await aSlot(doctorId);
+      const { id } = await bookAppointment(patientId, { slotId: slot.id });
+      if (name === "a reviewed report") await describeFor(patientId, id);
+      const suspend = () => decideDoctor(admin, doctorId, "suspended");
+      const work = () => works[name]!(doctorId, id, slot.startsAt);
+
+      const results = await stoppedAt(
+        stops[stop]!,
+        id,
+        suspendedFirst ? [suspend, work] : [work, suspend],
+      );
+
+      const [suspension, done] = suspendedFirst ? results : [results[1], results[0]];
+      expect(suspension).toMatchObject({ status: "fulfilled" });
+      // The suspension cancels the visit, so work that comes second is told so.
+      if (done!.status === "rejected") {
+        expect(done!.reason).toMatchObject({ code: "not_confirmed" });
+      }
+      const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+      expect(visit!.status).toBe(
+        name === "a finished visit" && done!.status === "fulfilled"
+          ? "completed"
+          : "cancelled",
+      );
+      expect(visit!.reviewedAt !== null).toBe(
+        name === "a reviewed report" && done!.status === "fulfilled",
+      );
     }
   });
 });
