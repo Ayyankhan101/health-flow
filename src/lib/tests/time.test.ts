@@ -6,6 +6,7 @@ import {
   clinicClock,
   formatClinicDay,
   formatInClinicTime,
+  inPashto,
   sameClinicDay,
 } from "../time";
 
@@ -51,6 +52,38 @@ describe("clinic time", () => {
       );
       expect(month, locale).toContain("2026");
     }
+  });
+
+  it("puts the names in Pashto that a browser without them leaves out", () => {
+    const plain = (text: string) => text.replace(/\s/g, " ");
+    // What Chrome writes for these, next to what the server writes.
+    expect(inPashto("2026 M07 6, Mon 11:05 AM")).toBe(
+      plain(formatInClinicTime("2026-07-06T06:05:00Z", "ps")),
+    );
+    expect(inPashto("7:07 PM")).toBe(plain(clinicClock("2026-12-30T14:07:00Z", "ps")));
+    for (let month = 1; month <= 12; month += 1) {
+      const mm = String(month).padStart(2, "0");
+      expect(inPashto(`2026 M${mm}`)).toBe(
+        formatClinicDay(`2026-${mm}-10`, "ps", { month: "long", year: "numeric" }),
+      );
+    }
+    for (const [index, day] of [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+    ].entries()) {
+      expect(inPashto(day)).toBe(
+        formatClinicDay(`2026-01-${String(4 + index).padStart(2, "0")}`, "ps", {
+          weekday: "short",
+        }),
+      );
+    }
+    // A browser that knows Pashto is left alone.
+    expect(inPashto("۲۰۲۶ جولای ۶")).toBe("۲۰۲۶ جولای ۶");
   });
 
   it("compares calendar days in Karachi", () => {

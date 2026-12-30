@@ -14,15 +14,48 @@ function intlTag(locale: string): string {
   return locale === "ps" ? "ps-PK" : locale;
 }
 
+const PASHTO_MONTHS =
+  "جنوري فبروري مارچ اپریل مۍ جون جولای اګست سېپتمبر اکتوبر نومبر دسمبر".split(" ");
+const PASHTO_NAMES: Record<string, string> = {
+  Sun: "يونۍ",
+  Mon: "دونۍ",
+  Tue: "درېنۍ",
+  Wed: "څلرنۍ",
+  Thu: "پينځنۍ",
+  Fri: "جمعه",
+  Sat: "اونۍ",
+  AM: "غ.م.",
+  PM: "غ.و.",
+};
+
+/**
+ * Chrome has no Pashto dates: it writes "2026 M07 6, Mon" where the server writes the
+ * names. Puts in the server's names and digits; a text that has them stays as it is.
+ */
+export function inPashto(text: string): string {
+  return text
+    .replace(/\bM(\d\d)\b/g, (found, month) => PASHTO_MONTHS[Number(month) - 1] ?? found)
+    .replace(/\b[A-Z][A-Za-z]+\b/g, (name) => PASHTO_NAMES[name] ?? name)
+    .replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!);
+}
+
+/** A date in the reader's language, always on the clinic's clock. */
+function write(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
+  const text = date.toLocaleString(intlTag(locale), {
+    ...options,
+    timeZone: CLINIC_TIME_ZONE,
+  });
+  return locale === "ps" ? inPashto(text) : text;
+}
+
 export function formatInClinicTime(value: string, locale = "en-GB"): string {
-  return new Date(value).toLocaleString(intlTag(locale), {
+  return write(new Date(value), locale, {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: CLINIC_TIME_ZONE,
   });
 }
 
@@ -65,17 +98,13 @@ export function formatClinicDay(
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  return noonOf(dayKey).toLocaleDateString(intlTag(locale), {
-    ...options,
-    timeZone: CLINIC_TIME_ZONE,
-  });
+  return write(noonOf(dayKey), locale, options);
 }
 
 export function clinicClock(value: string | Date, locale = "en-GB"): string {
-  return new Date(value).toLocaleTimeString(intlTag(locale === "en" ? "en-GB" : locale), {
+  return write(new Date(value), locale === "en" ? "en-GB" : locale, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: CLINIC_TIME_ZONE,
   });
 }
