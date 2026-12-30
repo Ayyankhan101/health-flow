@@ -61,6 +61,10 @@ export const SECTION_LABELS: Record<Section, Record<Locale, string>> = {
   },
 };
 
+/** The lines for questions in a doctor's own words. Their label is the question. */
+export const OWN_SLOTS = ["own_1", "own_2", "own_3", "own_4", "own_5"] as const;
+export type OwnSlotKey = (typeof OWN_SLOTS)[number];
+
 export type SlotKey =
   | "chief_complaint"
   | "onset"
@@ -89,6 +93,7 @@ export type SlotKey =
   | "side_effects"
   | "new_symptoms"
   | "questions_for_doctor"
+  | OwnSlotKey
   | SpecialtySlotKey;
 
 export type SlotValueKind = "text" | "duration" | "scale" | "choice" | "list" | "boolean";

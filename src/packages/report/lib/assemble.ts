@@ -4,12 +4,11 @@ import {
   SECTION_LABELS,
   SECTIONS,
   getSlot,
-  getTemplate,
   type Locale,
   type Section,
   type SlotAnswer,
 } from "@/packages/clinical-protocol";
-import type { EngineState } from "@/packages/interview-engine";
+import { templateOf, type EngineState } from "@/packages/interview-engine";
 
 export interface UtteranceRef {
   id: string;
@@ -103,7 +102,7 @@ function displayValue(answer: SlotAnswer, locale: Locale): string {
 
 export function assembleReport(input: AssembleInput): ReportDraft {
   const { state, locale } = input;
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   const utteranceById = new Map(
     input.utterances.map((utterance) => [utterance.id, utterance]),
   );

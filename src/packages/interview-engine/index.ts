@@ -11,6 +11,7 @@ export {
   progress,
   reopenQuestion,
   stepBack,
+  templateOf,
   type ApplyTurnInput,
   type EngineState,
 } from "./lib/engine";

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getSlot, getTemplate } from "@/packages/clinical-protocol";
+import {
+  doctorTemplate,
+  getSlot,
+  getTemplate,
+  intakeTemplateFor,
+} from "@/packages/clinical-protocol";
 import {
   applyTurn,
   initialState,
@@ -9,6 +14,7 @@ import {
   reopenQuestion,
   stepBack,
   type ApplyTurnInput,
+  templateOf,
   type EngineState,
 } from "../index";
 
@@ -314,5 +320,33 @@ describe("stepBack", () => {
     state = turn(state, "general.chief_complaint", "stop", [], "stop");
     expect(state.status).toBe("abandoned");
     expect(stepBack(state).questionId).toBeNull();
+  });
+});
+
+describe("an interview with a doctor's own questions", () => {
+  const text = {
+    en: "Do you smoke?",
+    ur: "کیا آپ سگریٹ پیتے ہیں؟",
+    roman_ur: "Kya aap cigarette peete hain?",
+    ps: "ایا تاسو سګرټ څکوئ؟",
+  };
+  const base = intakeTemplateFor("Dentist");
+  const own = doctorTemplate(base, [{ key: "own_1", text }]);
+
+  it("uses the list it carries, not the one its field has", () => {
+    const state = initialState(base.id, "en", own);
+    expect(templateOf(state)).toBe(own);
+    expect(templateOf(initialState(base.id, "en"))).toBe(base);
+
+    const answered = turn(state, "intake.own_1", "Yes, ten a day", [
+      { slot: "own_1", value: "Ten a day", quote: "ten a day" },
+    ]);
+    expect(answered.answers.own_1).toMatchObject({ value: "Ten a day" });
+    // The field's list does not know the question, so the answer would be lost there.
+    const lost = turn(initialState(base.id, "en"), "intake.own_1", "Yes, ten a day", [
+      { slot: "own_1", value: "Ten a day", quote: "ten a day" },
+    ]);
+    expect(lost.answers.own_1).toBeUndefined();
+    expect(reopenQuestion(answered, "intake.own_1").removedSlots).toEqual(["own_1"]);
   });
 });

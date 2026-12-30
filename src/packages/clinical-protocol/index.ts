@@ -8,6 +8,14 @@ export {
   OPENING_QUESTION,
   type TemplateId,
 } from "./lib/templates";
+export {
+  MAX_DOCTOR_QUESTIONS,
+  doctorTemplate,
+  readyQuestions,
+  standardQuestions,
+  type DoctorQuestion,
+  type ReadyQuestion,
+} from "./lib/doctor-questions";
 export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";
 export { normalizeText } from "./lib/denial";
 export { hasUrduLetters } from "./lib/script";

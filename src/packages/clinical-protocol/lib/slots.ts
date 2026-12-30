@@ -1,5 +1,5 @@
 import { SPECIALTY_QUESTIONS } from "./specialty-questions";
-import type { ChoiceOption, SlotDefinition } from "./types";
+import { OWN_SLOTS, type ChoiceOption, type SlotDefinition } from "./types";
 
 const COURSE_OPTIONS: readonly ChoiceOption[] = [
   {
@@ -382,7 +382,25 @@ const SPECIALTY_SLOTS: readonly SlotDefinition[] = SPECIALTY_QUESTIONS.flatMap((
   })),
 );
 
-const SLOTS: readonly SlotDefinition[] = [...GENERAL_SLOTS, ...SPECIALTY_SLOTS];
+/** The report carries the text of the question, which is shown in place of this label. */
+const DOCTOR_SLOTS: readonly SlotDefinition[] = OWN_SLOTS.map((key) => ({
+  key,
+  section: "C",
+  kind: "text",
+  required: false,
+  label: {
+    en: "The doctor's question",
+    ur: "ڈاکٹر کا سوال",
+    roman_ur: "Doctor ka sawal",
+    ps: "د ډاکټر پوښتنه",
+  },
+}));
+
+const SLOTS: readonly SlotDefinition[] = [
+  ...GENERAL_SLOTS,
+  ...SPECIALTY_SLOTS,
+  ...DOCTOR_SLOTS,
+];
 
 const BY_KEY = new Map(SLOTS.map((slot) => [slot.key, slot]));
 

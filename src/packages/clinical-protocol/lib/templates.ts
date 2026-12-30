@@ -511,7 +511,7 @@ function intakeQuestions(slots: readonly SlotKey[]): QuestionDefinition[] {
 }
 
 /** For a doctor whose field has no list of its own. */
-const COMMON_TEMPLATE: TemplateDefinition = {
+export const COMMON_TEMPLATE: TemplateDefinition = {
   id: "intake.common",
   name: INTAKE_NAME,
   completionSlots: COMMON_SLOTS,
