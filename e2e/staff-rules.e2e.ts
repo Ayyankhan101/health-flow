@@ -1,5 +1,5 @@
 /** What the doctor's and the administrator's screens allow and refuse. Patients' work is set up directly. */
-import "./env";
+import { ORIGIN } from "./env";
 import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -293,6 +293,83 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await page.goto("/records");
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
+});
+
+test("a patient opens their whole record on their profile with their password", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  const now = new Date();
+  await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, visit.id));
+  await reviewReport(doctor.id, visit.id, {});
+  await finishConsultation(doctor.id, visit.id, { notes: "ZQWHOLE notes." }, now);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/signin/);
+  await page.goto("/profile");
+  const box = page.getByRole("region", { name: t("wholeRecordTitle") });
+  const closed = async () => {
+    await expect(box.getByLabel(t("password"))).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("ZQWHOLE");
+  };
+  const open = async (password: string) => {
+    await box.getByLabel(t("password")).fill(password);
+    await box.getByRole("button", { name: t("wholeRecordOpen") }).click();
+  };
+  await closed();
+  await open("not-the-password");
+  await expect(box.getByRole("alert")).toHaveText(errorText("en", "wrong_password"));
+  await closed();
+
+  await open(PASSWORD);
+  await expect(box.getByRole("heading", { name: t("wholeRecordTitle") })).toBeFocused();
+  await expect(box.getByText("ZQWHOLE notes.")).toBeVisible();
+  const text = await box.innerText();
+  expect(text).toContain(t("logAccountCreated"));
+  expect(text.indexOf(t("logAccountCreated"))).toBeLessThan(text.indexOf("ZQWHOLE"));
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+
+  // On paper only the record, with its closed reports opened, not the forms around it.
+  await expect(box.locator("details:not([open])")).not.toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+  await expect(box.locator("details:not([open])")).toHaveCount(0);
+  await page.emulateMedia({ media: "print" });
+  await expect(box.getByText("ZQWHOLE notes.")).toBeVisible();
+  await expect(page.getByLabel(t("fullName"))).toBeHidden();
+  await expect(page.getByText(t("consentTitle"))).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+
+  await box.getByRole("button", { name: t("close") }).click();
+  await closed();
+  await expect(box.getByRole("heading", { name: t("wholeRecordTitle") })).toBeFocused();
+
+  // A browser may keep the page as it is while the patient is elsewhere, and show it
+  // again on "back": the record has to be gone before the page is put aside.
+  await open(PASSWORD);
+  await expect(box.getByText("ZQWHOLE notes.")).toBeVisible();
+  const left = await page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    return document.body.innerText;
+  });
+  expect(left).not.toContain("ZQWHOLE");
+  await closed();
+  await open(PASSWORD);
+  await expect(box.getByText("ZQWHOLE notes.")).toBeVisible();
+  await page.reload();
+  await closed();
+
+  // Chrome has no Pashto month names of its own and would write "M07".
+  await page.context().addCookies([{ name: "hf_lang", value: "ps", url: ORIGIN }]);
+  await page.reload();
+  const inPashto = page.locator(".whole-record");
+  await inPashto.locator("input").fill(PASSWORD);
+  await inPashto.locator("button[type=submit]").click();
+  await expect(inPashto.getByText("ZQWHOLE notes.")).toBeVisible();
+  await expect(inPashto).not.toContainText(/\bM\d\d\b/);
 });
 
 test("the call stays shut until the report is reviewed", async ({ page }) => {

@@ -32,6 +32,7 @@ import * as intakeRoute from "@/app/api/intake/route";
 import * as speechRoute from "@/app/api/intake/speech/route";
 import * as transcribeRoute from "@/app/api/intake/transcribe/route";
 import * as notificationsRoute from "@/app/api/notifications/route";
+import * as wholeRecordRoute from "@/app/api/profile/record/route";
 import * as profileRoute from "@/app/api/profile/route";
 import * as reportRoute from "@/app/api/reports/[id]/route";
 import * as verificationRoute from "@/app/api/verification/route";
@@ -233,6 +234,7 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["notifications", "POST", notificationsRoute.POST, {}, ["patient", "doctor", "admin"]],
   ["profile", "PUT", profileRoute.PUT, {}, ["patient"]],
   ["profile", "DELETE", profileRoute.DELETE, {}, ["patient"]],
+  ["profile/record", "POST", wholeRecordRoute.POST, {}, ["patient"]],
   ["reports/[id]", "POST", reportRoute.POST, {}, ["patient"]],
   ["verification", "POST", verificationRoute.POST, {}, ["patient"]],
 ];

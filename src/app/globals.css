@@ -1103,7 +1103,12 @@ nav.open a.active:after{display:none}
 .rx td:before{content:attr(data-label) ":";flex:none;color:var(--muted);font-weight:700}
 .rx td:empty{display:none}
 }
-@media print{.noprint{display:none!important}}
+@media print{.noprint{display:none!important}
+/* The opened record prints alone, without the profile forms around it. Its frame goes too:
+   a grid around the grid of cards makes lines overlap where a page ends. */
+.page:has(>.whole-record.open)>:not(.whole-record){display:none!important}
+.page .whole-record.open{display:block;border:0;padding:0;margin:0}
+.whole-record.open .panel-list{margin-top:16px}}
 
 .searchicon{display:none}
 .intake-page{background:#f5f9f9;border-radius:18px;border:1px solid var(--line);margin-top:18px}

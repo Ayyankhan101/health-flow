@@ -12,6 +12,7 @@ import {
 import { decryptString } from "@/lib/crypto";
 import type { English } from "@/lib/english";
 import { awaitsPayment } from "@/packages/payments";
+import { verifyPassword } from "@/packages/tenancy";
 import { callClosesAt } from "./appointments";
 import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
@@ -20,6 +21,7 @@ import { assertApprovedDoctor, isUuid } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile, type PatientProfile } from "./profile";
+import { clearRate, takeRate } from "./rate-limit";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
@@ -256,6 +258,48 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
     subjectId: patientId,
   });
   return record;
+}
+
+/** The whole record as the patient's profile shows it once the password was given. */
+export interface WholeRecord extends PatientRecord {
+  /** The moment it was opened: where the record ends. */
+  until: Date;
+  patient: Pick<PatientProfile, "fullName" | "dateOfBirth" | "knownConditions">;
+}
+
+/**
+ * The patient's record from the day of the account until now, for the patient who gives
+ * their password again. A visit still to come is not part of it yet.
+ */
+export async function wholeRecord(
+  patientId: string,
+  password: string,
+  now: Date = new Date(),
+): Promise<WholeRecord> {
+  const tries = `whole-record:${patientId}`;
+  await takeRate(tries, 10, 900);
+  const [account] = await db
+    .select({ passwordHash: userAccount.passwordHash })
+    .from(userAccount)
+    .where(and(eq(userAccount.id, patientId), eq(userAccount.role, "patient")));
+  if (!account) throw new AppError("not_found", 404);
+  if (!(await verifyPassword(password, account.passwordHash))) {
+    throw new AppError("wrong_password", 403);
+  }
+  // Opening is not remembered, so the patient may well open it many times.
+  await clearRate(tries);
+
+  const { fullName, dateOfBirth, knownConditions } = await getPatientProfile(patientId);
+  const record = await healthRecord(patientId);
+  return {
+    ...record,
+    until: now,
+    patient: { fullName, dateOfBirth, knownConditions },
+    // A doctor can complete a visit a little before its time.
+    appointments: record.appointments.filter(
+      (entry) => entry.status === "completed" || entry.startsAt <= now,
+    ),
+  };
 }
 
 /** This doctor's visits with the patient that stand and are not waiting for payment. */

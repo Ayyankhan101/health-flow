@@ -1,4 +1,4 @@
-import { lt, sql } from "drizzle-orm";
+import { eq, lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
 import { contactIndex } from "@/lib/crypto";
@@ -47,6 +47,11 @@ export async function takeRate(
 ): Promise<void> {
   if ((await consumeRateLimit(key, limit, windowSeconds)).allowed) return;
   throw new AppError(windowSeconds > 60 ? "rate_limited_later" : "rate_limited", 429);
+}
+
+/** Forgets the tries counted under a key, once the person has shown who they are. */
+export async function clearRate(key: string): Promise<void> {
+  await db.delete(rateLimit).where(eq(rateLimit.key, key));
 }
 
 /**

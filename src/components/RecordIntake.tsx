@@ -19,9 +19,12 @@ const STATUS: Record<Entry["status"], { key: CopyKey; tag: string }> = {
 export default function RecordIntake({
   entry,
   locale,
+  readOnly = false,
 }: {
   entry: Entry;
   locale: Locale;
+  /** All the words, and no buttons that open, continue or remove it. */
+  readOnly?: boolean;
 }) {
   const t = translator(locale);
   // Saved answers count as sent once any appointment has held them, but not while the
@@ -63,7 +66,9 @@ export default function RecordIntake({
       </div>
       {said && (
         <p className="quote" dir="auto">
-          {said.length > SHOWN_CHARS ? `${said.slice(0, SHOWN_CHARS).trimEnd()}…` : said}
+          {!readOnly && said.length > SHOWN_CHARS
+            ? `${said.slice(0, SHOWN_CHARS).trimEnd()}…`
+            : said}
         </p>
       )}
       {entry.report && entry.status !== "in_progress" && (
@@ -72,24 +77,26 @@ export default function RecordIntake({
           <DraftBlocks content={entry.report} locale={locale} />
         </details>
       )}
-      <div className="tools noprint">
-        {href && (
-          <Link className="btn outline" href={href}>
-            {t(unsaved ? "continueAnswers" : "openAnswers")}
-          </Link>
-        )}
-        {!entry.sent && (
-          <ActionButton
-            url={`/api/intake/${entry.submissionId}`}
-            method="DELETE"
-            ask={t("removeDraftAsk")}
-            className="btn danger"
-            locale={locale}
-          >
-            {t("removeDraft")}
-          </ActionButton>
-        )}
-      </div>
+      {!readOnly && (
+        <div className="tools noprint">
+          {href && (
+            <Link className="btn outline" href={href}>
+              {t(unsaved ? "continueAnswers" : "openAnswers")}
+            </Link>
+          )}
+          {!entry.sent && (
+            <ActionButton
+              url={`/api/intake/${entry.submissionId}`}
+              method="DELETE"
+              ask={t("removeDraftAsk")}
+              className="btn danger"
+              locale={locale}
+            >
+              {t("removeDraft")}
+            </ActionButton>
+          )}
+        </div>
+      )}
     </article>
   );
 }
