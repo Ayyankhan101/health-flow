@@ -110,11 +110,14 @@ export default function ReadAloud({
       <div className="read-aloud">
         <button
           type="button"
-          className="btn outline"
+          className="listen"
           disabled={disabled}
           onClick={controls.onListen}
         >
-          <Icon name="sound" /> {t("listen")}
+          <span className="btn voice-btn">
+            <Icon name="sound" />
+          </span>{" "}
+          {t("listen")}
         </button>
         <label className="check">
           <input
