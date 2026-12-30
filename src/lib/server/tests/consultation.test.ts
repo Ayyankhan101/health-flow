@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent, prescription, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { bookAppointment, doctorAppointments } from "../appointments";
+import { bookAppointment, cancelAppointment, doctorAppointments } from "../appointments";
 import { callAccess, readSignals, sendSignal } from "../call";
 import { grantConsent } from "../consent";
 import { finishConsultation, reissuePrescription } from "../consultation";
@@ -70,6 +70,23 @@ describe("video call", () => {
     ).rejects.toMatchObject({ code: "not_found" });
   });
 
+  it("says a finished visit is finished, not just that the call is not allowed", async () => {
+    const { id, patient, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(doctorId, id, { notes: "Seen." }, at(20));
+    await expect(callAccess(patient, id, at(21))).rejects.toMatchObject({
+      code: "visit_completed",
+    });
+  });
+
+  it("says a cancelled visit is cancelled", async () => {
+    const { id, patient, doctor, at } = await aBooking();
+    await cancelAppointment(doctor, id, at(-60));
+    await expect(callAccess(patient, id, at(0))).rejects.toMatchObject({
+      code: "visit_cancelled",
+    });
+  });
+
   it("asks the doctor to review the report before joining", async () => {
     const { id, doctor, doctorId, at } = await aBooking();
     await expect(callAccess(doctor, id, at(0))).rejects.toMatchObject({
@@ -102,8 +119,9 @@ describe("finishing a consultation", () => {
       code: "report_not_reviewed",
     });
     await reviewReport(doctorId, id, {});
+    // Not "too_early": that is the call's text, and this is about writing notes.
     await expect(finishConsultation(doctorId, id, input, at(-60))).rejects.toMatchObject({
-      code: "too_early",
+      code: "too_early_for_notes",
     });
   });
 

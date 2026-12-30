@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { errorText, translator } from "@/i18n/app";
 import type { IceServer } from "@/lib/server/call";
 import type { Locale } from "@/packages/clinical-protocol";
+import { FINAL, mediaProblem } from "./call-end";
 import Icon from "./Icon";
 import { send } from "./request";
 
@@ -15,14 +17,6 @@ interface Signal {
 }
 
 const POLL_MS = 1500;
-/** Once the server says one of these, asking again cannot help. */
-const FINAL = new Set([
-  "call_over",
-  "not_confirmed",
-  "not_found",
-  "not_signed_in",
-  "forbidden",
-]);
 
 /**
  * A two-person WebRTC call. Signals pass through our own API by polling:
@@ -51,6 +45,8 @@ export default function VideoCall({
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const [problem, setProblem] = useState("");
+  /** The server will not take this call any more; what to tell the person. */
+  const [ended, setEnded] = useState("");
 
   const local = useRef<HTMLVideoElement>(null);
   const remote = useRef<HTMLVideoElement>(null);
@@ -155,7 +151,7 @@ export default function VideoCall({
         await handle(entry).catch(() => setProblem(errorText(locale, "server_error")));
       }
     } else if (FINAL.has(result.code)) {
-      setProblem(errorText(locale, result.code));
+      endCall(result.code);
       return;
     }
     if (live.current) timer.current = window.setTimeout(() => poll(last), POLL_MS);
@@ -165,6 +161,15 @@ export default function VideoCall({
   function release() {
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
+  }
+
+  /** The visit is over for the server: let go of the camera and the line, then say so. */
+  function endCall(code: string) {
+    release();
+    live.current = false;
+    window.clearTimeout(timer.current);
+    hangUp();
+    setEnded(errorText(locale, code));
   }
 
   function stop() {
@@ -199,8 +204,8 @@ export default function VideoCall({
         audio: true,
         video: !audioOnly,
       });
-    } catch {
-      setProblem(t("noMedia"));
+    } catch (error) {
+      setProblem(mediaProblem(error, locale));
       return;
     }
     if (gone.current) return release();
@@ -231,6 +236,17 @@ export default function VideoCall({
       .forEach((track) => (track.enabled = on));
     if (kind === "audio") setMic(on);
     else setCamera(on);
+  }
+
+  if (ended) {
+    return (
+      <div className="stack">
+        <p role="status">{ended}</p>
+        <Link className="btn" href={backHref}>
+          {t("navAppointments")}
+        </Link>
+      </div>
+    );
   }
 
   return (

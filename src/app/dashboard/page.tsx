@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
-import Icon from "@/components/Icon";
+import DoctorCall from "@/components/DoctorCall";
 import VisitTable from "@/components/VisitTable";
 import { verificationReason } from "@/lib/server/admin";
 import { doctorDashboard } from "@/lib/server/dashboard";
@@ -66,10 +66,10 @@ export default async function Dashboard() {
                 Open
               </Link>
               {!next.awaitsPayment && (
-                <Link className="btn" href={`/appointments/${next.id}/call`}>
-                  <Icon name="video" />
-                  Join the call
-                </Link>
+                <DoctorCall
+                  visit={{ ...next, status: "confirmed" }}
+                  unreviewed={next.hasReport && !next.reviewed}
+                />
               )}
             </div>
           </section>

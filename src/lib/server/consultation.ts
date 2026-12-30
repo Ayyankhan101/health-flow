@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, consultationNote, prescription } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
-import { JOIN_EARLY_MS } from "./appointments";
+import { callOpensAt } from "./appointments";
 import { appendAuditTx, type Tx } from "./audit";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
@@ -175,9 +175,7 @@ export async function finishConsultation(
   const row = await paidAppointment(doctorId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
   if (row.submissionId && !row.reviewedAt) throw new AppError("report_not_reviewed", 409);
-  if (now.getTime() < row.startsAt.getTime() - JOIN_EARLY_MS) {
-    throw new AppError("too_early", 409);
-  }
+  if (now < callOpensAt(row.startsAt)) throw new AppError("too_early_for_notes", 409);
   const note = noteContent(input);
   const items = prescriptionItems(input.prescription);
 

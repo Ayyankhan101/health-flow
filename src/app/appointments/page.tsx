@@ -4,6 +4,7 @@ import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
+import RefreshAt from "@/components/RefreshAt";
 import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
 import { errorText, specialtyLabel, translator } from "@/i18n/app";
@@ -37,9 +38,15 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
   const rows = await patientAppointments(patientId);
   const photos = await demoPhotos(rows.map((row) => row.doctorId));
 
+  // One timer, for the call that opens first: the page loads again then.
+  const nextOpening = rows
+    .flatMap((row) => (row.opensAt ? [row.opensAt] : []))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
+
   return (
     <div className="wrap page medium">
       <h1>{t("navAppointments")}</h1>
+      {nextOpening && <RefreshAt at={nextOpening.toISOString()} />}
       <div className="stack">
         {rows.length === 0 && (
           <div className="empty">
@@ -109,6 +116,14 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
                       <Icon name="video" />
                       {t("join")}
                     </Link>
+                  )}
+                  {row.opensAt && (
+                    <span className="quiet">
+                      {t("callOpensAt").replace(
+                        "{time}",
+                        formatInClinicTime(row.opensAt.toISOString(), locale),
+                      )}
+                    </span>
                   )}
                   {row.canMove && (
                     <BookVisit

@@ -139,6 +139,10 @@ export async function bookAppointment(
   );
 }
 
+/** When the call and the notes of a visit open: a little before its time. */
+export const callOpensAt = (startsAt: Date) =>
+  new Date(startsAt.getTime() - JOIN_EARLY_MS);
+
 /** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
   row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
@@ -147,8 +151,14 @@ export function visitOptions(
 ) {
   const open = row.status === "confirmed" && doctorApproved;
   const untilStart = row.startsAt.getTime() - now.getTime();
+  const opensAt = callOpensAt(row.startsAt);
   return {
-    canJoin: open && untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    canJoin:
+      open &&
+      now >= opensAt &&
+      untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    /** While the call is not open yet: when it will be. */
+    opensAt: open && now < opensAt ? opensAt : null,
     canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,
   };
 }
@@ -426,8 +436,10 @@ export interface PatientAppointment {
   reviewed: boolean;
   /** True while the patient can still send their symptom answers for it. */
   canAddReport: boolean;
-  /** The call can still be joined, now or later. */
+  /** The call is open now. */
   canJoin: boolean;
+  /** While the call is not open yet: when it will be. */
+  opensAt: Date | null;
   /** Another time can still be chosen. */
   canMove: boolean;
   canCancel: boolean;

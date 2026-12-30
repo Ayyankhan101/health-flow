@@ -165,11 +165,27 @@ describe("changing an appointment", () => {
       return { canJoin, canMove, canCancel };
     };
     const overAt = slot.durationMinutes + OVERRUN_MS / 60_000;
-    expect(await at(-120)).toEqual({ canJoin: true, canMove: true, canCancel: true });
-    expect(await at(-119)).toEqual({ canJoin: true, canMove: false, canCancel: true });
+    // The call opens ten minutes before the start, not days ahead.
+    expect(await at(-120)).toEqual({ canJoin: false, canMove: true, canCancel: true });
+    expect(await at(-119)).toEqual({ canJoin: false, canMove: false, canCancel: true });
+    expect(await at(-11)).toMatchObject({ canJoin: false });
+    expect(await at(-10)).toEqual({ canJoin: true, canMove: false, canCancel: true });
     expect(await at(0)).toEqual({ canJoin: true, canMove: false, canCancel: false });
     expect(await at(overAt)).toMatchObject({ canJoin: true });
     expect(await at(overAt + 1)).toMatchObject({ canJoin: false });
+  });
+
+  it("says when the call opens, until it does", async () => {
+    const { patientId, slot, id } = await aBooking();
+    const opensAt = new Date(slot.startsAt.getTime() - JOIN_EARLY_MS);
+    const early = new Date(opensAt.getTime() - 60_000);
+    const [before] = await patientAppointments(patientId, early);
+    expect(before!.opensAt?.toISOString()).toBe(opensAt.toISOString());
+    expect((await patientVisit(patientId, id, early)).opensAt).toEqual(opensAt);
+    // Once it is open, or the visit is no longer open, there is no time to name.
+    expect((await patientAppointments(patientId, opensAt))[0]!.opensAt).toBeNull();
+    await cancelAppointment({ id: patientId, role: "patient" }, id, early);
+    expect((await patientAppointments(patientId, early))[0]!.opensAt).toBeNull();
   });
 
   it("stays the patient's to cancel when the doctor was suspended and cannot close it", async () => {

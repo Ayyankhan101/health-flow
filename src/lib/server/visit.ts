@@ -28,8 +28,10 @@ export interface PatientVisit {
   submissionId: string | null;
   /** True while the patient can still send one. */
   canAddReport: boolean;
-  /** The call can still be joined, now or later. */
+  /** The call is open now. */
   canJoin: boolean;
+  /** While the call is not open yet: when it will be. */
+  opensAt: Date | null;
   awaitsPayment: boolean;
   /** This visit has a fee, paid or not. Without one there is no pay step to show. */
   hasFee: boolean;
@@ -64,11 +66,13 @@ export async function patientVisit(
     : [];
   if (!row || row.patientId !== patientId) throw new AppError("not_found", 404);
 
+  const options = visitOptions(row, await isApprovedDoctor(db, row.doctorId), now);
   const { patientId: _owner, paymentDue, paidAt, ...visit } = row;
   return {
     ...visit,
     canAddReport: canAddReport(row, now),
-    canJoin: visitOptions(row, await isApprovedDoctor(db, row.doctorId), now).canJoin,
+    canJoin: options.canJoin,
+    opensAt: options.opensAt,
     awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
     hasFee: paymentDue && paymentsOn(),
     fee: consultationFee(),

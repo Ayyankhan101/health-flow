@@ -210,6 +210,12 @@ export const APP_COPY = {
   tomorrow: c("Tomorrow", "کل", "Kal", "سبا"),
   chooseTime: c("Choose a time", "وقت منتخب کریں", "Waqt chunein", "وخت وټاکئ"),
   pakistanTime: c("Pakistan time", "پاکستانی وقت", "Pakistan time", "د پاکستان وخت"),
+  callOpensAt: c(
+    "The call opens at {time}, Pakistan time.",
+    "کال {time} پر کھلے گی، پاکستانی وقت۔",
+    "Call {time} par khulegi, Pakistan ka waqt.",
+    "کال به په {time} خلاص شي، د پاکستان وخت.",
+  ),
   earlier: c("Earlier", "پہلے", "Pehle", "مخکې"),
   later: c("Later", "بعد میں", "Baad mein", "وروسته"),
   confirmBooking: c(
@@ -634,6 +640,12 @@ export const APP_COPY = {
     "کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا کال پرېږدئ او له سره ورګډ شئ.",
   ),
   leaveCall: c("Leave call", "کال چھوڑیں", "Call chhorein", "کال پرېږدئ"),
+  noDevice: c(
+    "No camera or microphone was found. Check that one is connected, or choose “Audio only”.",
+    "کوئی کیمرہ یا مائیکروفون نہیں ملا۔ دیکھیں کہ کوئی لگا ہے، یا ’صرف آواز‘ چنیں۔",
+    "Koi camera ya microphone nahi mila. Dekhein ke koi laga hai, ya ‘Sirf awaz’ chunein.",
+    "هېڅ کمره یا مایکروفون ونه موندل شو. وګورئ چې یو یې لګېدلی وي، یا ’یوازې غږ‘ وټاکئ.",
+  ),
   noMedia: c(
     "Camera or microphone access was refused.",
     "کیمرے یا مائیکروفون کی اجازت نہیں ملی۔",
@@ -1110,6 +1122,18 @@ export const APP_COPY = {
     "Call aap ke waqt se das minute pehle khulti hai.",
     "کال ستاسو له وخته لس دقیقې مخکې خلاصېږي.",
   ),
+  err_visit_completed: c(
+    "This visit has ended.",
+    "یہ اپائنٹمنٹ ختم ہو چکی ہے۔",
+    "Ye appointment khatam ho chuki hai.",
+    "دا لیدنه پای ته رسېدلې ده.",
+  ),
+  err_visit_cancelled: c(
+    "This visit was cancelled.",
+    "یہ اپائنٹمنٹ منسوخ ہو گئی تھی۔",
+    "Ye appointment cancel ho gayi thi.",
+    "دا لیدنه لغوه شوې وه.",
+  ),
   err_call_over: c(
     "The time for this call has passed.",
     "اس کال کا وقت گزر چکا ہے۔",
@@ -1377,6 +1401,7 @@ const STAFF_ERRORS: Record<string, string> = {
   invalid_note: "Write the consultation notes (up to the length limit).",
   invalid_prescription: "Every medicine needs a name, dose, frequency and duration.",
   not_over_yet: "The visit time has not ended yet.",
+  too_early_for_notes: "Notes can be written from ten minutes before the visit.",
   no_report: "This visit has no symptom report.",
   no_questions: "Keep at least one question, or use the standard questions.",
   too_many_questions: "A list has at most five questions.",

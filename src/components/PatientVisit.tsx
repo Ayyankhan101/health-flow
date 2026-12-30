@@ -9,6 +9,7 @@ import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PayButton from "./PayButton";
+import RefreshAt from "./RefreshAt";
 
 /**
  * The patient's side of a visit that has a fee: describe the symptoms and pay, in
@@ -110,6 +111,17 @@ export default async function PatientVisitPage({
               <Icon name="video" />
               {t("join")}
             </Link>
+          )}
+          {visit.opensAt && (
+            <>
+              <p className="quiet">
+                {t("callOpensAt").replace(
+                  "{time}",
+                  formatInClinicTime(visit.opensAt.toISOString(), locale),
+                )}
+              </p>
+              <RefreshAt at={visit.opensAt.toISOString()} />
+            </>
           )}
         </div>
       )}

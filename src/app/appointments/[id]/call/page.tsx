@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import RefreshAt from "@/components/RefreshAt";
 import VideoCall from "@/components/VideoCall";
 import { errorText, translator } from "@/i18n/app";
+import { callOpensAt, findAppointment } from "@/lib/server/appointments";
 import { callAccess } from "@/lib/server/call";
 import { AppError } from "@/lib/server/errors";
 import { getLocale } from "@/lib/server/locale";
@@ -23,12 +25,27 @@ export default async function Call({ params }: { params: Promise<{ id: string }>
     return error.code;
   });
 
+  // Too early: callAccess has already shown that this person is part of the visit.
+  const opensAt =
+    access === "too_early" ? callOpensAt((await findAppointment(id)).startsAt) : null;
+
   return (
     <div className="wrap page medium">
       <h1>{t("serviceVideo")}</h1>
       {typeof access === "string" ? (
         <div className="panel stack">
           <p className="warn">{errorText(locale, access)}</p>
+          {opensAt && (
+            <>
+              <p>
+                {t("callOpensAt").replace(
+                  "{time}",
+                  formatInClinicTime(opensAt.toISOString(), locale),
+                )}
+              </p>
+              <RefreshAt at={opensAt.toISOString()} />
+            </>
+          )}
           <Link className="btn" href={back}>
             {t("navAppointments")}
           </Link>
