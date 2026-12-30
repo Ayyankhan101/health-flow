@@ -394,9 +394,10 @@ describe("a suspension that meets the doctor's own work on a visit", () => {
 
       const [suspension, done] = suspendedFirst ? results : [results[1], results[0]];
       expect(suspension).toMatchObject({ status: "fulfilled" });
-      // The suspension cancels the visit, so work that comes second is told so.
+      // Work that comes second finds the visit cancelled, or the doctor suspended.
       if (done!.status === "rejected") {
-        expect(done!.reason).toMatchObject({ code: "not_confirmed" });
+        const { code } = done!.reason as { code?: string };
+        expect(["not_confirmed", "doctor_not_approved"]).toContain(code);
       }
       const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
       expect(visit!.status).toBe(
