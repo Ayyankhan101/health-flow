@@ -421,18 +421,49 @@ describe("where an answer is filed", () => {
     expect(next.question?.slot).toBe("dent_hot_cold_biting");
   });
 
+  // Also when the patient does say it. The doctor can then rely on one thing: "none"
+  // stands here only when the patient was asked. Their words stay under the summary.
   it.each([
     ["allergies", "None", "I have no allergies"],
     ["allergies", "No known allergies", "کسی چیز سے الرجی نہیں ہے"],
     ["allergies", "None", "الرجي نه لرم"],
     ["current_medicines", "None", "koi dawai nahi leta"],
     ["current_medicines", "Takes nothing", "I take nothing for it"],
-    ["current_medicines", "None", "درمل نه خورم"],
-    ["past_conditions", "None", "koi purani bimari nahi"],
+    ["past_conditions", "None", "koi aur masla nahi"],
     ["prior_consultation", "Has not seen a doctor", "I have not seen a doctor"],
-  ] as const)("files %s %j when the patient says it: %s", async (slot, value, quote) => {
-    const next = await toTheDentist(`No. ${quote}`, "No", [{ slot, value, quote }]);
-    expect(quoteOf(next, slot)).toBe(quote);
+  ] as const)(
+    "never files %s %j without its question: %s",
+    async (slot, value, quote) => {
+      const next = await toTheDentist(`No. ${quote}`, "No", [{ slot, value, quote }]);
+      expect(quoteOf(next, slot)).toBeUndefined();
+      expect(next.summary.originalWords.join(" ")).toContain(quote);
+      const first = await startIntake(
+        await aPatientWhoConsented(),
+        { description: `${COMPLAINT} ${quote}`, locale: "en", specialty: "Dentist" },
+        reads([...COMPLAINT_READ, { slot, value, quote }]),
+      );
+      expect(quoteOf(first, slot)).toBeUndefined();
+    },
+  );
+
+  it("asks once more when the reply was only a none about something else", async () => {
+    const patientId = await aPatientWhoConsented();
+    const text = "I have no allergies";
+    const read: Updates = [{ slot: "allergies", value: "None", quote: text }];
+    // This model does not say whether the question was answered.
+    const model = reads(COMPLAINT_READ, read, read);
+    const first = await startIntake(
+      patientId,
+      { description: COMPLAINT, locale: "en", specialty: "Dentist" },
+      model,
+    );
+    const asked = first.question!.slot;
+    const again = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(again.question?.slot).toBe(asked);
+    expect(quoteOf(again, "allergies")).toBeUndefined();
+    const next = await answerFollowUp(patientId, first.submissionId, { text }, model);
+    expect(quoteOf(next, asked)).toBe(text);
+    expect(quoteOf(next, "allergies")).toBeUndefined();
   });
 
   it.each([
@@ -450,6 +481,72 @@ describe("where an answer is filed", () => {
       expect(quoteOf(next, slot)).toBe(text);
     },
   );
+
+  // A "no" to the dentist's own question, in words that also occur in other questions.
+  it.each([
+    ["past_conditions", "None", "No, nobody in my family has heart disease"],
+    ["past_conditions", "None", "Nahi, ghar mein kisi ko ye bimari nahi"],
+    ["past_conditions", "None", "نہیں، گھر میں کسی کو یہ بیماری نہیں"],
+    ["past_conditions", "No long-term illness", "No, nobody near me has this illness"],
+    ["prior_consultation", "Has not seen a doctor", "No, I have not seen any blood"],
+    ["prior_consultation", "No", "Nahi, khoon dikhai nahi diya"],
+    ["prior_consultation", "No", "نہیں، سب ٹھیک دکھائی دیتا ہے"],
+    ["prior_consultation", "Hasn't seen a doctor", "No, the swelling has gone"],
+    ["current_medicines", "Takes no medicines", "Nahi, saans theek leta hoon"],
+    ["current_medicines", "None", "No, I can take a deep breath"],
+    ["current_medicines", "None", "نه، ښه ډوډۍ خورم"],
+    ["current_medicines", "Not taking any medicine", "No, I did not take anything new"],
+    // No more than "no", said with other words.
+    ["allergies", "None that I know of", "No, not that I know of"],
+    ["allergies", "No known allergies", "None that I know of"],
+    ["current_medicines", "Not right now", "No, not right now"],
+    ["current_medicines", "None at the moment", "No, not at the moment"],
+    ["allergies", "Doesn't have any", "No, I don't have any"],
+    ["prior_consultation", "Hasn't seen a doctor", "No, I haven't"],
+    ["prior_consultation", "Has not seen a doctor yet", "aisa kuch nhi"],
+  ] as const)("files no %s %j from: %s", async (slot, value, text) => {
+    const next = await toTheDentist(text, text, [{ slot, value, quote: text }]);
+    expect(quoteOf(next, slot)).toBeUndefined();
+  });
+
+  // The value is in English and the words are not, so they share no word.
+  it.each([
+    [
+      "allergies",
+      "No allergies except penicillin",
+      "نہیں، صرف پینسلین سے دانے نکلتے ہیں",
+    ],
+    ["allergies", "No, only penicillin", "نه، یوازې د پینسلین سره"],
+    ["allergies", "None except peanuts", "Nahi, sirf moongphali se kharish hoti hai"],
+    ["current_medicines", "Yes, metformin", "جی ہاں، میں میٹفارمن کھاتا ہوں"],
+    ["past_conditions", "Yes, diabetes", "Haan, mujhe sugar hai"],
+    [
+      "past_conditions",
+      "Diabetes, not controlled",
+      "Mujhe sugar hai lekin control mein nahi",
+    ],
+    [
+      "prior_consultation",
+      "Went to hospital, nothing found",
+      "ہسپتال گیا تھا، کچھ نہیں نکلا",
+    ],
+    [
+      "current_medicines",
+      "Took Panadol, no relief",
+      "پیناڈول کھائی تھی مگر فرق نہیں پڑا",
+    ],
+  ] as const)("keeps %s %j from: %s", async (slot, value, text) => {
+    const next = await toTheDentist(text, text, [{ slot, value, quote: text }]);
+    expect(quoteOf(next, slot)).toBe(text);
+    // The same words in the first description.
+    const model = reads([...COMPLAINT_READ, { slot, value, quote: text }]);
+    const first = await startIntake(
+      await aPatientWhoConsented(),
+      { description: `${COMPLAINT} ${text}`, locale: "en", specialty: "Dentist" },
+      model,
+    );
+    expect(quoteOf(first, slot)).toBe(text);
+  });
 
   it("files a medicine the patient names in the same words as the answer", async () => {
     const patientId = await aPatientWhoConsented();

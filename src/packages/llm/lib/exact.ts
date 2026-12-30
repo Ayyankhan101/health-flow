@@ -21,10 +21,12 @@ const NOT_KNOWN = new RegExp(
 // Yes and No in the four languages, and the small words around them. "na" is left
 // out: in "hai na" it only asks for agreement.
 const YES = ["yes", "yeah", "haan", "han", "ہاں", "هو"];
-const NO = [
-  ...["no", "not", "none", "nothing", "never", "nah", "nai", "nahi", "nahin"],
+/** These stand behind what they deny: "koi dawa nahi". */
+const NO_BEHIND = [
+  ...["nai", "nahi", "nahin", "nhi"],
   ...["نہیں", "نہ", "نه", "نشته", "هیڅ"],
 ];
+const NO = ["no", "not", "none", "nothing", "never", "nah", ...NO_BEHIND];
 // On their own, "ji" and "bilkul" are a yes too.
 const POLITE = ["ji", "jee", "جی", "hai", "ہے", "bilkul", "بالکل"];
 const AROUND = [
@@ -80,6 +82,65 @@ function plainReply(utterance: string) {
 
 /** Whether a value the model gave says yes or no anywhere, such as "Takes no medicines". */
 export const holdsYesOrNo = (value: unknown) => plainReply(norm(value)).holds;
+
+const DENIAL = [
+  ...NO,
+  ...["nil", "nobody", "neither", "nor", "without", "denies", "denied", "negative"],
+  "nkda",
+];
+const isDenial = (word: string) => DENIAL.includes(word) || /n['’]t$/.test(word);
+
+/** What the lines about medicines, allergies, illnesses and earlier doctors are called. */
+const LINE_NOUN = (
+  "allergy allergies allergic medicine medicines medication medications tablet tablets " +
+  "pill pills drug drugs illness illnesses condition conditions disease diseases doctor doctors"
+).split(" ");
+/**
+ * With those, the words that name nothing. A word that is missing here counts as a name
+ * and keeps the line, so "regularly" and "hospital" are left out on purpose.
+ */
+const NAMELESS = new Set([
+  ...LINE_NOUN,
+  ...(
+    "yes yeah haan ji i he she they patient child baby family someone anyone is am are was " +
+    "were has have had do does did be been can take takes taking took use uses using on see " +
+    "seen seeing saw visit visited consult consulted go gone went show shown a an the any " +
+    "anything of for to in at with that this it known aware current currently now still yet " +
+    "ever so far as really all history problem problems issue issues healthy fit well fine " +
+    "normal first time koi kuch bhi"
+  ).split(" "),
+]);
+/** "Peanuts, nothing else": these deny the rest, and not the name before them. */
+const THE_REST = ["else", "other", "others", "more"];
+/** Where a denial stops: "none except peanuts", "no allergies, has asthma". */
+const DENIAL_ENDS =
+  /\b(?:except|other than|apart from|besides|but|only|just)\b|,(?=\s*(?:takes?|took|taking|uses?|using|has|have|had|is|was|on)\b)/;
+
+/**
+ * Whether a value names something, such as a medicine, or is no more than a yes or a no.
+ * It reads the English value and not the quote: that can be in any of four languages.
+ * A denial counts for everything behind it ("no diabetes or BP"), and for a name before
+ * it when nothing more is said ("Diabetes: no").
+ */
+export function namesSomething(value: unknown): boolean {
+  const text = norm(Array.isArray(value) ? value.join(", ") : value);
+  return text
+    .replace(/\bn\/a\b/g, "none")
+    .split(/[.;!\n]+/)
+    .flatMap((sentence) => sentence.split(DENIAL_ENDS))
+    .some((part) => {
+      const words = wordsOf(part);
+      const at = words.findIndex(isDenial);
+      const names = (some: string[]) => some.some((word) => !NAMELESS.has(word));
+      if (at === -1) return names(words);
+      const behind = words.slice(at + 1).filter((word) => !isDenial(word));
+      const rest = behind.some((word) => THE_REST.includes(word));
+      const deniesTheName =
+        NO_BEHIND.includes(words[at]!) ||
+        (!rest && (!names(behind) || behind.some((word) => LINE_NOUN.includes(word))));
+      return !deniesTheName && names(words.slice(0, at));
+    });
+}
 
 /**
  * Guards around whichever model is configured:

@@ -436,7 +436,7 @@ test("a microphone allowed too late does not record beside the next one", async 
   await page.evaluate(() => (window as never as { allow: () => void }).allow());
   await expect(left.stop).toBeVisible();
   await expect
-    .poll(async () => (await left.microphones()).toSorted())
+    .poll(async () => (await left.microphones()).sort())
     .toEqual(["ended", "live"]);
   await page.waitForTimeout(300);
   await left.stop.click();

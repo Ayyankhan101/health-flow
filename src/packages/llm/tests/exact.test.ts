@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ExactAnswerLlmProvider,
+  namesSomething,
   type ExtractionRequest,
   type LlmProvider,
 } from "../index";
@@ -600,5 +601,52 @@ describe("ExactAnswerLlmProvider output guard", () => {
     const skip = returning({ intent: "skip", updates: [] });
     const result = await new ExactAnswerLlmProvider(skip).extract(textRequest("skip"));
     expect(result).toEqual({ intent: "skip", updates: [] });
+  });
+});
+
+describe("whether a value names something, or is only a yes or a no", () => {
+  it.each([
+    ...["None", "Nil", "N/A", "NKDA", "Yes", "Not right now", "None at the moment"],
+    ...["No known allergies", "None that I know of", "Not that I know of"],
+    ...["Takes no medicines", "Takes no regular medicines", "Takes nothing for it"],
+    ...[
+      "Doesn't take any medicine",
+      "Doesn’t have any",
+      "Is not on any regular medication",
+    ],
+    ...[
+      "Has not seen a doctor",
+      "Has never visited a doctor",
+      "Hasn't seen a doctor yet",
+    ],
+    ...[
+      "Child has no allergies",
+      "Patient denies any allergies",
+      "Healthy, no illnesses",
+    ],
+    ...["Nobody in the family has heart disease", "No family history of heart disease"],
+    // A denial counts for the whole list behind it, and for a name before it.
+    ...["No heart disease, diabetes or BP", "Diabetes: no", "Penicillin, none"],
+    ...["No other illnesses", "Nothing else", "koi dawa nahi", "koi dawai nhi"],
+  ])("names nothing: %j", (value) => {
+    expect(namesSomething(value)).toBe(false);
+  });
+
+  it.each([
+    ...["Metformin", "Yes, metformin", "Saw a doctor last week"],
+    ...["None except peanuts", "No allergies except penicillin", "Nothing, only Panadol"],
+    ...["No medicines other than Panadol", "Allergic to peanuts, nothing else"],
+    ...["Took Panadol, no relief", "Panadol gave no relief", "Panadol did not help"],
+    ...["Took Panadol, no other medicines", "Penicillin allergy, no others"],
+    ...["Diabetes, not controlled", "Metformin, not regularly"],
+    ...["No regular medicines, takes Panadol sometimes", "No allergies, has asthma"],
+    ...["Went to hospital, no improvement", "Went to hospital, nothing found"],
+  ])("names something: %j", (value) => {
+    expect(namesSomething(value)).toBe(true);
+  });
+
+  it("reads a list as one", () => {
+    expect(namesSomething(["None"])).toBe(false);
+    expect(namesSomething(["Metformin", "nothing else"])).toBe(true);
   });
 });
