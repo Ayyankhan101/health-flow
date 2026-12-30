@@ -1,8 +1,10 @@
 import Link from "next/link";
-import Icon from "@/components/Icon";
+import Avatar from "@/components/Avatar";
+import DoctorCall from "@/components/DoctorCall";
 import VisitTable from "@/components/VisitTable";
 import { verificationReason } from "@/lib/server/admin";
 import { doctorDashboard } from "@/lib/server/dashboard";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { orNotFound } from "@/lib/server/page";
 import { requirePage } from "@/lib/server/session";
@@ -12,20 +14,25 @@ export const dynamic = "force-dynamic";
 
 /** Where a doctor lands: today, what is next, and what is still open. */
 export default async function Dashboard() {
-  const user = await requirePage("doctor");
+  const user = await requirePage("doctor", "/dashboard");
   const profile = await getOwnDoctorProfile(user.id);
   if (profile.status !== "approved") {
     return (
-      <NotApproved status={profile.status} reason={await verificationReason(user.id)} />
+      <NotApproved
+        status={profile.status}
+        reason={await verificationReason(user.id)}
+        noDocument={profile.documents.length === 0}
+      />
     );
   }
-  const { today, next, toReview, toClose, coming, freeTimes } = await orNotFound(
+  const { today, next, toReview, toClose, confirmed, freeTimes } = await orNotFound(
     doctorDashboard(user.id),
   );
+  const photos = await demoPhotos(next ? [next.patientId] : []);
   const cards: [string, number, string][] = [
     ["Appointments left today", today.length, "#today"],
     ["Reports to review", toReview.length, "#review"],
-    ["Coming appointments", coming, "/appointments?status=confirmed"],
+    ["Confirmed appointments", confirmed, "/appointments?status=confirmed"],
     ["Free times open", freeTimes, "/availability"],
   ];
 
@@ -49,21 +56,24 @@ export default async function Dashboard() {
       <div className="stack">
         {next && (
           <section className="panel spread">
-            <div>
-              <h2>Next: {next.patientName}</h2>
-              <p className="muted">
-                {formatInClinicTime(next.startsAt.toISOString())} (PKT)
-              </p>
+            <div className="person">
+              <Avatar name={next.patientName} photo={photos[next.patientId]} />
+              <div>
+                <h2>Next: {next.patientName}</h2>
+                <p className="muted">
+                  {formatInClinicTime(next.startsAt.toISOString())} (PKT)
+                </p>
+              </div>
             </div>
             <div className="tools">
               <Link className="btn outline" href={`/appointments/${next.id}`}>
                 Open
               </Link>
               {!next.awaitsPayment && (
-                <Link className="btn" href={`/appointments/${next.id}/call`}>
-                  <Icon name="video" />
-                  Join the call
-                </Link>
+                <DoctorCall
+                  visit={{ ...next, status: "confirmed" }}
+                  unreviewed={next.hasReport && !next.reviewed}
+                />
               )}
             </div>
           </section>
@@ -109,16 +119,23 @@ const WHY = {
 function NotApproved({
   status,
   reason,
+  noDocument,
 }: {
   status: keyof typeof WHY;
   reason: string | null;
+  /** Nothing has been uploaded, so there is nothing for an administrator to check. */
+  noDocument: boolean;
 }) {
   return (
     <div className="wrap page medium" dir="ltr">
       <h1>Dashboard</h1>
       <div className="panel stack">
         <span className="tag pending">Verification: {status}</span>
-        <p>{WHY[status]}</p>
+        <p>
+          {noDocument && status !== "suspended"
+            ? "Upload your registration certificate in your profile, so that we can check it."
+            : WHY[status]}
+        </p>
         {reason && (
           <p className="warn" dir="auto">
             Reason: {reason}

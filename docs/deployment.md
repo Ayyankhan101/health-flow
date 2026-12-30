@@ -188,6 +188,12 @@ While the site is in demo mode:
 - Every visitor sees fictional data. Real accounts do not exist there, so real users
   cannot sign in, and anything a visitor enters, including a booking or an intake,
   goes to the demo database and is not seen by any real doctor.
+- The accounts of `demo-flood.ts` and `demo-records.ts` (`doctor01` to `doctor20`,
+  `patient001` to `patient100` and the four `record.` accounts) have a picture. A computer
+  made the pictures with Z-Image-Turbo (Apache 2.0): they are not photographs of anyone.
+  They are files in `public/img/people`, found by the address of the account
+  (`src/lib/server/demo-photos.ts`), so nothing has to be run for them. Everybody else,
+  and everybody in the real data, has their initials.
 - Sessions do not carry over in either direction: people sign in again after a switch.
 - On Vercel the demo database is not backed up. It may be reset at any time.
 

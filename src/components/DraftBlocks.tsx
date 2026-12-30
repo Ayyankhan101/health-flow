@@ -56,9 +56,9 @@ export default function DraftBlocks({
   const missed = unfinished ? [] : missing;
   const complaintAction = complaint && action?.(complaint, false);
   return (
-    <div className="stack summary">
+    <div className="summary">
       {complaint && (
-        <section className="panel stack complaint">
+        <section className="stack complaint">
           <h3>{complaint.label}</h3>
           <p dir="auto">
             <mark>{complaint.text}</mark>
@@ -75,14 +75,14 @@ export default function DraftBlocks({
       )}
 
       {(answers.length > 0 || missed.length > 0 || notAsked.length > 0) && (
-        <section className="panel stack">
+        <section className="stack">
           <h3>{doctor ? "Questions and answers" : t("blockAnswersTitle")}</h3>
           <p className="muted small">
             {doctor
               ? "Only what the patient reported. Nothing here is a diagnosis."
               : t("blockAnswersHint")}
           </p>
-          <dl className="stack">
+          <dl>
             {answers.map((line) => {
               const beside = action?.(line, false);
               return (
@@ -99,14 +99,14 @@ export default function DraftBlocks({
                       <EnglishNote made={line.english} />
                     </dd>
                   )}
-                  {!line.confirmed && notSure}
-                  {beside && <dd>{beside}</dd>}
+                  {!line.confirmed && <dd>{notSure}</dd>}
+                  {beside && <dd className="beside">{beside}</dd>}
                 </div>
               );
             })}
           </dl>
           {missed.length > 0 && (
-            <div className="muted small">
+            <div className="gaps small">
               {t("notMentioned")}:
               <ul>
                 {missed.map((item) => (
@@ -118,7 +118,7 @@ export default function DraftBlocks({
             </div>
           )}
           {notAsked.length > 0 && (
-            <div className="small">
+            <div className="gaps small">
               Not asked. This does not mean “none”:
               <ul>
                 {notAsked.map((item) => (
@@ -130,7 +130,7 @@ export default function DraftBlocks({
         </section>
       )}
 
-      <section className="panel stack">
+      <section className="stack">
         <h3>{doctor ? "The patient's own words" : t("blockWordsTitle")}</h3>
         <p className="muted small">
           {doctor

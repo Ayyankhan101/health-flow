@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import {
@@ -10,13 +10,19 @@ import {
   type AppointmentStatus,
   type Role,
 } from "@/db/schema";
-import { clinicDayKey } from "@/lib/time";
 import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
+import { holdActivePatient, holdPatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
-import { activeConsent } from "./consent";
-import { assertApprovedDoctor, isApprovedDoctor, isUuid } from "./doctors";
+import { activeConsent, holdConsent } from "./consent";
+import {
+  assertApprovedDoctor,
+  holdApprovedDoctor,
+  isApprovedDoctor,
+  isUuid,
+} from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
+import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
@@ -51,7 +57,8 @@ async function bookableSlot(tx: Tx, slotId: string, now: Date) {
     : [];
   if (!slot) throw new AppError("slot_not_found", 404);
   if (slot.startsAt <= now) throw new AppError("slot_in_past", 409);
-  await assertApprovedDoctor(tx, slot.doctorId);
+  // Held, so a suspension cannot slip in between this check and the commit.
+  await holdApprovedDoctor(tx, slot.doctorId);
   return slot;
 }
 
@@ -108,7 +115,11 @@ export async function bookAppointment(
 
   return explainingConflicts(() =>
     db.transaction(async (tx) => {
-      if (submissionId) await holdSavedReport(tx, submissionId);
+      await holdActivePatient(tx, patientId);
+      if (submissionId) {
+        await holdSavedReport(tx, submissionId);
+        await holdConsent(tx, patientId);
+      }
       const slot = await bookableSlot(tx, input.slotId, now);
       await assertPatientFree(tx, patientId, slot);
       const [row] = await tx
@@ -139,6 +150,10 @@ export async function bookAppointment(
   );
 }
 
+/** When the call and the notes of a visit open: a little before its time. */
+export const callOpensAt = (startsAt: Date) =>
+  new Date(startsAt.getTime() - JOIN_EARLY_MS);
+
 /** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
   row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
@@ -147,8 +162,14 @@ export function visitOptions(
 ) {
   const open = row.status === "confirmed" && doctorApproved;
   const untilStart = row.startsAt.getTime() - now.getTime();
+  const opensAt = callOpensAt(row.startsAt);
   return {
-    canJoin: open && untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    canJoin:
+      open &&
+      now >= opensAt &&
+      untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    /** While the call is not open yet: when it will be. */
+    opensAt: open && now < opensAt ? opensAt : null,
     canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,
   };
 }
@@ -176,20 +197,33 @@ export async function cancelAppointment(
     (actor.role === "doctor" && row.doctorId === actor.id);
   if (!involved) throw new AppError("not_found", 404);
   if (actor.role === "doctor") await assertApprovedDoctor(db, actor.id);
+  // An admin follows the patient's rule: the doctor closes a visit that has begun.
   if (
-    actor.role === "patient" &&
+    actor.role !== "doctor" &&
     !patientCanCancel(row, await isApprovedDoctor(db, row.doctorId), now)
   ) {
     throw new AppError("not_confirmed", 409);
   }
 
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     const changed = await tx
       .update(appointment)
       .set({ status: "cancelled", updatedAt: new Date() })
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
-      .returning({ id: appointment.id });
+      .returning({ id: appointment.id, startsAt: appointment.startsAt });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    // A doctor who drops a visit does not want the same time booked again.
+    if (actor.role === "doctor") {
+      await tx
+        .delete(availabilitySlot)
+        .where(
+          and(
+            eq(availabilitySlot.doctorId, row.doctorId),
+            eq(availabilitySlot.startsAt, changed[0]!.startsAt),
+          ),
+        );
+    }
     // Whoever did not cancel is told.
     for (const userId of [row.patientId, row.doctorId]) {
       if (userId === actor.id) continue;
@@ -221,6 +255,7 @@ export async function rescheduleAppointment(
 
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
+      await holdActivePatient(tx, patientId);
       const slot = await bookableSlot(tx, slotId, now);
       if (slot.doctorId !== row.doctorId) throw new AppError("wrong_doctor", 409);
       await assertPatientFree(tx, patientId, slot, row.id);
@@ -279,7 +314,9 @@ export async function attachReport(
 
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
+      await holdActivePatient(tx, patientId);
       await holdSavedReport(tx, submission.id);
+      await holdConsent(tx, patientId);
       const changed = await tx
         .update(appointment)
         .set({ submissionId: submission.id, updatedAt: new Date() })
@@ -401,12 +438,18 @@ export async function markMissed(
     throw new AppError("not_over_yet", 409);
   }
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     const changed = await tx
       .update(appointment)
       .set({ status: "missed", updatedAt: new Date() })
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    await notify(tx, {
+      userId: row.patientId,
+      kind: "appointment_missed",
+      appointmentId: row.id,
+    });
     await appendAuditTx(tx, {
       actorType: "doctor",
       actorId: doctorId,
@@ -426,8 +469,10 @@ export interface PatientAppointment {
   reviewed: boolean;
   /** True while the patient can still send their symptom answers for it. */
   canAddReport: boolean;
-  /** The call can still be joined, now or later. */
+  /** The call is open now. */
   canJoin: boolean;
+  /** While the call is not open yet: when it will be. */
+  opensAt: Date | null;
   /** Another time can still be chosen. */
   canMove: boolean;
   canCancel: boolean;
@@ -438,6 +483,7 @@ export interface PatientAppointment {
   specialty: string;
 }
 
+/** The patient's visits: those still ahead first, the soonest on top, then the rest, newest first. */
 export async function patientAppointments(
   patientId: string,
   now: Date = new Date(),
@@ -463,7 +509,7 @@ export async function patientAppointments(
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
-  return rows.map(
+  const visits = rows.map(
     ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => {
       const doctorApproved = doctorActive && doctorStatus === "approved";
       return {
@@ -476,13 +522,24 @@ export async function patientAppointments(
       };
     },
   );
+  const ahead = (visit: (typeof visits)[number]) =>
+    visit.status === "confirmed" &&
+    visit.startsAt.getTime() + visit.durationMinutes * 60_000 > now.getTime();
+  return [...visits.filter(ahead).reverse(), ...visits.filter((visit) => !ahead(visit))];
 }
 
+/**
+ * The doctor's visits: those still to come first, the soonest on top, then those whose
+ * time has passed, the newest first. The first `limit` of them are kept.
+ */
 export async function doctorAppointments(
   doctorId: string,
   filter: { status?: AppointmentStatus; day?: string } = {},
+  now: Date = new Date(),
+  limit: number = LIST_LIMIT,
 ) {
   await assertApprovedDoctor(db, doctorId);
+  const over = sql`(${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' <= ${now.toISOString()}::timestamptz)`;
   const rows = await db
     .select({
       id: appointment.id,
@@ -504,12 +561,17 @@ export async function doctorAppointments(
       and(
         eq(appointment.doctorId, doctorId),
         filter.status ? eq(appointment.status, filter.status) : undefined,
+        filter.day ? onClinicDay(filter.day) : undefined,
       ),
     )
-    .orderBy(asc(appointment.startsAt));
-  const shown = rows
-    .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
-    .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
+    .orderBy(
+      over,
+      sql`case when ${over} then null else ${appointment.startsAt} end`,
+      desc(appointment.startsAt),
+    )
+    .limit(limit);
+  const shown = rows.map(
+    ({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
       const locked = awaitsPayment({ paymentDue, paidAt });
       // A missed or cancelled visit opens nothing the patient reported.
@@ -521,7 +583,8 @@ export async function doctorAppointments(
         redFlag: !locked && stands ? redFlagFor(redFlagRuleId) : null,
         reviewed: !locked && reviewedAt !== null,
       };
-    });
+    },
+  );
   // A flag comes from what the patient reported, so showing one is a clinical read.
   const flagged = shown.filter((row) => row.redFlag).map((row) => row.id);
   if (flagged.length > 0) {
@@ -547,22 +610,26 @@ export function onClinicDay(day: string) {
 }
 
 /** Who and when, for the person running the service: no clinical content. */
-export function adminAppointments(
+export async function adminAppointments(
   filter: { status?: AppointmentStatus; day?: string } = {},
+  now: Date = new Date(),
 ) {
   const patient = alias(userAccount, "patient");
   const doctor = alias(userAccount, "doctor");
-  return db
+  const rows = await db
     .select({
       id: appointment.id,
       startsAt: appointment.startsAt,
       status: appointment.status,
       patientName: patient.fullName,
       doctorName: doctor.fullName,
+      doctorStanding: doctorProfile.status,
+      doctorActive: doctor.active,
     })
     .from(appointment)
     .innerJoin(patient, eq(patient.id, appointment.patientId))
     .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(
       and(
         filter.status ? eq(appointment.status, filter.status) : undefined,
@@ -570,7 +637,11 @@ export function adminAppointments(
       ),
     )
     .orderBy(desc(appointment.startsAt))
-    .limit(200);
+    .limit(LIST_LIMIT);
+  return rows.map(({ doctorStanding, doctorActive, ...row }) => ({
+    ...row,
+    canCancel: patientCanCancel(row, doctorActive && doctorStanding === "approved", now),
+  }));
 }
 
 /** The newest submitted report that no live or finished visit already holds. */

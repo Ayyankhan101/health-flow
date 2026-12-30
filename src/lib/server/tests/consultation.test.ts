@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent, prescription, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { bookAppointment, doctorAppointments } from "../appointments";
+import { bookAppointment, cancelAppointment, doctorAppointments } from "../appointments";
 import { callAccess, readSignals, sendSignal } from "../call";
 import { grantConsent } from "../consent";
 import { finishConsultation, reissuePrescription } from "../consultation";
@@ -70,6 +70,23 @@ describe("video call", () => {
     ).rejects.toMatchObject({ code: "not_found" });
   });
 
+  it("says a finished visit is finished, not just that the call is not allowed", async () => {
+    const { id, patient, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(doctorId, id, { notes: "Seen." }, at(20));
+    await expect(callAccess(patient, id, at(21))).rejects.toMatchObject({
+      code: "visit_completed",
+    });
+  });
+
+  it("says a cancelled visit is cancelled", async () => {
+    const { id, patient, doctor, at } = await aBooking();
+    await cancelAppointment(doctor, id, at(-60));
+    await expect(callAccess(patient, id, at(0))).rejects.toMatchObject({
+      code: "visit_cancelled",
+    });
+  });
+
   it("asks the doctor to review the report before joining", async () => {
     const { id, doctor, doctorId, at } = await aBooking();
     await expect(callAccess(doctor, id, at(0))).rejects.toMatchObject({
@@ -102,8 +119,9 @@ describe("finishing a consultation", () => {
       code: "report_not_reviewed",
     });
     await reviewReport(doctorId, id, {});
+    // Not "too_early": that is the call's text, and this is about writing notes.
     await expect(finishConsultation(doctorId, id, input, at(-60))).rejects.toMatchObject({
-      code: "too_early",
+      code: "too_early_for_notes",
     });
   });
 
@@ -170,6 +188,49 @@ describe("finishing a consultation", () => {
 
     const [entry] = (await healthRecord(patientId)).appointments;
     expect(entry!.prescription).toMatchObject({ version: 2, items: [{ dose: "10 ml" }] });
+    expect(await db.select().from(prescription)).toHaveLength(2);
+  });
+
+  it("withdraws a prescription as a new version with no medicines", async () => {
+    const { id, patientId, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(
+      doctorId,
+      id,
+      { notes: "Seen.", prescription: [ITEM] },
+      at(20),
+    );
+    await reissuePrescription(doctorId, id, []);
+
+    const [entry] = (await healthRecord(patientId)).appointments;
+    expect(entry!.prescription).toMatchObject({ version: 2, items: [] });
+    expect(await db.select().from(prescription)).toHaveLength(2);
+    // The patient is not told that a prescription was issued a second time.
+    const kinds = (await listNotifications(patientId)).map((n) => n.kind);
+    expect(kinds.filter((kind) => kind === "prescription_issued")).toHaveLength(1);
+    expect(kinds).toContain("prescription_withdrawn");
+    const actions = (await db.select().from(auditEvent)).map((event) => event.action);
+    expect(actions).toContain("prescription.withdrawn");
+
+    // A new list after a withdrawal is an ordinary new version.
+    await reissuePrescription(doctorId, id, [ITEM]);
+    const [again] = (await healthRecord(patientId)).appointments;
+    expect(again!.prescription).toMatchObject({ version: 3, items: [ITEM] });
+  });
+
+  it("refuses to withdraw what was never issued, or what is already withdrawn", async () => {
+    const { id, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(doctorId, id, { notes: "Seen." }, at(20));
+    await expect(reissuePrescription(doctorId, id, [])).rejects.toMatchObject({
+      code: "invalid_prescription",
+    });
+
+    await reissuePrescription(doctorId, id, [ITEM]);
+    await reissuePrescription(doctorId, id, []);
+    await expect(reissuePrescription(doctorId, id, [])).rejects.toMatchObject({
+      code: "invalid_prescription",
+    });
     expect(await db.select().from(prescription)).toHaveLength(2);
   });
 

@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
-import { auditEvent } from "@/db/schema";
+import { appointment, auditEvent } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import {
   attachReport,
@@ -8,10 +9,10 @@ import {
   cancelAppointment,
   markMissed,
 } from "../appointments";
-import { grantConsent } from "../consent";
+import { grantConsent, withdrawConsent } from "../consent";
 import { finishConsultation } from "../consultation";
 import { startIntake } from "../intake";
-import { healthRecord, patientHistory } from "../records";
+import { hasHistory, healthRecord, patientHistory } from "../records";
 import { saveReport } from "../reports";
 import { reviewReport } from "../review";
 import { aPatient, aSlot, anApprovedDoctor, hoursFromNow } from "./fixtures";
@@ -191,5 +192,62 @@ describe("what a doctor sees of a patient's past", () => {
     const { records } = await patientHistory(doctorId, patientId);
     expect(records.map((entry) => entry.appointmentId)).toEqual([booking.id]);
     expect(records[0]!.report?.originalWords[0]).toContain("cough");
+  });
+});
+
+describe("whether a patient has history to show a doctor", () => {
+  const complete = async (patientId: string, doctorId: string, hours: number) => {
+    const booking = await aBooking(patientId, doctorId, hours);
+    await finishConsultation(
+      doctorId,
+      booking.id,
+      { notes: "Seen." },
+      new Date(booking.slot.startsAt.getTime() + 60_000),
+    );
+    return booking;
+  };
+
+  it("is empty while the doctor holds only a visit that has not happened", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    await aBooking(patientId, doctorId, 24);
+    expect(await hasHistory(doctorId, patientId)).toBe(false);
+  });
+
+  it("is there once a visit with this doctor is completed", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    await complete(patientId, doctorId, 0.1);
+    expect(await hasHistory(doctorId, patientId)).toBe(true);
+  });
+
+  it("shows another doctor's completed visit only while the patient's consent stands", async () => {
+    const patientId = await aPatient();
+    const first = await anApprovedDoctor();
+    const second = await anApprovedDoctor();
+    await complete(patientId, first, 0.1);
+    await aBooking(patientId, second, 48);
+    expect(await hasHistory(second, patientId)).toBe(false);
+    await grantConsent(patientId, { locale: "en" });
+    expect(await hasHistory(second, patientId)).toBe(true);
+    await withdrawConsent(patientId);
+    expect(await hasHistory(second, patientId)).toBe(false);
+    expect(await hasHistory(first, patientId)).toBe(true);
+  });
+
+  it("leaves out a visit that is waiting for payment", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const booking = await complete(patientId, doctorId, 0.1);
+    await db
+      .update(appointment)
+      .set({ paymentDue: true, paidAt: null })
+      .where(eq(appointment.id, booking.id));
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    try {
+      expect(await hasHistory(doctorId, patientId)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

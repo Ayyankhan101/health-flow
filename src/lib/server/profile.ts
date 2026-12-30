@@ -5,6 +5,7 @@ import { decryptString, encryptString } from "@/lib/crypto";
 import { assertContactFree, contactValues, storedContact } from "./accounts";
 import { appendAuditTx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
+import { verificationOn } from "./verification";
 
 const GENDERS: readonly Gender[] = ["female", "male", "other", "undisclosed"];
 const MAX_CONDITIONS = 2000;
@@ -80,12 +81,18 @@ export async function updatePatientProfile(
     knownConditionsCipher: conditions ? encryptString(conditions) : null,
   };
 
+  // A code proved the old address or number, not the new one: ask again, in the same update.
+  const contactChanged =
+    contact.email !== current.email || contact.mobile !== current.mobile;
   try {
     await db.transaction(async (tx) => {
       await assertContactFree(tx, contact, patientId);
       await tx
         .update(userAccount)
-        .set(storedContact("patient", contact))
+        .set({
+          ...storedContact("patient", contact),
+          ...(contactChanged && verificationOn() ? { verifiedAt: null } : {}),
+        })
         .where(eq(userAccount.id, patientId));
       await tx
         .insert(patientProfile)

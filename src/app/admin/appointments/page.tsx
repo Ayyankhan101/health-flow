@@ -1,5 +1,6 @@
 import ActionButton from "@/components/ActionButton";
 import AdminFilters, { oneOf } from "@/components/AdminFilters";
+import ListLimit from "@/components/ListLimit";
 import { adminAppointments } from "@/lib/server/appointments";
 import { requirePage } from "@/lib/server/session";
 import { clinicDay, formatInClinicTime } from "@/lib/time";
@@ -13,7 +14,7 @@ export default async function AdminAppointments({
 }: {
   searchParams: Promise<{ status?: string | string[]; day?: string | string[] }>;
 }) {
-  await requirePage("admin");
+  await requirePage("admin", "/admin/appointments");
   const query = await searchParams;
   const status = oneOf(query.status, STATUSES);
   const day = clinicDay(query.day);
@@ -53,7 +54,7 @@ export default async function AdminAppointments({
                 <td>{row.doctorName}</td>
                 <td>{row.status}</td>
                 <td>
-                  {row.status === "confirmed" && (
+                  {row.canCancel && (
                     <ActionButton
                       url={`/api/appointments/${row.id}/cancel`}
                       ask="Cancel this visit?"
@@ -68,6 +69,7 @@ export default async function AdminAppointments({
           </tbody>
         </table>
       </div>
+      <ListLimit count={rows.length} />
     </div>
   );
 }

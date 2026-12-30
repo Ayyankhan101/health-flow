@@ -4,10 +4,13 @@ import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
+import ListLimit from "@/components/ListLimit";
+import RefreshAt from "@/components/RefreshAt";
 import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
 import { errorText, specialtyLabel, translator } from "@/i18n/app";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 import { requirePage } from "@/lib/server/session";
@@ -16,28 +19,60 @@ import type { Locale } from "@/packages/clinical-protocol";
 
 export const dynamic = "force-dynamic";
 
-type Query = { status?: string | string[]; day?: string | string[] };
+type Query = {
+  status?: string | string[];
+  day?: string | string[];
+  /** The visit that a patient has just sent their answers to. */
+  sent?: string | string[];
+};
 
 export default async function Appointments({
   searchParams,
 }: {
   searchParams: Promise<Query>;
 }) {
-  const user = await requirePage("patient", "doctor", "admin");
+  const user = await requirePage("patient", "doctor", "admin", "/appointments");
   if (user.role === "admin") redirect("/admin/appointments");
-  if (user.role === "doctor") {
-    return <DoctorList doctorId={user.id} query={await searchParams} />;
-  }
-  return <PatientList patientId={user.id} locale={await getLocale()} />;
+  const query = await searchParams;
+  if (user.role === "doctor") return <DoctorList doctorId={user.id} query={query} />;
+  return <PatientList patientId={user.id} locale={await getLocale()} sent={query.sent} />;
 }
 
-async function PatientList({ patientId, locale }: { patientId: string; locale: Locale }) {
+async function PatientList({
+  patientId,
+  locale,
+  sent,
+}: {
+  patientId: string;
+  locale: Locale;
+  sent: Query["sent"];
+}) {
   const t = translator(locale);
   const rows = await patientAppointments(patientId);
+  // Said only while it is true, whatever the address says.
+  const sentTo = rows.find(
+    (row) =>
+      row.id === sent &&
+      row.submissionId &&
+      row.status === "confirmed" &&
+      !row.awaitsPayment,
+  );
+  const photos = await demoPhotos(rows.map((row) => row.doctorId));
+
+  // One timer, for the call that opens first: the page loads again then.
+  const nextOpening = rows
+    .flatMap((row) => (row.opensAt ? [row.opensAt] : []))
+    .sort((a, b) => a.getTime() - b.getTime())[0];
 
   return (
     <div className="wrap page medium">
       <h1>{t("navAppointments")}</h1>
+      {nextOpening && <RefreshAt at={nextOpening.toISOString()} />}
+      {sentTo && (
+        <p className="success" role="status">
+          {t("answersSentTo").replace("{doctor}", sentTo.doctorName)}
+        </p>
+      )}
       <div className="stack">
         {rows.length === 0 && (
           <div className="empty">
@@ -51,7 +86,7 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
           <article key={row.id} className="panel stack">
             <div className="spread">
               <div className="person">
-                <Avatar name={row.doctorName} />
+                <Avatar name={row.doctorName} photo={photos[row.doctorId]} />
                 <span>
                   <h3>{row.doctorName}</h3>
                   <span className="muted">{specialtyLabel(row.specialty, locale)}</span>
@@ -107,6 +142,14 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
                       <Icon name="video" />
                       {t("join")}
                     </Link>
+                  )}
+                  {row.opensAt && (
+                    <span className="quiet">
+                      {t("callOpensAt").replace(
+                        "{time}",
+                        formatInClinicTime(row.opensAt.toISOString(), locale),
+                      )}
+                    </span>
                   )}
                   {row.canMove && (
                     <BookVisit
@@ -176,6 +219,7 @@ async function DoctorList({ doctorId, query }: { doctorId: string; query: Query 
       ) : (
         <VisitTable rows={rows} />
       )}
+      <ListLimit count={rows.length} />
     </div>
   );
 }

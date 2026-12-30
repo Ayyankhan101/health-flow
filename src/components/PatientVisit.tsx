@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { specialtyLabel, translator } from "@/i18n/app";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound } from "@/lib/server/page";
 import { patientVisit } from "@/lib/server/visit";
@@ -8,6 +9,7 @@ import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PayButton from "./PayButton";
+import RefreshAt from "./RefreshAt";
 
 /**
  * The patient's side of a visit that has a fee: describe the symptoms and pay, in
@@ -16,15 +18,19 @@ import PayButton from "./PayButton";
 export default async function PatientVisitPage({
   patientId,
   id,
+  justSent,
 }: {
   patientId: string;
   id: string;
+  /** The patient comes from sending their answers. */
+  justSent: boolean;
 }) {
   const locale = await getLocale();
   const t = translator(locale);
   const visit = await orNotFound(patientVisit(patientId, id));
   // Nothing to pay: the appointments list already has every step of the visit.
-  if (!visit.hasFee) redirect("/appointments");
+  if (!visit.hasFee) redirect(justSent ? `/appointments?sent=${id}` : "/appointments");
+  const photos = await demoPhotos([visit.doctorId]);
   const described = visit.submissionId !== null;
   const paid = !visit.awaitsPayment;
   const steps = [
@@ -40,7 +46,7 @@ export default async function PatientVisitPage({
       <h1>{t("visitTitle")}</h1>
       <div className="panel stack">
         <div className="person">
-          <Avatar name={visit.doctorName} />
+          <Avatar name={visit.doctorName} photo={photos[visit.doctorId]} />
           <span>
             <h2>{visit.doctorName}</h2>
             <span className="muted">{specialtyLabel(visit.specialty, locale)}</span>
@@ -108,6 +114,17 @@ export default async function PatientVisitPage({
               <Icon name="video" />
               {t("join")}
             </Link>
+          )}
+          {visit.opensAt && (
+            <>
+              <p className="quiet">
+                {t("callOpensAt").replace(
+                  "{time}",
+                  formatInClinicTime(visit.opensAt.toISOString(), locale),
+                )}
+              </p>
+              <RefreshAt at={visit.opensAt.toISOString()} />
+            </>
           )}
         </div>
       )}

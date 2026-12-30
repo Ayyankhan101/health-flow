@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { appointment, reportVersion } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
 import { awaitsPayment } from "@/packages/payments";
+import { holdPatient } from "./accounts";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
@@ -145,6 +146,7 @@ export async function reviewReport(
   if (!submissionId) throw new AppError("no_report", 404);
 
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     await lockReport(tx, submissionId);
     const latest = await latestVersion(tx, submissionId);
     if (!latest) throw new AppError("no_report", 404);

@@ -1,21 +1,32 @@
 import type { Gender } from "@/db/schema";
 import { resolveLocale } from "@/i18n/locale";
 import { hashWithSessionSecret } from "@/lib/crypto";
+import { safeNext, signInPath } from "@/lib/next-path";
 import { login, registerDoctor, registerPatient } from "@/lib/server/accounts";
 import { body, publicRoute, text } from "@/lib/server/api";
 import { AppError } from "@/lib/server/errors";
 import { clientIp } from "@/lib/server/http";
-import { consumeLoginRateLimits, consumeRateLimit } from "@/lib/server/rate-limit";
+import { consumeLoginRateLimits, takeRate } from "@/lib/server/rate-limit";
 import { endSession, setSessionCookie } from "@/lib/server/session";
 import { homePathFor } from "@/packages/tenancy";
 
 export const dynamic = "force-dynamic";
 
-async function signIn(identifier: string, password: string, ipHash: string) {
+/**
+ * `next` is the page the person came from. It is taken from the request, so it is checked
+ * here whatever the form did; a page for another role sends them home by itself.
+ */
+async function signIn(
+  identifier: string,
+  password: string,
+  ipHash: string,
+  next?: unknown,
+) {
   const { token, user } = await login({ identifier, password, ipHash });
   await setSessionCookie(token);
   const unverified = user.role === "patient" && !user.verified;
-  return { home: unverified ? "/verify" : homePathFor(user.role) };
+  if (unverified) return { home: signInPath(next, "/verify") };
+  return { home: safeNext(next) ?? homePathFor(user.role) };
 }
 
 async function register(
@@ -23,8 +34,7 @@ async function register(
   data: Record<string, unknown>,
   ipHash: string,
 ) {
-  const limit = await consumeRateLimit(`register:${ipHash}`, 10, 600);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`register:${ipHash}`, 10, 600);
 
   const account = {
     fullName: text(data.fullName),
@@ -48,7 +58,12 @@ async function register(
         : "undisclosed") as Gender,
     });
   }
-  return signIn(account.email.trim() || account.mobile, account.password, ipHash);
+  return signIn(
+    account.email.trim() || account.mobile,
+    account.password,
+    ipHash,
+    data.next,
+  );
 }
 
 export async function POST(
@@ -67,7 +82,7 @@ export async function POST(
       const identifier = text(data.identifier);
       const limit = await consumeLoginRateLimits(ipHash, identifier);
       if (!limit.allowed) throw new AppError("rate_limited", 429);
-      return signIn(identifier, text(data.password), ipHash);
+      return signIn(identifier, text(data.password), ipHash, data.next);
     }
     if (action === "register") return register("patient", data, ipHash);
     if (action === "register-doctor") return register("doctor", data, ipHash);

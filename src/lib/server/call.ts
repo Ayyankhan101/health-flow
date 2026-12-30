@@ -2,7 +2,7 @@ import { and, asc, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { callSignal, userAccount, type CallSignalKind, type Role } from "@/db/schema";
 import { awaitsPayment } from "@/packages/payments";
-import { findAppointment, JOIN_EARLY_MS, OVERRUN_MS } from "./appointments";
+import { callOpensAt, findAppointment, OVERRUN_MS } from "./appointments";
 import { appendAudit } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
@@ -51,10 +51,11 @@ export async function callAccess(
   const isDoctor = actor.role === "doctor" && row.doctorId === actor.id;
   const isPatient = actor.role === "patient" && row.patientId === actor.id;
   if (!isDoctor && !isPatient) throw new AppError("not_found", 404);
+  // A call that was open can end with the visit: say how, so the screen can too.
+  if (row.status === "completed") throw new AppError("visit_completed", 409);
+  if (row.status === "cancelled") throw new AppError("visit_cancelled", 409);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
-  if (now.getTime() < row.startsAt.getTime() - JOIN_EARLY_MS) {
-    throw new AppError("too_early", 409);
-  }
+  if (now < callOpensAt(row.startsAt)) throw new AppError("too_early", 409);
   const end = row.startsAt.getTime() + row.durationMinutes * 60_000 + OVERRUN_MS;
   if (now.getTime() > end) throw new AppError("call_over", 409);
   await assertApprovedDoctor(db, row.doctorId);

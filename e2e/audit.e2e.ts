@@ -41,16 +41,26 @@ test("a visit offers the patient only what still works", async ({ page }) => {
   const move = page.getByRole("button", { name: t("reschedule") });
   const cancel = page.getByRole("button", { name: t("cancel") });
 
+  // Days ahead there is no call to join yet: the page says when it opens.
   await moveTo(visit.id, new Date(Date.now() + 24 * HOUR));
   await page.goto("/appointments");
-  await expect(join).toHaveCount(1);
+  await expect(join).toHaveCount(0);
+  await expect(page.getByText("The call opens at")).toBeVisible();
   await expect(move).toHaveCount(1);
   await expect(cancel).toHaveCount(1);
 
   // Inside the last two hours the time can no longer be changed.
   await moveTo(visit.id, new Date(Date.now() + HOUR));
   await page.reload();
+  await expect(join).toHaveCount(0);
+  await expect(move).toHaveCount(0);
+  await expect(cancel).toHaveCount(1);
+
+  // The call opens ten minutes before the start.
+  await moveTo(visit.id, new Date(Date.now() + 5 * 60_000));
+  await page.reload();
   await expect(join).toHaveCount(1);
+  await expect(page.getByText("The call opens at")).toHaveCount(0);
   await expect(move).toHaveCount(0);
   await expect(cancel).toHaveCount(1);
 
@@ -208,13 +218,13 @@ test("permission taken back in another tab is asked for again", async ({ page })
   await expect(box).toHaveCount(0);
 
   // The finished summary asks in the same way.
-  await (await finishQuestions(page)).click();
-  await expect(page).toHaveURL(/\/report\//);
+  const approve = await finishQuestions(page);
   await withdrawConsent(patientId);
-  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await approve.click();
   await expect(page.getByText(errorText("en", "consent_required"))).toBeVisible();
   await box.check();
-  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await approve.click();
+  await expect(page).toHaveURL(/\/report\/[^/]+\?appointment=none$/);
   await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
 });
 

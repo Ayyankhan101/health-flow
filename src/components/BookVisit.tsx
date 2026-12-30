@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorText, translator } from "@/i18n/app";
+import { signInPath } from "@/lib/next-path";
 import { addClinicDays, clinicClock, clinicDayKey, formatClinicDay } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import Icon from "./Icon";
@@ -198,28 +199,61 @@ export default function BookVisit({
                 <Icon name="video" />
                 {t("serviceVideo")}
               </p>
-              {times.signedInAs === null ? (
-                <Link className="btn" href="/signin">
-                  {t("signInToBook")}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={!slot || busy || times.signedInAs !== "patient"}
-                  onClick={confirm}
-                >
-                  {busy
-                    ? t("working")
-                    : moving
-                      ? t("confirmNewTime")
-                      : t("confirmBooking")}
-                </button>
-              )}
+              <ConfirmBooking
+                signedInAs={times.signedInAs}
+                doctorId={doctorId}
+                locale={locale}
+                ready={Boolean(slot)}
+                busy={busy}
+                moving={moving}
+                onConfirm={confirm}
+              />
             </>
           )}
         </Modal>
       )}
+    </>
+  );
+}
+
+/** The last step of the picker: sign in first, or confirm, or why only a patient may. */
+export function ConfirmBooking({
+  signedInAs,
+  doctorId,
+  locale,
+  ready,
+  busy,
+  moving,
+  onConfirm,
+}: {
+  signedInAs: Times["signedInAs"];
+  doctorId: string;
+  locale: Locale;
+  /** A time is chosen. */
+  ready: boolean;
+  busy: boolean;
+  moving: boolean;
+  onConfirm: () => void;
+}) {
+  const t = translator(locale);
+  if (signedInAs === null) {
+    return (
+      <Link className="btn" href={signInPath(`/doctors/${doctorId}`)}>
+        {t("signInToBook")}
+      </Link>
+    );
+  }
+  return (
+    <>
+      {signedInAs !== "patient" && <p className="quiet">{t("onlyPatientsBook")}</p>}
+      <button
+        type="button"
+        className="btn"
+        disabled={!ready || busy || signedInAs !== "patient"}
+        onClick={onConfirm}
+      >
+        {busy ? t("working") : moving ? t("confirmNewTime") : t("confirmBooking")}
+      </button>
     </>
   );
 }

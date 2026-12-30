@@ -188,7 +188,7 @@ describe("removing a patient's account", () => {
       });
     }
     await expect(removePatientAccount(patientId, PASSWORD)).rejects.toMatchObject({
-      code: "rate_limited",
+      code: "rate_limited_later",
     });
     await db.delete(rateLimit);
     await removePatientAccount(patientId, PASSWORD);

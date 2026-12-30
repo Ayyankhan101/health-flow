@@ -494,6 +494,7 @@ describe("an administrator and clinical content", () => {
       "name",
     ]);
     expect(Object.keys(visits[0]!).sort()).toEqual([
+      "canCancel",
       "doctorName",
       "id",
       "patientName",
@@ -679,7 +680,10 @@ describe("a report that moves to another visit", () => {
     session.token = world.token.doctorA;
     const page = (await import("@/app/appointments/[id]/page")).default;
     const view = async () => {
-      const element = (await page({ params: Promise.resolve({ id: live.id }) })) as {
+      const element = (await page({
+        params: Promise.resolve({ id: live.id }),
+        searchParams: Promise.resolve({}),
+      })) as {
         type: (props: unknown) => unknown;
         props: unknown;
       };

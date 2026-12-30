@@ -1,15 +1,17 @@
 import Link from "next/link";
 import ActionButton from "@/components/ActionButton";
+import Avatar from "@/components/Avatar";
 import ConsultForm from "@/components/ConsultForm";
+import DoctorCall from "@/components/DoctorCall";
 import DoctorReport from "@/components/DoctorReport";
-import Icon from "@/components/Icon";
 import PatientVisitPage from "@/components/PatientVisit";
-import { visitOptions } from "@/lib/server/appointments";
+import { callOpensAt } from "@/lib/server/appointments";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
 import { getPatientProfile } from "@/lib/server/profile";
-import { canReadHistory } from "@/lib/server/records";
+import { canReadHistory, hasHistory } from "@/lib/server/records";
 import {
   appointmentReport,
   auditVisitRead,
@@ -24,12 +26,17 @@ export const dynamic = "force-dynamic";
 /** The doctor's side of one appointment: report, review, notes, prescription. */
 export default async function Consultation({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ sent?: string | string[] }>;
 }) {
-  const user = await requirePage("doctor", "patient");
   const { id } = await params;
-  if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
+  const user = await requirePage("doctor", "patient", `/appointments/${id}`);
+  if (user.role === "patient") {
+    const justSent = (await searchParams).sent !== undefined;
+    return <PatientVisitPage patientId={user.id} id={id} justSent={justSent} />;
+  }
   const row = await orNotFound(doctorsAppointment(user.id, id));
   if (row.status === "missed") return <MissedVisit row={row} />;
   if (awaitsPayment(row)) return <AwaitingPayment row={row} />;
@@ -38,33 +45,39 @@ export default async function Consultation({
     throw error;
   });
   await auditVisitRead(user.id, id);
-  const history = await canReadHistory(user.id, row.patientId);
+  // Offered only when the page has something to show, so it never leads nowhere.
+  const history =
+    (await canReadHistory(user.id, row.patientId)) &&
+    (await hasHistory(user.id, row.patientId));
+  const photos = await demoPhotos([row.patientId]);
   const patient = report?.patient ?? (await getPatientProfile(row.patientId));
   const [note, prescription] = await Promise.all([
     latestNote(row.id),
     latestPrescription(row.id),
   ]);
   const over = Date.now() > row.startsAt.getTime() + row.durationMinutes * 60_000;
+  const notesFrom = callOpensAt(row.startsAt);
 
   return (
     <div className="wrap page medium" dir="ltr">
-      <h1>{patient.fullName}</h1>
+      <div className="person">
+        <Avatar name={patient.fullName} photo={photos[row.patientId]} />
+        <h1>{patient.fullName}</h1>
+      </div>
       <p className="muted">
         {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
       </p>
       <div className="tools">
         {row.status === "confirmed" && (
           <>
-            {visitOptions(row, true, new Date()).canJoin && (
-              <Link className="btn" href={`/appointments/${row.id}/call`}>
-                <Icon name="video" />
-                Join the call
-              </Link>
-            )}
+            <DoctorCall
+              visit={{ ...row, status: "confirmed" }}
+              unreviewed={Boolean(report && !report.reviewed)}
+            />
             {over && (
               <ActionButton
                 url={`/api/appointments/${row.id}/missed`}
-                ask="Mark this visit as missed?"
+                ask="Mark this visit as missed? Notes and a prescription cannot be written afterwards."
                 className="btn outline"
               >
                 Mark missed
@@ -72,7 +85,7 @@ export default async function Consultation({
             )}
             <ActionButton
               url={`/api/appointments/${row.id}/cancel`}
-              ask="Cancel this visit?"
+              ask="Cancel this visit? Its time is taken out of your availability."
               className="btn danger"
             >
               Cancel visit
@@ -115,15 +128,32 @@ export default async function Consultation({
       {(row.status === "confirmed" || row.status === "completed") && (
         <div className="panel stack">
           <h2>Consultation</h2>
-          {row.status === "confirmed" && report && !report.reviewed && (
-            <p className="warn">Review the report before completing the consultation.</p>
+          {row.status === "confirmed" && notesFrom > new Date() ? (
+            <p className="quiet">
+              You can write notes from {formatInClinicTime(notesFrom.toISOString())}{" "}
+              (PKT).
+            </p>
+          ) : (
+            <>
+              {row.status === "confirmed" && report && !report.reviewed && (
+                <p className="warn">
+                  Review the report before completing the consultation.
+                </p>
+              )}
+              {prescription && prescription.items.length === 0 && (
+                <p className="muted">
+                  Prescription withdrawn on{" "}
+                  {formatInClinicTime(prescription.issuedAt.toISOString())} (PKT).
+                </p>
+              )}
+              <ConsultForm
+                appointmentId={row.id}
+                completed={row.status === "completed"}
+                note={note}
+                prescription={prescription?.items ?? []}
+              />
+            </>
           )}
-          <ConsultForm
-            appointmentId={row.id}
-            completed={row.status === "completed"}
-            note={note}
-            prescription={prescription?.items ?? []}
-          />
         </div>
       )}
     </div>
@@ -165,7 +195,7 @@ function AwaitingPayment({
         {row.status === "confirmed" && (
           <ActionButton
             url={`/api/appointments/${row.id}/cancel`}
-            ask="Cancel this visit?"
+            ask="Cancel this visit? Its time is taken out of your availability."
             className="btn danger"
           >
             Cancel visit

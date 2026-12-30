@@ -39,7 +39,7 @@ export default function RecordAppointment({
         </span>
       )}
       {entry.status === "confirmed" && (
-        <Link className="more" href="/appointments">
+        <Link className="more noprint" href="/appointments">
           {t("navAppointments")}
         </Link>
       )}

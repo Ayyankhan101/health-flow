@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { auditEvent, doctorProfile, patientProfile } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { clinicDayKey } from "@/lib/time";
 import {
   adminAppointments,
   attachableReport,
@@ -20,7 +21,7 @@ import {
   savedReportPreview,
 } from "../appointments";
 import { grantConsent, withdrawConsent } from "../consent";
-import { freeSlots } from "../doctors";
+import { freeSlots, ownSlots } from "../doctors";
 import { startIntake } from "../intake";
 import { listNotifications } from "../notifications";
 import { getPatientProfile, updatePatientProfile } from "../profile";
@@ -141,7 +142,39 @@ describe("changing an appointment", () => {
     await cancelAppointment({ id: doctorId, role: "doctor" }, id);
     expect((await patientAppointments(patientId))[0]!.status).toBe("cancelled");
     expect(await kinds(patientId)).toContain("appointment_cancelled");
+  });
+
+  it("takes the time out of the doctor's availability when the doctor cancels", async () => {
+    const { doctorId, id } = await aBooking();
+    await aSlot(doctorId, 72);
+    await cancelAppointment({ id: doctorId, role: "doctor" }, id);
+    // The doctor chose to drop this visit: the time is not offered again, the other stays.
     expect(await freeSlots(doctorId)).toHaveLength(1);
+    expect(await ownSlots(doctorId)).toHaveLength(1);
+  });
+
+  it("frees the time again when the patient or an admin cancels", async () => {
+    const first = await aBooking();
+    await cancelAppointment({ id: first.patientId, role: "patient" }, first.id);
+    expect((await freeSlots(first.doctorId)).map((s) => s.id)).toEqual([first.slot.id]);
+
+    const patientId = await aPatient();
+    await bookAppointment(patientId, { slotId: first.slot.id });
+    const [booked] = await patientAppointments(patientId);
+    await cancelAppointment(
+      { id: "00000000-0000-0000-0000-000000000000", role: "admin" },
+      booked!.id,
+    );
+    expect((await freeSlots(first.doctorId)).map((s) => s.id)).toEqual([first.slot.id]);
+  });
+
+  it("keeps the doctor's time and the cancel together: a refused cancel removes nothing", async () => {
+    const { doctorId, patientId, slot, id } = await aBooking();
+    await cancelAppointment({ id: patientId, role: "patient" }, id);
+    await expect(
+      cancelAppointment({ id: doctorId, role: "doctor" }, id),
+    ).rejects.toMatchObject({ code: "not_confirmed" });
+    expect((await freeSlots(doctorId)).map((s) => s.id)).toEqual([slot.id]);
   });
 
   it("is no longer the patient's to cancel once it has begun, only the doctor's", async () => {
@@ -165,11 +198,67 @@ describe("changing an appointment", () => {
       return { canJoin, canMove, canCancel };
     };
     const overAt = slot.durationMinutes + OVERRUN_MS / 60_000;
-    expect(await at(-120)).toEqual({ canJoin: true, canMove: true, canCancel: true });
-    expect(await at(-119)).toEqual({ canJoin: true, canMove: false, canCancel: true });
+    // The call opens ten minutes before the start, not days ahead.
+    expect(await at(-120)).toEqual({ canJoin: false, canMove: true, canCancel: true });
+    expect(await at(-119)).toEqual({ canJoin: false, canMove: false, canCancel: true });
+    expect(await at(-11)).toMatchObject({ canJoin: false });
+    expect(await at(-10)).toEqual({ canJoin: true, canMove: false, canCancel: true });
     expect(await at(0)).toEqual({ canJoin: true, canMove: false, canCancel: false });
     expect(await at(overAt)).toMatchObject({ canJoin: true });
     expect(await at(overAt + 1)).toMatchObject({ canJoin: false });
+  });
+
+  it("lists the patient's next visit first, and what is over or cancelled below", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const at = async (hours: number) => {
+      const slot = await aSlot(doctorId, hours);
+      return (await bookAppointment(patientId, { slotId: slot.id })).id;
+    };
+    const [over, next, later, cancelled] = [
+      await at(2),
+      await at(24),
+      await at(72),
+      await at(48),
+    ];
+    await cancelAppointment({ id: patientId, role: "patient" }, cancelled);
+    const rows = await patientAppointments(patientId, hoursFromNow(5));
+    expect(rows.map((row) => row.id)).toEqual([next, later, cancelled, over]);
+  });
+
+  it("says when the call opens, until it does", async () => {
+    const { patientId, slot, id } = await aBooking();
+    const opensAt = new Date(slot.startsAt.getTime() - JOIN_EARLY_MS);
+    const early = new Date(opensAt.getTime() - 60_000);
+    const [before] = await patientAppointments(patientId, early);
+    expect(before!.opensAt?.toISOString()).toBe(opensAt.toISOString());
+    expect((await patientVisit(patientId, id, early)).opensAt).toEqual(opensAt);
+    // Once it is open, or the visit is no longer open, there is no time to name.
+    expect((await patientAppointments(patientId, opensAt))[0]!.opensAt).toBeNull();
+    await cancelAppointment({ id: patientId, role: "patient" }, id, early);
+    expect((await patientAppointments(patientId, early))[0]!.opensAt).toBeNull();
+  });
+
+  it("is no longer the admin's to cancel once it has begun, as for the patient", async () => {
+    const { doctorId, slot, id } = await aBooking();
+    const admin = { id: "00000000-0000-0000-0000-000000000000", role: "admin" as const };
+    const canCancel = async (now: Date) =>
+      (await adminAppointments({}, now)).find((row) => row.id === id)!.canCancel;
+    expect(await canCancel(new Date())).toBe(true);
+    expect(await canCancel(slot.startsAt)).toBe(false);
+    await expect(cancelAppointment(admin, id, slot.startsAt)).rejects.toMatchObject({
+      code: "not_confirmed",
+    });
+    expect((await adminAppointments({}, slot.startsAt))[0]!.status).toBe("confirmed");
+
+    // A suspended doctor cannot close the visit, so the admin may cancel it.
+    await db
+      .update(doctorProfile)
+      .set({ status: "suspended" })
+      .where(eq(doctorProfile.userId, doctorId));
+    expect(await canCancel(slot.startsAt)).toBe(true);
+    await cancelAppointment(admin, id, slot.startsAt);
+    expect((await adminAppointments({}, slot.startsAt))[0]!.status).toBe("cancelled");
   });
 
   it("stays the patient's to cancel when the doctor was suspended and cannot close it", async () => {
@@ -200,16 +289,62 @@ describe("changing an appointment", () => {
     expect((await patientAppointments(patientId))[0]!.status).toBe("missed");
   });
 
+  it("tells the patient that the visit was marked missed", async () => {
+    const { doctorId, patientId, id } = await aBooking(24);
+    expect(await kinds(patientId)).not.toContain("appointment_missed");
+    await markMissed(doctorId, id, hoursFromNow(26));
+    const notice = (await listNotifications(patientId)).find(
+      (n) => n.kind === "appointment_missed",
+    );
+    expect(notice).toMatchObject({ appointmentId: id, readAt: null });
+  });
+
   it("shows the admin appointments without any clinical content", async () => {
     await aBooking();
     const [row] = await adminAppointments();
     expect(Object.keys(row!).sort()).toEqual(
-      ["doctorName", "id", "patientName", "startsAt", "status"].sort(),
+      ["canCancel", "doctorName", "id", "patientName", "startsAt", "status"].sort(),
     );
     await cancelAppointment(
       { id: "00000000-0000-0000-0000-000000000000", role: "admin" },
       row!.id,
     );
+  });
+});
+
+describe("the doctor's list of visits", () => {
+  it("shows the coming ones first, soonest on top, then the past, newest first", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const visit = async (hours: number) => {
+      const slot = await aSlot(doctorId, hours);
+      return (await bookAppointment(patientId, { slotId: slot.id })).id;
+    };
+    // Booked in no order; "now" is a day and a half after the second one.
+    const farAgo = await visit(24);
+    const later = await visit(96);
+    const justOver = await visit(48);
+    const soon = await visit(72);
+    const evenLater = await visit(120);
+    const now = hoursFromNow(60);
+    const ids = (await doctorAppointments(doctorId, {}, now)).map((row) => row.id);
+    expect(ids).toEqual([soon, later, evenLater, justOver, farAgo]);
+    const filtered = await doctorAppointments(doctorId, { status: "confirmed" }, now);
+    expect(filtered.map((row) => row.id)).toEqual(ids);
+  });
+
+  it("filters by the day in Pakistan before it counts the rows", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId, 30);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await aSlot(doctorId, 80).then((other) =>
+      bookAppointment(patientId, { slotId: other.id }),
+    );
+    const day = clinicDayKey(slot.startsAt);
+    expect((await doctorAppointments(doctorId, { day })).map((row) => row.id)).toEqual([
+      id,
+    ]);
   });
 });
 

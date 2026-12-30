@@ -140,7 +140,10 @@ describe("reading a question aloud", () => {
     const voice = aVoice();
     const hear = () => readAloud(patientId, { locale: "en" }, voice);
     for (let count = 0; count < 60; count += 1) await hear();
-    await expect(hear()).rejects.toMatchObject({ code: "rate_limited", status: 429 });
+    await expect(hear()).rejects.toMatchObject({
+      code: "rate_limited_later",
+      status: 429,
+    });
     await expect(
       readAloud(await aPatient(), { locale: "en" }, voice),
     ).resolves.toBeTruthy();

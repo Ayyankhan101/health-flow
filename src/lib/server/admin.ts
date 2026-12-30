@@ -1,4 +1,5 @@
-import { and, asc, count, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -15,11 +16,10 @@ import { onClinicDay } from "./appointments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
+import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 
 /** Admins see accounts and documents, never clinical content. */
-
-const MAX_ROWS = 200;
 
 /** Doctors of one standing or all, searched by name, registration number, specialty or city. */
 export async function listDoctorApplications(
@@ -52,7 +52,7 @@ export async function listDoctorApplications(
         value.toLowerCase().includes(needle),
       ),
     )
-    .slice(0, MAX_ROWS);
+    .slice(0, LIST_LIMIT);
 
   const documents = rows.length
     ? await db
@@ -71,11 +71,55 @@ export async function listDoctorApplications(
         .orderBy(asc(doctorDocument.uploadedAt))
     : [];
 
-  return rows.map((row) => ({
-    ...row,
-    documents: documents.filter((document) => document.doctorId === row.id),
-  }));
+  return rows.map((row) => {
+    const own = documents.filter((document) => document.doctorId === row.id);
+    return {
+      ...row,
+      documents: own,
+      seen: seenState(
+        row,
+        own.map((d) => d.id),
+      ),
+    };
+  });
 }
+
+/**
+ * What a doctor's card showed the admin: a decision is only good for this state.
+ * The profile has no update time, so it is the values an admin checks, and the documents.
+ */
+function seenState(
+  doctor: {
+    name: string;
+    status: string;
+    specialty: string;
+    qualifications: string;
+    registrationNumber: string;
+  },
+  documentIds: string[],
+): string {
+  const { name, status, specialty, qualifications, registrationNumber } = doctor;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        name,
+        status,
+        specialty,
+        qualifications,
+        registrationNumber,
+        [...documentIds].sort(),
+      ]),
+    )
+    .digest("hex");
+}
+
+/** What may follow what: the buttons of the doctors page, and nothing else. */
+const NEXT_STANDING: Record<VerificationStatus, readonly VerificationStatus[]> = {
+  pending: ["approved", "rejected"],
+  approved: ["suspended"],
+  suspended: ["approved"],
+  rejected: ["approved"],
+};
 
 export async function readDoctorDocument(adminId: string, documentId: string) {
   if (!isUuid(documentId)) throw new AppError("not_found", 404);
@@ -98,33 +142,55 @@ export async function readDoctorDocument(adminId: string, documentId: string) {
   };
 }
 
+/** `seen` is the state the card was made from; a page that is out of date is refused. */
 export async function decideDoctor(
   adminId: string,
   doctorId: string,
   decision: "approved" | "rejected" | "suspended",
   note?: string,
+  seen?: string,
 ): Promise<void> {
   if (!isUuid(doctorId)) throw new AppError("not_found", 404);
   await db.transaction(async (tx) => {
     const [profile] = await tx
-      .select({ status: doctorProfile.status })
+      .select()
       .from(doctorProfile)
       .where(eq(doctorProfile.userId, doctorId))
       .for("update");
     if (!profile) throw new AppError("not_found", 404);
-    if (decision === "approved") {
-      const documents = await tx
-        .select({ id: doctorDocument.id })
-        .from(doctorDocument)
-        .where(eq(doctorDocument.doctorId, doctorId))
-        .limit(1);
-      if (documents.length === 0) throw new AppError("documents_required", 409);
+    const [account] = await tx
+      .select({ name: userAccount.fullName })
+      .from(userAccount)
+      .where(eq(userAccount.id, doctorId));
+    const documents = await tx
+      .select({ id: doctorDocument.id })
+      .from(doctorDocument)
+      .where(eq(doctorDocument.doctorId, doctorId));
+    if (
+      seen !== undefined &&
+      seen !==
+        seenState(
+          { ...profile, name: account!.name },
+          documents.map((d) => d.id),
+        )
+    ) {
+      throw new AppError("doctor_changed", 409);
+    }
+    if (!NEXT_STANDING[profile.status].includes(decision)) {
+      throw new AppError("invalid_decision", 409);
+    }
+    if (decision === "approved" && documents.length === 0) {
+      throw new AppError("documents_required", 409);
     }
 
     await tx
       .update(doctorProfile)
       .set({ status: decision, decidedAt: new Date(), decidedBy: adminId })
       .where(eq(doctorProfile.userId, doctorId));
+    await notify(tx, { userId: doctorId, kind: `doctor_${decision}` });
+    // A doctor who may no longer consult cannot keep patients waiting.
+    if (decision !== "approved") await cancelComing(tx, "doctor", doctorId);
+    // Last, as in every transaction: the audit lock is held until the end.
     await appendAuditTx(tx, {
       actorType: "admin",
       actorId: adminId,
@@ -133,25 +199,30 @@ export async function decideDoctor(
       subjectId: doctorId,
       metadata: { from: profile.status, note: note?.trim().slice(0, 300) || null },
     });
-    await notify(tx, { userId: doctorId, kind: `doctor_${decision}` });
-
-    // A doctor who may no longer consult cannot keep patients waiting.
-    if (decision !== "approved") await cancelComing(tx, "doctor", doctorId);
   });
 }
 
 /** Cancels what this person has not started yet, and tells the other side of each. */
 async function cancelComing(tx: Tx, side: "doctor" | "patient", id: string) {
+  const coming = and(
+    eq(side === "doctor" ? appointment.doctorId : appointment.patientId, id),
+    eq(appointment.status, "confirmed"),
+    gt(appointment.startsAt, new Date()),
+  );
+  if (side === "doctor") {
+    // The same as `holdPatient`, for all of them. The doctor is held, so no visit is added.
+    const patients = tx.select({ id: appointment.patientId }).from(appointment);
+    await tx
+      .select({ id: userAccount.id })
+      .from(userAccount)
+      .where(inArray(userAccount.id, patients.where(coming)))
+      .orderBy(userAccount.id)
+      .for("key share");
+  }
   const cancelled = await tx
     .update(appointment)
     .set({ status: "cancelled", updatedAt: new Date() })
-    .where(
-      and(
-        eq(side === "doctor" ? appointment.doctorId : appointment.patientId, id),
-        eq(appointment.status, "confirmed"),
-        gt(appointment.startsAt, new Date()),
-      ),
-    )
+    .where(coming)
     .returning({
       id: appointment.id,
       patientId: appointment.patientId,
@@ -241,7 +312,7 @@ export async function listPatients(filter: { q?: string; active?: boolean } = {}
         row.email === needle ||
         (mobile !== null && row.mobile === mobile),
     )
-    .slice(0, MAX_ROWS)
+    .slice(0, LIST_LIMIT)
     .map((row) => ({
       ...row,
       email: masked.email(row.email),
@@ -262,6 +333,9 @@ export async function setPatientActive(
       .where(and(eq(userAccount.id, patientId), eq(userAccount.role, "patient")))
       .returning({ id: userAccount.id });
     if (updated.length === 0) throw new AppError("not_found", 404);
+    // Nobody could join these, and the doctor's time would stay taken.
+    if (!active) await cancelComing(tx, "patient", patientId);
+    // Last, as in every transaction: the audit lock is held until the end.
     await appendAuditTx(tx, {
       actorType: "admin",
       actorId: adminId,
@@ -269,8 +343,6 @@ export async function setPatientActive(
       subjectType: "user_account",
       subjectId: patientId,
     });
-    // Nobody could join these, and the doctor's time would stay taken.
-    if (!active) await cancelComing(tx, "patient", patientId);
   });
 }
 
@@ -283,10 +355,8 @@ export async function activityCounts(now: Date = new Date()) {
     userAccount,
     and(eq(userAccount.role, "patient"), eq(userAccount.active, false)),
   );
-  const today = await db.$count(
-    appointment,
-    and(onClinicDay(clinicDayKey(now)), ne(appointment.status, "cancelled")),
-  );
+  // Every status, as the list it links to shows them.
+  const today = await db.$count(appointment, onClinicDay(clinicDayKey(now)));
   const doctors = await db
     .select({ status: doctorProfile.status, total: count() })
     .from(doctorProfile)

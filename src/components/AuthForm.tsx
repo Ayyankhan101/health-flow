@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CITIES, errorText, SPECIALTIES, translator } from "@/i18n/app";
+import { signInPath } from "@/lib/next-path";
 import type { Locale } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
@@ -17,9 +18,12 @@ const URLS = {
 export default function AuthForm({
   mode,
   locale,
+  next,
 }: {
   mode: keyof typeof URLS;
   locale: Locale;
+  /** The page the person came from, to return to once signed in. */
+  next?: string | null;
 }) {
   const shown: Locale = mode === "join" ? "en" : locale;
   const t = translator(shown);
@@ -32,7 +36,7 @@ export default function AuthForm({
     const data = Object.fromEntries(new FormData(event.currentTarget));
     setBusy(true);
     setProblem("");
-    const result = await send<{ home: string }>(URLS[mode], { ...data, locale });
+    const result = await send<{ home: string }>(URLS[mode], { ...data, locale, next });
     if (!result.ok) {
       setProblem(errorText(shown, result.code));
       setBusy(false);
@@ -150,11 +154,11 @@ export default function AuthForm({
         {busy ? t("working") : mode === "signin" ? t("signIn") : t("register")}
       </button>
       {mode === "signin" ? (
-        <Link className="more" href="/register">
+        <Link className="more" href={signInPath(next, "/register")}>
           {t("newHere")}
         </Link>
       ) : (
-        <Link className="more" href="/signin">
+        <Link className="more" href={signInPath(next)}>
           {t("haveAccount")}
         </Link>
       )}

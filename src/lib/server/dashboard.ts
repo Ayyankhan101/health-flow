@@ -8,7 +8,13 @@ import { assertApprovedDoctor, freeSlots } from "./doctors";
 
 /** The doctor's working day: what is on, what is next and what was left undone. */
 export async function doctorDashboard(doctorId: string, now: Date = new Date()) {
-  const open = await doctorAppointments(doctorId, { status: "confirmed" });
+  // All of them: a list that stops at its limit drops the oldest, which are the unclosed ones.
+  const open = await doctorAppointments(
+    doctorId,
+    { status: "confirmed" },
+    now,
+    Number.MAX_SAFE_INTEGER,
+  );
   const over = (row: { startsAt: Date; durationMinutes: number }) =>
     row.startsAt.getTime() + row.durationMinutes * 60_000 <= now.getTime();
   const coming = open.filter((row) => !over(row));
@@ -19,6 +25,8 @@ export async function doctorDashboard(doctorId: string, now: Date = new Date()) 
     /** The time has passed, but nobody wrote a note or marked the visit missed. */
     toClose: open.filter(over),
     coming: coming.length,
+    /** Everything the list of confirmed visits shows: the coming ones and the unclosed. */
+    confirmed: open.length,
     freeTimes: (await freeSlots(doctorId, now)).length,
   };
 }

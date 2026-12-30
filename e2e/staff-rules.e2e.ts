@@ -276,14 +276,19 @@ test("a doctor sees a warning flag, marks a visit missed and cancels another", a
 
   await row(next.name).getByRole("link", { name: "Open" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Warning flag" })).toBeVisible();
-  await confirm(page, page.getByRole("main"), "Cancel visit", "Cancel this visit?");
+  await confirm(
+    page,
+    page.getByRole("main"),
+    "Cancel visit",
+    "Cancel this visit? Its time is taken out of your availability.",
+  );
 
   await page.goto(`/appointments/${gone.id}`);
   await confirm(
     page,
     page.getByRole("main"),
     "Mark missed",
-    "Mark this visit as missed?",
+    "Mark this visit as missed? Notes and a prescription cannot be written afterwards.",
   );
 
   await page.goto("/appointments");
@@ -354,7 +359,7 @@ test("staff pages turn other people away", async ({ page, browser }) => {
   const doctor = await aDoctor();
   const visit = await aVisit(doctor.id, WORDS);
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin\?next=%2Fadmin$/);
   await signIn(page, visit.email);
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
   for (const path of ["/admin", "/admin/doctors", "/availability"]) {

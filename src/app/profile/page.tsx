@@ -15,9 +15,11 @@ import type { Locale } from "@/packages/clinical-protocol";
 export const dynamic = "force-dynamic";
 
 export default async function Profile() {
-  const user = await requirePage("patient", "doctor", "admin");
+  const user = await requirePage("patient", "doctor", "admin", "/profile");
   if (user.role === "admin") redirect("/admin");
-  if (user.role === "doctor") return <DoctorProfile doctorId={user.id} />;
+  if (user.role === "doctor") {
+    return <DoctorProfile doctorId={user.id} doctorName={user.fullName} />;
+  }
   return <PatientProfile patientId={user.id} locale={await getLocale()} />;
 }
 
@@ -141,7 +143,13 @@ async function PatientProfile({
   );
 }
 
-async function DoctorProfile({ doctorId }: { doctorId: string }) {
+async function DoctorProfile({
+  doctorId,
+  doctorName,
+}: {
+  doctorId: string;
+  doctorName: string;
+}) {
   const profile = await getOwnDoctorProfile(doctorId);
   const approved = profile.status === "approved";
   const locked = approved || profile.status === "suspended";
@@ -170,6 +178,25 @@ async function DoctorProfile({ doctorId }: { doctorId: string }) {
       <br />
       <ApiForm url="/api/doctor/profile" submitLabel="Save" savedLabel="Saved.">
         <div className="twocol form">
+          <label className="field">
+            Name
+            <input
+              name="fullName"
+              defaultValue={doctorName}
+              autoComplete="name"
+              disabled={locked}
+              required
+            />
+          </label>
+          <label className="field">
+            Registration number
+            <input
+              name="registrationNumber"
+              defaultValue={profile.registrationNumber}
+              disabled={locked}
+              required
+            />
+          </label>
           <label className="field">
             Specialty
             <select name="specialty" defaultValue={profile.specialty} disabled={locked}>
@@ -223,10 +250,12 @@ async function DoctorProfile({ doctorId }: { doctorId: string }) {
             </select>
           </label>
         </div>
-        <p className="small muted">
-          Registration number: {profile.registrationNumber}
-          {locked && " · Specialty and qualifications are verified and locked."}
-        </p>
+        {locked && (
+          <p className="small muted">
+            Name, registration number, specialty and qualifications are verified and
+            locked.
+          </p>
+        )}
       </ApiForm>
       <div className="panel stack">
         <h2>Verification documents</h2>

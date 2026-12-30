@@ -281,6 +281,16 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#129d91;box-sh
 
 .card .avatar,.person .avatar{width:72px;height:72px}
 
+.page>.person{color:inherit;background:none}
+
+.page>.person+p{margin-top:6px}
+
+td .person{gap:10px}
+
+tr:has(.person) td{vertical-align:middle}
+
+td .person .avatar{width:36px;height:36px;font-size:.8rem}
+
 .card .row{justify-content:start}
 
 .card .name{font-size:1.1rem;letter-spacing:-.03em;display:flex;gap:5px;align-items:center;flex-wrap:wrap}
@@ -354,6 +364,9 @@ input[type=checkbox]{flex:none;width:19px;height:19px;appearance:auto;accent-col
 .empty{text-align:center;background:var(--lite);padding:40px 15px;border-radius:18px;display:grid;gap:15px;justify-items:center}
 
 .tag{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:.86rem;font-weight:700;line-height:1.5;background:var(--mist);color:var(--deep)}
+
+/* In a column a tag keeps the width of its text. */
+.stack>.tag{justify-self:start}
 
 .tag.off{color:#596775;background:#edf1f4}
 
@@ -784,13 +797,23 @@ button:focus:not(:focus-visible){outline:none}
 
 .step-head{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
 
-.step-head h3{font-size:1.08rem;flex:1;min-width:150px;letter-spacing:-.02em}
+.step-head h2{font-size:1.08rem;flex:1;min-width:150px;letter-spacing:-.02em}
 
-.step-head .index{display:inline-grid;place-items:center;width:31px;height:31px;flex:none;border-radius:10px;font-weight:700;font-size:1rem;color:#00685f;background:#dff6ef}
+/* Which of the three windows this is. */
+.intake-steps{list-style:none;margin:18px 0 0;padding:0;display:flex;gap:10px}
 
-.step.s2 .index{background:#fff1cc;color:#805008}
+.intake-steps li{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding-top:11px;border-top:4px solid var(--line);color:var(--muted);font-size:.93rem;line-height:1.3}
 
-.step.s3 .index{background:#edeaff;color:#5945a4}
+.intake-steps .index{display:inline-grid;place-items:center;width:27px;height:27px;flex:none;border-radius:50%;font-weight:700;font-size:.89rem;background:var(--lite);color:var(--muted)}
+
+.intake-steps :is(.done,[aria-current]){border-color:var(--teal)}
+
+.intake-steps [aria-current]{color:var(--ink);font-weight:700}
+
+.intake-steps [aria-current] .index{background:var(--deep);color:#fff}
+
+/* They take the focus when the window changes, to be read out; nothing can be done there. */
+:is(h1,h2)[tabindex]:focus{outline:none}
 
 .step .tabrow button{padding:6px 12px;font-size:.89rem}
 
@@ -800,25 +823,73 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .transcript{min-height:110px;line-height:1.55;resize:vertical;padding:13px}
 
-/* The summary: the main complaint is the largest thing in it. */
+/* The summary reads as one sheet: the main complaint, a row for each answer, the words. */
+.summary{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--paper);color:var(--profile-ink);min-width:0}
+
+.summary>section{padding:20px 22px;gap:12px}
+
+.summary>section + section{border-top:1px solid var(--line)}
+
+.summary h3{font-size:1.08rem;letter-spacing:-.02em}
+
+.summary h3 + .muted{margin-top:-8px}
+
 .summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
-.summary .complaint{background:#fffdf7;border-color:#f0d48a}
+.summary .complaint{background:#fffdf7;justify-items:start}
+
+.summary .complaint h3{font-size:.89rem;letter-spacing:0;color:#7a5410}
 
 .summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
-.summary dt{font-weight:700}
+/* Question, answer, and what can be done with the line at the end of the row. */
+.summary .line-item{grid-template-columns:minmax(0,5fr) minmax(0,7fr) auto;gap:0 20px;align-items:center;padding:13px 0}
 
-.summary ul{margin:4px 0 0;padding-inline-start:20px}
+.summary .line-item:first-child{border-top:1px solid var(--line)}
+
+.summary dt{grid-row:1/span 4;align-self:start;font-weight:400;color:var(--profile-muted);line-height:1.5}
+
+.summary dd{grid-column:2;font-weight:700;line-height:1.5}
+
+.summary dd + dd:not(.beside){margin-top:4px;font-weight:400}
+
+/* An answer in another direction still starts beside its question. */
+.summary dd{text-align:left}
+[dir=rtl] .summary dd{text-align:right}
+
+.summary dd.beside{grid-column:3;grid-row:1/span 4;margin-block:-9px}
+
+/* A note for the doctor, or the line open to be written again, takes the full row. */
+.summary dd.beside:is(:has(.line-edit),:not(:has(button))){grid-column:1/-1;grid-row:auto;margin-block:8px 0;font-weight:400}
+
+.summary .gaps{color:var(--profile-muted)}
+
+.summary .gaps ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+
+.summary .gaps li{border:1px solid var(--line);border-radius:20px;padding:4px 12px}
+
+/* With a button each, what is missing stands in rows like the answers. */
+.summary .gaps ul:has(button){display:block}
+
+.summary .gaps ul:has(button) li{border-width:1px 0 0;border-radius:0;padding:7px 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between}
+
+.summary .gaps .line-edit{flex-basis:100%}
 
 .summary blockquote{margin:0;padding-inline-start:12px;border-inline-start:3px solid var(--line);line-height:1.65}
 
 .summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* A patient's words with their English above them. */
-.summary .spoken{display:grid;gap:8px;justify-items:start}
+.summary .spoken{display:grid;gap:6px;justify-items:start}
 
-.summary .spoken + .spoken{margin-top:12px}
+.summary .spoken + .spoken:has(p){margin-top:12px}
+
+@media(max-width:700px){.summary>section{padding:16px}
+.summary .line-item{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+.summary :is(dt,dd){grid-column:1;grid-row:auto}
+.summary dd{margin-top:3px}
+.summary dd.beside{grid-column:2;margin-block:0}
+}
 
 .voice-box{display:flex;gap:16px;align-items:center}
 
@@ -838,9 +909,6 @@ button:focus:not(:focus-visible){outline:none}
 .read-aloud .check{align-items:center;min-height:44px;font-size:.93rem}
 
 .read-aloud .check input{margin:0}
-
-/* A new question scrolls into view: keep its buttons clear of the bar at the bottom. */
-.step form{scroll-margin-bottom:125px}
 
 .step .question{font-weight:700;font-size:.92rem}
 
@@ -881,6 +949,10 @@ button:focus:not(:focus-visible){outline:none}
 
 .sheet-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#fff;border-top:1px solid var(--line);position:sticky;bottom:0;z-index:2;padding:14px 22px;margin-inline:-22px;box-shadow:0 -5px 14px #133d3805}
 
+.sheet-actions:has(>p){flex-wrap:wrap}
+
+.sheet-actions>p{flex:1 0 100%}
+
 .sheet-actions span{max-width:440px;line-height:1.45;color:var(--profile-muted);font-size:.9rem}
 
 .sheet-actions button{flex:none}
@@ -912,7 +984,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step,.packet .step{padding:14px 13px;gap:11px}
 
- .step .step-head h3{font-size:1.01rem}
+ .step .step-head h2{font-size:1.01rem}
+
+ .intake-steps li{flex-direction:column;align-items:start;gap:6px;font-size:.85rem}
 
  .step-head .tabrow{flex-basis:100%}
 
@@ -948,7 +1022,16 @@ button:focus:not(:focus-visible){outline:none}
 
 .booked-banner{display:grid;gap:8px}
 
-.booked-banner h3{font-size:1.1rem}
+:is(.booked-banner,.saved-answers,.intake-sheet>.warn,.intake-sheet>.error) h2{font-size:1.1rem}
+
+/* Room above the heading when the page moves to the next question. */
+.step h2{scroll-margin-top:34px}
+/* And below the buttons, for the bar that stays at the bottom. */
+.step .tools{scroll-margin-bottom:90px}
+.for-visit .more{margin-inline-start:10px}
+
+/* The start of what they said, to know which draft this is. */
+.first-words{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 
 :is(.step,.line-edit) .hint:empty{display:none}
 
@@ -1022,6 +1105,7 @@ nav.open a.active:after{display:none}
 .searchicon{display:none}
 .intake-page{background:#f5f9f9;border-radius:18px;border:1px solid var(--line);margin-top:18px}
 .page>.tools{flex-wrap:wrap;margin-bottom:16px}
+.page>p + .tools{margin-top:12px}
 
 /* Shown while the site serves the fictional demo database. Printed too, so a printed demo record says so. */
 .demo-banner{background:var(--ink);color:#fff;border-bottom:3px solid var(--teal);padding:10px 20px;text-align:center;font-size:.92rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -1049,3 +1133,6 @@ nav{gap:15px}
 .user{gap:4px}
 .theme-toggle{width:24px}
 }
+
+a.notify{display:block;color:inherit;border-radius:9px}
+a.notify:is(:hover,:focus-visible){background:var(--mist);color:var(--deep)}

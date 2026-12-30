@@ -1,0 +1,178 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  notFound: () => {
+    throw new Error("not found");
+  },
+  redirect: () => {
+    throw new Error("redirect");
+  },
+}));
+
+const NOW = new Date("2026-12-30T10:00:00.000Z");
+const MINUTE = 60_000;
+
+interface Visit {
+  status?: string;
+  inMinutes?: number;
+  report?: { reviewed: boolean } | null;
+  history?: boolean;
+  prescription?: { items: unknown[]; issuedAt: Date } | null;
+  awaitsPayment?: boolean;
+}
+
+/** The doctor's page for one visit, with every server read replaced. */
+async function visitElement({
+  status = "confirmed",
+  inMinutes = 0,
+  report = null,
+  history = true,
+  prescription = null,
+  awaitsPayment = false,
+}: Visit) {
+  vi.resetModules();
+  const row = {
+    id: "visit",
+    patientId: "patient",
+    status,
+    startsAt: new Date(NOW.getTime() + inMinutes * MINUTE),
+    durationMinutes: 30,
+    submissionId: report ? "submission" : null,
+    paymentDue: awaitsPayment,
+    paidAt: null,
+  };
+  vi.doMock("@/lib/server/session", () => ({
+    requirePage: async () => ({ id: "doctor", role: "doctor" }),
+  }));
+  vi.doMock("@/lib/server/review", async () => {
+    const { AppError } = await import("@/lib/server/errors");
+    return {
+      doctorsAppointment: async () => row,
+      appointmentReport: async () => {
+        if (!report) throw new AppError("no_report", 404);
+        return report;
+      },
+      auditVisitRead: async () => {},
+    };
+  });
+  vi.doMock("@/lib/server/records", () => ({
+    canReadHistory: async () => true,
+    hasHistory: async () => history,
+  }));
+  vi.doMock("@/lib/server/demo-photos", () => ({ demoPhotos: async () => ({}) }));
+  vi.doMock("@/lib/server/profile", () => ({
+    getPatientProfile: async () => ({
+      fullName: "Amina Khan",
+      dateOfBirth: null,
+      gender: null,
+      knownConditions: "",
+    }),
+  }));
+  vi.doMock("@/lib/server/consultation", () => ({
+    latestNote: async () => null,
+    latestPrescription: async () => prescription,
+  }));
+  vi.doMock("@/components/DoctorReport", () => ({ default: () => null }));
+  // The question a button asks only shows once it is pressed, so show it in the markup.
+  vi.doMock("@/components/ActionButton", () => ({
+    default: ({ url, ask }: { url: string; ask?: string }) =>
+      createElement("button", { "data-url": url, "data-ask": ask }),
+  }));
+  if (awaitsPayment) vi.stubEnv("PAYMENT_PROVIDER", "fake");
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  const { default: Page } = await import("@/app/appointments/[id]/page");
+  return Page({
+    params: Promise.resolve({ id: "visit" }),
+    searchParams: Promise.resolve({}),
+  });
+}
+
+const visitPage = async (visit: Visit) => renderToStaticMarkup(await visitElement(visit));
+
+/** The question a button asks before it acts, found by where it posts. */
+async function asks(visit: Visit, endsWith: string) {
+  const html = await visitPage(visit);
+  const buttons = html.match(/<button[^>]*data-url="[^"]*"[^>]*>/g) ?? [];
+  return buttons
+    .filter((tag) => new RegExp(`data-url="[^"]*${endsWith}"`).test(tag))
+    .map((tag) => /data-ask="([^"]*)"/.exec(tag)?.[1]);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.doUnmock("@/lib/server/session");
+});
+
+describe("the doctor's page for a visit: writing the notes", () => {
+  it("shows one line instead of the form until ten minutes before the visit", async () => {
+    const html = await visitPage({ inMinutes: 3 * 24 * 60 });
+    expect(html).toContain("You can write notes from");
+    expect(html).toContain("(PKT)");
+    expect(html).not.toContain("Complete the consultation");
+    expect(html).not.toContain("Consultation notes");
+  });
+
+  it("shows the form from ten minutes before", async () => {
+    expect(await visitPage({ inMinutes: 11 })).toContain("You can write notes from");
+    const html = await visitPage({ inMinutes: 10 });
+    expect(html).not.toContain("You can write notes from");
+    expect(html).toContain("Complete the consultation");
+  });
+
+  it("keeps the correction forms of a completed visit", async () => {
+    const html = await visitPage({ status: "completed", inMinutes: 3 * 24 * 60 });
+    expect(html).not.toContain("You can write notes from");
+    expect(html).toContain("Save corrected notes");
+  });
+});
+
+describe("the doctor's page for a visit: the call", () => {
+  it("names the opening time days ahead, with no way in", async () => {
+    const html = await visitPage({ inMinutes: 3 * 24 * 60 });
+    expect(html).toContain("The call opens at");
+    expect(html).not.toContain("/call");
+  });
+
+  it("asks for the review when the answers have not been reviewed", async () => {
+    const html = await visitPage({ inMinutes: 5, report: { reviewed: false } });
+    expect(html).toContain("Review the report to open the call.");
+    expect(html).not.toContain('href="/appointments/visit/call"');
+  });
+
+  it("offers the call once the answers are reviewed", async () => {
+    const html = await visitPage({ inMinutes: 5, report: { reviewed: true } });
+    expect(html).toContain('href="/appointments/visit/call"');
+  });
+});
+
+describe("the doctor's page for a visit: what a button asks", () => {
+  it("says that a doctor's cancel takes the time out of the availability", async () => {
+    expect(await asks({ inMinutes: 60 }, "/cancel")).toEqual([
+      "Cancel this visit? Its time is taken out of your availability.",
+    ]);
+    // The same question on the page of a visit that waits for payment.
+    expect(await asks({ inMinutes: 60, awaitsPayment: true }, "/cancel")).toEqual([
+      "Cancel this visit? Its time is taken out of your availability.",
+    ]);
+  });
+
+  it("warns that notes and a prescription cannot be written after a visit is marked missed", async () => {
+    const [ask] = await asks({ inMinutes: -120 }, "/missed");
+    expect(ask).toContain("Mark this visit as missed?");
+    expect(ask).toContain("cannot be written");
+  });
+});
+
+describe("the doctor's page for a visit: the patient's history", () => {
+  it("links to it when there is something in it", async () => {
+    expect(await visitPage({ history: true })).toContain("Patient history");
+  });
+
+  it("does not link to an empty page", async () => {
+    expect(await visitPage({ history: false })).not.toContain("Patient history");
+  });
+});

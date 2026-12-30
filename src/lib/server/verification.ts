@@ -5,7 +5,7 @@ import { contactVerification, userAccount } from "@/db/schema";
 import { hashToken } from "@/packages/tenancy";
 import { appendAuditTx } from "./audit";
 import { AppError } from "./errors";
-import { consumeRateLimit } from "./rate-limit";
+import { takeRate } from "./rate-limit";
 
 const CODE_LIFETIME_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -52,8 +52,7 @@ export async function issueVerification(
   // nothing about owning the address. A real e-mail or SMS sender slots in here.
   if (!verificationOn(env)) throw new AppError("not_found", 404);
   await unverifiedAccount(userId);
-  const limit = await consumeRateLimit(`verify:${userId}`, ISSUE_LIMIT, 15 * 60);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`verify:${userId}`, ISSUE_LIMIT, 15 * 60);
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db.transaction(async (tx) => {

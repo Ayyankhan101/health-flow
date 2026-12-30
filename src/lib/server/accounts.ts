@@ -25,6 +25,32 @@ import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
 import { verificationOn } from "./verification";
 
+/**
+ * The order of locks, wherever two of them are taken: the patient's account, the report,
+ * the consent, the doctor, the patient's time, the visit. An admin's decision takes the
+ * doctor first, because it learns only then whose visits it cancels. Everything that
+ * writes for a patient takes the account first, since the rows it adds point at it: a
+ * removal holds the account while it waits for the rest, and the two would block each other.
+ */
+export async function holdPatient(tx: Tx, patientId: string): Promise<void> {
+  const [account] = await tx
+    .select({ id: userAccount.id })
+    .from(userAccount)
+    .where(eq(userAccount.id, patientId))
+    .for("key share");
+  if (!account) throw new AppError("not_found", 404);
+}
+
+/** For what a patient does: refused when an admin has just closed the account. */
+export async function holdActivePatient(tx: Tx, patientId: string): Promise<void> {
+  const [account] = await tx
+    .select({ active: userAccount.active })
+    .from(userAccount)
+    .where(eq(userAccount.id, patientId))
+    .for("share");
+  if (!account?.active) throw new AppError("account_disabled", 403);
+}
+
 export interface SessionUser {
   id: string;
   role: Role;
@@ -56,7 +82,7 @@ export interface NewDoctor extends NewAccount {
   gender: Gender;
 }
 
-function required(value: string | undefined, code: string, max = 200): string {
+export function required(value: string | undefined, code: string, max = 200): string {
   const trimmed = value?.trim() ?? "";
   if (!trimmed || trimmed.length > max) throw new AppError(code);
   return trimmed;

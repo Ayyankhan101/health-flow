@@ -12,7 +12,7 @@ import { OVERRUN_MS } from "./appointments";
 import { appendAuditTx } from "./audit";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
-import { consumeRateLimit } from "./rate-limit";
+import { takeRate } from "./rate-limit";
 import { deleteSubmissions } from "./reports";
 
 /**
@@ -24,8 +24,7 @@ export async function removePatientAccount(
   patientId: string,
   password: string,
 ): Promise<void> {
-  const limit = await consumeRateLimit(`remove:${patientId}`, 5, 900);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`remove:${patientId}`, 5, 900);
 
   await db.transaction(async (tx) => {
     // Holding the account row stops a booking or a new intake arriving halfway through.

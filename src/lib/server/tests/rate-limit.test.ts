@@ -3,10 +3,12 @@ import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { hashToken } from "@/packages/tenancy";
+import { translator, errorText } from "@/i18n/app";
 import {
   consumeLoginRateLimits,
   LOGIN_ACCOUNT_LIMIT,
   LOGIN_IP_LIMIT,
+  takeRate,
 } from "../rate-limit";
 
 beforeEach(async () => {
@@ -50,6 +52,40 @@ describe("consumeLoginRateLimits", () => {
     expect(blocked.allowed).toBe(false);
   });
 
+  it("counts every way of writing one mobile number as one account", async () => {
+    const forms = [
+      "03001234567",
+      "+923001234567",
+      "0092 300 1234567",
+      "(0300) 123-4567",
+      "+92 300-1234567",
+    ];
+    for (let i = 0; i < LOGIN_ACCOUNT_LIMIT; i += 1) {
+      const attempt = await consumeLoginRateLimits(`ip-${i}`, forms[i % forms.length]!);
+      expect(attempt.allowed).toBe(true);
+    }
+    for (const form of forms) {
+      expect((await consumeLoginRateLimits("fresh-ip", form)).allowed).toBe(false);
+    }
+  });
+
+  it("counts an e-mail address once, whatever its case or padding", async () => {
+    const forms = ["Victim@Example.test", " victim@example.test ", "VICTIM@EXAMPLE.TEST"];
+    for (let i = 0; i < LOGIN_ACCOUNT_LIMIT; i += 1) {
+      await consumeLoginRateLimits(`ip-${i}`, forms[i % forms.length]!);
+    }
+    expect(
+      (await consumeLoginRateLimits("fresh-ip", "victim@example.test")).allowed,
+    ).toBe(false);
+  });
+
+  it("keeps two different numbers apart", async () => {
+    for (let i = 0; i < LOGIN_ACCOUNT_LIMIT; i += 1) {
+      await consumeLoginRateLimits(`ip-${i}`, "03001234567");
+    }
+    expect((await consumeLoginRateLimits("fresh-ip", "03007654321")).allowed).toBe(true);
+  });
+
   it("stores a contact so that it cannot be found by trying every number", async () => {
     await consumeLoginRateLimits("an-ip", "0300 1234567");
     const keys = (await db.select().from(rateLimit)).map((row) => row.key);
@@ -67,5 +103,38 @@ describe("consumeLoginRateLimits", () => {
     const keys = (await db.select().from(rateLimit)).map((row) => row.key);
     expect(keys).toContain("recent");
     expect(keys).not.toContain("old");
+  });
+});
+
+describe("takeRate", () => {
+  const refusal = async (windowSeconds: number) => {
+    await takeRate(`test:${windowSeconds}`, 1, windowSeconds);
+    return takeRate(`test:${windowSeconds}`, 1, windowSeconds).catch((error) => error);
+  };
+
+  it("asks for a minute where a minute is all that is needed", async () => {
+    expect(await refusal(60)).toMatchObject({ code: "rate_limited", status: 429 });
+  });
+
+  it.each([600, 900])(
+    "says 'a few minutes' where the window is %i seconds",
+    async (window) => {
+      expect(await refusal(window)).toMatchObject({
+        code: "rate_limited_later",
+        status: 429,
+      });
+    },
+  );
+
+  it("has both sentences in every language, and they do not promise a minute", () => {
+    for (const locale of ["en", "ur", "roman_ur", "ps"] as const) {
+      expect(errorText(locale, "rate_limited_later")).not.toBe(
+        errorText(locale, "rate_limited"),
+      );
+      expect(errorText(locale, "rate_limited_later")).not.toBe(
+        translator(locale)("err_server_error"),
+      );
+    }
+    expect(errorText("en", "rate_limited_later")).toBe("Try again in a few minutes.");
   });
 });

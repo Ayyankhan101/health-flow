@@ -55,7 +55,18 @@ export default function RecordCard({
           )}
         </dl>
       )}
-      {entry.prescription && (
+      {entry.prescription && entry.prescription.items.length === 0 && (
+        <div className="stack">
+          <h3>{t("prescription")}</h3>
+          <p className="muted">
+            {t("prescriptionWithdrawn").replace(
+              "{date}",
+              formatInClinicTime(entry.prescription.issuedAt.toISOString(), locale),
+            )}
+          </p>
+        </div>
+      )}
+      {entry.prescription && entry.prescription.items.length > 0 && (
         <div className="stack">
           <h3>{t("prescription")}</h3>
           <p className="small">
@@ -108,7 +119,11 @@ export default function RecordCard({
             viewer={audience}
             english={entry.english}
             translate={
-              canTranslate && <TranslateButton appointmentId={entry.appointmentId} />
+              canTranslate && (
+                <span className="noprint">
+                  <TranslateButton appointmentId={entry.appointmentId} />
+                </span>
+              )
             }
           />
         </details>

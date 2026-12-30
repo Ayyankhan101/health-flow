@@ -17,6 +17,13 @@ const c = (en: string, ur: string, roman_ur: string, ps: string): Copy => ({
 export const APP_COPY = {
   // Navigation and account
   navHome: c("Home", "ہوم", "Home", "کور"),
+  pageNotFound: c(
+    "This page could not be found.",
+    "یہ صفحہ نہیں ملا۔",
+    "Ye safha nahi mila.",
+    "دا پاڼه ونه موندل شوه.",
+  ),
+  tryAgain: c("Try again", "دوبارہ کوشش کریں", "Dobara koshish karein", "بیا هڅه وکړئ"),
   navDoctors: c("Find doctors", "ڈاکٹر تلاش کریں", "Doctor dhoondein", "ډاکټر ومومئ"),
   navAppointments: c("Appointments", "اپائنٹمنٹس", "Appointments", "لیدنې"),
   navRecords: c("Health records", "طبی ریکارڈ", "Tibbi record", "روغتیايي ریکارډ"),
@@ -210,6 +217,12 @@ export const APP_COPY = {
   tomorrow: c("Tomorrow", "کل", "Kal", "سبا"),
   chooseTime: c("Choose a time", "وقت منتخب کریں", "Waqt chunein", "وخت وټاکئ"),
   pakistanTime: c("Pakistan time", "پاکستانی وقت", "Pakistan time", "د پاکستان وخت"),
+  callOpensAt: c(
+    "The call opens at {time}, Pakistan time.",
+    "کال {time} پر کھلے گی، پاکستانی وقت۔",
+    "Call {time} par khulegi, Pakistan ka waqt.",
+    "کال به په {time} خلاص شي، د پاکستان وخت.",
+  ),
   earlier: c("Earlier", "پہلے", "Pehle", "مخکې"),
   later: c("Later", "بعد میں", "Baad mein", "وروسته"),
   confirmBooking: c(
@@ -229,6 +242,12 @@ export const APP_COPY = {
     "آپ کا وقت بک ہو گیا ہے۔",
     "Aap ka waqt book ho gaya hai.",
     "ستاسو وخت ونیول شو.",
+  ),
+  onlyPatientsBook: c(
+    "Only patients can book a visit.",
+    "صرف مریض اپائنٹمنٹ بک کر سکتے ہیں۔",
+    "Sirf mareez appointment book kar sakte hain.",
+    "یوازې ناروغان لیدنه نیولای شي.",
   ),
   signInToBook: c(
     "Sign in to book",
@@ -250,23 +269,27 @@ export const APP_COPY = {
     "Apne alfaz mein batayein ke kya masla hai. Doctor ko jaane se pehle aap sab kuch parh aur badal sakte hain. Ye nahi batata ke aap ko kya bimari hai ya kaun si dawa leni hai.",
     "په خپلو ټکو ووایاست چې څه ستونزه ده. ډاکټر ته له تللو مخکې هر څه لوستلی او بدلولی شئ. دا نه وايي چې تاسو کومه ناروغي لرئ یا کوم درمل واخلئ.",
   ),
-  ownWords: c(
-    "What you told us",
-    "آپ نے ہمیں کیا بتایا",
-    "Aap ne humein kya bataya",
-    "تاسو موږ ته څه وویل",
+  // The three windows, one after the other
+  stepWords: c("Your problem", "آپ کا مسئلہ", "Aap ka masla", "ستاسو ستونزه"),
+  stepQuestions: c("Questions", "سوالات", "Sawalat", "پوښتنې"),
+  stepCheck: c(
+    "Check and approve",
+    "دیکھیں اور منظور کریں",
+    "Dekhein aur manzoor karein",
+    "وګورئ او تایید یې کړئ",
   ),
+  ownWords: c("In your own words", "اپنے الفاظ میں", "Apne alfaz mein", "په خپلو ټکو کې"),
   questionsTitle: c(
     "A few short questions",
     "چند مختصر سوالات",
     "Chand mukhtasar sawalat",
     "څو لنډې پوښتنې",
   ),
-  questionsWaiting: c(
-    "After you tell us the problem, we ask what your doctor needs to know.",
-    "آپ کے مسئلہ بتانے کے بعد ہم وہ پوچھتے ہیں جو آپ کے ڈاکٹر کو جاننا ضروری ہے۔",
-    "Aap ke masla batane ke baad hum wo poochte hain jo aap ke doctor ko jaanna zaroori hai.",
-    "کله چې خپله ستونزه ووایاست، موږ هغه څه پوښتو چې ستاسو ډاکټر ته پکار دي.",
+  questionsLead: c(
+    "Answer by voice or typing. You can read and change every answer in the next step.",
+    "بول کر یا لکھ کر جواب دیں۔ اگلے مرحلے میں آپ ہر جواب پڑھ اور بدل سکتے ہیں۔",
+    "Bol kar ya likh kar jawab dein. Agle marhale mein aap har jawab parh aur badal sakte hain.",
+    "په غږ یا لیکلو ځواب ورکړئ. په بل ګام کې هر ځواب لوستلی او بدلولی شئ.",
   ),
   questionCount: c(
     "Question {n} of {total}",
@@ -364,11 +387,48 @@ export const APP_COPY = {
     "Apna khulasa dekhein",
     "خپل لنډیز وګورئ",
   ),
-  summaryWaiting: c(
-    "It builds as you answer, with your main problem on top.",
-    "آپ کے جوابات کے ساتھ یہ بنتا جاتا ہے، اور آپ کا اصل مسئلہ سب سے اوپر ہوتا ہے۔",
-    "Aap ke jawabat ke saath ye banta jata hai, aur aap ka asal masla sab se upar hota hai.",
-    "ستاسو له ځوابونو سره جوړېږي، او ستاسو اصلي ستونزه تر ټولو پورته وي.",
+  // Names the Change button, so keep the two the same.
+  checkLead: c(
+    "Read each line. “Change” asks that question again and deletes the old answer. No doctor sees anything until you approve it.",
+    "ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔",
+    "Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.",
+    "هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.",
+  ),
+  otherFieldAnswered: c(
+    "You answered the questions for: {answered}. This appointment is with: {booked}. To get the questions for this doctor, press “{button}”.",
+    "آپ نے ان کے سوالات کے جواب دیے ہیں: {answered}۔ یہ اپائنٹمنٹ ان کے ساتھ ہے: {booked}۔ اس ڈاکٹر کے سوالات کے لیے ”{button}“ دبائیں۔",
+    "Aap ne in ke sawalat ke jawab diye hain: {answered}. Ye appointment in ke saath hai: {booked}. Is doctor ke sawalat ke liye “{button}” dabayein.",
+    "تاسو د دې ډاکټر پوښتنو ته ځواب ورکړی: {answered}. دا لیدنه له دې ډاکټر سره ده: {booked}. د دې ډاکټر د پوښتنو لپاره «{button}» کېکاږئ.",
+  ),
+  approveAndSend: c(
+    "Approve and send to {doctor}",
+    "منظور کریں اور {doctor} کو بھیجیں",
+    "Manzoor karein aur {doctor} ko bhejein",
+    "تایید یې کړئ او {doctor} ته یې ولیږئ",
+  ),
+  approveAndSave: c(
+    "Approve and save",
+    "منظور کر کے محفوظ کریں",
+    "Manzoor kar ke mehfooz karein",
+    "تایید یې کړئ او خوندي یې کړئ",
+  ),
+  answersFor: c(
+    "These answers are for your appointment:",
+    "یہ جوابات آپ کی اس اپائنٹمنٹ کے لیے ہیں:",
+    "Ye jawabat aap ki is appointment ke liye hain:",
+    "دا ځوابونه ستاسو د دې لیدنې لپاره دي:",
+  ),
+  somethingElse: c(
+    "This is about something else",
+    "یہ کسی اور مسئلے کے بارے میں ہے",
+    "Ye kisi aur masle ke baare mein hai",
+    "دا د بلې ستونزې په اړه ده",
+  ),
+  answersSentTo: c(
+    "Your answers were sent to {doctor}.",
+    "آپ کے جوابات {doctor} کو بھیج دیے گئے ہیں۔",
+    "Aap ke jawabat {doctor} ko bhej diye gaye hain.",
+    "ستاسو ځوابونه {doctor} ته ولیږل شول.",
   ),
   listeningIn: c(
     "Listening in: {language}",
@@ -418,12 +478,6 @@ export const APP_COPY = {
     "بدل دیا گیا۔ ابھی بھیجا نہیں گیا۔",
     "Badal diya gaya. Abhi bheja nahi gaya.",
     "بدل شو. لا نه دی لیږل شوی.",
-  ),
-  checkAndSendTo: c(
-    "Check and send to {doctor}",
-    "دیکھیں اور {doctor} کو بھیجیں",
-    "Dekhein aur {doctor} ko bhejein",
-    "وګورئ او {doctor} ته یې ولیږئ",
   ),
   sendTo: c(
     "Send to {doctor}",
@@ -519,12 +573,6 @@ export const APP_COPY = {
     "محفوظ ہو گیا۔ ڈاکٹر یہی نئی بات دیکھے گا۔",
     "Mehfooz ho gaya. Doctor yehi nayi baat dekhega.",
     "خوندي شو. ډاکټر به همدا نوې بڼه وویني.",
-  ),
-  saveAnswers: c(
-    "Save my answers",
-    "میرے جوابات محفوظ کریں",
-    "Mere jawabat mehfooz karein",
-    "زما ځوابونه خوندي کړئ",
   ),
   saveChanges: c(
     "Save changes",
@@ -634,6 +682,12 @@ export const APP_COPY = {
     "کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا کال پرېږدئ او له سره ورګډ شئ.",
   ),
   leaveCall: c("Leave call", "کال چھوڑیں", "Call chhorein", "کال پرېږدئ"),
+  noDevice: c(
+    "No camera or microphone was found. Check that one is connected, or choose “Audio only”.",
+    "کوئی کیمرہ یا مائیکروفون نہیں ملا۔ دیکھیں کہ کوئی لگا ہے، یا ’صرف آواز‘ چنیں۔",
+    "Koi camera ya microphone nahi mila. Dekhein ke koi laga hai, ya ‘Sirf awaz’ chunein.",
+    "هېڅ کمره یا مایکروفون ونه موندل شو. وګورئ چې یو یې لګېدلی وي، یا ’یوازې غږ‘ وټاکئ.",
+  ),
   noMedia: c(
     "Camera or microphone access was refused.",
     "کیمرے یا مائیکروفون کی اجازت نہیں ملی۔",
@@ -673,6 +727,12 @@ export const APP_COPY = {
     "وروسته څه کول",
   ),
   prescription: c("Prescription", "نسخہ", "Nuskha", "نسخه"),
+  prescriptionWithdrawn: c(
+    "Prescription withdrawn on {date}",
+    "نسخہ {date} کو واپس لیا گیا",
+    "Nuskha {date} ko wapas liya gaya",
+    "نسخه په {date} بېرته واخیستل شوه",
+  ),
   medicine: c("Medicine", "دوا", "Dawa", "درمل"),
   dose: c("Dose", "مقدار", "Miqdar", "اندازه"),
   frequency: c("How often", "کتنی بار", "Kitni baar", "څو ځله"),
@@ -855,11 +915,23 @@ export const APP_COPY = {
     "Appointment ka waqt badal gaya.",
     "د لیدنې وخت بدل شو.",
   ),
+  notice_appointment_missed: c(
+    "Your visit was marked as missed. You can book another time.",
+    "آپ کی اپائنٹمنٹ چھوٹی ہوئی لکھی گئی ہے۔ آپ دوسرا وقت بک کر سکتے ہیں۔",
+    "Aap ki appointment chhooti hui likhi gayi hai. Aap doosra waqt book kar sakte hain.",
+    "ستاسو لیدنه د ورکې شوې په توګه لیکل شوې. تاسو بل وخت نیولای شئ.",
+  ),
   notice_prescription_issued: c(
     "A prescription is ready in your health records.",
     "نسخہ آپ کے طبی ریکارڈ میں موجود ہے۔",
     "Nuskha aap ke tibbi record mein maujood hai.",
     "نسخه ستاسو په روغتیايي ریکارډ کې شته.",
+  ),
+  notice_prescription_withdrawn: c(
+    "A prescription in your health records was withdrawn.",
+    "آپ کے طبی ریکارڈ کا ایک نسخہ واپس لے لیا گیا۔",
+    "Aap ke tibbi record ka ek nuskha wapas le liya gaya.",
+    "ستاسو په روغتیايي ریکارډ کې یو نسخه بېرته واخیستل شوه.",
   ),
   // For a notification kind this release has no wording for, e.g. one written by a newer release.
   notice_other: c(
@@ -971,6 +1043,18 @@ export const APP_COPY = {
     "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کریں۔",
     "Bohat zyada koshishein. Aik minute baad dobara karein.",
     "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
+  ),
+  err_rate_limited_later: c(
+    "Try again in a few minutes.",
+    "چند منٹ بعد دوبارہ کوشش کریں۔",
+    "Chand minute baad dobara koshish karein.",
+    "یو څو دقیقې وروسته بیا هڅه وکړئ.",
+  ),
+  err_translation_limit: c(
+    "You have used all your translations for today. Try again tomorrow.",
+    "آج کے ترجموں کی حد پوری ہو گئی ہے۔ کل دوبارہ کوشش کریں۔",
+    "Aaj ke tarjumon ki had poori ho gayi hai. Kal dobara koshish karein.",
+    "د نن ورځې د ژباړو حد پوره شوی دی. سبا بیا هڅه وکړئ.",
   ),
   err_empty_description: c(
     "Type what is wrong, or press the Voice button and speak.",
@@ -1097,6 +1181,18 @@ export const APP_COPY = {
     "کال آپ کے وقت سے دس منٹ پہلے کھلتی ہے۔",
     "Call aap ke waqt se das minute pehle khulti hai.",
     "کال ستاسو له وخته لس دقیقې مخکې خلاصېږي.",
+  ),
+  err_visit_completed: c(
+    "This visit has ended.",
+    "یہ اپائنٹمنٹ ختم ہو چکی ہے۔",
+    "Ye appointment khatam ho chuki hai.",
+    "دا لیدنه پای ته رسېدلې ده.",
+  ),
+  err_visit_cancelled: c(
+    "This visit was cancelled.",
+    "یہ اپائنٹمنٹ منسوخ ہو گئی تھی۔",
+    "Ye appointment cancel ho gayi thi.",
+    "دا لیدنه لغوه شوې وه.",
   ),
   err_call_over: c(
     "The time for this call has passed.",
@@ -1360,9 +1456,12 @@ const STAFF_ERRORS: Record<string, string> = {
   too_many_documents: "No more documents can be added.",
   verified_field_locked: "Verified details cannot be changed. Contact the administrator.",
   documents_required: "The doctor has not uploaded a document yet.",
+  doctor_changed: "This doctor changed since you opened the page. Check again.",
+  invalid_decision: "That decision does not fit this doctor's standing. Check again.",
   invalid_note: "Write the consultation notes (up to the length limit).",
   invalid_prescription: "Every medicine needs a name, dose, frequency and duration.",
   not_over_yet: "The visit time has not ended yet.",
+  too_early_for_notes: "Notes can be written from ten minutes before the visit.",
   no_report: "This visit has no symptom report.",
   no_questions: "Keep at least one question, or use the standard questions.",
   too_many_questions: "A list has at most five questions.",

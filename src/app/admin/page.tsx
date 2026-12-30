@@ -6,7 +6,7 @@ import { clinicDayKey } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 export default async function Overview() {
-  await requirePage("admin");
+  await requirePage("admin", "/admin");
   const now = new Date();
   const counts = await activityCounts(now);
   const cards: [string, number, string][] = [

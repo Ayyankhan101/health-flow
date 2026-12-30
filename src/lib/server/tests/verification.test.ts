@@ -6,6 +6,7 @@ import { resetDatabase } from "@/db/testing";
 import { login, registerPatient, sessionUser } from "../accounts";
 import { bookAppointment } from "../appointments";
 import { grantConsent } from "../consent";
+import { updatePatientProfile } from "../profile";
 import { startIntake } from "../intake";
 import { confirmVerification, issueVerification, verificationOn } from "../verification";
 import { aSlot, anApprovedDoctor, PASSWORD } from "./fixtures";
@@ -104,7 +105,7 @@ describe("verifying a contact", () => {
     const patientId = await anUnverifiedPatient();
     for (let i = 0; i < 5; i += 1) await issueVerification(patientId);
     await expect(issueVerification(patientId)).rejects.toMatchObject({
-      code: "rate_limited",
+      code: "rate_limited_later",
     });
   });
 });
@@ -174,5 +175,48 @@ describe("with codes off", () => {
         "VERIFICATION_DELIVERY",
       );
     }
+  });
+});
+
+describe("changing the contact of a verified patient", () => {
+  async function aVerifiedPatient() {
+    const patientId = await anUnverifiedPatient();
+    await issueVerification(patientId).then(({ code }) => confirmVerification(patientId, code!));
+    expect(await verifiedAt(patientId)).not.toBeNull();
+    return patientId;
+  }
+  const save = (patientId: string, contact: { email?: string; mobile?: string }) =>
+    updatePatientProfile(patientId, { fullName: "New Patient", ...contact });
+
+  it("keeps the account verified while the contact is the same", async () => {
+    const patientId = await aVerifiedPatient();
+    await save(patientId, { email: "New@example.test" });
+    await save(patientId, {});
+    expect(await verifiedAt(patientId)).not.toBeNull();
+  });
+
+  it("asks for a new code when the e-mail changes", async () => {
+    const patientId = await aVerifiedPatient();
+    await save(patientId, { email: "other@example.test" });
+    expect(await verifiedAt(patientId)).toBeNull();
+    await expect(
+      bookAppointment(patientId, { slotId: (await aSlot(await anApprovedDoctor())).id }),
+    ).rejects.toMatchObject({ code: "verification_required" });
+  });
+
+  it("asks for a new code when a mobile number is added or changed", async () => {
+    const patientId = await aVerifiedPatient();
+    await save(patientId, { mobile: "03001234567" });
+    expect(await verifiedAt(patientId)).toBeNull();
+    await issueVerification(patientId).then(({ code }) => confirmVerification(patientId, code!));
+    await save(patientId, { mobile: "03007654321" });
+    expect(await verifiedAt(patientId)).toBeNull();
+  });
+
+  it("leaves it alone when codes are off", async () => {
+    const patientId = await aVerifiedPatient();
+    vi.stubEnv("VERIFICATION_DELIVERY", "");
+    await save(patientId, { email: "other@example.test" });
+    expect(await verifiedAt(patientId)).not.toBeNull();
   });
 });

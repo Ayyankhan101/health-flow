@@ -288,6 +288,21 @@ describe("the doctor's button", () => {
     expect(english[COUGH]).toBeTruthy();
   });
 
+  it("keeps nothing when the patient took back their consent while the service translated", async () => {
+    const { doctorId, id, patientId, submissionId } = await atTheDoctor();
+    const withdrawing: EnglishTranslator = {
+      id: "withdrawing",
+      toEnglish: async ({ texts }) => {
+        await withdrawConsent(patientId);
+        return texts.map((text) => `late ${text.length}`);
+      },
+    };
+    await expect(translateReport(doctorId, id, withdrawing)).rejects.toMatchObject({
+      code: "consent_withdrawn",
+    });
+    expect(await stored(submissionId)).toBeNull();
+  });
+
   it("sends nothing once the patient took back their consent", async () => {
     const { doctorId, id, patientId } = await atTheDoctor();
     await withdrawConsent(patientId);
@@ -307,7 +322,7 @@ describe("the doctor's button", () => {
     }
     const { asked, translator } = speaks({});
     await expect(translateReport(doctorId, id, translator)).rejects.toMatchObject({
-      code: "rate_limited",
+      code: "translation_limit",
     });
     expect(asked).toEqual([]);
   });

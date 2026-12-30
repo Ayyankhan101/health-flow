@@ -4,6 +4,7 @@ import BookVisit from "@/components/BookVisit";
 import { nextSlotLabel } from "@/components/DoctorCard";
 import Icon from "@/components/Icon";
 import { specialtyLabel, translator } from "@/i18n/app";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getDoctor } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 
@@ -16,6 +17,7 @@ export default async function DoctorProfile({
 }) {
   const doctor = await getDoctor((await params).id);
   if (!doctor) notFound();
+  const photos = await demoPhotos([doctor.id]);
   const locale = await getLocale();
   const t = translator(locale);
 
@@ -24,7 +26,7 @@ export default async function DoctorProfile({
       <h1>{t("doctorProfile")}</h1>
       <div className="panel stack">
         <div className="person">
-          <Avatar name={doctor.name} />
+          <Avatar name={doctor.name} photo={photos[doctor.id]} />
           <span>
             <h2>
               {doctor.name} <Icon name="verified" />
@@ -62,7 +64,9 @@ export default async function DoctorProfile({
           <Icon name="video" />
           {nextSlotLabel(doctor.nextSlot, locale)} · {t("pakistanTime")}
         </p>
-        <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        {doctor.nextSlot && (
+          <BookVisit doctorId={doctor.id} doctorName={doctor.name} locale={locale} />
+        )}
       </div>
     </div>
   );

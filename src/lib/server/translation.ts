@@ -5,7 +5,7 @@ import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm"
 import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAuditTx } from "./audit";
-import { activeConsent } from "./consent";
+import { activeConsent, holdConsent } from "./consent";
 import { assertApprovedDoctor } from "./doctors";
 import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english";
 import { AppError } from "./errors";
@@ -47,7 +47,7 @@ export async function translateReport(
   if (isInEnglish(latest.content, known)) return;
   if (!translator) throw new AppError("translation_failed", 503);
   const limit = await consumeRateLimit(`english:${doctorId}`, 20, 24 * 60 * 60);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  if (!limit.allowed) throw new AppError("translation_limit", 429);
   const made = await translateMissing(latest.content, known, translator).catch(
     (error: unknown) => {
       console.error(
@@ -60,6 +60,8 @@ export async function translateReport(
 
   await db.transaction(async (tx) => {
     await lockReport(tx, submissionId);
+    // The consent may have been withdrawn while the service translated.
+    await holdConsent(tx, patientId, "consent_withdrawn");
     const { content } = (await latestVersion(tx, submissionId))!;
     const english = await keepEnglish(tx, submissionId, content, made);
     // The doctor's list of visits reads the warning from here.

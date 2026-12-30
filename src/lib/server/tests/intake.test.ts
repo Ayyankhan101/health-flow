@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
-import { reportVersion, utterance } from "@/db/schema";
+import { rateLimit, reportVersion, utterance } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import type { LlmProvider } from "@/packages/llm";
 import { grantConsent, withdrawConsent } from "../consent";
@@ -285,5 +285,20 @@ describe("the report", () => {
       ...(await db.select().from(utterance)).map((row) => row.textCipher),
     ].join(" ");
     expect(stored).not.toContain("Panadol");
+  });
+});
+
+describe("the limit on how often the AI is asked", () => {
+  it("tells the patient to try again in a few minutes, not in a minute", async () => {
+    const patientId = await aConsentingPatient();
+    // The window is ten minutes long, and this patient has used all of it.
+    const windowStart = new Date(Math.floor(Date.now() / 600_000) * 600_000);
+    await db
+      .insert(rateLimit)
+      .values({ key: `intake:${patientId}`, windowStart, count: 40 });
+    await expect(
+      startIntake(patientId, { description: DESCRIPTION, locale: "en" }),
+    ).rejects.toMatchObject({ code: "rate_limited_later", status: 429 });
+    expect(await db.select().from(utterance)).toEqual([]);
   });
 });

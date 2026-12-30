@@ -2,7 +2,7 @@ import { isLocale, OPENING_QUESTION } from "@/packages/clinical-protocol";
 import { createQuestionVoice, type QuestionVoice } from "@/packages/speech";
 import { AppError } from "./errors";
 import { openQuestion } from "./intake";
-import { consumeRateLimit } from "./rate-limit";
+import { takeRate } from "./rate-limit";
 
 /** The questions are few and shared by many patients, so each is bought only once. */
 const MAX_CLIPS = 300;
@@ -24,8 +24,7 @@ export async function readAloud(
   const { locale } = input;
   if (!isLocale(locale)) throw new AppError("invalid_locale");
   if (!voice) throw new AppError("read_aloud_failed", 503);
-  const limit = await consumeRateLimit(`read-aloud:${patientId}`, 60, 600);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`read-aloud:${patientId}`, 60, 600);
 
   // Roman Urdu is Urdu in Latin letters, which no voice can read.
   const written = locale === "roman_ur" ? "ur" : locale;
