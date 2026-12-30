@@ -361,6 +361,42 @@ test("Listen is round, large and red like the microphone, which changes while it
   }
 });
 
+test("Listen stands on the right, straight above the microphone, in every language", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  for (const [locale, language, direction] of [
+    ["en", "English", "ltr"],
+    ["roman_ur", "Roman Urdu", "ltr"],
+    ["ur", "اردو", "rtl"],
+    ["ps", "پښتو", "rtl"],
+  ] as const) {
+    const say = translator(locale);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.getByRole("button", { name: language, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("dir", direction);
+    const listen = page.getByRole("button", { name: say("listen"), exact: true });
+    const microphone = page.getByRole("button", { name: say("dictate"), exact: true });
+    const setting = page.getByRole("checkbox", { name: say("readQuestionsAloud") });
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const above = (await listen.locator(".voice-btn").boundingBox())!;
+      const below = (await microphone.boundingBox())!;
+      const beside = (await setting.boundingBox())!;
+      const where = `${locale} at ${width}`;
+      expect(above.x, where).toBeCloseTo(below.x, 0);
+      expect(above.y + above.height, where).toBeLessThanOrEqual(below.y);
+      expect(beside.x + beside.width, where).toBeLessThan(above.x);
+      // Nothing is pushed out of the page.
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        where,
+      ).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 /**
  * An intake whose question another tab has just answered. The page has noticed and
  * reads the draft again, which takes until `arrive` is called.
