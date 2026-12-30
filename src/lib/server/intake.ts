@@ -56,7 +56,7 @@ import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { questionSetOf, templateOfSubmission } from "./questions";
-import { consumeRateLimit } from "./rate-limit";
+import { consumeRateLimit, takeRate } from "./rate-limit";
 import { assertVerified } from "./verification";
 import {
   deleteSubmissions,
@@ -113,8 +113,7 @@ async function requireConsent(patientId: string) {
 }
 
 async function limitModelCalls(patientId: string): Promise<void> {
-  const limit = await consumeRateLimit(`intake:${patientId}`, 40, 600);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`intake:${patientId}`, 40, 600);
 }
 
 /**

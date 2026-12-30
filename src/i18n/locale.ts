@@ -11,3 +11,12 @@ export function resolveLocale(raw: unknown): Locale {
   }
   return "en";
 }
+
+/**
+ * The language a page was written in, from the `lang` of its document: the layout sets it
+ * from the person's choice. For a screen that cannot ask the server, such as one shown after
+ * a failure. Roman Urdu has no language tag of its own, so it is Urdu in Latin letters.
+ */
+export function localeOfPage(lang: string | null | undefined): Locale {
+  return lang === "ur-Latn" ? "roman_ur" : resolveLocale(lang);
+}

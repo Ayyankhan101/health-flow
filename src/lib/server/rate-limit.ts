@@ -2,6 +2,8 @@ import { lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
 import { contactIndex } from "@/lib/crypto";
+import { normalizeEmail, normalizeMobile } from "@/packages/tenancy";
+import { AppError } from "./errors";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -35,6 +37,19 @@ export async function consumeRateLimit(
 }
 
 /**
+ * Counts one try and refuses the one over the limit. A window of more than a minute is
+ * not answered with "wait a minute": the person is told to come back in a few minutes.
+ */
+export async function takeRate(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<void> {
+  if ((await consumeRateLimit(key, limit, windowSeconds)).allowed) return;
+  throw new AppError(windowSeconds > 60 ? "rate_limited_later" : "rate_limited", 429);
+}
+
+/**
  * Sign-in is capped per IP (keeps password spraying slow) and per account (stops
  * a distributed attack spreading attempts thinly across IPs). The identifier is
  * folded first so padding, case or spacing cannot mint fresh buckets.
@@ -51,7 +66,10 @@ export async function consumeLoginRateLimits(
   const byIp = await consumeRateLimit(`login:${ipHash}`, LOGIN_IP_LIMIT, 60);
   if (!byIp.allowed) return { allowed: false, remaining: byIp.remaining };
 
-  const folded = identifier.toLowerCase().replace(/[\s\-()]/g, "");
+  // The form sign-in itself reads: 0300…, +92300… and 0092300… are one account.
+  const folded = identifier.includes("@")
+    ? normalizeEmail(identifier)
+    : (normalizeMobile(identifier) ?? identifier.toLowerCase().replace(/[\s\-()]/g, ""));
   const byAccount = await consumeRateLimit(
     // Keyed: a plain hash of a mobile number is found by trying every number.
     `login-account:${contactIndex(folded)}`,

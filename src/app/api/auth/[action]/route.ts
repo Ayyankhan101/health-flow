@@ -6,7 +6,7 @@ import { login, registerDoctor, registerPatient } from "@/lib/server/accounts";
 import { body, publicRoute, text } from "@/lib/server/api";
 import { AppError } from "@/lib/server/errors";
 import { clientIp } from "@/lib/server/http";
-import { consumeLoginRateLimits, consumeRateLimit } from "@/lib/server/rate-limit";
+import { consumeLoginRateLimits, takeRate } from "@/lib/server/rate-limit";
 import { endSession, setSessionCookie } from "@/lib/server/session";
 import { homePathFor } from "@/packages/tenancy";
 
@@ -34,8 +34,7 @@ async function register(
   data: Record<string, unknown>,
   ipHash: string,
 ) {
-  const limit = await consumeRateLimit(`register:${ipHash}`, 10, 600);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  await takeRate(`register:${ipHash}`, 10, 600);
 
   const account = {
     fullName: text(data.fullName),

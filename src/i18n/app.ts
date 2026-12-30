@@ -17,6 +17,13 @@ const c = (en: string, ur: string, roman_ur: string, ps: string): Copy => ({
 export const APP_COPY = {
   // Navigation and account
   navHome: c("Home", "ہوم", "Home", "کور"),
+  pageNotFound: c(
+    "This page could not be found.",
+    "یہ صفحہ نہیں ملا۔",
+    "Ye safha nahi mila.",
+    "دا پاڼه ونه موندل شوه.",
+  ),
+  tryAgain: c("Try again", "دوبارہ کوشش کریں", "Dobara koshish karein", "بیا هڅه وکړئ"),
   navDoctors: c("Find doctors", "ڈاکٹر تلاش کریں", "Doctor dhoondein", "ډاکټر ومومئ"),
   navAppointments: c("Appointments", "اپائنٹمنٹس", "Appointments", "لیدنې"),
   navRecords: c("Health records", "طبی ریکارڈ", "Tibbi record", "روغتیايي ریکارډ"),
@@ -1007,6 +1014,12 @@ export const APP_COPY = {
     "بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کریں۔",
     "Bohat zyada koshishein. Aik minute baad dobara karein.",
     "ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.",
+  ),
+  err_rate_limited_later: c(
+    "Try again in a few minutes.",
+    "چند منٹ بعد دوبارہ کوشش کریں۔",
+    "Chand minute baad dobara koshish karein.",
+    "یو څو دقیقې وروسته بیا هڅه وکړئ.",
   ),
   err_empty_description: c(
     "Type what is wrong, or press the Voice button and speak.",

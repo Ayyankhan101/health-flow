@@ -105,7 +105,7 @@ describe("verifying a contact", () => {
     const patientId = await anUnverifiedPatient();
     for (let i = 0; i < 5; i += 1) await issueVerification(patientId);
     await expect(issueVerification(patientId)).rejects.toMatchObject({
-      code: "rate_limited",
+      code: "rate_limited_later",
     });
   });
 });
