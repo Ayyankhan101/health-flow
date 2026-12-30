@@ -53,7 +53,7 @@ import {
 } from "@/packages/speech";
 import { appointmentForReport } from "./appointments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
-import { activeConsent } from "./consent";
+import { activeConsent, holdConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { questionSetOf, templateOfSubmission } from "./questions";
 import { consumeRateLimit } from "./rate-limit";
@@ -564,6 +564,8 @@ export async function startIntake(
         .from(symptomSubmission)
         .where(open)
         .for("update");
+      // The consent may have been withdrawn while the AI read the words.
+      const held = await holdConsent(tx, patientId);
       // Rewriting the words does not take back the warning they raised, also when
       // another tab rewrote them first and this one still names the draft before.
       const before = old && input.replaces ? redFlagFor(old.ruleId) : null;
@@ -582,7 +584,7 @@ export async function startIntake(
         .insert(symptomSubmission)
         .values({
           patientId,
-          consentRecordId: consent.id,
+          consentRecordId: held.id,
           templateId: template.id,
           questions: own,
           locale,
@@ -595,7 +597,7 @@ export async function startIntake(
       await tx.insert(utterance).values({
         id: utteranceId,
         submissionId: row!.id,
-        consentRecordId: consent.id,
+        consentRecordId: held.id,
         seq: 1,
         textCipher: encryptString(text),
         locale,
@@ -645,7 +647,7 @@ export async function answerFollowUp(
   input: { text?: string; skip?: boolean; question?: string },
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
-  const consent = await requireConsent(patientId);
+  await requireConsent(patientId);
   const { submission, question } = await openQuestion(
     patientId,
     submissionId,
@@ -749,12 +751,14 @@ export async function answerFollowUp(
     if (locked?.updatedAt.getTime() !== submission.updatedAt.getTime()) {
       throw new AppError("stale_question", 409);
     }
+    // The consent may have been withdrawn while the AI read the answer.
+    const held = await holdConsent(tx, patientId);
     if (!skip) {
       const previous = await spoken(tx, submission.id);
       await tx.insert(utterance).values({
         id: utteranceId,
         submissionId: submission.id,
-        consentRecordId: consent.id,
+        consentRecordId: held.id,
         // Not the count: changing an answer can have removed one in the middle.
         seq: (previous.at(-1)?.seq ?? 0) + 1,
         textCipher: encryptString(text),

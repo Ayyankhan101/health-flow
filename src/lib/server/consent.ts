@@ -2,7 +2,8 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { consentRecord, type StoredLocale } from "@/db/schema";
 import { CONSENT_VERSION } from "@/packages/tenancy";
-import { appendAuditTx } from "./audit";
+import { appendAuditTx, type Tx } from "./audit";
+import { AppError } from "./errors";
 
 /** The patient's current, unwithdrawn consent to the current text, if any. */
 export async function activeConsent(patientId: string) {
@@ -19,6 +20,30 @@ export async function activeConsent(patientId: string) {
     .orderBy(desc(consentRecord.grantedAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * The consent that is in force, held until the transaction ends. Words stored in
+ * it are stored under a consent that cannot be withdrawn meanwhile: the withdrawal
+ * waits, or this finds it done. Take it after the submission's lock and before the
+ * audit lock, the order everything else uses, so it cannot deadlock.
+ */
+export async function holdConsent(tx: Tx, patientId: string, code = "consent_required") {
+  const [row] = await tx
+    .select()
+    .from(consentRecord)
+    .where(
+      and(
+        eq(consentRecord.patientId, patientId),
+        eq(consentRecord.consentVersion, CONSENT_VERSION),
+        isNull(consentRecord.withdrawnAt),
+      ),
+    )
+    .orderBy(desc(consentRecord.grantedAt))
+    .limit(1)
+    .for("share");
+  if (!row) throw new AppError(code, 403);
+  return row;
 }
 
 export async function grantConsent(

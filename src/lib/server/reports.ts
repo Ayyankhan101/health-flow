@@ -20,7 +20,7 @@ import {
 import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm";
 import { awaitsPayment } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
-import { activeConsent } from "./consent";
+import { activeConsent, holdConsent } from "./consent";
 import { isUuid } from "./doctors";
 import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english";
 import { AppError } from "./errors";
@@ -370,6 +370,8 @@ export async function saveReport(
     if (current.status !== "ready" && current.status !== "submitted") {
       throw new AppError("not_ready", 409);
     }
+    // The consent may have been withdrawn while the words were translated.
+    await holdConsent(tx, patientId);
     const [reviewed] = await tx
       .select({ id: appointment.id })
       .from(appointment)

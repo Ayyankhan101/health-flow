@@ -5,7 +5,7 @@ import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm"
 import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAuditTx } from "./audit";
-import { activeConsent } from "./consent";
+import { activeConsent, holdConsent } from "./consent";
 import { assertApprovedDoctor } from "./doctors";
 import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english";
 import { AppError } from "./errors";
@@ -60,6 +60,8 @@ export async function translateReport(
 
   await db.transaction(async (tx) => {
     await lockReport(tx, submissionId);
+    // The consent may have been withdrawn while the service translated.
+    await holdConsent(tx, patientId, "consent_withdrawn");
     const { content } = (await latestVersion(tx, submissionId))!;
     const english = await keepEnglish(tx, submissionId, content, made);
     // The doctor's list of visits reads the warning from here.

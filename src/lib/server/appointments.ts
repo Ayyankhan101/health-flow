@@ -14,7 +14,7 @@ import { clinicDayKey } from "@/lib/time";
 import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
-import { activeConsent } from "./consent";
+import { activeConsent, holdConsent } from "./consent";
 import { assertApprovedDoctor, isApprovedDoctor, isUuid } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
@@ -108,7 +108,10 @@ export async function bookAppointment(
 
   return explainingConflicts(() =>
     db.transaction(async (tx) => {
-      if (submissionId) await holdSavedReport(tx, submissionId);
+      if (submissionId) {
+        await holdSavedReport(tx, submissionId);
+        await holdConsent(tx, patientId);
+      }
       const slot = await bookableSlot(tx, input.slotId, now);
       await assertPatientFree(tx, patientId, slot);
       const [row] = await tx
@@ -302,6 +305,7 @@ export async function attachReport(
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
       await holdSavedReport(tx, submission.id);
+      await holdConsent(tx, patientId);
       const changed = await tx
         .update(appointment)
         .set({ submissionId: submission.id, updatedAt: new Date() })
