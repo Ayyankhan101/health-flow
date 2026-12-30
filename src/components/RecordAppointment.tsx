@@ -5,7 +5,7 @@ import type { RecordAppointment as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 
-const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
+export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
   confirmed: { key: "statusConfirmed", tag: "tag" },
   completed: { key: "statusCompleted", tag: "tag" },
   cancelled: { key: "statusCancelled", tag: "tag off" },

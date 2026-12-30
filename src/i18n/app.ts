@@ -1336,13 +1336,19 @@ export const APP_COPY = {
     "نښې ووایئ",
   ),
   openDraft: c("Open the summary", "خلاصہ کھولیں", "Khulasa kholein", "لنډیز پرانیزئ"),
+  payTitle: c(
+    "Pay for your appointment",
+    "اپنی ملاقات کی ادائیگی کریں",
+    "Apni mulaqat ki adaigi karein",
+    "د خپلې لیدنې پیسې ورکړئ",
+  ),
   payNow: c("Pay now", "ابھی ادائیگی کریں", "Abhi adaigi karein", "همدا اوس پیسې ورکړئ"),
   payFee: c("Consultation fee", "مشورے کی فیس", "Mashwaray ki fees", "د مشورې فیس"),
   payTestMode: c(
-    "Test mode: no real money is taken.",
-    "ٹیسٹ موڈ: کوئی حقیقی رقم نہیں لی جاتی۔",
-    "Test mode: koi haqeeqi raqam nahi li jaati.",
-    "ازمایښتي حالت: هېڅ ریښتینې پیسې نه اخیستل کیږي.",
+    "Demo payment: no real money is taken.",
+    "ڈیمو ادائیگی: کوئی حقیقی رقم نہیں لی جاتی۔",
+    "Demo adaigi: koi haqeeqi raqam nahi li jaati.",
+    "ازمایښتي تادیه: هېڅ ریښتینې پیسې نه اخیستل کیږي.",
   ),
   payFirst: c(
     "Your doctor receives your report only after you pay.",
@@ -1355,6 +1361,18 @@ export const APP_COPY = {
     "ادائیگی ہو گئی۔ آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی۔",
     "Adaigi ho gayi. Aap ki report doctor ko bhej di gayi.",
     "پیسې ورکړل شوې. ستاسو راپور ډاکټر ته ولېږل شو.",
+  ),
+  processDone: c(
+    "Process completed",
+    "عمل مکمل ہو گیا",
+    "Amal mukammal ho gaya",
+    "پروسه بشپړه شوه",
+  ),
+  waitForVisit: c(
+    "Now wait for your appointment",
+    "اب اپنی ملاقات کے وقت کا انتظار کریں",
+    "Ab apni mulaqat ke waqt ka intezar karein",
+    "اوس د خپلې لیدنې وخت ته انتظار وکړئ",
   ),
   notice_appointment_paid: c(
     "A visit was paid for.",

@@ -9,11 +9,14 @@ import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PayButton from "./PayButton";
+import { STATUS } from "./RecordAppointment";
 import RefreshAt from "./RefreshAt";
 
 /**
  * The patient's side of a visit that has a fee: describe the symptoms and pay, in
- * either order. The doctor receives the report once both are done.
+ * either order. The doctor receives the report once both are done. With the symptoms
+ * described, paying is the only step left, so it gets the page; after it, only waiting
+ * for the appointment is left.
  */
 export default async function PatientVisitPage({
   patientId,
@@ -40,22 +43,103 @@ export default async function PatientVisitPage({
     { label: t("stepSent"), done: described && paid },
   ];
   const open = visit.status === "confirmed";
+  const ahead = visit.canJoin || visit.opensAt !== null;
+
+  const appointment = (
+    <>
+      <div className="person">
+        <Avatar name={visit.doctorName} photo={photos[visit.doctorId]} />
+        <span>
+          <h2>{visit.doctorName}</h2>
+          <span className="muted">{specialtyLabel(visit.specialty, locale)}</span>
+        </span>
+      </div>
+      <p className="row">
+        <Icon name="calendar" />
+        {formatInClinicTime(visit.startsAt.toISOString(), locale)} · {t("pakistanTime")}
+      </p>
+    </>
+  );
+  const pay = (
+    <>
+      <p className="muted">{t("payFirst")}</p>
+      <p className="fee">
+        {t("payFee")}
+        <strong dir="ltr">
+          {visit.fee.currency} {(visit.fee.amountMinor / 100).toLocaleString("en")}
+        </strong>
+      </p>
+      <PayButton appointmentId={visit.id} locale={locale} />
+    </>
+  );
+  const call = (
+    <>
+      {visit.canJoin && (
+        <Link className="btn" href={`/appointments/${visit.id}/call`}>
+          <Icon name="video" />
+          {t("join")}
+        </Link>
+      )}
+      {visit.opensAt && (
+        <>
+          <p className="quiet">
+            {t("callOpensAt").replace(
+              "{time}",
+              formatInClinicTime(visit.opensAt.toISOString(), locale),
+            )}
+          </p>
+          <RefreshAt at={visit.opensAt.toISOString()} />
+        </>
+      )}
+    </>
+  );
+
+  if (described && ahead && !paid) {
+    return (
+      <div className="wrap page medium">
+        <h1 tabIndex={-1}>{t("payTitle")}</h1>
+        <div className="panel stack">
+          {appointment}
+          {pay}
+        </div>
+      </div>
+    );
+  }
+
+  if (described && ahead) {
+    return (
+      <div className="wrap page medium">
+        <div className="done">
+          <span className="done-mark">
+            <Icon name="check" />
+          </span>
+          <h1 tabIndex={-1}>{t("processDone")}</h1>
+          <p>{t("paidDone")}</p>
+        </div>
+        <div className="panel stack">
+          {visit.opensAt && <h2>{t("waitForVisit")}</h2>}
+          {appointment}
+          {call}
+          <Link className="btn outline" href="/appointments">
+            {t("navAppointments")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="wrap page medium">
-      <h1>{t("visitTitle")}</h1>
+      <h1 tabIndex={-1}>{t("visitTitle")}</h1>
       <div className="panel stack">
-        <div className="person">
-          <Avatar name={visit.doctorName} photo={photos[visit.doctorId]} />
-          <span>
-            <h2>{visit.doctorName}</h2>
-            <span className="muted">{specialtyLabel(visit.specialty, locale)}</span>
-          </span>
-        </div>
-        <p className="row">
-          <Icon name="calendar" />
-          {formatInClinicTime(visit.startsAt.toISOString(), locale)} · {t("pakistanTime")}
-        </p>
+        {appointment}
+        {!open && (
+          <p>
+            <span className={STATUS[visit.status].tag}>
+              {t(STATUS[visit.status].key)}
+            </span>
+          </p>
+        )}
         <ol className="stack">
           {steps.map((step) => (
             <li key={step.label}>
@@ -93,14 +177,7 @@ export default async function PatientVisitPage({
       {open && !paid && (
         <div className="panel stack">
           <h2>{t("stepPay")}</h2>
-          <p className="muted">{t("payFirst")}</p>
-          <p>
-            {t("payFee")}:{" "}
-            <strong dir="ltr">
-              {visit.fee.currency} {(visit.fee.amountMinor / 100).toLocaleString("en")}
-            </strong>
-          </p>
-          <PayButton appointmentId={visit.id} locale={locale} />
+          {pay}
         </div>
       )}
 
@@ -109,23 +186,7 @@ export default async function PatientVisitPage({
           <p className="success" role="status">
             {t(described ? "paidDone" : "err_already_paid")}
           </p>
-          {visit.canJoin && (
-            <Link className="btn" href={`/appointments/${visit.id}/call`}>
-              <Icon name="video" />
-              {t("join")}
-            </Link>
-          )}
-          {visit.opensAt && (
-            <>
-              <p className="quiet">
-                {t("callOpensAt").replace(
-                  "{time}",
-                  formatInClinicTime(visit.opensAt.toISOString(), locale),
-                )}
-              </p>
-              <RefreshAt at={visit.opensAt.toISOString()} />
-            </>
-          )}
+          {call}
         </div>
       )}
     </div>

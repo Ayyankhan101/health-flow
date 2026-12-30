@@ -128,6 +128,7 @@ describe("who has the summary", () => {
     const patientId = await aPatient();
     const unsent = await aSubmittedReport(patientId);
     expect(await reportHolder(patientId, unsent)).toEqual({
+      appointmentId: null,
       doctorName: null,
       sent: false,
       awaitsPayment: false,
@@ -137,6 +138,7 @@ describe("who has the summary", () => {
     const sent = await aSentReport();
     const holder = () => reportHolder(sent.patientId, sent.submissionId);
     expect(await holder()).toEqual({
+      appointmentId: sent.id,
       doctorName: "Dr Bilal",
       sent: true,
       awaitsPayment: false,
@@ -166,6 +168,7 @@ describe("who has the summary", () => {
     const { patientId, submissionId, id } = await aSentReport();
     await cancelAppointment({ id: patientId, role: "patient" }, id);
     expect(await reportHolder(patientId, submissionId)).toEqual({
+      appointmentId: null,
       doctorName: null,
       sent: true,
       awaitsPayment: false,
@@ -176,6 +179,7 @@ describe("who has the summary", () => {
   it("is not told to another patient", async () => {
     const { submissionId } = await aSentReport();
     expect(await reportHolder(await aPatient(), submissionId)).toMatchObject({
+      appointmentId: null,
       doctorName: null,
       sent: false,
     });

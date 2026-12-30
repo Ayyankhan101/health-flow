@@ -41,7 +41,9 @@ export const CONTENT_REVIEW: {
     "The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. " +
     "Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words " +
     "are outside this bank: that doctor confirms the four languages, and nobody else signs them off. " +
-    "The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales.",
+    "The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. " +
+    "The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED " +
+    "in all four locales.",
 };
 
 interface SpecialtyReview {

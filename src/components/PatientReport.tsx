@@ -266,6 +266,12 @@ export default function PatientReport({
             {busy ? t("working") : saveLabel}
           </button>
         )}
+        {/* Going on to pay would drop a change that is not saved. */}
+        {holder.awaitsPayment && !changed && !waiting && (
+          <Link className="btn big" href={`/appointments/${holder.appointmentId}`}>
+            {t("stepPay")}
+          </Link>
+        )}
         {holder.doctorName && (
           <Link className="btn outline" href="/appointments">
             {t("navAppointments")}
