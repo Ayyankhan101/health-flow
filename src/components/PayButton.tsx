@@ -1,10 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText, translator } from "@/i18n/app";
 import type { Locale } from "@/packages/clinical-protocol";
 import { send } from "./request";
+
+/** The visit has changed since the page was loaded: only the page can say how. */
+const OUT_OF_DATE = ["already_paid", "not_confirmed", "payment_not_found"];
 
 /** The simulated pay button: no real money moves while the fake provider is on. */
 export default function PayButton({
@@ -18,6 +21,17 @@ export default function PayButton({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const answered = useRef(false);
+
+  // The page that takes this one's place starts at its top, and is read out from there.
+  useEffect(
+    () => () => {
+      if (!answered.current) return;
+      window.scrollTo({ top: 0 });
+      document.querySelector<HTMLElement>("h1[tabindex]")?.focus({ preventScroll: true });
+    },
+    [],
+  );
 
   async function pay() {
     setBusy(true);
@@ -26,11 +40,10 @@ export default function PayButton({
     if (!result.ok) {
       setProblem(errorText(locale, result.code));
       setBusy(false);
-      return;
+      if (!OUT_OF_DATE.includes(result.code)) return;
     }
+    answered.current = true;
     router.refresh();
-    // What comes next starts at the top of the page.
-    window.scrollTo({ top: 0 });
   }
 
   return (

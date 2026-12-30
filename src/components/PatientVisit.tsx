@@ -9,6 +9,7 @@ import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import PayButton from "./PayButton";
+import { STATUS } from "./RecordAppointment";
 import RefreshAt from "./RefreshAt";
 
 /**
@@ -96,7 +97,7 @@ export default async function PatientVisitPage({
   if (described && ahead && !paid) {
     return (
       <div className="wrap page medium">
-        <h1>{t("payTitle")}</h1>
+        <h1 tabIndex={-1}>{t("payTitle")}</h1>
         <div className="panel stack">
           {appointment}
           {pay}
@@ -108,11 +109,11 @@ export default async function PatientVisitPage({
   if (described && ahead) {
     return (
       <div className="wrap page medium">
-        <div className="done" role="status">
+        <div className="done">
           <span className="done-mark">
             <Icon name="check" />
           </span>
-          <h1>{t("processDone")}</h1>
+          <h1 tabIndex={-1}>{t("processDone")}</h1>
           <p>{t("paidDone")}</p>
         </div>
         <div className="panel stack">
@@ -129,9 +130,16 @@ export default async function PatientVisitPage({
 
   return (
     <div className="wrap page medium">
-      <h1>{t("visitTitle")}</h1>
+      <h1 tabIndex={-1}>{t("visitTitle")}</h1>
       <div className="panel stack">
         {appointment}
+        {!open && (
+          <p>
+            <span className={STATUS[visit.status].tag}>
+              {t(STATUS[visit.status].key)}
+            </span>
+          </p>
+        )}
         <ol className="stack">
           {steps.map((step) => (
             <li key={step.label}>

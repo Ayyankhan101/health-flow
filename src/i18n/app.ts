@@ -1337,7 +1337,7 @@ export const APP_COPY = {
   ),
   openDraft: c("Open the summary", "خلاصہ کھولیں", "Khulasa kholein", "لنډیز پرانیزئ"),
   payTitle: c(
-    "Pay for your visit",
+    "Pay for your appointment",
     "اپنی ملاقات کی ادائیگی کریں",
     "Apni mulaqat ki adaigi karein",
     "د خپلې لیدنې پیسې ورکړئ",

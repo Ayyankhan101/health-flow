@@ -53,7 +53,7 @@ async function page(visit: PatientVisit, locale: Locale = "en", justSent = false
 describe("paying after the answers are sent", () => {
   it("is a page of its own: the doctor, the fee, the button, and that it is a demo", async () => {
     const html = await page(unpaid);
-    expect(html).toContain(`<h1>${t("payTitle")}</h1>`);
+    expect(html).toContain(`>${t("payTitle")}</h1>`);
     for (const part of ["Dr. Bilal", "PKR 2,000", t("payTestMode"), t("payFirst")]) {
       expect(html).toContain(part);
     }
@@ -61,6 +61,19 @@ describe("paying after the answers are sent", () => {
     // One thing to do here: the steps already done are not asked about again.
     expect(html).not.toContain(t("stepReview"));
     expect(html).not.toContain(t("processDone"));
+  });
+
+  it("is not offered for a visit that is not coming, which says what became of it", async () => {
+    for (const [status, label] of [
+      ["cancelled", t("statusCancelled")],
+      ["missed", t("statusMissed")],
+    ] as const) {
+      const html = await page({ ...unpaid, status, opensAt: null });
+      expect(html, status).not.toContain(t("payTitle"));
+      expect(html, status).not.toContain(t("payNow"));
+      expect(html, status).toContain(`>${label}</span>`);
+    }
+    expect(await page({ ...unpaid, opensAt: null })).not.toContain(t("payTitle"));
   });
 
   it("never asks for a card, an account or any other detail", async () => {
@@ -72,7 +85,7 @@ describe("after the payment", () => {
   it("says the process is completed, then to wait for the appointment and when", async () => {
     const html = await page(paid);
     const parts = [
-      `<h1>${t("processDone")}</h1>`,
+      `>${t("processDone")}</h1>`,
       t("paidDone"),
       t("waitForVisit"),
       "Dr. Bilal",
@@ -117,9 +130,9 @@ describe("the payment texts", () => {
     const titles = new Set<string>();
     for (const locale of LOCALES) {
       const say = translator(locale);
-      expect(await page(unpaid, locale)).toContain(`<h1>${say("payTitle")}</h1>`);
+      expect(await page(unpaid, locale)).toContain(`>${say("payTitle")}</h1>`);
       const done = await page(paid, locale);
-      expect(done).toContain(`<h1>${say("processDone")}</h1>`);
+      expect(done).toContain(`>${say("processDone")}</h1>`);
       expect(done).toContain(say("waitForVisit"));
       titles.add(say("payTitle"));
     }

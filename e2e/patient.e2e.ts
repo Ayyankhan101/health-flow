@@ -5,17 +5,21 @@ import { db } from "@/db/client";
 import { appointment, rateLimit, symptomSubmission, userAccount } from "@/db/schema";
 import { errorText, translator } from "@/i18n/app";
 import { contactIndex } from "@/lib/crypto";
+import { cancelAppointment } from "@/lib/server/appointments";
 import { finishConsultation } from "@/lib/server/consultation";
+import { payForVisit } from "@/lib/server/payment";
 import { appointmentReport, reviewReport } from "@/lib/server/review";
 import { EMERGENCY_COPY, SPECIALTY_QUESTIONS } from "@/packages/clinical-protocol";
 import {
   aDoctor,
   approveButton,
+  aVisit,
   book,
   chooseTime,
   finishQuestions,
   register,
   registerAndVerify,
+  signIn,
   t,
 } from "./fixtures";
 
@@ -25,6 +29,9 @@ test.beforeEach(async () => {
 
 const SYMPTOMS =
   "Headache for three days, worse in the evening, no fever. I take no regular medicine.";
+
+/** A warning ends the questions, so a report with these words is ready at once. */
+const WARNED = "I have severe chest pain since this morning.";
 
 /** Rewrites the main complaint of a summary that was sent. The change is not sent yet. */
 async function changeFirstLine(page: Page, text: string) {
@@ -61,7 +68,8 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
     code: "payment_required",
   });
   await page.getByRole("button", { name: t("payNow") }).click();
-  await expect(page.getByRole("heading", { name: t("processDone") })).toBeVisible();
+  // The button is gone, so the focus goes on to the news, which is then read out.
+  await expect(page.getByRole("heading", { name: t("processDone") })).toBeFocused();
   await expect(page.getByText(t("paidDone"))).toBeVisible();
   await expect(page.getByRole("heading", { name: t("waitForVisit") })).toBeVisible();
   // Opened again, it is still done: nobody is asked to pay twice.
@@ -694,6 +702,52 @@ test("answers begun from the menu still reach the doctor of the coming visit", a
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
   const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
   expect(visit!.submissionId).not.toBeNull();
+});
+
+test("a payment page left open shows what has happened to the visit since", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const pay = page.getByRole("button", { name: t("payNow") });
+  const unpaid = await aVisit(doctor.id, WARNED, { paid: false });
+  await signIn(page, unpaid.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+
+  // Paid in another tab.
+  await page.goto(`/appointments/${unpaid.id}`);
+  await expect(pay).toBeVisible();
+  await payForVisit(unpaid.patientId, unpaid.id);
+  await pay.click();
+  await expect(page.getByRole("heading", { name: t("processDone") })).toBeVisible();
+  await expect(pay).toHaveCount(0);
+
+  // Cancelled meanwhile.
+  await db.update(appointment).set({ paidAt: null }).where(eq(appointment.id, unpaid.id));
+  await page.reload();
+  await expect(pay).toBeVisible();
+  await cancelAppointment({ id: unpaid.patientId, role: "patient" }, unpaid.id);
+  await pay.click();
+  await expect(page.getByText(t("statusCancelled"), { exact: true })).toBeVisible();
+  await expect(pay).toHaveCount(0);
+});
+
+test("a change that is not saved is not lost by going on to pay", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WARNED, { paid: false });
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+  const [{ submissionId }] = (await db
+    .select()
+    .from(appointment)
+    .where(eq(appointment.id, visit.id))) as [typeof appointment.$inferSelect];
+  await page.goto(`/report/${submissionId}?appointment=${visit.id}`);
+  const pay = page.getByRole("link", { name: t("stepPay"), exact: true });
+  await expect(pay).toBeVisible();
+  await changeFirstLine(page, "Headache for five days");
+  await expect(pay).toHaveCount(0);
+  await page.getByRole("button", { name: t("saveChanges") }).click();
+  await pay.click();
+  await expect(page.getByRole("heading", { name: t("payTitle") })).toBeVisible();
 });
 
 test("a patient moves a visit and then cancels it", async ({ page }) => {
