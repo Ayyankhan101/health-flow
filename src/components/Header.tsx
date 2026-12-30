@@ -17,6 +17,20 @@ export interface Notice {
   id: string;
   text: string;
   unread: boolean;
+  /** The page it leads to, or null when it is only to be read. */
+  href: string | null;
+}
+
+/** One notice: a link when its page can be opened, so the keyboard reaches it too. */
+export function NoticeLine({ notice }: { notice: Notice }) {
+  const className = "notify small inset";
+  return notice.href ? (
+    <Link className={className} href={notice.href}>
+      {notice.text}
+    </Link>
+  ) : (
+    <p className={className}>{notice.text}</p>
+  );
 }
 
 type NavItem = { href: string; label: string };
@@ -167,9 +181,7 @@ export default function Header({
                 <p className="notify small muted">{t("noNotifications")}</p>
               )}
               {notices.map((notice) => (
-                <p key={notice.id} className="notify small inset">
-                  {notice.text}
-                </p>
+                <NoticeLine key={notice.id} notice={notice} />
               ))}
             </Menu>
           )}

@@ -1059,3 +1059,6 @@ nav{gap:15px}
 .user{gap:4px}
 .theme-toggle{width:24px}
 }
+
+a.notify{display:block;color:inherit;border-radius:9px}
+a.notify:is(:hover,:focus-visible){background:var(--mist);color:var(--deep)}

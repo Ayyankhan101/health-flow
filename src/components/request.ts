@@ -17,7 +17,15 @@ export async function send<T = unknown>(
       signal,
     });
     const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-    if (!response.ok) return { ok: false, code: data.error ?? "server_error" };
+    if (!response.ok) {
+      const code = data.error ?? "server_error";
+      // A doctor who was suspended meanwhile still sees buttons that will all fail:
+      // load the dashboard, which says why. A patient's page is about another doctor.
+      if (code === "doctor_not_approved" && document.body.dataset.role === "doctor") {
+        window.location.assign("/dashboard");
+      }
+      return { ok: false, code };
+    }
     return { ok: true, data };
   } catch {
     return { ok: false, code: "server_error" };

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { notification } from "@/db/schema";
+import { notification, type Role } from "@/db/schema";
 import type { Tx } from "./audit";
 import { isUuid } from "./doctors";
 
@@ -25,6 +25,36 @@ export async function notify(
   input: { userId: string; kind: NotificationKind; appointmentId?: string | null },
 ): Promise<void> {
   await tx.insert(notification).values(input);
+}
+
+/** The kinds a doctor can open the visit of. */
+const DOCTOR_VISIT: readonly string[] = [
+  "appointment_booked",
+  "appointment_paid",
+  "appointment_rescheduled",
+  "report_attached",
+  "report_changed",
+];
+
+/**
+ * The page a notice leads to, for the kinds whose page the reader can open. A cancelled
+ * visit and a removed patient lead nowhere, so they stay plain text.
+ */
+export function noticeHref(
+  role: Role,
+  notice: { kind: string; appointmentId: string | null },
+): string | null {
+  const { kind, appointmentId } = notice;
+  if (!appointmentId) return null;
+  if (role === "doctor" && DOCTOR_VISIT.includes(kind))
+    return `/appointments/${appointmentId}`;
+  if (role === "patient") {
+    if (kind === "appointment_missed") return `/appointments/${appointmentId}`;
+    if (kind === "prescription_issued" || kind === "prescription_withdrawn") {
+      return "/records";
+    }
+  }
+  return null;
 }
 
 export async function listNotifications(userId: string, limit = 20) {
