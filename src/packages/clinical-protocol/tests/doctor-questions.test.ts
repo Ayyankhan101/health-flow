@@ -10,7 +10,6 @@ import {
   intakeTemplateFor,
   questionFault,
   readyQuestions,
-  standardQuestions,
   wordsOnly,
   type DoctorQuestion,
 } from "../index";
@@ -120,7 +119,11 @@ describe("the ready questions a doctor can pick from", () => {
   });
 
   it("begin with the five a doctor has before changing anything", () => {
-    expect(standardQuestions("Dentist").map((entry) => entry.key)).toEqual([
+    const first = (specialty: string) =>
+      readyQuestions(specialty)
+        .slice(0, 5)
+        .map((entry) => entry.key);
+    expect(first("Dentist")).toEqual([
       "dent_where",
       "dent_hot_cold_biting",
       "dent_swelling",
@@ -128,7 +131,7 @@ describe("the ready questions a doctor can pick from", () => {
       "dent_last_visit",
     ]);
     // A field without a list of its own.
-    expect(standardQuestions("Orthopedic Surgeon").map((entry) => entry.key)).toEqual([
+    expect(first("Orthopedic Surgeon")).toEqual([
       "duration",
       "severity",
       "current_medicines",

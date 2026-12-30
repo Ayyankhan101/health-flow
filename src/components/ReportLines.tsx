@@ -1,6 +1,7 @@
 import { translator } from "@/i18n/app";
+import { lineLabel } from "@/lib/draft-blocks";
 import type { ReportContent } from "@/lib/server/reports";
-import { getSlot, type Locale } from "@/packages/clinical-protocol";
+import type { Locale } from "@/packages/clinical-protocol";
 
 /** A report as read-only lines; an unanswered item says so rather than vanish. */
 export default function ReportLines({
@@ -15,7 +16,7 @@ export default function ReportLines({
     <dl className="stack">
       {content.items.map((item) => (
         <div key={item.slot} className="line-item">
-          <dt>{getSlot(item.slot)?.label[locale] ?? item.slot}</dt>
+          <dt>{lineLabel(content, item.slot, locale)}</dt>
           <dd dir="auto">
             {item.value ?? (
               <span className="tag off">

@@ -511,7 +511,7 @@ describe("translating a question", () => {
     };
     const [one, two, three] = [await aDentist(), await aDentist(), await aDentist()];
     await press(one, 10);
-    const refused = { code: "rate_limited", status: 429 };
+    const refused = { code: "no_translations_left", status: 429 };
     const { translator, asked } = translates();
     await expect(translateQuestion(one, input, translator)).rejects.toMatchObject(
       refused,

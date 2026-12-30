@@ -65,11 +65,10 @@ const pick = (slots: readonly SlotKey[]): ReadyQuestion[] =>
     return question ? [{ key: slot, text: question.text }] : [];
   });
 
-/** What a doctor of this field asks before they change anything. */
-export const standardQuestions = (specialty: string | null): ReadyQuestion[] =>
-  pick(intakeTemplateFor(specialty).completionSlots);
-
-/** What a doctor of this field can pick from without writing anything. */
+/**
+ * What a doctor of this field can pick from without writing anything. The ones they ask
+ * before they change anything come first.
+ */
 export const readyQuestions = (specialty: string | null): ReadyQuestion[] =>
   pick([...new Set([...intakeTemplateFor(specialty).completionSlots, ...COMMON_READY])]);
 

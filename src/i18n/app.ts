@@ -1364,6 +1364,20 @@ const STAFF_ERRORS: Record<string, string> = {
   invalid_prescription: "Every medicine needs a name, dose, frequency and duration.",
   not_over_yet: "The visit time has not ended yet.",
   no_report: "This visit has no symptom report.",
+  no_questions: "Keep at least one question, or use the standard questions.",
+  too_many_questions: "A list has at most five questions.",
+  unknown_question:
+    "One of these questions is not offered any more. Load the page again.",
+  question_language_missing: "Write the question in all four languages.",
+  question_too_long: "A question has at most 200 characters.",
+  question_line_break: "Write the question on one line.",
+  question_wrong_letters:
+    "Write Urdu and Pashto in their own letters, and English and Roman Urdu in English letters.",
+  question_twice: "Two of the questions are the same.",
+  question_names_illness:
+    "A question must not name an illness or a medicine. Ask what the patient feels, does or takes.",
+  no_translations_left:
+    "No translations are left for today. Type the other languages yourself.",
 };
 
 const ALIASES: Record<string, CopyKey> = {

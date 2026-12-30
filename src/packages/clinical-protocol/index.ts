@@ -14,7 +14,6 @@ export {
   doctorTemplate,
   questionFault,
   readyQuestions,
-  standardQuestions,
   type DoctorQuestion,
   type QuestionFault,
   type ReadyQuestion,

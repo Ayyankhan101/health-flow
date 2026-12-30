@@ -252,6 +252,24 @@ rows written earlier stay in plain text until you run it. Do each database in th
    It stops without changing anything if the key does not open what is already stored.
 5. Sign in again as a patient, a doctor and an admin.
 
+## Going back past the doctors' own questions
+
+Migration `0017` of [ADR-0018](./adr/0018-each-doctor-their-own-questions.md) only adds, so
+an older release runs with it. That release does not know a doctor's own questions,
+though. Do this before you start it, on the same database:
+
+1. Back it up.
+2. Finish the intakes that are waiting for an answer to a doctor's list. The patients
+   keep what they said and can send it:
+
+   ```sql
+   update symptom_submission set status = 'ready', current_question_id = null
+   where status = 'in_progress' and questions is not null;
+   ```
+
+In the older release the answer to an own question stands under the name `own_1` in place
+of the question. Nothing is lost: the newer release shows the question again.
+
 ## Environment variables
 
 In production the server refuses to start, and a Vercel production build fails,

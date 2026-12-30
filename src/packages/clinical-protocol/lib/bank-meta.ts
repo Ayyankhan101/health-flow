@@ -38,7 +38,9 @@ export const CONTENT_REVIEW: {
     "Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, " +
     "allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner " +
     "decided this; no clinician has signed off that medicines and allergies are not asked. " +
-    "The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales.",
+    "The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. " +
+    "Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words " +
+    "are outside this bank: that doctor confirms the four languages, and nobody else signs them off.",
 };
 
 interface SpecialtyReview {

@@ -91,6 +91,23 @@ describe("application copy", () => {
     }
   });
 
+  it("tells a doctor what is wrong with a question", () => {
+    for (const code of [
+      "no_questions",
+      "too_many_questions",
+      "unknown_question",
+      "question_language_missing",
+      "question_too_long",
+      "question_line_break",
+      "question_wrong_letters",
+      "question_twice",
+      "question_names_illness",
+      "no_translations_left",
+    ]) {
+      expect(errorText("en", code), code).not.toBe(APP_COPY.err_server_error.en);
+    }
+  });
+
   it("keeps jargon out of the English patient screens", () => {
     const jargon =
       /intake|excerpt|extracted|expanded|specialt|consent|withdraw|reschedule|qualification|assessment|frequency|duration|follow-up|dictate|credential|submit|attach/i;

@@ -23,6 +23,8 @@ import * as actionRoute from "@/app/api/appointments/[id]/[action]/route";
 import * as callRoute from "@/app/api/appointments/[id]/call/route";
 import * as bookingRoute from "@/app/api/appointments/route";
 import * as consentRoute from "@/app/api/consent/route";
+import * as questionsRoute from "@/app/api/doctor/questions/route";
+import * as translateQuestionRoute from "@/app/api/doctor/questions/translate/route";
 import * as doctorSlotRoute from "@/app/api/doctor/slots/[id]/route";
 import * as doctorRoute from "@/app/api/doctor/[resource]/route";
 import * as answerRoute from "@/app/api/intake/[id]/route";
@@ -218,6 +220,9 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["appointments", "POST", bookingRoute.POST, {}, ["patient"]],
   ["consent", "POST", consentRoute.POST, {}, ["patient"]],
   ["consent", "DELETE", consentRoute.DELETE, {}, ["patient"]],
+  ["doctor/questions", "POST", questionsRoute.POST, {}, ["doctor"]],
+  ["doctor/questions", "DELETE", questionsRoute.DELETE, {}, ["doctor"]],
+  ["doctor/questions/translate", "POST", translateQuestionRoute.POST, {}, ["doctor"]],
   ["doctor/slots/[id]", "DELETE", doctorSlotRoute.DELETE, {}, ["doctor"]],
   ["doctor/[resource]", "POST", doctorRoute.POST, { resource: "profile" }, ["doctor"]],
   ["intake/[id]", "POST", answerRoute.POST, {}, ["patient"]],

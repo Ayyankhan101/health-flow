@@ -126,6 +126,10 @@ export function withChanges(
   return { ...content, items };
 }
 
+/** What a line of the report answers: for a doctor's own question, that question. */
+export const lineLabel = (content: ReportContent, slot: SlotKey, locale: Locale) =>
+  content.questionTexts?.[slot]?.[locale] ?? getSlot(slot)?.label[locale] ?? slot;
+
 /**
  * A report as its reader sees it, the main complaint first. Everything shown is
  * something the patient said or a person wrote: the blocks only arrange it, so they
@@ -140,7 +144,7 @@ export function draftBlocks(
   english: English = {},
 ): DraftBlocks {
   const forDoctor = viewer === "doctor";
-  const labelOf = (slot: SlotKey) => getSlot(slot)?.label[locale] ?? slot;
+  const labelOf = (slot: SlotKey) => lineLabel(content, slot, locale);
   const inEnglish = (text: string, needed: boolean): InEnglish | null => {
     if (!forDoctor || !needed) return null;
     const made = Object.hasOwn(english, text) ? english[text]! : null;
@@ -185,7 +189,10 @@ export function draftBlocks(
       given.flatMap((item) => item.quote ?? []),
     ),
     wordsInEnglish,
-    untranslated: [first?.english, ...answers.map((line) => line.english), ...wordsInEnglish]
-      .some((made) => made?.text === null),
+    untranslated: [
+      first?.english,
+      ...answers.map((line) => line.english),
+      ...wordsInEnglish,
+    ].some((made) => made?.text === null),
   };
 }

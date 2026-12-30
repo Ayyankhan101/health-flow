@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
+import type { DoctorQuestions } from "@/lib/server/questions";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
 import { getTemplate, OPENING_QUESTION } from "@/packages/clinical-protocol";
 import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
 import PatientReport from "../PatientReport";
+import QuestionsForm from "../QuestionsForm";
 import { useReadAloud } from "../ReadAloud";
 import RecordCard from "../RecordCard";
 import RecordIntake from "../RecordIntake";
@@ -298,7 +300,7 @@ describe("the summary on the doctor's page", () => {
           content: summary,
           original: summary,
           english: {},
-    canTranslate: true,
+          canTranslate: true,
           reviewed: false,
           version: 2,
         },
@@ -584,5 +586,84 @@ describe("questions read aloud", () => {
   it("shows nothing about it when there is no voice service", () => {
     const html = intake() + intake({ initial: null });
     for (const text of controls) expect(html).not.toContain(text);
+  });
+});
+
+describe("a question in the doctor's own words", () => {
+  const SMOKE = {
+    en: "Do you smoke?",
+    ur: "کیا آپ سگریٹ پیتے ہیں؟",
+    roman_ur: "Kya aap cigarette peete hain?",
+    ps: "ایا تاسو سګرټ څکوئ؟",
+  };
+  const content: ReportContent = {
+    ...summary,
+    questionTexts: { own_1: SMOKE },
+    items: [...summary.items, line("own_1", "Ten a day")],
+  };
+
+  it("is the label of its answer on every screen", () => {
+    const report = {
+      content,
+      original: content,
+      english: {},
+      canTranslate: false,
+      reviewed: false,
+      version: 1,
+    };
+    const screens = {
+      patient: blocks({ content, locale: "ur" }),
+      form: renderToStaticMarkup(
+        createElement(ReportForm, {
+          content,
+          saveUrl: "",
+          saveLabel: "Save",
+          version: 1,
+        }),
+      ),
+      lines: renderToStaticMarkup(createElement(ReportLines, { content, locale: "en" })),
+      doctor: renderToStaticMarkup(
+        createElement(DoctorReport, { appointmentId: "a", report }),
+      ),
+    };
+    expect(screens.patient).toContain(SMOKE.ur);
+    for (const screen of ["form", "lines", "doctor"] as const) {
+      expect(screens[screen], screen).toContain(SMOKE.en);
+    }
+    expect(Object.values(screens).join()).not.toContain("own_1");
+  });
+
+  const ready = [
+    { key: "allergies" as const, text: { ...SMOKE, en: "Any allergies?" } },
+    { key: "duration" as const, text: { ...SMOKE, en: "Since when?" } },
+  ];
+  const form = (props: Partial<DoctorQuestions> = {}) =>
+    renderToStaticMarkup(
+      createElement(QuestionsForm, {
+        initial: {
+          own: true,
+          questions: [{ key: "own_1", text: SMOKE }, ready[0]!],
+          ready,
+          canTranslate: true,
+          ...props,
+        },
+      }),
+    );
+
+  it("is listed for the doctor in all four languages, with what they can still add", () => {
+    const html = form();
+    expectInOrder(html, ["Question 1", ...Object.values(SMOKE), "Question 2"]);
+    expect(html).toContain('<option value="duration">Since when?</option>');
+    expect(html).not.toContain('<option value="allergies"');
+    expect(html).toContain("Translate from English");
+    // Nothing is changed yet, so there is nothing to confirm.
+    expect(html).not.toContain("I have checked");
+    expect(html).toContain("Use the standard questions");
+  });
+
+  it("cannot be put back to standard, or translated, where there is nothing for it", () => {
+    const html = form({ own: false, canTranslate: false });
+    expect(html).not.toContain("Use the standard questions");
+    expect(html).not.toContain("Translate from");
   });
 });

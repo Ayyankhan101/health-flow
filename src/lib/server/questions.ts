@@ -2,21 +2,19 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { doctorProfile, doctorQuestionSet } from "@/db/schema";
 import { fingerprint } from "@/lib/crypto";
+import { questionProblem, textProblem } from "@/lib/question-problem";
 import {
   LOCALES,
   MAX_DOCTOR_QUESTIONS,
   OWN_SLOTS,
   doctorTemplate,
-  findUnsafeContent,
   getTemplate,
   intakeTemplateFor,
   isLocale,
-  questionFault,
   readyQuestions,
   wordsOnly,
   type DoctorQuestion,
   type Locale,
-  type QuestionFault,
   type ReadyQuestion,
   type TemplateDefinition,
 } from "@/packages/clinical-protocol";
@@ -25,13 +23,6 @@ import { appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
-
-const FAULT_CODES: Record<QuestionFault, string> = {
-  missing: "question_language_missing",
-  line_break: "question_line_break",
-  too_long: "question_too_long",
-  letters: "question_wrong_letters",
-};
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -61,6 +52,8 @@ export interface DoctorQuestions {
   questions: ReadyQuestion[];
   /** What the doctor can add without writing anything. */
   ready: ReadyQuestion[];
+  /** Whether the AI can fill in the other languages here. */
+  canTranslate: boolean;
 }
 
 async function specialtyOf(doctorId: string): Promise<string> {
@@ -86,26 +79,21 @@ export async function doctorQuestions(doctorId: string): Promise<DoctorQuestions
         text: template.questions.find((question) => question.slot === slot)!.text,
       })),
     ready: readyQuestions(specialty),
+    canTranslate: createQuestionTranslator() !== null,
   };
-}
-
-function namesNoIllness(texts: string[]): void {
-  if (texts.some(findUnsafeContent)) throw new AppError("question_names_illness");
 }
 
 /** One question in the doctor's own words, in all four languages. */
 function ownText(given: object): Record<Locale, string> {
-  const said = given as Record<string, unknown>;
-  const text = Object.fromEntries(
-    LOCALES.map((locale) => {
-      const value = said[locale];
-      const fault = questionFault(typeof value === "string" ? value : "", locale);
-      if (fault) throw new AppError(FAULT_CODES[fault]);
-      return [locale, (value as string).trim()];
-    }),
-  ) as Record<Locale, string>;
-  namesNoIllness(Object.values(text));
-  return text;
+  const problem = questionProblem(given);
+  if (problem) throw new AppError(problem.code);
+  const text = given as Record<Locale, string>;
+  return {
+    en: text.en.trim(),
+    ur: text.ur.trim(),
+    roman_ur: text.roman_ur.trim(),
+    ps: text.ps.trim(),
+  };
 }
 
 /** Checks what the browser sent. An own question gets its number here, by its place. */
@@ -207,14 +195,13 @@ export async function translateQuestion(
   const { from } = input;
   if (!isLocale(from)) throw new AppError("invalid_locale");
   const text = input.text.trim();
-  const fault = questionFault(text, from);
-  if (fault) throw new AppError(FAULT_CODES[fault]);
-  namesNoIllness([text]);
+  const problem = textProblem(text, from);
+  if (problem) throw new AppError(problem);
   if (!translator) throw new AppError("translation_failed", 503);
   const allowed =
     (await consumeRateLimit(`question:${doctorId}`, 10, DAY_SECONDS)).allowed &&
     (await consumeRateLimit("question:all", 20, DAY_SECONDS)).allowed;
-  if (!allowed) throw new AppError("rate_limited", 429);
+  if (!allowed) throw new AppError("no_translations_left", 429);
 
   const made = await translator.translate({ text, from }).catch((error: unknown) => {
     console.error(
@@ -224,6 +211,7 @@ export async function translateQuestion(
     throw new AppError("translation_failed", 502);
   });
   if (made.names) throw new AppError("question_names_illness");
-  namesNoIllness(Object.values(made.text));
+  const added = questionProblem(made.text);
+  if (added) throw new AppError(added.code);
   return { text: made.text };
 }
