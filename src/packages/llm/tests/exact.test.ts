@@ -634,6 +634,7 @@ describe("whether a value names something, or is only a yes or a no", () => {
       "No illnesses, no medicines, not seen a doctor",
       "Has no allergies",
       "Medicines: NA",
+      "Allergies unknown",
     ],
   ])("names nothing: %j", (value) => {
     expect(namesSomething(value)).toBe(false);
@@ -655,6 +656,10 @@ describe("whether a value names something, or is only a yes or a no", () => {
     ...["Diabetes, not taking any medicine", "High blood pressure, no medicines"],
     ...["Asthma as a child, not now", "Saw a doctor last week, no medicines given"],
     ...["No food allergies, allergic to dust", "Diabetes (no medicines)"],
+    // Not knowing what it is called does not take back that there is one.
+    ...["Takes BP tablets, name unknown", "Takes some tablets, name unknown"],
+    ...["Takes BP tablets, name not known", "Allergic to an unknown medicine"],
+    ...["Allergic to a medicine", "Panadol leta hoon na"],
   ])("names something: %j", (value) => {
     expect(namesSomething(value)).toBe(true);
   });
