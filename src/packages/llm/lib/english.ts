@@ -1,19 +1,10 @@
 import { z } from "zod";
 import { hasUrduLetters } from "@/packages/clinical-protocol";
-import { askGroq } from "./groq-chat";
+import { askGroq, parseTranslation } from "./groq-chat";
 import { buildEnglishUserMessage, ENGLISH_SYSTEM_PROMPT } from "./prompts";
 import type { EnglishRequest, EnglishTranslator, GroqConfig } from "./types";
 
 const replySchema = z.object({ english: z.record(z.string(), z.string().nullable()) });
-
-/** The message of `JSON.parse` quotes the text, which is about a patient's health. */
-function parseReply(reply: string): unknown {
-  try {
-    return JSON.parse(reply);
-  } catch {
-    throw new Error("The translation is not JSON");
-  }
-}
 
 /** A translation is about as long as the text. One that runs on has something added. */
 const tooLong = (english: string, text: string) => english.length > text.length * 3 + 200;
@@ -34,7 +25,7 @@ export class GroqEnglishTranslator implements EnglishTranslator {
       // The patient is waiting for "sent".
       timeoutMs: this.config.timeoutMs ?? 12_000,
     });
-    const { english } = replySchema.parse(parseReply(reply));
+    const { english } = replySchema.parse(parseTranslation(reply));
     return request.texts.map((original, index) => {
       const text = english[index + 1]?.trim();
       return text && !hasUrduLetters(text) && !tooLong(text, original) ? text : null;

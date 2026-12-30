@@ -10,10 +10,13 @@ export {
 } from "./lib/templates";
 export {
   MAX_DOCTOR_QUESTIONS,
+  MAX_QUESTION_LENGTH,
   doctorTemplate,
+  questionFault,
   readyQuestions,
   standardQuestions,
   type DoctorQuestion,
+  type QuestionFault,
   type ReadyQuestion,
 } from "./lib/doctor-questions";
 export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";

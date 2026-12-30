@@ -5,7 +5,13 @@ import { ExactAnswerLlmProvider } from "./lib/exact";
 import { FakeLlmProvider } from "./lib/fake";
 import { GroqLlmProvider } from "./lib/groq";
 import { OllamaLlmProvider } from "./lib/ollama";
-import type { EnglishTranslator, LlmProvider } from "./lib/types";
+import { FakeQuestionTranslator, GroqQuestionTranslator } from "./lib/question";
+import type {
+  EnglishTranslator,
+  GroqConfig,
+  LlmProvider,
+  QuestionTranslator,
+} from "./lib/types";
 
 export type {
   AnthropicConfig,
@@ -14,7 +20,10 @@ export type {
   ExtractionRequest,
   GroqConfig,
   LlmProvider,
+  QuestionRequest,
+  QuestionTranslator,
   SlotSpec,
+  TranslatedQuestion,
 } from "./lib/types";
 export type { OllamaConfig } from "./lib/ollama";
 export { FakeLlmProvider } from "./lib/fake";
@@ -23,6 +32,7 @@ export { saysNumber } from "./lib/score";
 export { AnthropicLlmProvider } from "./lib/anthropic";
 export { GroqLlmProvider } from "./lib/groq";
 export { FakeEnglishTranslator, GroqEnglishTranslator } from "./lib/english";
+export { FakeQuestionTranslator, GroqQuestionTranslator } from "./lib/question";
 export { OllamaLlmProvider } from "./lib/ollama";
 export { FallbackLlmProvider } from "./lib/chain";
 export {
@@ -88,6 +98,12 @@ export function createLlmProvider(env: NodeJS.ProcessEnv = process.env): LlmProv
   return new ExactAnswerLlmProvider(base);
 }
 
+/** Groq, when it is one of the services in `LLM_PROVIDER` and has its key. */
+const groqFor = (env: NodeJS.ProcessEnv): GroqConfig | null =>
+  providerNames(env).includes("groq") && env.GROQ_API_KEY
+    ? { apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL }
+    : null;
+
 /**
  * Who puts the patient's words into English for the doctor, or null when none of the
  * services in `LLM_PROVIDER` can. The stand-in has a setting of its own, for the tests:
@@ -97,11 +113,15 @@ export function createEnglishTranslator(
   env: NodeJS.ProcessEnv = process.env,
 ): EnglishTranslator | null {
   if (env.ENGLISH_PROVIDER === "fake") return new FakeEnglishTranslator();
-  if (providerNames(env).includes("groq") && env.GROQ_API_KEY) {
-    return new GroqEnglishTranslator({
-      apiKey: env.GROQ_API_KEY,
-      model: env.GROQ_MODEL ?? DEFAULT_GROQ_MODEL,
-    });
-  }
-  return null;
+  const groq = groqFor(env);
+  return groq && new GroqEnglishTranslator(groq);
+}
+
+/** Who puts a doctor's own question into the four languages, by the same settings. */
+export function createQuestionTranslator(
+  env: NodeJS.ProcessEnv = process.env,
+): QuestionTranslator | null {
+  if (env.ENGLISH_PROVIDER === "fake") return new FakeQuestionTranslator();
+  const groq = groqFor(env);
+  return groq && new GroqQuestionTranslator(groq);
 }

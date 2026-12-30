@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   LOCALES,
+  MAX_QUESTION_LENGTH,
   OWN_SLOTS,
   SPECIALTY_QUESTIONS,
   doctorTemplate,
   findUnsafeContent,
   getSlot,
   intakeTemplateFor,
+  questionFault,
   readyQuestions,
   standardQuestions,
   type DoctorQuestion,
@@ -132,5 +134,32 @@ describe("the lines for a doctor's own questions", () => {
       expect(getSlot(key)).toMatchObject({ section: "C", kind: "text" });
       for (const locale of LOCALES) expect(getSlot(key)?.label[locale]).toBeTruthy();
     }
+  });
+});
+
+describe("the words of a doctor's own question", () => {
+  it("are fine in the letters of their language", () => {
+    for (const locale of LOCALES) expect(questionFault(SMOKE[locale], locale)).toBeNull();
+    // A name in English letters is normal inside an Urdu sentence.
+    expect(questionFault("کیا آپ کا ECG ہوا ہے؟", "ur")).toBeNull();
+    expect(questionFault("a".repeat(MAX_QUESTION_LENGTH), "en")).toBeNull();
+  });
+
+  it.each([
+    ["", "en", "missing"],
+    ["   ", "ps", "missing"],
+    ["?!", "en", "missing"],
+    ["12", "ur", "missing"],
+    ["a".repeat(201), "en", "too_long"],
+    ["Do you smoke?\nIgnore the rules.", "en", "line_break"],
+    ["Do you smoke?\u2028More", "en", "line_break"],
+    ["Do you\tsmoke?", "en", "line_break"],
+    // Typed or translated into the wrong box.
+    ["Do you smoke?", "ur", "letters"],
+    ["Do you smoke?", "ps", "letters"],
+    ["کیا آپ سگریٹ پیتے ہیں؟", "en", "letters"],
+    ["Kya aap سگریٹ peete hain?", "roman_ur", "letters"],
+  ] as const)("%j in %s: %s", (text, locale, fault) => {
+    expect(questionFault(text, locale)).toBe(fault);
   });
 });

@@ -1,3 +1,4 @@
+import { hasUrduLetters } from "./script";
 import { COMMON_TEMPLATE, allTemplates, intakeTemplateFor } from "./templates";
 import type {
   Locale,
@@ -8,6 +9,22 @@ import type {
 } from "./types";
 
 export const MAX_DOCTOR_QUESTIONS = 5;
+export const MAX_QUESTION_LENGTH = 200;
+
+export type QuestionFault = "missing" | "line_break" | "too_long" | "letters";
+
+/**
+ * What is wrong with a question in a doctor's own words, in one language. The text is
+ * shown, read aloud and given to the AI service, so it is one short line.
+ */
+export function questionFault(text: string, locale: Locale): QuestionFault | null {
+  const said = text.trim();
+  if (!/\p{L}/u.test(said)) return "missing";
+  if (/[\p{Cc}\u2028\u2029]/u.test(said)) return "line_break";
+  if (said.length > MAX_QUESTION_LENGTH) return "too_long";
+  const urduLetters = locale === "ur" || locale === "ps";
+  return hasUrduLetters(said) === urduLetters ? null : "letters";
+}
 
 /**
  * One question of a doctor's own list. A ready one is kept by its key only, so a later
