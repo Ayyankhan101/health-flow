@@ -359,7 +359,7 @@ test("staff pages turn other people away", async ({ page, browser }) => {
   const doctor = await aDoctor();
   const visit = await aVisit(doctor.id, WORDS);
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin\?next=%2Fadmin$/);
   await signIn(page, visit.email);
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
   for (const path of ["/admin", "/admin/doctors", "/availability"]) {
