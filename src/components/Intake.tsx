@@ -66,6 +66,7 @@ export default function Intake({
   consented,
   initialStarted = null,
   appointment = null,
+  closed = null,
   saved = null,
   readsAloud = false,
 }: {
@@ -77,6 +78,8 @@ export default function Intake({
   /** When `initial` was started, formatted on the server. */
   initialStarted?: string | null;
   appointment?: BookedAppointment | null;
+  /** Why the visit that the patient came from takes no answers any more. */
+  closed?: string | null;
   saved?: SavedReport | null;
   /** Whether there is a voice service that can read the questions. */
   readsAloud?: boolean;
@@ -125,16 +128,19 @@ export default function Intake({
   }
 
   const step = describing ? 1 : draft.question ? 2 : 3;
-  // A new window, or a new question, starts at its top, with the focus on its heading.
+  // A new window starts at its top, a new question at its own, with the focus on it.
   const heading = useRef<HTMLHeadingElement>(null);
-  const place = step === 2 ? `${draft!.question!.id} ${draft!.askedAgain}` : `${step}`;
-  const shown = useRef(place);
+  const place = step === 2 ? `${draft!.question!.id} ${draft!.askedAgain}` : "";
+  const shown = useRef({ step, place });
   useEffect(() => {
-    if (shown.current === place) return;
-    shown.current = place;
-    window.scrollTo({ top: 0 });
+    const before = shown.current;
+    if (before.step === step && before.place === place) return;
+    shown.current = { step, place };
+    // The next question comes where the last one was: its answer box stays in sight.
+    if (before.step === step) heading.current?.scrollIntoView();
+    else window.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
-  }, [place]);
+  }, [step, place]);
 
   /** Reads the draft again when a refusal means that this one is out of date. */
   function takesOver(code: string) {
@@ -281,7 +287,9 @@ export default function Intake({
   const { title, lead } = STEPS[step - 1]!;
   // Straight from booking, in whichever window the draft was left.
   const justBooked =
-    appointment && !appointment.picked && (step === 1 || draft === initial);
+    appointment && !appointment.picked && !rewriting && draft === initial;
+  const otherField =
+    appointment && draft?.specialty && draft.specialty !== appointment.specialty;
   const visit = appointment && (
     <>
       <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
@@ -324,8 +332,8 @@ export default function Intake({
           {appointment && !justBooked && (
             <p className="for-visit small">
               {t("answersFor")} {visit}
-              {appointment.picked && step !== 2 && (
-                <Link className="more" href="/intake?appointment=none">
+              {appointment.picked && step !== 2 && !busy && (
+                <Link className="more" href="/intake?appointment=none" replace>
                   {t("somethingElse")}
                 </Link>
               )}
@@ -336,13 +344,20 @@ export default function Intake({
               {t("startedOn")} {initialStarted}
             </p>
           )}
-          {step !== 1 &&
-            draft?.specialty &&
-            draft.specialty !== appointment?.specialty && (
-              <p className="small muted">
-                {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
-              </p>
-            )}
+          {closed && <p className="warn">{errorText(locale, closed)}</p>}
+          {step !== 1 && draft?.specialty && !appointment && (
+            <p className="small muted">
+              {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
+            </p>
+          )}
+          {step !== 1 && otherField && (
+            <p className="warn">
+              {t("otherFieldAnswered")
+                .replace("{answered}", specialtyLabel(draft.specialty!, locale))
+                .replace("{booked}", specialtyLabel(appointment.specialty, locale))
+                .replace("{button}", t("editWords"))}
+            </p>
+          )}
 
           {step === 1 && (
             <>

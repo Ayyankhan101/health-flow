@@ -8,7 +8,7 @@ import { auditEvent, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { translator } from "@/i18n/app";
 import { login } from "../accounts";
-import { attachReport, bookAppointment } from "../appointments";
+import { attachReport, bookAppointment, cancelAppointment } from "../appointments";
 import { grantConsent } from "../consent";
 import { answerFollowUp, startIntake } from "../intake";
 import { saveReport } from "../reports";
@@ -117,9 +117,13 @@ describe("the intake page opened without a visit in its address", () => {
     expect(await intakePage()).toContain("Dr in 48 hours");
   });
 
-  it("offers the answers saved earlier to the visit it chose", async () => {
-    await aVisit(24);
+  it("offers the answers saved earlier only to a visit of the same field", async () => {
     await aSavedReport();
+    const dentist = await aVisit(24, "Dentist");
+    expect(await intakePage()).not.toContain(t("sendSavedAnswers"));
+    // The patient came from that visit, so it is theirs to decide.
+    expect(await intakePage({ appointment: dentist })).toContain(t("sendSavedAnswers"));
+    await aVisit(12);
     expect(await intakePage()).toContain(t("sendSavedAnswers"));
     expect(await intakePage({ appointment: "none" })).not.toContain(
       t("sendSavedAnswers"),
@@ -149,6 +153,7 @@ describe("the intake page opened from a visit", () => {
     const html = await intakePage({ appointment: id });
     expect(html).toContain(t("questionsTitle"));
     expect(html).not.toContain("Dr in 24 hours");
+    expect(html).toContain(t("err_appointment_has_report"));
   });
 });
 
@@ -174,11 +179,15 @@ describe("the page of a summary", () => {
     const id = await aSavedReport();
     await aVisit(24);
     expect(await reportPage(id)).toContain("Send to Dr in 24 hours</button>");
+    // A line can be corrected without sending it to the doctor that the page chose.
+    expect(await reportPage(id)).toContain(
+      `href="/report/${id}?appointment=none">${t("somethingElse")}`,
+    );
     const alone = await reportPage(id, { appointment: "none" });
     expect(alone).not.toContain("Dr in 24 hours");
     expect(alone).toContain(t("submitted"));
     expect(alone).toContain(t("findDoctorWithReport"));
-    expect(await reads()).toHaveLength(2);
+    expect(await reads()).toHaveLength(3);
   });
 
   it("says why a visit did not take it, in our words only", async () => {
@@ -187,6 +196,12 @@ describe("the page of a summary", () => {
     const refused = (code: string) =>
       reportPage(id, { appointment: visit, refused: code });
     expect(await refused("not_confirmed")).toContain(t("err_not_confirmed"));
+    // The visit itself says more than the address does.
+    const gone = await aVisit(48);
+    await cancelAppointment({ id: patientId, role: "patient" }, gone);
+    const html = await reportPage(id, { appointment: gone });
+    expect(html).toContain(t("err_not_confirmed"));
+    expect(html).not.toContain(t("err_too_late_to_add_report"));
     const other = await refused("<b>made up</b>");
     expect(other).toContain(t("err_server_error"));
     expect(other).not.toContain("made up");

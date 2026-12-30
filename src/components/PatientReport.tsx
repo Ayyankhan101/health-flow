@@ -226,6 +226,15 @@ export default function PatientReport({
         <p className="for-visit small">
           {t("answersFor")} <b>{sendTo.doctorName}</b> · {sendTo.when} ·{" "}
           {t("pakistanTime")}
+          {sendTo.picked && !busy && (
+            <Link
+              className="more"
+              href={`/report/${submissionId}?appointment=none`}
+              replace
+            >
+              {t("somethingElse")}
+            </Link>
+          )}
         </p>
       )}
 

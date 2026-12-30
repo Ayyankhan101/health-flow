@@ -28,6 +28,15 @@ export function visitForAnswers<
   return fitting.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0] ?? null;
 }
 
+/** Why a visit named by the patient takes no answers, in the order the server checks it. */
+export function whyClosed(
+  visit: { status: string; submissionId: string | null } | undefined,
+): string {
+  if (!visit) return "not_found";
+  if (visit.status !== "confirmed") return "not_confirmed";
+  return visit.submissionId ? "appointment_has_report" : "too_late_to_add_report";
+}
+
 export function bookedAppointment(
   visit: { id: string; doctorName: string; specialty: string; startsAt: Date },
   picked: boolean,
@@ -36,7 +45,8 @@ export function bookedAppointment(
   return {
     id: visit.id,
     doctorName: visit.doctorName,
-    specialty: visit.specialty,
+    // Under the name its questions have: some doctors are stored with an older one.
+    specialty: intakeTemplateFor(visit.specialty).specialty ?? visit.specialty,
     when: formatInClinicTime(visit.startsAt.toISOString(), locale),
     picked,
   };

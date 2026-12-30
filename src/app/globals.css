@@ -1024,6 +1024,8 @@ button:focus:not(:focus-visible){outline:none}
 
 :is(.booked-banner,.saved-answers,.intake-sheet>.warn,.intake-sheet>.error) h2{font-size:1.1rem}
 
+/* Room above the heading when the page moves to the next question. */
+.step h2{scroll-margin-top:34px}
 .for-visit .more{margin-inline-start:10px}
 
 /* The start of what they said, to know which draft this is. */

@@ -7,9 +7,10 @@ Date: 2026-12-30. Changes the page layout of 0014 (summary on top while answerin
 - **One window at a time:** the patient's own words, then the questions, then the summary. A bar on top shows which of the three is open. The window follows from the draft itself, so a reload or another device opens the same one.
 - **One button sends.** The third window has "Approve and send to Dr. X". It saves the summary and hands it to the visit. The separate check page in between is gone. Without a visit the button is "Approve and save".
 - **The summary is not shown beside a question.** It appears when the questions are done, or at once when an emergency warning ends them.
-- **The page finds the visit.** Opened from the home page or the health record, the intake is for the soonest confirmed visit that still takes answers. The page names that doctor and offers "This is about something else". A draft that was begun already goes only to a doctor of the field it was answered for.
+- **The page finds the visit.** Opened from the home page or the health record, the intake is for the soonest confirmed visit that still takes answers. The page names that doctor and offers "This is about something else". A visit that the page chose gets a draft, or answers saved earlier, only when they were answered for its field. "This is about something else" is also on the page of a saved summary, so that a line can be corrected without sending it.
+- **A visit that the patient came from is theirs to decide.** When the draft was answered for another field, the page says so, names both fields and points to "Edit my words", which asks the questions of the new doctor. It does not block sending.
 - **`/report/[id]` is only for a summary that was saved.** Before that it leads to the intake.
-- **A refusal keeps the answers.** When the visit does not take them (cancelled, too late, has a summary already), they are saved, and the page says why and what can be done.
+- **A refusal keeps the answers.** When the visit does not take them (cancelled, too late, has a summary already), they are saved, and the page says why and what can be done. An open draft says it before the patient approves, too.
 - **A new warning is shown before anything else.** When the last check finds one, the patient lands on the summary with the warning on top, not on the appointments page.
 
 In code and documents this is "submit" or "send". "Approved" stays the word for an admin's decision about a doctor.

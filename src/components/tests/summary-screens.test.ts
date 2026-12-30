@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { translator } from "@/i18n/app";
+import { errorText, translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
 import type { DoctorQuestions } from "@/lib/server/questions";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
@@ -675,14 +675,32 @@ describe("the visit that the intake is for", () => {
     }
   });
 
-  it("is named with the field of the questions when the two differ", () => {
+  it("is not mixed up with the field that the questions were for", () => {
     const other = { ...visit, specialty: "Dentist" };
-    expect(intake({ initial: ready, appointment: other })).toContain(
-      `${t("questionsFor")} Gynecologist`,
-    );
-    expect(intake({ initial: ready, appointment: visit })).not.toContain(
-      t("questionsFor"),
-    );
+    const warning = t("otherFieldAnswered")
+      .replace("{answered}", "Gynecologist")
+      .replace("{booked}", "Dentist")
+      .replace("{button}", t("editWords"));
+    expect(warning).not.toContain("{");
+    for (const initial of [draft, ready]) {
+      const html = intake({ initial, appointment: other });
+      expect(html).toContain(warning);
+      expect(html).toContain(`>${t("editWords")}</button>`);
+      expect(intake({ initial, appointment: visit })).not.toContain("Gynecologist");
+      expect(intake({ initial, appointment: null })).toContain(
+        `${t("questionsFor")} Gynecologist`,
+      );
+    }
+  });
+
+  it("is said to be closed, instead of leaving it out without a word", () => {
+    for (const initial of [draft, ready]) {
+      const html = intake({ initial, closed: "too_late_to_add_report" });
+      expect(html).toContain(errorText("en", "too_late_to_add_report"));
+      expect(intake({ initial })).not.toContain(
+        errorText("en", "too_late_to_add_report"),
+      );
+    }
   });
 });
 

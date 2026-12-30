@@ -122,6 +122,7 @@ describe("application copy", () => {
       "checkLead",
       "approveAndSend",
       "approveAndSave",
+      "otherFieldAnswered",
       "somethingElse",
       "answersSentTo",
       "blockAnswersHint",

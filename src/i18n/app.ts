@@ -254,10 +254,10 @@ export const APP_COPY = {
   stepWords: c("Your problem", "آپ کا مسئلہ", "Aap ka masla", "ستاسو ستونزه"),
   stepQuestions: c("Questions", "سوالات", "Sawalat", "پوښتنې"),
   stepCheck: c(
-    "Check and send",
-    "دیکھیں اور بھیجیں",
-    "Dekhein aur bhejein",
-    "وګورئ او ولیږئ",
+    "Check and approve",
+    "دیکھیں اور منظور کریں",
+    "Dekhein aur manzoor karein",
+    "وګورئ او تایید یې کړئ",
   ),
   ownWords: c("In your own words", "اپنے الفاظ میں", "Apne alfaz mein", "په خپلو ټکو کې"),
   questionsTitle: c(
@@ -374,6 +374,12 @@ export const APP_COPY = {
     "ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔",
     "Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.",
     "هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.",
+  ),
+  otherFieldAnswered: c(
+    "You answered the questions for: {answered}. This appointment is with: {booked}. To get the questions for this doctor, press “{button}”.",
+    "آپ نے ان کے سوالات کے جواب دیے ہیں: {answered}۔ یہ اپائنٹمنٹ ان کے ساتھ ہے: {booked}۔ اس ڈاکٹر کے سوالات کے لیے ”{button}“ دبائیں۔",
+    "Aap ne in ke sawalat ke jawab diye hain: {answered}. Ye appointment in ke saath hai: {booked}. Is doctor ke sawalat ke liye “{button}” dabayein.",
+    "تاسو د دې ډاکټر پوښتنو ته ځواب ورکړی: {answered}. دا لیدنه له دې ډاکټر سره ده: {booked}. د دې ډاکټر د پوښتنو لپاره «{button}» کېکاږئ.",
   ),
   approveAndSend: c(
     "Approve and send to {doctor}",

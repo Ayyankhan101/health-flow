@@ -2,13 +2,13 @@ import { redirect } from "next/navigation";
 import PatientReport from "@/components/PatientReport";
 import RedFlagNotice from "@/components/RedFlagNotice";
 import { errorText, translator } from "@/i18n/app";
-import { appointmentForReport, patientAppointments } from "@/lib/server/appointments";
+import { patientAppointments } from "@/lib/server/appointments";
 import { activeConsent } from "@/lib/server/consent";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound, queryUuid } from "@/lib/server/page";
 import { ownSubmission, patientReport, reportHolder } from "@/lib/server/reports";
 import { requirePage } from "@/lib/server/session";
-import { bookedAppointment, visitForAnswers } from "@/lib/visit-for-answers";
+import { bookedAppointment, visitForAnswers, whyClosed } from "@/lib/visit-for-answers";
 import { REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
 
 export const dynamic = "force-dynamic";
@@ -45,21 +45,24 @@ export default async function Report({
   const t = translator(locale);
   const report = await orNotFound(patientReport(user.id, id));
   const { content } = report;
-  const [consent, holder, asked, visits] = await Promise.all([
+  const [consent, holder, visits] = await Promise.all([
     activeConsent(user.id),
     reportHolder(user.id, report.submissionId),
-    requested ? appointmentForReport(user.id, requested) : null,
-    appointment === undefined && status === "submitted"
+    requested || (appointment === undefined && status === "submitted")
       ? patientAppointments(user.id)
       : [],
   ]);
+  const asked = visits.find((visit) => visit.id === requested);
+  const closed = requested && !asked?.canAddReport ? whyClosed(asked) : null;
   const readOnly = holder.reviewed || status === "discarded";
-  const target = asked?.open ? asked : visitForAnswers(visits, content.templateId);
+  const target = requested
+    ? !closed && asked
+    : visitForAnswers(visits, content.templateId);
   // One doctor at a time: a summary a visit holds already is only updated there.
   const free = !holder.doctorName;
   const refusal =
-    free && asked && !asked.open
-      ? "too_late_to_add_report"
+    free && closed
+      ? closed
       : refused && (free || refused === "report_already_attached")
         ? (REFUSALS.find((code) => code === refused) ?? "server_error")
         : null;

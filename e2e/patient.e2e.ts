@@ -531,8 +531,15 @@ test("each window opens at its top on a phone, with the focus on its heading", a
   await page.getByRole("checkbox", { name: t("consentLabel") }).check();
   await describe(page, "Back pain");
   await atTop(count(1));
-  await page.getByRole("button", { name: t("skip"), exact: true }).click();
-  await atTop(count(2));
+  // The next question does not move the page away from its answer box.
+  const skip = page.getByRole("button", { name: t("skip"), exact: true });
+  await skip.click();
+  await expect(page.getByRole("heading", { name: count(2) })).toBeFocused();
+  const reachable = (button: Element) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === button;
+  };
+  await expect.poll(() => skip.evaluate(reachable)).toBe(true);
   const approve = await finishQuestions(page);
   await atTop(t("reviewDetails"));
 
@@ -558,13 +565,19 @@ test("answers begun from the menu still reach the doctor of the coming visit", a
   await page.goto("/intake");
   await expect(page.locator(".for-visit")).toContainText(doctor.name);
 
-  // About something else: no doctor gets it.
+  // About something else: no doctor gets it, and Back does not offer it again.
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  await finishQuestions(page, doctor.name);
+  await page.reload();
   await page.getByRole("link", { name: t("somethingElse") }).click();
   await expect(page.locator(".for-visit")).toHaveCount(0);
-  await expect(page.getByLabel(t("doctorType"))).toBeVisible();
+  await approveButton(page).click();
+  await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText(doctor.name).first()).toBeVisible();
+  await expect(page.locator(".summary")).toHaveCount(0);
 
-  await page.goto("/intake");
-  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
   await describe(page, SYMPTOMS);
   await (await finishQuestions(page, doctor.name)).click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
