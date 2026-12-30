@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, reportVersion } from "@/db/schema";
 import { decryptString } from "@/lib/crypto";
@@ -159,10 +159,19 @@ export async function reviewReport(
       .filter((item, index) => item !== latest.content.items[index])
       .map((item) => item.slot);
     const version = await writeVersion(tx, submissionId, "doctor", doctorId, content);
-    await tx
+    // The visit can have been cancelled or marked as missed since it was read above.
+    const changed = await tx
       .update(appointment)
       .set({ reviewedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(appointment.id, row.id), eq(appointment.doctorId, doctorId)));
+      .where(
+        and(
+          eq(appointment.id, row.id),
+          eq(appointment.doctorId, doctorId),
+          notInArray(appointment.status, ["cancelled", "missed"]),
+        ),
+      )
+      .returning({ id: appointment.id });
+    if (changed.length === 0) throw new AppError("not_confirmed", 409);
     await appendAuditTx(tx, {
       actorType: "doctor",
       actorId: doctorId,
