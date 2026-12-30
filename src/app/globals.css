@@ -1026,6 +1026,8 @@ button:focus:not(:focus-visible){outline:none}
 
 /* Room above the heading when the page moves to the next question. */
 .step h2{scroll-margin-top:34px}
+/* And below the buttons, for the bar that stays at the bottom. */
+.step .tools{scroll-margin-bottom:90px}
 .for-visit .more{margin-inline-start:10px}
 
 /* The start of what they said, to know which draft this is. */

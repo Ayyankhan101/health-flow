@@ -516,7 +516,7 @@ test("emergency words show the warning and numbers to call", async ({ page }) =>
   await expect(page.getByText(t("editWordsWarning"))).toHaveCount(0);
 });
 
-test("each window opens at its top on a phone, with the focus on its heading", async ({
+test("each window opens where it is used on a phone, with the focus on its heading", async ({
   page,
 }) => {
   await registerAndVerify(page);
@@ -530,16 +530,22 @@ test("each window opens at its top on a phone, with the focus on its heading", a
     t("questionCount").replace("{n}", `${n}`).replace("{total}", "5");
   await page.getByRole("checkbox", { name: t("consentLabel") }).check();
   await describe(page, "Back pain");
-  await atTop(count(1));
-  // The next question does not move the page away from its answer box.
+  // Every question is in sight with its buttons, the first one too, where the bar at the
+  // bottom would lie over them if the page stayed at its top.
   const skip = page.getByRole("button", { name: t("skip"), exact: true });
-  await skip.click();
-  await expect(page.getByRole("heading", { name: count(2) })).toBeFocused();
   const reachable = (button: Element) => {
     const { x, y, width, height } = button.getBoundingClientRect();
     return document.elementFromPoint(x + width / 2, y + height / 2) === button;
   };
-  await expect.poll(() => skip.evaluate(reachable)).toBe(true);
+  const inSight = async (n: number) => {
+    const heading = page.getByRole("heading", { name: count(n) });
+    await expect(heading).toBeFocused();
+    await expect.poll(() => skip.evaluate(reachable)).toBe(true);
+    await expect(heading).toBeInViewport({ ratio: 1 });
+  };
+  await inSight(1);
+  await skip.click();
+  await inSight(2);
   const approve = await finishQuestions(page);
   await atTop(t("reviewDetails"));
 

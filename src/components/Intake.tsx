@@ -130,6 +130,7 @@ export default function Intake({
   const step = describing ? 1 : draft.question ? 2 : 3;
   // A new window starts at its top, a new question at its own, with the focus on it.
   const heading = useRef<HTMLHeadingElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
   const place = step === 2 ? `${draft!.question!.id} ${draft!.askedAgain}` : "";
   const shown = useRef({ step, place });
   useEffect(() => {
@@ -138,7 +139,11 @@ export default function Intake({
     shown.current = { step, place };
     // The next question comes where the last one was: its answer box stays in sight.
     if (before.step === step) heading.current?.scrollIntoView();
-    else window.scrollTo({ top: 0 });
+    else {
+      window.scrollTo({ top: 0 });
+      // On a phone the first question's buttons can be below: move just far enough.
+      buttons.current?.scrollIntoView({ block: "nearest" });
+    }
     heading.current?.focus({ preventScroll: true });
   }, [step, place]);
 
@@ -486,7 +491,7 @@ export default function Intake({
                       onChange={(event) => setAnswer(event.target.value)}
                     />
                   </VoiceInput>
-                  <div className="tools">
+                  <div className="tools" ref={buttons}>
                     <button
                       type="submit"
                       className="btn"
