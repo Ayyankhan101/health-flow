@@ -1039,8 +1039,9 @@ nav{gap:15px}
 @media(min-width:891px) and (max-width:1240px){.full .user :is(.sep,.language span,.language .chev){display:none}
 }
 @media(min-width:891px) and (max-width:1030px){.top.full{gap:12px}
-.full nav{gap:11px}
+.full nav{gap:10px}
 .full nav a{font-size:.88rem}
+.full .user .profile-chevron{display:none}
 }
 @media(max-width:690px){.theme-toggle{width:28px}
 }
