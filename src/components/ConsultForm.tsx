@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { errorText } from "@/i18n/app";
 import type { NoteContent, PrescriptionItem } from "@/lib/server/consultation";
+import ActionButton from "./ActionButton";
 import Icon from "./Icon";
 import { send } from "./request";
 
@@ -60,17 +61,25 @@ export default function ConsultForm({
     setSaved("");
     const result = await send(`${url}/${action}`, body);
     setBusy(false);
-    if (!result.ok) return setProblem(errorText("en", result.code));
+    if (!result.ok) return setProblem(result.code);
     setSaved(message);
     router.refresh();
   }
 
-  function submit(event: FormEvent) {
+  const finish = (event: FormEvent) => {
     event.preventDefault();
-    if (completed) void post("note", fields, "Notes saved.");
-    else
-      void post("finish", { ...fields, prescription: filled }, "Consultation completed.");
-  }
+    void post("finish", { ...fields, prescription: filled }, "Consultation completed.");
+  };
+  const saveNotes = (event: FormEvent) => {
+    event.preventDefault();
+    void post("note", fields, "Notes saved.");
+  };
+  const issue = (event: FormEvent) => {
+    event.preventDefault();
+    if (filled.length > 0) {
+      void post("prescription", { prescription: filled }, "Prescription issued.");
+    }
+  };
 
   const area = (key: keyof NoteContent, label: string, required = false) => (
     <label className="field">
@@ -84,17 +93,16 @@ export default function ConsultForm({
     </label>
   );
 
-  return (
-    <form className="stack" onSubmit={submit}>
+  const notesFields = (
+    <>
       {area("notes", "Consultation notes", true)}
       {area("assessment", "Assessment (optional)")}
       {area("followUp", "Follow-up (optional)")}
-      {completed && (
-        <button type="submit" className="btn alt" disabled={busy}>
-          Save corrected notes
-        </button>
-      )}
+    </>
+  );
 
+  const medicines = (
+    <>
       <h3>Prescription</h3>
       {items.map((item, index) => (
         <div key={index} className="rxrow">
@@ -132,33 +140,104 @@ export default function ConsultForm({
         <Icon name="file" />
         Add a medicine
       </button>
+    </>
+  );
 
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
+  const messages = (
+    <>
+      {problem && <Problem code={problem} />}
       {saved && (
         <p className="success" role="status">
           {saved}
         </p>
       )}
-      {completed ? (
-        <button
-          type="button"
-          className="btn"
-          disabled={busy || filled.length === 0}
-          onClick={() =>
-            post("prescription", { prescription: filled }, "Prescription issued.")
-          }
-        >
-          Issue updated prescription
-        </button>
-      ) : (
+    </>
+  );
+
+  // Before the visit is completed one form finishes everything.
+  if (!completed) {
+    return (
+      <form className="stack" onSubmit={finish}>
+        {notesFields}
+        {medicines}
+        {messages}
         <button type="submit" className="btn" disabled={busy}>
           {busy ? "Please wait…" : "Complete the consultation"}
         </button>
+      </form>
+    );
+  }
+
+  // Afterwards the notes and the prescription are corrected apart: Enter in a
+  // medicine field must issue the prescription and never send the notes.
+  return (
+    <div className="stack">
+      <form className="stack" onSubmit={saveNotes}>
+        {notesFields}
+        <button type="submit" className="btn alt" disabled={busy}>
+          Save corrected notes
+        </button>
+      </form>
+      <form className="stack" onSubmit={issue}>
+        {medicines}
+        {messages}
+        <PrescriptionAction
+          appointmentId={appointmentId}
+          filled={filled}
+          issued={prescription.length > 0}
+          busy={busy}
+        />
+      </form>
+    </div>
+  );
+}
+
+/** A staff error, and for an ended session a way back in that keeps what was typed. */
+export function Problem({ code }: { code: string }) {
+  return (
+    <p className="error" role="alert">
+      {errorText("en", code)}
+      {code === "not_signed_in" && (
+        <>
+          {" "}
+          <a href="/signin" target="_blank" rel="noopener noreferrer">
+            Sign in again
+          </a>{" "}
+          (it opens in a new tab, so what you typed stays here).
+        </>
       )}
-    </form>
+    </p>
+  );
+}
+
+/** Emptying the list of a prescription that was issued takes it back, after asking. */
+export function PrescriptionAction({
+  appointmentId,
+  filled,
+  issued,
+  busy,
+}: {
+  appointmentId: string;
+  filled: PrescriptionItem[];
+  /** The latest version still holds medicines. */
+  issued: boolean;
+  busy: boolean;
+}) {
+  if (filled.length === 0 && issued) {
+    return (
+      <ActionButton
+        url={`/api/appointments/${appointmentId}/prescription`}
+        body={{ prescription: [] }}
+        ask="Withdraw this prescription? The patient will be told that it was withdrawn."
+        className="btn danger"
+      >
+        Withdraw prescription
+      </ActionButton>
+    );
+  }
+  return (
+    <button type="submit" className="btn" disabled={busy || filled.length === 0}>
+      Issue updated prescription
+    </button>
   );
 }

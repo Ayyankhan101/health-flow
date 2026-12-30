@@ -12,6 +12,7 @@ export type NotificationKind =
   | "report_attached"
   | "report_changed"
   | "prescription_issued"
+  | "prescription_withdrawn"
   | "patient_removed"
   | "doctor_approved"
   | "doctor_rejected"

@@ -673,6 +673,12 @@ export const APP_COPY = {
     "وروسته څه کول",
   ),
   prescription: c("Prescription", "نسخہ", "Nuskha", "نسخه"),
+  prescriptionWithdrawn: c(
+    "Prescription withdrawn on {date}",
+    "نسخہ {date} کو واپس لیا گیا",
+    "Nuskha {date} ko wapas liya gaya",
+    "نسخه په {date} بېرته واخیستل شوه",
+  ),
   medicine: c("Medicine", "دوا", "Dawa", "درمل"),
   dose: c("Dose", "مقدار", "Miqdar", "اندازه"),
   frequency: c("How often", "کتنی بار", "Kitni baar", "څو ځله"),
@@ -860,6 +866,12 @@ export const APP_COPY = {
     "نسخہ آپ کے طبی ریکارڈ میں موجود ہے۔",
     "Nuskha aap ke tibbi record mein maujood hai.",
     "نسخه ستاسو په روغتیايي ریکارډ کې شته.",
+  ),
+  notice_prescription_withdrawn: c(
+    "A prescription in your health records was withdrawn.",
+    "آپ کے طبی ریکارڈ کا ایک نسخہ واپس لے لیا گیا۔",
+    "Aap ke tibbi record ka ek nuskha wapas le liya gaya.",
+    "ستاسو په روغتیايي ریکارډ کې یو نسخه بېرته واخیستل شوه.",
   ),
   // For a notification kind this release has no wording for, e.g. one written by a newer release.
   notice_other: c(

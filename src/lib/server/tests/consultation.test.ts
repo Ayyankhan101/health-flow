@@ -173,6 +173,49 @@ describe("finishing a consultation", () => {
     expect(await db.select().from(prescription)).toHaveLength(2);
   });
 
+  it("withdraws a prescription as a new version with no medicines", async () => {
+    const { id, patientId, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(
+      doctorId,
+      id,
+      { notes: "Seen.", prescription: [ITEM] },
+      at(20),
+    );
+    await reissuePrescription(doctorId, id, []);
+
+    const [entry] = (await healthRecord(patientId)).appointments;
+    expect(entry!.prescription).toMatchObject({ version: 2, items: [] });
+    expect(await db.select().from(prescription)).toHaveLength(2);
+    // The patient is not told that a prescription was issued a second time.
+    const kinds = (await listNotifications(patientId)).map((n) => n.kind);
+    expect(kinds.filter((kind) => kind === "prescription_issued")).toHaveLength(1);
+    expect(kinds).toContain("prescription_withdrawn");
+    const actions = (await db.select().from(auditEvent)).map((event) => event.action);
+    expect(actions).toContain("prescription.withdrawn");
+
+    // A new list after a withdrawal is an ordinary new version.
+    await reissuePrescription(doctorId, id, [ITEM]);
+    const [again] = (await healthRecord(patientId)).appointments;
+    expect(again!.prescription).toMatchObject({ version: 3, items: [ITEM] });
+  });
+
+  it("refuses to withdraw what was never issued, or what is already withdrawn", async () => {
+    const { id, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    await finishConsultation(doctorId, id, { notes: "Seen." }, at(20));
+    await expect(reissuePrescription(doctorId, id, [])).rejects.toMatchObject({
+      code: "invalid_prescription",
+    });
+
+    await reissuePrescription(doctorId, id, [ITEM]);
+    await reissuePrescription(doctorId, id, []);
+    await expect(reissuePrescription(doctorId, id, [])).rejects.toMatchObject({
+      code: "invalid_prescription",
+    });
+    expect(await db.select().from(prescription)).toHaveLength(2);
+  });
+
   it("shows a patient's history only to a doctor who holds an appointment with them", async () => {
     const { patientId, doctorId } = await aBooking();
     expect((await patientHistory(doctorId, patientId)).patient.fullName).toBe(

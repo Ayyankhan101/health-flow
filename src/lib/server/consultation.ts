@@ -82,21 +82,23 @@ export async function latestNote(appointmentId: string) {
   };
 }
 
-export async function latestPrescription(appointmentId: string) {
-  const [row] = await db
+async function lastPrescription(source: Tx | typeof db, appointmentId: string) {
+  const [row] = await source
     .select()
     .from(prescription)
     .where(eq(prescription.appointmentId, appointmentId))
     .orderBy(desc(prescription.version))
     .limit(1);
   if (!row) return null;
-  return {
-    items: (JSON.parse(decryptString(row.contentCipher)) as { items: PrescriptionItem[] })
-      .items,
-    version: row.version,
-    issuedAt: row.createdAt,
+  const { items } = JSON.parse(decryptString(row.contentCipher)) as {
+    items: PrescriptionItem[];
   };
+  // A version with no medicines is the doctor taking the prescription back.
+  return { items, version: row.version, issuedAt: row.createdAt };
 }
+
+export const latestPrescription = (appointmentId: string) =>
+  lastPrescription(db, appointmentId);
 
 /** Appended, never updated: what was issued before stays on record. */
 async function addNote(
@@ -134,13 +136,9 @@ async function addPrescription(
   doctorId: string,
   items: PrescriptionItem[],
 ) {
-  const [last] = await tx
-    .select({ version: prescription.version })
-    .from(prescription)
-    .where(eq(prescription.appointmentId, row.id))
-    .orderBy(desc(prescription.version))
-    .limit(1);
+  const last = await lastPrescription(tx, row.id);
   const version = (last?.version ?? 0) + 1;
+  const withdrawn = items.length === 0;
   await tx.insert(prescription).values({
     appointmentId: row.id,
     version,
@@ -149,13 +147,13 @@ async function addPrescription(
   });
   await notify(tx, {
     userId: row.patientId,
-    kind: "prescription_issued",
+    kind: withdrawn ? "prescription_withdrawn" : "prescription_issued",
     appointmentId: row.id,
   });
   await appendAuditTx(tx, {
     actorType: "doctor",
     actorId: doctorId,
-    action: "prescription.issued",
+    action: withdrawn ? "prescription.withdrawn" : "prescription.issued",
     subjectType: "appointment",
     subjectId: row.id,
     metadata: { version },
@@ -224,13 +222,25 @@ export async function correctNote(
   await db.transaction((tx) => addNote(tx, row.id, doctorId, note));
 }
 
+/** An empty list takes the last prescription back; it needs one with medicines to take back. */
 export async function reissuePrescription(
   doctorId: string,
   appointmentId: string,
   input: unknown,
 ): Promise<void> {
   const row = await completedAppointment(doctorId, appointmentId);
+  if (!Array.isArray(input)) throw new AppError("invalid_prescription");
   const items = prescriptionItems(input);
-  if (items.length === 0) throw new AppError("invalid_prescription");
-  await db.transaction((tx) => addPrescription(tx, row, doctorId, items));
+  await db.transaction(async (tx) => {
+    // Held, so two withdrawals at once cannot both find the medicines still there.
+    await tx
+      .select({ id: appointment.id })
+      .from(appointment)
+      .where(eq(appointment.id, row.id))
+      .for("update");
+    if (items.length === 0 && !(await lastPrescription(tx, row.id))?.items.length) {
+      throw new AppError("invalid_prescription");
+    }
+    await addPrescription(tx, row, doctorId, items);
+  });
 }

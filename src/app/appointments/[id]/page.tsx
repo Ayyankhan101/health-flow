@@ -124,6 +124,12 @@ export default async function Consultation({
           {row.status === "confirmed" && report && !report.reviewed && (
             <p className="warn">Review the report before completing the consultation.</p>
           )}
+          {prescription && prescription.items.length === 0 && (
+            <p className="muted">
+              Prescription withdrawn on{" "}
+              {formatInClinicTime(prescription.issuedAt.toISOString())} (PKT).
+            </p>
+          )}
           <ConsultForm
             appointmentId={row.id}
             completed={row.status === "completed"}
