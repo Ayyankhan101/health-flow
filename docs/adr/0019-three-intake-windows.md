@@ -1,0 +1,23 @@
+# 0019. The intake in three windows
+
+Date: 2026-12-30. Changes the page layout of 0014 (summary on top while answering) and the sending step of 0014.
+
+## Decision
+
+- **One window at a time:** the patient's own words, then the questions, then the summary. A bar on top shows which of the three is open. The window follows from the draft itself, so a reload or another device opens the same one.
+- **One button sends.** The third window has "Approve and send to Dr. X". It saves the summary and hands it to the visit. The separate check page in between is gone. Without a visit the button is "Approve and save".
+- **The summary is not shown beside a question.** It appears when the questions are done, or at once when an emergency warning ends them.
+- **The page finds the visit.** Opened from the home page or the health record, the intake is for the soonest confirmed visit that still takes answers. The page names that doctor and offers "This is about something else". A draft that was begun already goes only to a doctor of the field it was answered for.
+- **`/report/[id]` is only for a summary that was saved.** Before that it leads to the intake.
+- **A refusal keeps the answers.** When the visit does not take them (cancelled, too late, has a summary already), they are saved, and the page says why and what can be done.
+- **A new warning is shown before anything else.** When the last check finds one, the patient lands on the summary with the warning on top, not on the appointments page.
+
+In code and documents this is "submit" or "send". "Approved" stays the word for an admin's decision about a doctor.
+
+## Consequences
+
+- **Before sending, the main complaint is changed only with "Edit my words"**, and the questions start again, because they follow from it. An answer is changed by being asked again. After sending, every line can be rewritten as text until the doctor reviews it.
+- **While answering, the patient does not see earlier answers.** They are one step away, in the third window.
+- **Two visits:** the soonest one is chosen. For the later one the patient opens the intake from that appointment.
+- **A question list of the visit's doctor is not checked against a draft that was begun elsewhere.** Only the field is compared, as in 0018.
+- **The new texts are not reviewed** by a native speaker in any of the four languages (`bank-meta.ts`).

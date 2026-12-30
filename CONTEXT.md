@@ -21,7 +21,7 @@ An admin's decision about a doctor account: pending, approved, rejected or suspe
 _Avoid_: Onboarding, activation
 
 **Intake**:
-The exchange in which a patient describes their problem in their own words and answers the follow-up questions for what is still missing. It collects; it does not assess, diagnose or advise.
+The exchange in which a patient describes their problem in their own words and answers the follow-up questions for what is still missing. It collects; it does not assess, diagnose or advise. The interface shows it as three windows, one at a time: own words, questions, then the summary to check and send.
 _Avoid_: Chat, triage, screening, interview
 
 **Symptom submission**:
@@ -141,7 +141,7 @@ _Avoid_: Removed, deleted
 Nothing of an appointment's content reaches the doctor until it is paid. It applies to appointments booked while `PAYMENT_PROVIDER` is set; off by default.
 
 **AI draft**:
-The symptom report before a doctor's review, shown as one summary: the main complaint, highlighted; the questions with their answers and what was not mentioned; then the patient's own words. The interface calls it the summary.
+The symptom report before a doctor's review, shown as one summary: the main complaint, highlighted; the questions with their answers and what was not mentioned; then the patient's own words. The interface calls it the summary. The patient sees it once the questions are done, and no doctor sees it before the patient sends it.
 
 **Removed draft**:
 An intake the patient deleted before any appointment held it. The words, answers and summary are deleted for good, and it leaves the health record. The audit trail keeps only that a draft was removed.
