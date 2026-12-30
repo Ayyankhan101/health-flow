@@ -79,9 +79,7 @@
 /* Intake */
 :root[data-theme=dark] .intake-window .content,:root[data-theme=dark] .intake-page{background:#0e1a1d}
 :root[data-theme=dark] .step{background:var(--paper);border-color:var(--line)}
-:root[data-theme=dark] .step-head .index{background:var(--mist);color:var(--deep)}
-:root[data-theme=dark] .step.s2 .index{background:#3a2d12;color:#f5d38f}
-:root[data-theme=dark] .step.s3 .index{background:#2b2750;color:#c3b8fa}
+:root[data-theme=dark] .intake-steps [aria-current] .index{color:#0e1a1d}
 :root[data-theme=dark] :is(.step,.line-edit) .hint{color:var(--profile-muted)}
 :root[data-theme=dark] .step .subtle{background:var(--lite)}
 :root[data-theme=dark] .summary mark{background:#4a3a12;color:#ffe5a3}

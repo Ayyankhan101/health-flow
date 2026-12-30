@@ -250,23 +250,27 @@ export const APP_COPY = {
     "Apne alfaz mein batayein ke kya masla hai. Doctor ko jaane se pehle aap sab kuch parh aur badal sakte hain. Ye nahi batata ke aap ko kya bimari hai ya kaun si dawa leni hai.",
     "په خپلو ټکو ووایاست چې څه ستونزه ده. ډاکټر ته له تللو مخکې هر څه لوستلی او بدلولی شئ. دا نه وايي چې تاسو کومه ناروغي لرئ یا کوم درمل واخلئ.",
   ),
-  ownWords: c(
-    "What you told us",
-    "آپ نے ہمیں کیا بتایا",
-    "Aap ne humein kya bataya",
-    "تاسو موږ ته څه وویل",
+  // The three windows, one after the other
+  stepWords: c("Your problem", "آپ کا مسئلہ", "Aap ka masla", "ستاسو ستونزه"),
+  stepQuestions: c("Questions", "سوالات", "Sawalat", "پوښتنې"),
+  stepCheck: c(
+    "Check and send",
+    "دیکھیں اور بھیجیں",
+    "Dekhein aur bhejein",
+    "وګورئ او ولیږئ",
   ),
+  ownWords: c("In your own words", "اپنے الفاظ میں", "Apne alfaz mein", "په خپلو ټکو کې"),
   questionsTitle: c(
     "A few short questions",
     "چند مختصر سوالات",
     "Chand mukhtasar sawalat",
     "څو لنډې پوښتنې",
   ),
-  questionsWaiting: c(
-    "After you tell us the problem, we ask what your doctor needs to know.",
-    "آپ کے مسئلہ بتانے کے بعد ہم وہ پوچھتے ہیں جو آپ کے ڈاکٹر کو جاننا ضروری ہے۔",
-    "Aap ke masla batane ke baad hum wo poochte hain jo aap ke doctor ko jaanna zaroori hai.",
-    "کله چې خپله ستونزه ووایاست، موږ هغه څه پوښتو چې ستاسو ډاکټر ته پکار دي.",
+  questionsLead: c(
+    "Answer by voice or typing. You can read and change every answer in the next step.",
+    "بول کر یا لکھ کر جواب دیں۔ اگلے مرحلے میں آپ ہر جواب پڑھ اور بدل سکتے ہیں۔",
+    "Bol kar ya likh kar jawab dein. Agle marhale mein aap har jawab parh aur badal sakte hain.",
+    "په غږ یا لیکلو ځواب ورکړئ. په بل ګام کې هر ځواب لوستلی او بدلولی شئ.",
   ),
   questionCount: c(
     "Question {n} of {total}",
@@ -364,11 +368,42 @@ export const APP_COPY = {
     "Apna khulasa dekhein",
     "خپل لنډیز وګورئ",
   ),
-  summaryWaiting: c(
-    "It builds as you answer, with your main problem on top.",
-    "آپ کے جوابات کے ساتھ یہ بنتا جاتا ہے، اور آپ کا اصل مسئلہ سب سے اوپر ہوتا ہے۔",
-    "Aap ke jawabat ke saath ye banta jata hai, aur aap ka asal masla sab se upar hota hai.",
-    "ستاسو له ځوابونو سره جوړېږي، او ستاسو اصلي ستونزه تر ټولو پورته وي.",
+  // Names the Change button, so keep the two the same.
+  checkLead: c(
+    "Read each line. “Change” asks that question again and deletes the old answer. No doctor sees anything until you approve it.",
+    "ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔",
+    "Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.",
+    "هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.",
+  ),
+  approveAndSend: c(
+    "Approve and send to {doctor}",
+    "منظور کریں اور {doctor} کو بھیجیں",
+    "Manzoor karein aur {doctor} ko bhejein",
+    "تایید یې کړئ او {doctor} ته یې ولیږئ",
+  ),
+  approveAndSave: c(
+    "Approve and save",
+    "منظور کر کے محفوظ کریں",
+    "Manzoor kar ke mehfooz karein",
+    "تایید یې کړئ او خوندي یې کړئ",
+  ),
+  answersFor: c(
+    "These answers are for your appointment:",
+    "یہ جوابات آپ کی اس اپائنٹمنٹ کے لیے ہیں:",
+    "Ye jawabat aap ki is appointment ke liye hain:",
+    "دا ځوابونه ستاسو د دې لیدنې لپاره دي:",
+  ),
+  somethingElse: c(
+    "This is about something else",
+    "یہ کسی اور مسئلے کے بارے میں ہے",
+    "Ye kisi aur masle ke baare mein hai",
+    "دا د بلې ستونزې په اړه ده",
+  ),
+  answersSentTo: c(
+    "Your answers were sent to {doctor}.",
+    "آپ کے جوابات {doctor} کو بھیج دیے گئے ہیں۔",
+    "Aap ke jawabat {doctor} ko bhej diye gaye hain.",
+    "ستاسو ځوابونه {doctor} ته ولیږل شول.",
   ),
   listeningIn: c(
     "Listening in: {language}",
@@ -418,12 +453,6 @@ export const APP_COPY = {
     "بدل دیا گیا۔ ابھی بھیجا نہیں گیا۔",
     "Badal diya gaya. Abhi bheja nahi gaya.",
     "بدل شو. لا نه دی لیږل شوی.",
-  ),
-  checkAndSendTo: c(
-    "Check and send to {doctor}",
-    "دیکھیں اور {doctor} کو بھیجیں",
-    "Dekhein aur {doctor} ko bhejein",
-    "وګورئ او {doctor} ته یې ولیږئ",
   ),
   sendTo: c(
     "Send to {doctor}",
@@ -519,12 +548,6 @@ export const APP_COPY = {
     "محفوظ ہو گیا۔ ڈاکٹر یہی نئی بات دیکھے گا۔",
     "Mehfooz ho gaya. Doctor yehi nayi baat dekhega.",
     "خوندي شو. ډاکټر به همدا نوې بڼه وویني.",
-  ),
-  saveAnswers: c(
-    "Save my answers",
-    "میرے جوابات محفوظ کریں",
-    "Mere jawabat mehfooz karein",
-    "زما ځوابونه خوندي کړئ",
   ),
   saveChanges: c(
     "Save changes",

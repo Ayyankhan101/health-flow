@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorText, translator } from "@/i18n/app";
 import { draftBlocks, withChanges } from "@/lib/draft-blocks";
-import type { RedFlag, ReportContent, ReportHolder } from "@/lib/server/reports";
+import type { ReportContent, ReportHolder } from "@/lib/server/reports";
+import type { BookedAppointment } from "@/lib/visit-for-answers";
 import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
-import { send } from "./request";
+import { pageAfterSubmit, submitReport } from "./submit-report";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
 
@@ -18,7 +19,7 @@ const MAX_LINE = 2000;
 type Texts = Partial<Record<SlotKey, string>>;
 
 /**
- * The patient's finished summary. Each line can be rewritten by typing or voice; the
+ * The summary the patient saved. Each line can be rewritten by typing or voice; the
  * changes stay on this page until the patient saves them or sends them to the doctor.
  */
 export default function PatientReport({
@@ -38,7 +39,7 @@ export default function PatientReport({
   content: ReportContent;
   holder: ReportHolder;
   /** The visit that is waiting for this summary. */
-  sendTo?: { appointmentId: string; doctorName: string } | null;
+  sendTo?: BookedAppointment | null;
   consented: boolean;
   locale: Locale;
 }) {
@@ -81,7 +82,6 @@ export default function PatientReport({
 
   const readOnly = holder.reviewed || status === "discarded";
   const waiting = busy || voice.listening;
-  const intakeUrl = sendTo ? `/intake?appointment=${sendTo.appointmentId}` : "/intake";
 
   function openLine(slot: SlotKey | null) {
     voice.reset();
@@ -99,32 +99,29 @@ export default function PatientReport({
     setSaved(false);
     setProblem("");
     if (!(await consent.ensure())) return setBusy(false);
-    const result = await send<{ redFlag: RedFlag | null }>(
-      `/api/reports/${submissionId}`,
-      { edits: changes },
-    );
+    const visit = sendTo?.id ?? null;
+    const result = await submitReport({
+      submissionId,
+      edits: changes,
+      knownWarning: content.redFlag,
+      appointmentId: visit,
+    });
     if (!result.ok) {
       setBusy(false);
       consent.refused(result.code);
       return setProblem(errorText(locale, result.code));
     }
-    // The last check can raise a warning. It is shown on top of this page, so stay.
-    const { redFlag } = result.data;
-    const warned = redFlag !== null && redFlag.ruleId !== content.redFlag?.ruleId;
-    if (sendTo) {
-      const sent = await send(`/api/appointments/${sendTo.appointmentId}/attach`, {
-        submissionId,
-      });
-      // Stay busy until the page changes, so it cannot be sent twice. That page asks
-      // for payment when one is due and is the appointments list otherwise.
-      if (sent.ok && !warned) return router.push(`/appointments/${sendTo.appointmentId}`);
-      // The answers are saved; only sending them to this visit was refused.
-      if (!sent.ok) setProblem(errorText(locale, sent.code));
+    // Stay busy until the page changes, so it cannot be sent twice.
+    if (visit && !result.refused && !result.warned) {
+      return router.push(pageAfterSubmit(submissionId, visit, result));
     }
+    // The answers are saved; only sending them to this visit was refused.
+    if (result.refused) setProblem(errorText(locale, result.refused));
     setBusy(false);
     setSaved(true);
     router.refresh();
-    if (warned) window.scrollTo({ top: 0 });
+    // The last check raised a warning. It is shown on top of this page.
+    if (result.warned) window.scrollTo({ top: 0 });
   }
 
   const lineAction = (line: { slot: SlotKey; label: string }, missing: boolean) => {
@@ -206,11 +203,10 @@ export default function PatientReport({
     ? t("sendChanges")
     : sendTo
       ? t("sendTo").replace("{doctor}", sendTo.doctorName)
-      : status === "submitted"
-        ? t("saveChanges")
-        : t("saveAnswers");
+      : t("saveChanges");
   // Saved already and going nowhere new: there is something to do only after a change.
-  const nothingToSave = !changed && status === "submitted" && !sendTo;
+  const nothingToSave = !changed && !sendTo;
+  const unsent = !holder.doctorName && !readOnly;
 
   return (
     <div className="stack">
@@ -223,6 +219,15 @@ export default function PatientReport({
         </p>
       )}
       {holder.reviewed && <p className="quiet">{t("err_already_reviewed")}</p>}
+      {unsent && !changed && !saved && !problem && (
+        <p className="success">{t("submitted")}</p>
+      )}
+      {sendTo && (
+        <p className="for-visit small">
+          {t("answersFor")} <b>{sendTo.doctorName}</b> · {sendTo.when} ·{" "}
+          {t("pakistanTime")}
+        </p>
+      )}
 
       <DraftBlocks
         content={withChanges(content, visible)}
@@ -257,14 +262,9 @@ export default function PatientReport({
             {t("navAppointments")}
           </Link>
         )}
-        {status === "submitted" && !holder.doctorName && !readOnly && !sendTo && (
+        {unsent && (!sendTo || sendTo.picked) && (
           <Link className="btn alt" href="/doctors">
             {t("findDoctorWithReport")}
-          </Link>
-        )}
-        {status === "ready" && (
-          <Link className="btn outline" href={intakeUrl}>
-            {t("backToAnswers")}
           </Link>
         )}
         {!holder.sent && (
@@ -275,7 +275,7 @@ export default function PatientReport({
             className="btn danger"
             disabled={waiting}
             locale={locale}
-            onDone={() => router.push(intakeUrl)}
+            onDone={() => router.push("/intake")}
           >
             {t("removeDraft")}
           </ActionButton>

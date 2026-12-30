@@ -797,13 +797,23 @@ button:focus:not(:focus-visible){outline:none}
 
 .step-head{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
 
-.step-head h3{font-size:1.08rem;flex:1;min-width:150px;letter-spacing:-.02em}
+.step-head h2{font-size:1.08rem;flex:1;min-width:150px;letter-spacing:-.02em}
 
-.step-head .index{display:inline-grid;place-items:center;width:31px;height:31px;flex:none;border-radius:10px;font-weight:700;font-size:1rem;color:#00685f;background:#dff6ef}
+/* Which of the three windows this is. */
+.intake-steps{list-style:none;margin:18px 0 0;padding:0;display:flex;gap:10px}
 
-.step.s2 .index{background:#fff1cc;color:#805008}
+.intake-steps li{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding-top:11px;border-top:4px solid var(--line);color:var(--muted);font-size:.93rem;line-height:1.3}
 
-.step.s3 .index{background:#edeaff;color:#5945a4}
+.intake-steps .index{display:inline-grid;place-items:center;width:27px;height:27px;flex:none;border-radius:50%;font-weight:700;font-size:.89rem;background:var(--lite);color:var(--muted)}
+
+.intake-steps :is(.done,[aria-current]){border-color:var(--teal)}
+
+.intake-steps [aria-current]{color:var(--ink);font-weight:700}
+
+.intake-steps [aria-current] .index{background:var(--deep);color:#fff}
+
+/* They take the focus when the window changes, to be read out; nothing can be done there. */
+:is(h1,h2)[tabindex]:focus{outline:none}
 
 .step .tabrow button{padding:6px 12px;font-size:.89rem}
 
@@ -900,9 +910,6 @@ button:focus:not(:focus-visible){outline:none}
 
 .read-aloud .check input{margin:0}
 
-/* A new question scrolls into view: keep its buttons clear of the bar at the bottom. */
-.step form{scroll-margin-bottom:125px}
-
 .step .question{font-weight:700;font-size:.92rem}
 
 .voice-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
@@ -942,6 +949,10 @@ button:focus:not(:focus-visible){outline:none}
 
 .sheet-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#fff;border-top:1px solid var(--line);position:sticky;bottom:0;z-index:2;padding:14px 22px;margin-inline:-22px;box-shadow:0 -5px 14px #133d3805}
 
+.sheet-actions:has(>p){flex-wrap:wrap}
+
+.sheet-actions>p{flex:1 0 100%}
+
 .sheet-actions span{max-width:440px;line-height:1.45;color:var(--profile-muted);font-size:.9rem}
 
 .sheet-actions button{flex:none}
@@ -973,7 +984,9 @@ button:focus:not(:focus-visible){outline:none}
 
  .step,.packet .step{padding:14px 13px;gap:11px}
 
- .step .step-head h3{font-size:1.01rem}
+ .step .step-head h2{font-size:1.01rem}
+
+ .intake-steps li{flex-direction:column;align-items:start;gap:6px;font-size:.85rem}
 
  .step-head .tabrow{flex-basis:100%}
 
@@ -1009,7 +1022,12 @@ button:focus:not(:focus-visible){outline:none}
 
 .booked-banner{display:grid;gap:8px}
 
-.booked-banner h3{font-size:1.1rem}
+:is(.booked-banner,.saved-answers,.intake-sheet>.warn,.intake-sheet>.error) h2{font-size:1.1rem}
+
+.for-visit .more{margin-inline-start:10px}
+
+/* The start of what they said, to know which draft this is. */
+.first-words{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 
 :is(.step,.line-edit) .hint:empty{display:none}
 

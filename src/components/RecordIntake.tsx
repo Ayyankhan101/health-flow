@@ -31,13 +31,13 @@ export default function RecordIntake({
     ? { key: "answersSent" as const, tag: "tag" }
     : STATUS[entry.status];
   const said = entry.report?.originalWords[0] ?? entry.words ?? "";
-  // An unfinished one is picked up on the intake page; the rest open as a report.
-  const href =
-    entry.status === "in_progress"
-      ? "/intake"
-      : entry.report
-        ? `/report/${entry.submissionId}`
-        : null;
+  // Until it is saved it is picked up on the intake page; the rest open as a report.
+  const unsaved = entry.status === "in_progress" || entry.status === "ready";
+  const href = unsaved
+    ? "/intake"
+    : entry.report
+      ? `/report/${entry.submissionId}`
+      : null;
 
   return (
     <article className="panel stack">
@@ -75,7 +75,7 @@ export default function RecordIntake({
       <div className="tools">
         {href && (
           <Link className="btn outline" href={href}>
-            {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}
+            {t(unsaved ? "continueAnswers" : "openAnswers")}
           </Link>
         )}
         {!entry.sent && (

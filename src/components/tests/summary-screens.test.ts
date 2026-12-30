@@ -5,7 +5,12 @@ import { translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
 import type { DoctorQuestions } from "@/lib/server/questions";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
-import { getTemplate, OPENING_QUESTION } from "@/packages/clinical-protocol";
+import {
+  EMERGENCY_COPY,
+  getTemplate,
+  OPENING_QUESTION,
+  URGENT_COPY,
+} from "@/packages/clinical-protocol";
 import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
@@ -18,7 +23,7 @@ import ReportForm from "../ReportForm";
 import ReportLines from "../ReportLines";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
 }));
 
 const t = translator("en");
@@ -62,6 +67,15 @@ const draft: Draft = {
   redFlag: null,
   description: summary.originalWords[0]!,
   summary,
+};
+/** The same draft once every question is answered. */
+const ready: Draft = { ...draft, status: "ready", question: null, progress: null };
+const visit = {
+  id: "visit",
+  doctorName: "Dr. Bilal",
+  specialty: "Gynecologist",
+  when: "Monday",
+  picked: false,
 };
 
 const blocks = (props: Partial<Parameters<typeof DraftBlocks>[0]> = {}) =>
@@ -189,6 +203,15 @@ describe("answers in the health record", () => {
     expect(shown({ sent: true })).not.toContain(t("removeDraft"));
   });
 
+  it("are picked up where the patient left them until they are saved", () => {
+    for (const status of ["in_progress", "ready"] as const) {
+      expect(shown({ status })).toContain(`href="/intake">${t("continueAnswers")}`);
+    }
+    expect(shown({})).toContain(
+      `href="/report/${draft.submissionId}">${t("openAnswers")}`,
+    );
+  });
+
   it("are not called sent while the doctor cannot open them, because the visit is not paid", () => {
     const paid = shown({ sent: true, live: true });
     expect(paid).toContain(t("answersSent"));
@@ -217,12 +240,14 @@ describe("the finished summary", () => {
         ...props,
       }),
     );
-  const bookedVisit = { appointmentId: "visit", doctorName: "Dr. Bilal" };
-
-  it("can be sent to the doctor it is for, by name", () => {
-    const html = page({ status: "ready", sendTo: bookedVisit });
-    expect(html).toContain("Send to Dr. Bilal</button>");
-    expect(html).not.toContain(t("saveAnswers"));
+  it("can be sent to the doctor it is for, by name and time", () => {
+    const html = page({ sendTo: visit });
+    expectInOrder(html, ["Dr. Bilal</b> · Monday", "Send to Dr. Bilal</button>"]);
+    expect(html).not.toContain(t("findDoctorWithReport"));
+    // This visit was not chosen by the patient, so another one can be booked instead.
+    expect(page({ sendTo: { ...visit, picked: true } })).toContain(
+      t("findDoctorWithReport"),
+    );
   });
 
   it("lets the patient change every line, the main complaint too, or answer a missing one", () => {
@@ -232,21 +257,17 @@ describe("the finished summary", () => {
     expect(html).toContain(`${t("answerNow")}: `);
   });
 
-  it("is saved first when there is no visit, then offers to book one", () => {
-    const unsaved = page({ status: "ready" });
-    expect(unsaved).toContain(t("saveAnswers"));
-    expect(unsaved).not.toContain(t("findDoctorWithReport"));
-    const saved = page();
-    expect(saved).toContain(`disabled="">${t("saveChanges")}`);
-    expect(saved).toContain(t("findDoctorWithReport"));
+  it("says that it is saved while no doctor has it, and offers to book one", () => {
+    const html = page();
+    expect(html).toContain(t("submitted"));
+    expect(html).toContain(`disabled="">${t("saveChanges")}`);
+    expect(html).toContain(t("findDoctorWithReport"));
+    expect(page({ holder: withDoctor })).not.toContain(t("submitted"));
+    expect(page({ status: "discarded" })).not.toContain(t("submitted"));
   });
 
-  it("goes back to the questions only until it is saved", () => {
-    expect(page({ status: "ready" })).toContain('href="/intake"');
-    expect(page({ status: "ready", sendTo: bookedVisit })).toContain(
-      'href="/intake?appointment=visit"',
-    );
-    expect(page()).not.toContain('href="/intake');
+  it("does not go back to the questions, which are closed once it is saved", () => {
+    expect(page() + page({ sendTo: visit })).not.toContain('href="/intake');
   });
 
   it("can be changed after sending, but not removed", () => {
@@ -499,30 +520,79 @@ describe("the prescription on a record card", () => {
   });
 });
 
-describe("the intake screen", () => {
-  it("names the doctor on the way to sending, right under the summary", () => {
-    const ready = { ...draft, status: "ready" as const, question: null, progress: null };
-    const appointment = {
-      id: "visit",
-      doctorName: "Dr. Bilal",
-      specialty: "Gynecologist",
-      when: "Monday",
-    };
-    expectInOrder(intake({ initial: ready, appointment }), [
-      t("blockWordsTitle"),
-      `href="/report/${draft.submissionId}?appointment=visit"`,
-      "Check and send to Dr. Bilal",
-      t("removeDraft"),
-    ]);
-    expect(intake({ initial: ready })).toContain(t("reviewDetails"));
+describe("the three windows of the intake", () => {
+  /** The title, which step the bar marks, and the parts that belong to one window only. */
+  const windowOf = (html: string) => ({
+    title: /<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1],
+    step: /aria-current="step"[^>]*><span[^>]*>(\d)</.exec(html)?.[1],
+    ownWordsBox: html.includes(`aria-label="${t("ownWords")}"`),
+    question: html.includes('id="follow-up-answer"'),
+    summary: html.includes('class="summary"'),
   });
 
-  it("shows the summary above the question, and how many questions there are", () => {
-    expectInOrder(intake(), [
-      t("summaryTitle"),
-      "<mark>My lower belly hurts</mark>",
-      "Question 2 of 9",
+  it("opens with the patient's own words and nothing else", () => {
+    expect(windowOf(intake({ initial: null }))).toEqual({
+      title: t("intakeTitle"),
+      step: "1",
+      ownWordsBox: true,
+      question: false,
+      summary: false,
+    });
+  });
+
+  it("then asks one question at a time, without the summary", () => {
+    const html = intake();
+    expect(windowOf(html)).toEqual({
+      title: t("questionsTitle"),
+      step: "2",
+      ownWordsBox: false,
+      question: true,
+      summary: false,
+    });
+    expectInOrder(html, [t("questionsTitle"), "Question 2 of 9", question.text.en]);
+    expect(html).not.toContain(t("approveAndSave"));
+  });
+
+  it("then shows the summary to check, once every question is answered", () => {
+    expect(windowOf(intake({ initial: ready }))).toEqual({
+      title: t("reviewDetails"),
+      step: "3",
+      ownWordsBox: false,
+      question: false,
+      summary: true,
+    });
+  });
+
+  it("sends an approved summary to the doctor, by name and time, or only saves it", () => {
+    expectInOrder(intake({ initial: ready, appointment: visit }), [
+      "Dr. Bilal</b> · Monday",
+      t("blockWordsTitle"),
+      t("removeDraft"),
+      "Approve and send to Dr. Bilal</button>",
+    ]);
+    const alone = intake({ initial: ready });
+    expect(alone).toContain(`${t("approveAndSave")}</button>`);
+    expect(alone).not.toContain("/report/");
+  });
+
+  it("asks for a missing permission beside the button that needs it, in every window", () => {
+    for (const initial of [null, draft, ready]) {
+      expect(intake({ initial, consented: false })).toContain('type="checkbox"');
+      expect(intake({ initial })).not.toContain(t("consentLabel"));
+    }
+  });
+
+  it("keeps a warning on top of the questions and of the summary", () => {
+    const urgent = { ruleId: "test", severity: "urgent" } as const;
+    const emergency = { ruleId: "test", severity: "emergency" } as const;
+    expectInOrder(intake({ initial: { ...draft, redFlag: urgent } }), [
+      URGENT_COPY.en.title,
       question.text.en,
+    ]);
+    expectInOrder(intake({ initial: { ...ready, redFlag: emergency } }), [
+      EMERGENCY_COPY.en.title,
+      'href="tel:',
+      'class="summary"',
     ]);
   });
 
@@ -533,19 +603,23 @@ describe("the intake screen", () => {
     );
   });
 
-  it("lets the patient change each answer, edit the first words or remove it all", () => {
-    const html = intake();
-    expect(html).toContain(t("editWords"));
+  it("lets the patient change each answer while checking, and the first words at any time", () => {
+    const html = intake({ initial: ready });
     expect(html).toContain(`${t("change")}: How long`);
-    expect(html).toContain(t("removeDraft"));
+    expect(html).toContain(`${t("answerNow")}: `);
     // The main problem starts everything else, so it is not asked again by itself.
     expect(html).not.toContain(`${t("change")}: Main complaint`);
+    for (const page of [html, intake()]) {
+      expect(page).toContain(t("editWords"));
+      expect(page).toContain(t("removeDraft"));
+    }
+    expect(intake()).not.toContain(`${t("change")}: `);
   });
 
-  it("offers a skipped question again once the others are done", () => {
-    const ready = { ...draft, status: "ready" as const, question: null, progress: null };
-    expect(intake({ initial: ready })).toContain(`${t("answerNow")}: `);
-    expect(intake()).not.toContain(`${t("answerNow")}: `);
+  it("says when a draft from an earlier visit was started, and with which words", () => {
+    const resumed = intake({ initialStarted: "Sunday" });
+    expectInOrder(resumed, [`${t("startedOn")} Sunday`, "My lower belly hurts since"]);
+    expect(intake()).not.toContain(t("startedOn"));
   });
 
   it("leaves a summary read elsewhere without buttons", () => {
@@ -558,15 +632,57 @@ describe("the intake screen", () => {
       translator("ur")("listeningIn").replace("{language}", "اردو"),
     );
   });
+});
 
-  it("tells a new patient that questions and a summary follow", () => {
-    expectInOrder(intake({ initial: null }), [
-      t("ownWords"),
-      t("questionsTitle"),
-      t("questionsWaiting"),
-      t("summaryTitle"),
-      t("summaryWaiting"),
+describe("the visit that the intake is for", () => {
+  const saved = {
+    submissionId: "00000000-0000-4000-8000-000000000002",
+    specialty: "Dentist",
+    when: "Sunday",
+    words: "My tooth hurts",
+  };
+
+  it("is confirmed on the page that booking opens, in any window", () => {
+    for (const initial of [null, draft, ready]) {
+      const html = intake({ initial, appointment: visit });
+      expectInOrder(html, [t("booked"), "Dr. Bilal</b> · Monday"]);
+      expect(html.includes(t("bookedNextStep"))).toBe(initial === null);
+    }
+  });
+
+  it("can be refused when the page picked it, and is not called just booked", () => {
+    const picked = { ...visit, picked: true };
+    const away = `href="/intake?appointment=none">${t("somethingElse")}`;
+    for (const initial of [null, ready]) {
+      const html = intake({ initial, appointment: picked });
+      expectInOrder(html, ["Dr. Bilal</b> · Monday", away]);
+      expect(html).not.toContain(t("booked"));
+      expect(intake({ initial, appointment: visit })).not.toContain(away);
+    }
+  });
+
+  it("takes answers saved earlier, but only before new ones are begun", () => {
+    const html = intake({ initial: null, appointment: visit, saved });
+    expectInOrder(html, [
+      t("savedAnswersTitle"),
+      "My tooth hurts",
+      t("sendSavedAnswers"),
     ]);
+    for (const initial of [draft, ready]) {
+      expect(intake({ initial, appointment: visit, saved })).not.toContain(
+        t("sendSavedAnswers"),
+      );
+    }
+  });
+
+  it("is named with the field of the questions when the two differ", () => {
+    const other = { ...visit, specialty: "Dentist" };
+    expect(intake({ initial: ready, appointment: other })).toContain(
+      `${t("questionsFor")} Gynecologist`,
+    );
+    expect(intake({ initial: ready, appointment: visit })).not.toContain(
+      t("questionsFor"),
+    );
   });
 });
 

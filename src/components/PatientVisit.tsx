@@ -17,15 +17,18 @@ import PayButton from "./PayButton";
 export default async function PatientVisitPage({
   patientId,
   id,
+  justSent,
 }: {
   patientId: string;
   id: string;
+  /** The patient comes from sending their answers. */
+  justSent: boolean;
 }) {
   const locale = await getLocale();
   const t = translator(locale);
   const visit = await orNotFound(patientVisit(patientId, id));
   // Nothing to pay: the appointments list already has every step of the visit.
-  if (!visit.hasFee) redirect("/appointments");
+  if (!visit.hasFee) redirect(justSent ? `/appointments?sent=${id}` : "/appointments");
   const photos = await demoPhotos([visit.doctorId]);
   const described = visit.submissionId !== null;
   const paid = !visit.awaitsPayment;

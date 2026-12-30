@@ -26,12 +26,17 @@ export const dynamic = "force-dynamic";
 /** The doctor's side of one appointment: report, review, notes, prescription. */
 export default async function Consultation({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ sent?: string | string[] }>;
 }) {
   const user = await requirePage("doctor", "patient");
   const { id } = await params;
-  if (user.role === "patient") return <PatientVisitPage patientId={user.id} id={id} />;
+  if (user.role === "patient") {
+    const justSent = (await searchParams).sent !== undefined;
+    return <PatientVisitPage patientId={user.id} id={id} justSent={justSent} />;
+  }
   const row = await orNotFound(doctorsAppointment(user.id, id));
   if (row.status === "missed") return <MissedVisit row={row} />;
   if (awaitsPayment(row)) return <AwaitingPayment row={row} />;
