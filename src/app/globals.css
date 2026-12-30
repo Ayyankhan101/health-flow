@@ -365,6 +365,9 @@ input[type=checkbox]{flex:none;width:19px;height:19px;appearance:auto;accent-col
 
 .tag{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:.86rem;font-weight:700;line-height:1.5;background:var(--mist);color:var(--deep)}
 
+/* In a column a tag keeps the width of its text. */
+.stack>.tag{justify-self:start}
+
 .tag.off{color:#596775;background:#edf1f4}
 
 .tag.pending{background:#fff2d4;color:#8d5409}
@@ -810,25 +813,73 @@ button:focus:not(:focus-visible){outline:none}
 
 .step .transcript{min-height:110px;line-height:1.55;resize:vertical;padding:13px}
 
-/* The summary: the main complaint is the largest thing in it. */
+/* The summary reads as one sheet: the main complaint, a row for each answer, the words. */
+.summary{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--paper);color:var(--profile-ink);min-width:0}
+
+.summary>section{padding:20px 22px;gap:12px}
+
+.summary>section + section{border-top:1px solid var(--line)}
+
+.summary h3{font-size:1.08rem;letter-spacing:-.02em}
+
+.summary h3 + .muted{margin-top:-8px}
+
 .summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
-.summary .complaint{background:#fffdf7;border-color:#f0d48a}
+.summary .complaint{background:#fffdf7;justify-items:start}
+
+.summary .complaint h3{font-size:.89rem;letter-spacing:0;color:#7a5410}
 
 .summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
-.summary dt{font-weight:700}
+/* Question, answer, and what can be done with the line at the end of the row. */
+.summary .line-item{grid-template-columns:minmax(0,5fr) minmax(0,7fr) auto;gap:0 20px;align-items:center;padding:13px 0}
 
-.summary ul{margin:4px 0 0;padding-inline-start:20px}
+.summary .line-item:first-child{border-top:1px solid var(--line)}
+
+.summary dt{grid-row:1/span 4;align-self:start;font-weight:400;color:var(--profile-muted);line-height:1.5}
+
+.summary dd{grid-column:2;font-weight:700;line-height:1.5}
+
+.summary dd + dd:not(.beside){margin-top:4px;font-weight:400}
+
+/* An answer in another direction still starts beside its question. */
+.summary dd{text-align:left}
+[dir=rtl] .summary dd{text-align:right}
+
+.summary dd.beside{grid-column:3;grid-row:1/span 4;margin-block:-9px}
+
+/* A note for the doctor, or the line open to be written again, takes the full row. */
+.summary dd.beside:is(:has(.line-edit),:not(:has(button))){grid-column:1/-1;grid-row:auto;margin-block:8px 0;font-weight:400}
+
+.summary .gaps{color:var(--profile-muted)}
+
+.summary .gaps ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+
+.summary .gaps li{border:1px solid var(--line);border-radius:20px;padding:4px 12px}
+
+/* With a button each, what is missing stands in rows like the answers. */
+.summary .gaps ul:has(button){display:block}
+
+.summary .gaps ul:has(button) li{border-width:1px 0 0;border-radius:0;padding:7px 0;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between}
+
+.summary .gaps .line-edit{flex-basis:100%}
 
 .summary blockquote{margin:0;padding-inline-start:12px;border-inline-start:3px solid var(--line);line-height:1.65}
 
 .summary :is(p,dd,blockquote){white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* A patient's words with their English above them. */
-.summary .spoken{display:grid;gap:8px;justify-items:start}
+.summary .spoken{display:grid;gap:6px;justify-items:start}
 
-.summary .spoken + .spoken{margin-top:12px}
+.summary .spoken + .spoken:has(p){margin-top:12px}
+
+@media(max-width:700px){.summary>section{padding:16px}
+.summary .line-item{grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+.summary :is(dt,dd){grid-column:1;grid-row:auto}
+.summary dd{margin-top:3px}
+.summary dd.beside{grid-column:2;margin-block:0}
+}
 
 .voice-box{display:flex;gap:16px;align-items:center}
 
@@ -1032,6 +1083,7 @@ nav.open a.active:after{display:none}
 .searchicon{display:none}
 .intake-page{background:#f5f9f9;border-radius:18px;border:1px solid var(--line);margin-top:18px}
 .page>.tools{flex-wrap:wrap;margin-bottom:16px}
+.page>p + .tools{margin-top:12px}
 
 /* Shown while the site serves the fictional demo database. Printed too, so a printed demo record says so. */
 .demo-banner{background:var(--ink);color:#fff;border-bottom:3px solid var(--teal);padding:10px 20px;text-align:center;font-size:.92rem;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
