@@ -1136,6 +1136,10 @@ nav{gap:15px}
 .user{gap:4px}
 .theme-toggle{width:24px}
 }
+/* Too narrow for one row: the setting stands above Listen, which keeps to the right. */
+@media(max-width:350px){.read-aloud,[dir=rtl] .read-aloud{flex-direction:column;align-items:stretch;gap:4px}
+.listen{margin-left:auto}
+}
 
 a.notify{display:block;color:inherit;border-radius:9px}
 a.notify:is(:hover,:focus-visible){background:var(--mist);color:var(--deep)}
