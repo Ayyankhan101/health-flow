@@ -56,6 +56,25 @@ export interface EnglishTranslator {
   toEnglish(request: EnglishRequest): Promise<(string | null)[]>;
 }
 
+/** A question in a doctor's own words, and the language they typed it in. */
+export interface QuestionRequest {
+  text: string;
+  from: Locale;
+}
+
+export interface TranslatedQuestion {
+  /** In all four languages; the one the doctor typed is as they typed it. */
+  text: Record<Locale, string>;
+  /** The illness or the medicine that the question names, which it must not. */
+  names: string | null;
+}
+
+export interface QuestionTranslator {
+  readonly id: string;
+  /** Throws on transport or validation failure; the doctor then types the others. */
+  translate(request: QuestionRequest): Promise<TranslatedQuestion>;
+}
+
 export interface AnthropicConfig {
   apiKey: string;
   model: string;

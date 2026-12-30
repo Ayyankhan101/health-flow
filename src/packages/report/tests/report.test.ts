@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { doctorTemplate, intakeTemplateFor } from "@/packages/clinical-protocol";
 import { initialState, applyTurn, type EngineState } from "@/packages/interview-engine";
 import { assembleReport, type UtteranceRef } from "../index";
 
@@ -162,5 +163,27 @@ describe("report assembly", () => {
     });
     const values = report.sections.flatMap((section) => section.items.map((item) => item.value));
     expect(values.join(" ")).not.toMatch(/diabetes|paracetamol|you should/i);
+  });
+});
+
+describe("a report with a doctor's own questions", () => {
+  it("holds the lines of that doctor's list, not those of the field", () => {
+    const base = intakeTemplateFor("Dentist");
+    const text = { en: "Do you smoke?", ur: "س", roman_ur: "s", ps: "س" };
+    const report = assembleReport({
+      state: initialState(
+        base.id,
+        "en",
+        doctorTemplate(base, [{ key: "own_1", text }, { key: "allergies" }]),
+      ),
+      locale: "en",
+      utterances: [],
+    });
+    const lines = report.sections
+      .filter((section) => section.section !== "G")
+      .flatMap((section) => section.items.map((item) => item.slot));
+    expect(lines).toContain("own_1");
+    expect(lines.filter((slot) => slot === "allergies")).toHaveLength(1);
+    expect(lines).not.toContain("dent_where");
   });
 });

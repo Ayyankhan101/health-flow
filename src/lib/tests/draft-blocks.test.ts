@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReportContent, ReportEntry } from "../server/reports";
-import { draftBlocks, withChanges } from "../draft-blocks";
+import { draftBlocks, lineLabel, withChanges } from "../draft-blocks";
 
 const entry = (
   overrides: Partial<ReportEntry> & Pick<ReportEntry, "slot">,
@@ -50,6 +50,38 @@ const urdu: ReportContent = {
 
 const used = (parts: { text: string; used: boolean }[]) =>
   parts.filter((part) => part.used).map((part) => part.text);
+
+describe("a line that answers a question in the doctor's own words", () => {
+  const SMOKE = {
+    en: "Do you smoke?",
+    ur: "کیا آپ سگریٹ پیتے ہیں؟",
+    roman_ur: "Kya aap cigarette peete hain?",
+    ps: "ایا تاسو سګرټ څکوئ؟",
+  };
+  const own: ReportContent = {
+    ...content,
+    questionTexts: { own_1: SMOKE },
+    items: [
+      ...content.items,
+      said("own_1", "Ten a day", "ten"),
+      entry({ slot: "own_2" }),
+    ],
+  };
+
+  it("is labelled with that question, in the reader's language", () => {
+    for (const locale of ["en", "ur", "roman_ur", "ps"] as const) {
+      expect(lineLabel(own, "own_1", locale)).toBe(SMOKE[locale]);
+      expect(
+        draftBlocks(own, locale).answers.find((line) => line.slot === "own_1")?.label,
+      ).toBe(SMOKE[locale]);
+    }
+  });
+
+  it("falls back to a general label, and leaves the other lines as they are", () => {
+    expect(lineLabel(own, "own_2", "en")).toBe("The doctor's question");
+    expect(lineLabel(own, "duration", "en")).toBe(lineLabel(content, "duration", "en"));
+  });
+});
 
 describe("the summary of a report", () => {
   it("puts the main complaint on its own, wherever the report stored it", () => {
@@ -268,7 +300,9 @@ describe("the summary in English for a doctor", () => {
     "گرد سے": "From dust",
   };
   const line = (slot: string, known: Record<string, string>) =>
-    draftBlocks(mixed, "en", "doctor", known).answers.find((entry) => entry.slot === slot)!;
+    draftBlocks(mixed, "en", "doctor", known).answers.find(
+      (entry) => entry.slot === slot,
+    )!;
 
   it("puts the English first, with the patient's words under it", () => {
     expect(line("duration", english)).toMatchObject({
@@ -300,7 +334,12 @@ describe("the summary in English for a doctor", () => {
   });
 
   it("shows a text once when its English is the same", () => {
-    const drug = { ...mixed, locale: "roman_ur" as const, originalWords: ["Panadol"], items: [] };
+    const drug = {
+      ...mixed,
+      locale: "roman_ur" as const,
+      originalWords: ["Panadol"],
+      items: [],
+    };
     const blocks = draftBlocks(drug, "en", "doctor", { Panadol: "panadol" });
     expect(blocks.wordsInEnglish).toEqual([null]);
     expect(blocks.untranslated).toBe(false);

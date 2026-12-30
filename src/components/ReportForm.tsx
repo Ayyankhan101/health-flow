@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { errorText, translator } from "@/i18n/app";
+import { lineLabel } from "@/lib/draft-blocks";
 import type { ReportContent } from "@/lib/server/reports";
-import { getSlot } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
 const t = translator("en");
@@ -74,7 +74,7 @@ export default function ReportForm({
           <div key={item.slot} className="line-item">
             <label className="field">
               <span className="row">
-                {getSlot(item.slot)?.label.en ?? item.slot}
+                {lineLabel(content, item.slot, "en")}
                 {!value && (
                   <span className="tag off">
                     {item.asked === false ? "Not asked" : t("missing")}

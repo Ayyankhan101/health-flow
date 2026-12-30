@@ -29,11 +29,19 @@ One patient's run through one intake, from their first description to the report
 _Avoid_: Session, conversation, encounter, interview session
 
 **Question bank**:
-The clinician-reviewed questions an intake may ask, in every supported language: five for the doctor's field. The common questions (how long, how bad, medicines, allergies, already seen a doctor) are asked only when a field has no five of its own; otherwise they are filled when the patient mentions them. The intake never asks a question that is not in the bank.
+The clinician-reviewed questions an intake may ask, in every supported language: five for the doctor's field. The common questions (how long, how bad, medicines, allergies, already seen a doctor) are asked only when a field has no five of its own; otherwise they are filled when the patient mentions them. Besides the bank, an intake asks only an own question of the booked doctor.
 _Avoid_: Prompt, script, flow
 
+**Own question**:
+A question in a doctor's own words, in every supported language, for the patients who book that doctor. The doctor vouches for it; it is not in the question bank. In the report its text is the label of the answer.
+_Avoid_: Custom question, personal question
+
+**Doctor's list**:
+The one to five questions a doctor asks in place of the five for their field: ready ones from the question bank, own questions, or both. An intake keeps the list it began with.
+_Avoid_: Question set, template
+
 **Read aloud**:
-A computer voice speaks the question the patient has to answer now. It speaks only questions from the bank, never the patient's words or a report.
+A computer voice speaks the question the patient has to answer now. It speaks only the intake's questions, never the patient's words or a report.
 _Avoid_: Narration, voice assistant
 
 **Not asked**:
@@ -45,7 +53,7 @@ The patient's words put into English by a computer, for the doctor. It stands be
 _Avoid_: Translated report, summary
 
 **Field**:
-The type of doctor, such as gynecologist or dentist. It decides which five questions the patient is asked. The booked doctor sets it; without a booking the patient picks it.
+The type of doctor, such as gynecologist or dentist. It decides which five questions the patient is asked, unless the booked doctor has a list of their own. The booked doctor sets the field; without a booking the patient picks it.
 _Avoid_: Department, category
 
 **Slot**:

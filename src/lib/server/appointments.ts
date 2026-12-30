@@ -346,6 +346,7 @@ export async function appointmentForReport(
 ): Promise<{
   id: string;
   startsAt: Date;
+  doctorId: string;
   doctorName: string;
   /** The doctor's field, which decides what the intake asks. */
   specialty: string;
@@ -358,6 +359,7 @@ export async function appointmentForReport(
       startsAt: appointment.startsAt,
       status: appointment.status,
       submissionId: appointment.submissionId,
+      doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
     })
@@ -369,6 +371,7 @@ export async function appointmentForReport(
   return {
     id: row.id,
     startsAt: row.startsAt,
+    doctorId: row.doctorId,
     doctorName: row.doctorName,
     specialty: row.specialty,
     open: canAddReport(row, now),

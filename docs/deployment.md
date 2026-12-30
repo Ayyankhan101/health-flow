@@ -252,6 +252,31 @@ rows written earlier stay in plain text until you run it. Do each database in th
    It stops without changing anything if the key does not open what is already stored.
 5. Sign in again as a patient, a doctor and an admin.
 
+## Going back past the doctors' own questions
+
+Migration `0017` of [ADR-0018](./adr/0018-each-doctor-their-own-questions.md) only adds, so
+an older release runs with it. That release does not know a doctor's own questions,
+though. Do this for each database, `healthflow` and `healthflow_demo`:
+
+1. Back it up.
+2. Stop the service.
+3. Close the intakes that are waiting for an answer to a doctor's list. Those patients
+   have to describe their problem again. Their first description stays in their health
+   record; the answers they had given are no longer shown:
+
+   ```sql
+   update symptom_submission set status = 'discarded', updated_at = now()
+   where status = 'in_progress' and questions is not null;
+   ```
+
+4. Start the older release.
+
+There the answer to an own question stands under the name `own_1` in place of the
+question. A sent report is not changed by it, and the newer release shows the question
+again. A finished report that is not sent yet is different: when the patient changes an
+answer in the older release, the answers to own questions leave the report, and only the
+patient's own words still hold them.
+
 ## Environment variables
 
 In production the server refuses to start, and a Vercel production build fails,

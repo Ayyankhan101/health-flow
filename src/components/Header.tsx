@@ -46,6 +46,7 @@ export default function Header({
     ["/appointments", "navAppointments"],
     ["/records", "navRecords"],
   ];
+  // A doctor's profile is in the account menu: a sixth item does not fit in the bar.
   const nav: NavItem[] =
     user?.role === "doctor"
       ? [
@@ -53,7 +54,7 @@ export default function Header({
           { href: "/appointments", label: "Appointments" },
           { href: "/patients", label: "Patients" },
           { href: "/availability", label: "Availability" },
-          { href: "/profile", label: "My profile" },
+          { href: "/questions", label: "My questions" },
         ]
       : user?.role === "admin"
         ? [
@@ -87,7 +88,7 @@ export default function Header({
 
   return (
     <header className="bar noprint">
-      <div className="wrap top">
+      <div className={nav.length > 4 ? "wrap top full" : "wrap top"}>
         <button
           type="button"
           className="phone-menu"

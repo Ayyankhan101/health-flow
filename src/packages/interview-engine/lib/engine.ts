@@ -7,10 +7,13 @@ import {
   type QuestionDefinition,
   type SlotAnswer,
   type SlotKey,
+  type TemplateDefinition,
 } from "@/packages/clinical-protocol";
 
 export interface EngineState {
   templateId: string;
+  /** The questions of this interview, when they are not simply those of `templateId`. */
+  template?: TemplateDefinition;
   locale: Locale;
   answers: Record<string, SlotAnswer>;
   askedQuestionIds: string[];
@@ -28,12 +31,22 @@ export interface ApplyTurnInput {
 /** After this many turns without a usable answer, the slot is marked not provided. */
 export const MAX_ATTEMPTS_PER_QUESTION = 2;
 
-export function initialState(templateId: string, locale: Locale): EngineState {
+/** The questions of this interview. */
+export function templateOf(state: EngineState): TemplateDefinition | undefined {
+  return state.template ?? getTemplate(state.templateId);
+}
+
+export function initialState(
+  templateId: string,
+  locale: Locale,
+  template?: TemplateDefinition,
+): EngineState {
   if (!getTemplate(templateId)) {
     throw new Error(`Unknown interview template: ${templateId}`);
   }
   return {
     templateId,
+    ...(template && { template }),
     locale,
     answers: {},
     askedQuestionIds: [],
@@ -63,7 +76,7 @@ export function askIfSatisfied(
 }
 
 export function candidateQuestions(state: EngineState): QuestionDefinition[] {
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   if (!template) return [];
   return template.questions
     .filter((question) => !question.retired && state.answers[question.slot] === undefined)
@@ -139,7 +152,7 @@ function recordAnswer(
 export function applyTurn(state: EngineState, input: ApplyTurnInput): EngineState {
   if (state.status !== "in_progress") return state;
 
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   const question = template?.questions.find((entry) => entry.id === input.questionId);
   if (!question) return state;
 
@@ -203,7 +216,7 @@ export function applyTurn(state: EngineState, input: ApplyTurnInput): EngineStat
 }
 
 export function missingCompletionSlots(state: EngineState): SlotKey[] {
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   if (!template) return [];
   return template.completionSlots.filter((slot) => {
     const answer = state.answers[slot];
@@ -222,7 +235,7 @@ export function answeredCount(state: EngineState): number {
 }
 
 export function progress(state: EngineState): { answered: number; total: number } {
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   // A branch question only counts once it is asked or answered, so the bar never
   // promises a question the patient will not get.
   const counted = (template?.questions ?? []).filter(
@@ -253,7 +266,7 @@ export interface StepBackResult {
  * forgotten. The other line would be lost without the patient knowing.
  */
 export function reopenQuestion(state: EngineState, questionId: string): StepBackResult {
-  const template = getTemplate(state.templateId);
+  const template = templateOf(state);
   const question = template?.questions.find((entry) => entry.id === questionId);
   if (state.status !== "in_progress" || !template || !question) {
     return { state, questionId: null, removedSlots: [] };

@@ -323,7 +323,7 @@ select{padding-inline-end:40px;background:white url("data:image/svg+xml,%3Csvg x
 /* The staff screens stay in English inside a right-to-left page. */
 [dir=rtl] [dir=ltr] select{background-position:right 13px center}
 
-label.field{display:grid;font-weight:700;font-size:.92rem;gap:6px;align-content:start;min-width:0}
+:is(label,div).field{display:grid;font-weight:700;font-size:.92rem;gap:6px;align-content:start;min-width:0}
 
 .field input,.field textarea,.field select{font-weight:400}
 
@@ -1031,6 +1031,17 @@ nav.open a.active:after{display:none}
 @media(min-width:891px) and (max-width:1240px){.top{gap:20px}
 nav{gap:15px}
 .user{gap:8px}
+}
+/* The doctor's menu has one item more than the others. */
+@media(min-width:891px){.top.full{gap:20px}
+.full nav{gap:clamp(12px,1.8vw,34px)}
+}
+@media(min-width:891px) and (max-width:1240px){.full .user :is(.sep,.language span,.language .chev){display:none}
+}
+@media(min-width:891px) and (max-width:1030px){.top.full{gap:12px}
+.full nav{gap:10px}
+.full nav a{font-size:.88rem}
+.full .user .profile-chevron{display:none}
 }
 @media(max-width:690px){.theme-toggle{width:28px}
 }

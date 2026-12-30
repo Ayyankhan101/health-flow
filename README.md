@@ -6,7 +6,8 @@ report, writes notes and issues a prescription. It never diagnoses or
 recommends medicine. Patients can speak instead of type, and hear each question
 read aloud, once a speech service is set (`SPEECH_PROVIDER`; `fake` is only for
 development). They can use Urdu, Roman Urdu or Pashto; the doctor reads it in English
-with the patient's own words under it. See [CONTEXT.md](./CONTEXT.md) for the
+with the patient's own words under it. Each doctor can choose or write the questions
+their own patients are asked. See [CONTEXT.md](./CONTEXT.md) for the
 language the code uses and [docs/adr/0010-srs-first-mvp.md](./docs/adr/0010-srs-first-mvp.md) for
 the scope decision.
 

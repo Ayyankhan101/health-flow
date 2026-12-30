@@ -48,7 +48,9 @@ export async function askGroq(
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error(`Groq request failed (${response.status}): ${detail.slice(0, 300)}`);
+      throw new Error(
+        `Groq request failed (${response.status}): ${detail.slice(0, 300)}`,
+      );
     }
 
     const payload = responseSchema.parse(await response.json());
@@ -57,5 +59,14 @@ export async function askGroq(
     return text;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** The message of `JSON.parse` quotes the text, which is about a patient's health. */
+export function parseTranslation(reply: string): unknown {
+  try {
+    return JSON.parse(reply);
+  } catch {
+    throw new Error("The translation is not JSON");
   }
 }

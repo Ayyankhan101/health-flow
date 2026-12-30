@@ -21,6 +21,7 @@ export async function resetDatabase(): Promise<void> {
       contact_verification,
       consultation_note, appointment, report_version, slot_value, utterance,
       symptom_submission, consent_record, availability_slot, doctor_document,
+      doctor_question_set,
       doctor_profile, patient_profile, user_session, user_account
     restart identity cascade
   `);

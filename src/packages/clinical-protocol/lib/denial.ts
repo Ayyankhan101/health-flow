@@ -184,6 +184,12 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
+/** For comparing two texts, whatever their case, spacing and punctuation. */
+export const wordsOnly = (text: string): string =>
+  normalizeText(text)
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+
 /** "No fever, cough or chest pain" denies all three, so each one gets its own "no". */
 function repeatNo(line: string): string {
   const listed = `(?:${ENGLISH_LINKS}|${ENGLISH_COMPLAINTS})`;
