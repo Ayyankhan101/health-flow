@@ -203,7 +203,7 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
         ["patient"],
       ] as (typeof GUARDED)[number],
   ),
-  ...["missed", "review", "finish", "note", "prescription"].map(
+  ...["missed", "review", "translate", "finish", "note", "prescription"].map(
     (action) =>
       [
         "appointments/[id]/[action]",
@@ -380,6 +380,7 @@ describe("doctor against doctor", () => {
       cancel: await action(world, other, live.id, "cancel"),
       missed: await action(world, other, live.id, "missed"),
       review: await action(world, other, live.id, "review", { version: 2 }),
+      translate: await action(world, other, live.id, "translate"),
       finish: await action(world, other, live.id, "finish", { notes: "x" }),
       note: await action(world, other, past.id, "note", { notes: "x" }),
       prescription: await action(world, other, past.id, "prescription", {
@@ -532,7 +533,7 @@ describe("a visit waiting for payment", () => {
 
     const refused = { status: 402, text: JSON.stringify({ error: "payment_required" }) };
     const at = { id: visit.id };
-    for (const name of ["review", "finish"]) {
+    for (const name of ["review", "translate", "finish"]) {
       const result = await call(
         token,
         actionRoute.POST,
@@ -609,6 +610,7 @@ describe("a suspended doctor and clinical content", () => {
     const token = world.token.doctorA;
     const writes = {
       review: await action(world, token, past.id, "review", { version: 2 }),
+      translate: await action(world, token, past.id, "translate"),
       finish: await action(world, token, past.id, "finish", { notes: "x" }),
       note: await action(world, token, past.id, "note", { notes: "x" }),
       prescription: await action(world, token, past.id, "prescription", {

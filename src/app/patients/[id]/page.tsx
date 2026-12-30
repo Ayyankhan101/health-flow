@@ -11,7 +11,7 @@ export default async function PatientHistory({
   params: Promise<{ id: string }>;
 }) {
   const user = await requirePage("doctor");
-  const { patient, records, shared } = await orNotFound(
+  const { patient, records, shared, canTranslate } = await orNotFound(
     patientHistory(user.id, (await params).id),
   );
 
@@ -33,6 +33,7 @@ export default async function PatientHistory({
               entry={entry}
               locale="en"
               audience="doctor"
+              canTranslate={canTranslate}
             />
           ))
         )}

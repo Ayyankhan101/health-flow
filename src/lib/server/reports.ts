@@ -10,18 +10,22 @@ import {
   type ReportKind,
 } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
+import type { English } from "@/lib/english";
 import {
   RED_FLAG_RULES,
   evaluateRedFlagsAnyLanguage,
   type Locale,
   type SlotKey,
 } from "@/packages/clinical-protocol";
+import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm";
 import { awaitsPayment } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { isUuid } from "./doctors";
+import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
+import { consumeRateLimit } from "./rate-limit";
 
 export const MAX_FIELD = 2000;
 export const MAX_REASON = 500;
@@ -162,6 +166,14 @@ export function withoutCorrections(content: ReportContent): ReportContent {
   };
 }
 
+/** The warning a report carries once these texts are read as well. */
+export function withWarning(content: ReportContent, texts: string[]): ReportContent {
+  const found = evaluateRedFlagsAnyLanguage(texts.join("\n"), content.locale);
+  return found && content.redFlag?.severity !== "emergency"
+    ? { ...content, redFlag: { ruleId: found.id, severity: found.severity } }
+    : content;
+}
+
 /**
  * Applies a person's corrections; an unchanged field keeps its origin. A doctor
  * gives a reason for every line they change.
@@ -206,14 +218,10 @@ export function applyEdits(
 
   // Every line, not only the changed ones: an English line can match a rule that the
   // patient's own words, checked when they said them, did not.
-  const written = items.flatMap((item) => item.value ?? []).join("\n");
-  const found = evaluateRedFlagsAnyLanguage(written, content.locale);
-  const redFlag =
-    found && content.redFlag?.severity !== "emergency"
-      ? { ruleId: found.id, severity: found.severity }
-      : content.redFlag;
-
-  return { ...content, items, redFlag };
+  return withWarning(
+    { ...content, items },
+    items.flatMap((item) => item.value ?? []),
+  );
 }
 
 export async function patientReport(
@@ -303,6 +311,34 @@ async function tellDoctorOfChange(tx: Tx, submissionId: string): Promise<void> {
 }
 
 /**
+ * The English of what the doctor could not read in this report, as far as it can be
+ * had now. Sending never waits for more than this one call, and never fails with it.
+ */
+async function englishForSending(
+  patientId: string,
+  submissionId: string,
+  edits: Record<string, unknown>,
+  translator: EnglishTranslator | null,
+): Promise<English> {
+  const latest = await latestVersion(db, submissionId);
+  if (!latest || !translator) return {};
+  const content = applyEdits(latest.content, edits, "patient");
+  const known = await englishOf(submissionId);
+  if (isInEnglish(content, known)) return {};
+  // The same allowance as the questions: each is a call to the same service.
+  if (!(await consumeRateLimit(`intake:${patientId}`, 40, 600)).allowed) return {};
+  try {
+    return await translateMissing(content, known, translator);
+  } catch (error) {
+    console.error(
+      "translation failed",
+      error instanceof Error ? error.message.slice(0, 80) : "unknown",
+    );
+    return {};
+  }
+}
+
+/**
  * The patient's corrections and submission, stored as a new version. Gives back the
  * warning it carries now, because the last check can raise one.
  */
@@ -310,9 +346,18 @@ export async function saveReport(
   patientId: string,
   submissionId: string,
   edits: Record<string, unknown>,
+  translator: EnglishTranslator | null = createEnglishTranslator(),
 ): Promise<{ redFlag: RedFlag | null }> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
+  // Checked again under the lock. Here it keeps words that will be refused from the AI.
+  if ((await reportHolder(patientId, submission.id)).reviewed) {
+    throw new AppError("already_reviewed", 409);
+  }
+  const made =
+    submission.status === "ready" || submission.status === "submitted"
+      ? await englishForSending(patientId, submission.id, edits, translator)
+      : {};
 
   return db.transaction(async (tx) => {
     // Read under the lock: the draft can be discarded while this save waits.
@@ -334,7 +379,9 @@ export async function saveReport(
 
     const latest = await latestVersion(tx, submission.id);
     if (!latest) throw new AppError("not_ready", 409);
-    const content = applyEdits(latest.content, edits, "patient");
+    const edited = applyEdits(latest.content, edits, "patient");
+    const english = await keepEnglish(tx, submission.id, edited, made);
+    const content = withWarning(edited, Object.values(english));
     const version = await writeVersion(tx, submission.id, "patient", patientId, content);
     await tx
       .update(symptomSubmission)

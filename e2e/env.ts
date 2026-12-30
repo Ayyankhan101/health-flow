@@ -27,6 +27,7 @@ Object.assign(process.env, {
   APP_ORIGIN: ORIGIN,
   COOKIE_SECURE: "0",
   LLM_PROVIDER: "fake",
+  ENGLISH_PROVIDER: "fake",
   SPEECH_PROVIDER: "fake",
   VERIFICATION_DELIVERY: "screen",
   PAYMENT_PROVIDER: "fake",

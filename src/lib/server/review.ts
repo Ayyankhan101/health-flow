@@ -6,12 +6,14 @@ import { awaitsPayment } from "@/packages/payments";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
+import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile } from "./profile";
 import {
   applyEdits,
   latestVersion,
   lockReport,
+  withWarning,
   writeVersion,
   type ReportContent,
 } from "./reports";
@@ -41,7 +43,7 @@ export async function paidAppointment(doctorId: string, appointmentId: string) {
  * A paid visit whose clinical content this doctor may still read. A missed visit
  * gives no standing: its report may by now be another doctor's to edit.
  */
-async function readableAppointment(doctorId: string, appointmentId: string) {
+export async function readableAppointment(doctorId: string, appointmentId: string) {
   const row = await paidAppointment(doctorId, appointmentId);
   if (row.status === "missed") throw new AppError("not_found", 404);
   return row;
@@ -83,14 +85,21 @@ export async function appointmentReport(doctorId: string, appointmentId: string)
     subjectType: "symptom_submission",
     subjectId: row.submissionId,
   });
+  const english = await englishOf(latest.row.submissionId);
   return {
     appointment: { id: row.id, startsAt: row.startsAt, status: row.status },
     patient: await getPatientProfile(row.patientId),
     reviewed: row.reviewedAt !== null,
     reviewedAt: row.reviewedAt,
     version: latest.row.version,
-    content: withOwnCorrections(latest.content, history, doctorId),
+    // The English can have come after this version was written, at the doctor's request.
+    content: withWarning(
+      withOwnCorrections(latest.content, history, doctorId),
+      Object.values(english),
+    ),
     original: history[0]!.content,
+    english,
+    canTranslate: canTranslate(),
   };
 }
 

@@ -82,10 +82,51 @@ describe("the English a doctor reads", () => {
     expect(said).toContain(message.expressions[0]!.said);
   });
 
+  // The real model gave, among others, "is vomiting" for a cough, "a runny nose" for
+  // loose stools, "chest" for the throat and "menstruation" for urine.
+  it.each([
+    ["زما زوی تبه لري او ټوخېږي", "ټوخېږي", "cough"],
+    ["وچ ټوخی لرم", "ټوخی", "cough"],
+    ["ټوخيږم", "ټوخيږم", "cough"],
+    ["کانګې کوم", "کانګې", "vomiting"],
+    ["نس ناستی مې دی", "نس ناستی", "loose stools"],
+    ["نس ناسته نه لرم", "نس ناسته", "loose stools"],
+    ["ستونی مې خوږېږي", "ستونی", "throat"],
+    ["د متیازو پر مهال سوځښت لرم", "متیازو", "urine"],
+    ["تشې متیازې مې سوځي", "تشې متیازې", "urine"],
+    ["په ډکو متیازو کې وینه ده", "ډکو متیازو", "stool"],
+    ["میاشتنی عادت مې وروسته شوی", "میاشتنی عادت", "menstrual period"],
+    ["د شپې خولې کوم", "خولې کوم", "sweating"],
+    ["زنګون مې درد کوي", "زنګون", "knee"],
+    ["لاس مې پړسېدلی دی", "پړسېدلی", "swollen"],
+    ["زنگون مې درد کوي", "زنگون", "knee"],
+    ["زنګنونه مې درد کوي", "زنګنونه", "knee"],
+    ["د زنګنو درد لرم", "زنګنو", "knee"],
+    ["په کانګو کې مې وینه وه", "کانګو", "vomiting"],
+  ])("gives the meaning of a Pashto symptom word: %s", (utterance, said, means) => {
+    const message = JSON.parse(
+      buildExtractionUserMessage(request("general.onset", "onset", utterance)),
+    ) as { expressions?: unknown };
+    expect(message.expressions).toEqual([{ said, means }]);
+  });
+
   it.each([
     "زما په زړه کې درد دی",
     "زما زړه درد کوي او بدن مې درد کوي",
     "زړه مې نه بدېږي",
+    // Words that only look like one of those above.
+    "د خولې کونج مې ټپي دی",
+    "خولې کوچني زخمونه لري",
+    "وینه مې د خولې کوي",
+    "وینه مې له خولې راځي",
+    "ډېر زنګونه مې وکړل",
+    "لویې متیازې",
+    "د کانګو ویروس",
+    "کانگو وائرس کا ڈر ہے",
+    "کانگریس",
+    "اِمتیاز صاحب نے بھیجا ہے",
+    "ایک ستون سے ٹکر لگی",
+    "یوه ستونزه لرم",
     "two days",
   ])("points to nothing when the words mean what they say: %s", (said) => {
     const message = buildExtractionUserMessage(request("general.onset", "onset", said));

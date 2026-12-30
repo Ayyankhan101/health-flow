@@ -40,6 +40,10 @@ _Avoid_: Narration, voice assistant
 A report line that is empty because the intake never asked for it. Shown to the doctor apart from "not mentioned", because it says nothing about the patient.
 _Avoid_: None, missing
 
+**English**:
+The patient's words put into English by a computer, for the doctor. It stands beside the original and never replaces it, and the patient does not see it.
+_Avoid_: Translated report, summary
+
 **Field**:
 The type of doctor, such as gynecologist or dentist. It decides which five questions the patient is asked. The booked doctor sets it; without a booking the patient picks it.
 _Avoid_: Department, category

@@ -1,8 +1,10 @@
 import { recordLabel, specialtyLabel, translator, type Audience } from "@/i18n/app";
+import type { English } from "@/lib/english";
 import type { RecordEntry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import DraftBlocks from "./DraftBlocks";
+import TranslateButton from "./TranslateButton";
 
 /**
  * One completed visit: reviewed report, notes and prescription. A doctor reads it
@@ -12,10 +14,14 @@ export default function RecordCard({
   entry,
   locale,
   audience = "patient",
+  canTranslate = false,
 }: {
-  entry: RecordEntry;
+  /** With the English when a doctor reads it; a patient has their own words. */
+  entry: RecordEntry & { english?: English };
   locale: Locale;
   audience?: Audience;
+  /** Whether a doctor can ask for the English that is missing. */
+  canTranslate?: boolean;
 }) {
   const t = translator(locale);
   const label = (key: Parameters<typeof recordLabel>[2]) =>
@@ -60,7 +66,7 @@ export default function RecordCard({
             {formatInClinicTime(entry.prescription.issuedAt.toISOString(), locale)}
           </p>
           <div className="scroll">
-            <table>
+            <table className="rx">
               <thead>
                 <tr>
                   <th>{t("medicine")}</th>
@@ -73,11 +79,19 @@ export default function RecordCard({
               <tbody>
                 {entry.prescription.items.map((item, index) => (
                   <tr key={index}>
-                    <td dir="auto">{item.medicine}</td>
-                    <td dir="auto">{item.dose}</td>
-                    <td dir="auto">{item.frequency}</td>
-                    <td dir="auto">{item.duration}</td>
-                    <td dir="auto">{item.instructions}</td>
+                    {(
+                      [
+                        [t("medicine"), item.medicine],
+                        [t("dose"), item.dose],
+                        [label("frequency"), item.frequency],
+                        [label("duration"), item.duration],
+                        [t("instructions"), item.instructions],
+                      ] as const
+                    ).map(([name, value]) => (
+                      <td key={name} data-label={name}>
+                        {value && <span dir="auto">{value}</span>}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -87,8 +101,16 @@ export default function RecordCard({
       )}
       {entry.report && (
         <details>
-          <summary>{t("reportTitle")}</summary>
-          <DraftBlocks content={entry.report} locale={locale} viewer={audience} />
+          <summary>{label("reportTitle")}</summary>
+          <DraftBlocks
+            content={entry.report}
+            locale={locale}
+            viewer={audience}
+            english={entry.english}
+            translate={
+              canTranslate && <TranslateButton appointmentId={entry.appointmentId} />
+            }
+          />
         </details>
       )}
     </article>

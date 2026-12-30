@@ -81,14 +81,16 @@ function escapeRegExp(value: string): string {
 function mentions(text: string, term: string): boolean {
   const normalized = text.normalize("NFC").toLowerCase();
   if (LATIN_TERM.test(term)) {
-    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(term)}([^a-z0-9]|$)`, "i");
+    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegExp(term)}s?([^a-z0-9]|$)`, "i");
     return pattern.test(normalized);
   }
   return normalized.includes(term.normalize("NFC").toLowerCase());
 }
 
 /** Returns the first blocked term found, or null when the text is safe. */
-export function findUnsafeContent(text: string): { term: string; kind: "diagnosis" | "drug" } | null {
+export function findUnsafeContent(
+  text: string,
+): { term: string; kind: "diagnosis" | "drug" } | null {
   for (const term of BLOCKED_DRUGS) {
     if (mentions(text, term)) {
       return { term, kind: "drug" };
@@ -104,4 +106,11 @@ export function findUnsafeContent(text: string): { term: string; kind: "diagnosi
 
 export function isSafePatientMessage(text: string): boolean {
   return findUnsafeContent(text) === null;
+}
+
+/** Every blocked term that stands in the text and not in what the text was made from. */
+export function termsAdded(text: string, source: string): string[] {
+  return [...BLOCKED_DRUGS, ...BLOCKED_DIAGNOSES].filter(
+    (term) => mentions(text, term) && !mentions(source, term),
+  );
 }

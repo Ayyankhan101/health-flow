@@ -1,5 +1,19 @@
+import { lineNeedsEnglish, needsEnglish, type English } from "@/lib/english";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
-import { getSlot, type Locale, type SlotKey } from "@/packages/clinical-protocol";
+import {
+  getSlot,
+  termsAdded,
+  type Locale,
+  type SlotKey,
+} from "@/packages/clinical-protocol";
+
+/** For a doctor: what a text in the patient's language says in English. */
+export interface InEnglish {
+  /** Null while it was not translated. */
+  text: string | null;
+  /** Illnesses and medicines that the English names and the text may not. */
+  adds: string[];
+}
 
 export interface SummaryLine {
   slot: SlotKey;
@@ -7,6 +21,8 @@ export interface SummaryLine {
   text: string;
   /** For a doctor: the patient's own words, when they differ from `text`. */
   words: string | null;
+  /** Null when the line itself is in English, and for a patient. */
+  english: InEnglish | null;
   /** False when the supporting words could not be confirmed. */
   confirmed: boolean;
 }
@@ -28,6 +44,10 @@ export interface DraftBlocks {
   notAsked: { slot: SlotKey; label: string }[];
   /** Block 3: everything the patient said, unchanged, one entry for each time they spoke. */
   words: WordPart[][];
+  /** The English of each entry of `words`; null as for a line. */
+  wordsInEnglish: (InEnglish | null)[];
+  /** For a doctor: something is not in English yet. */
+  untranslated: boolean;
 }
 
 const WORD_CHARACTER = /[\p{L}\p{M}\p{N}]/u;
@@ -110,41 +130,62 @@ export function withChanges(
  * A report as its reader sees it, the main complaint first. Everything shown is
  * something the patient said or a person wrote: the blocks only arrange it, so they
  * cannot name a condition, a medicine or a treatment the patient did not. Patients
- * read their own words; a doctor reads the English and has those words under it.
+ * read their own words; a doctor reads the English and has those words under it. A
+ * translation is only ever shown as one, and never becomes a line of the report.
  */
 export function draftBlocks(
   content: ReportContent,
   locale: Locale,
   viewer: "patient" | "doctor" = "patient",
+  english: English = {},
 ): DraftBlocks {
+  const forDoctor = viewer === "doctor";
   const labelOf = (slot: SlotKey) => getSlot(slot)?.label[locale] ?? slot;
+  const inEnglish = (text: string, needed: boolean): InEnglish | null => {
+    if (!forDoctor || !needed) return null;
+    const made = Object.hasOwn(english, text) ? english[text]! : null;
+    if (made === null) return { text: null, adds: [] };
+    return same(made, text) ? null : { text: made, adds: termsAdded(made, text) };
+  };
   const lineOf = (item: ReportEntry): SummaryLine => {
     const value = item.value!;
     // A score keeps its "/ 10", which the patient's own words seldom have.
     const own = getSlot(item.slot)?.kind === "scale" ? value : (item.quote ?? value);
-    const forDoctor = viewer === "doctor";
+    const made = inEnglish(value, lineNeedsEnglish(item, content.locale));
+    const text = made?.text ?? value;
+    // A line the patient rewrote has no quote: the line itself is what they wrote.
+    const words = item.quote ?? (made?.text ? value : null);
     return {
       slot: item.slot,
       label: labelOf(item.slot),
-      text: forDoctor ? value : own,
-      words: forDoctor && item.quote && !same(item.quote, value) ? item.quote : null,
+      text: forDoctor ? text : own,
+      words: forDoctor && words && !same(words, text) ? words : null,
+      english: made,
       confirmed: item.verified,
     };
   };
 
   const given = content.items.filter((item) => item.status === "provided" && item.value);
   const complaint = given.find((item) => item.slot === "chief_complaint");
-  const unasked = (item: ReportEntry) => viewer === "doctor" && item.asked === false;
+  const unasked = (item: ReportEntry) => forDoctor && item.asked === false;
   const missing = content.items.filter((item) => !given.includes(item));
   const named = (item: ReportEntry) => ({ slot: item.slot, label: labelOf(item.slot) });
+  const first = complaint ? lineOf(complaint) : null;
+  const answers = given.filter((item) => item !== complaint).map(lineOf);
+  const wordsInEnglish = content.originalWords.map((text) =>
+    inEnglish(text, needsEnglish(text, content.locale)),
+  );
   return {
-    complaint: complaint ? lineOf(complaint) : null,
-    answers: given.filter((item) => item !== complaint).map(lineOf),
+    complaint: first,
+    answers,
     missing: missing.filter((item) => !unasked(item)).map(named),
     notAsked: missing.filter(unasked).map(named),
     words: markedWords(
       content.originalWords,
       given.flatMap((item) => item.quote ?? []),
     ),
+    wordsInEnglish,
+    untranslated: [first?.english, ...answers.map((line) => line.english), ...wordsInEnglish]
+      .some((made) => made?.text === null),
   };
 }

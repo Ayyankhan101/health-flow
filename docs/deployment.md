@@ -128,7 +128,8 @@ One-time setup:
    `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` all set to the demo values, because
    rows are encrypted with the key present when they are written; rows written with
    any other key cannot be read in demo mode. `npm run db:seed` and
-   `scripts/demo-flood.ts` (it asks for `DEMO_FLOOD_CONFIRM`) both work this way.
+   `scripts/demo-flood.ts` (it asks for `DEMO_FLOOD_CONFIRM`) both work this way. Then
+   add the [example health records](#example-health-records).
 4. Put its URL in `~/healthflow-demo.env` as `DATABASE_URL`, and its own
    `PHONE_ENCRYPTION_KEY` and `SESSION_SECRET` in `~/healthflow-demo.keys.env`.
 5. `scripts/data-mode.sh setup` stores them on Vercel Production as the three `DEMO_*`
@@ -146,6 +147,41 @@ scripts/data-mode.sh demo --dry-run   # show the commands, change nothing
 A switch sets `DATA_MODE` on Production and redeploys the current Production
 deployment, then waits until `/api/health` reports the new mode. Vercel applies a
 changed variable only to a new deployment, so it takes a few minutes.
+
+### Example health records
+
+`scripts/demo-records.ts` adds four fictional patients, one for each language, each with
+about half a year of visits: intakes with their five questions, reviewed reports, notes,
+prescriptions, a cancelled visit, a coming visit and an unfinished intake. It needs the
+demo administrator and an approved demo doctor for each field it uses (`demo-flood.ts`
+makes both) and makes no AI call. It changes no other account; the demo doctors only get
+the times and visits of these four. A second run changes nothing
+for a patient who is complete and makes a half-made one again.
+
+| Sign in as | Language |
+| --- | --- |
+| `record.en@demo.example.test` | English |
+| `record.ur@demo.example.test` | Urdu |
+| `record.roman@demo.example.test` | Roman Urdu |
+| `record.ps@demo.example.test` | Pashto (a parent, for a child) |
+
+The password is that of the demo doctors. To see a record as a doctor does, sign in as
+`doctor01@demo.example.test`, who has a coming visit with each of them.
+
+On the live server, as root, after a backup of both databases:
+
+```sh
+healthflow-backup
+cd /srv/healthflow/current
+set -a; . /etc/healthflow/env; set +a
+runuser -u healthflow -- env HOME=/var/lib/healthflow \
+  DEMO_RECORDS_CONFIRM=this-is-a-demo-database npx tsx scripts/demo-records.ts
+```
+
+It runs only with `DATA_MODE=demo`, prints the address of the demo database first, and
+stops when that database has no demo administrator. The coming visits are about ten days
+ahead of the day it runs; after that they are in the past. The Urdu, Roman Urdu and Pashto
+texts were not checked by a native speaker, nor the medical content by a doctor.
 
 While the site is in demo mode:
 
@@ -242,7 +278,7 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. On Vercel it is set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
-| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. |
+| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. `groq` also puts the patient's words into English for the doctor; without it the doctor reads the original. |
 | `VERIFICATION_DELIVERY` | No | Off when unset or `off`; any other unknown value stops the build. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
 | `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the payment step with a simulated pay button; no money moves. Only appointments booked while it is on need paying for. |
 | `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
