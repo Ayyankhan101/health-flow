@@ -72,7 +72,7 @@ export default function RecordIntake({
           <DraftBlocks content={entry.report} locale={locale} />
         </details>
       )}
-      <div className="tools">
+      <div className="tools noprint">
         {href && (
           <Link className="btn outline" href={href}>
             {entry.status === "in_progress" ? t("continueAnswers") : t("openAnswers")}

@@ -119,7 +119,11 @@ export default function RecordCard({
             viewer={audience}
             english={entry.english}
             translate={
-              canTranslate && <TranslateButton appointmentId={entry.appointmentId} />
+              canTranslate && (
+                <span className="noprint">
+                  <TranslateButton appointmentId={entry.appointmentId} />
+                </span>
+              )
             }
           />
         </details>
