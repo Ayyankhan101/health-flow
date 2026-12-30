@@ -16,17 +16,17 @@ Drawing whole pages in the browser instead would be slower: the phone would load
 What a server page lacks is an answer in the moment of the tap. Three rules cover that:
 
 - Use `src/components/Link.tsx`, not `next/link`. It shows a thin bar at the top 0.15 s after a tap, until the new page is there. `npm run lint:boundaries` refuses a direct `next/link`.
-- A button that loads the page again keeps its "busy" state until the page is there: `router.refresh()` inside `useTransition`.
+- A button that loads the page again keeps its "busy" state until the page is there: `router.refresh()` inside `useTransition`. The older forms (`ApiForm`, `ConsultForm`, `ReportForm`) say that it is saved instead, and can be pressed again at once.
 - Never wait for a save inside that transition. It would hold up every other page change (see `src/components/useChange.ts`).
 
 ## Result (2026-12-31)
 
 A screen passes only when both LCP and load are under 3 s.
 
-- **English:** all 23 screens pass on all three networks.
+- **English:** all 23 screens measured pass on all three networks.
 - **Urdu:** the main content shows within 1.7 s everywhere. The load time fails on slow 4G for all five screens measured (3.4 to 3.6 s), and at 1 Mbps for the home page (3.4 s). What arrives last is the Urdu font. Until then the text shows in the phone's own font.
 
-Times are LCP / load in seconds, median of 3 runs (home page: 5).
+Times are LCP / load in seconds, median of 3 runs. The home page was measured once more after its hero picture was made smaller, with 5 runs in place of the script's 3.
 
 | Screen                                                      | Fast 4G               | Slow 4G                   | 1 Mbps                | Downloaded |
 | ----------------------------------------------------------- | --------------------- | ------------------------- | --------------------- | ---------- |
@@ -85,6 +85,6 @@ Starting the Urdu font earlier (`preload`) was tried and made the home page slow
 - **Connection setup.** The server was local over plain HTTP, so DNS and TLS handshakes are missing. Real times will be higher, and the narrow passes may not hold.
 - **The hosted site.** The server and database ran on the same machine, so hosting distance, cold starts and database time are not included.
 - **Real phones and mobile networks.**
-- **Pashto**, the other right-to-left language, and the other Urdu screens. `/verify` in any language.
+- **Pashto**, the other right-to-left language, and the other Urdu screens. `/verify` in any language, and the doctor's `/questions`.
 - **The video call screen.**
 - Each screen had very little data. A long records list will be heavier.
