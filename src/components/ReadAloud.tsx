@@ -95,7 +95,7 @@ export function useReadAloud(
   };
 }
 
-/** "Listen" for the question beside it, and whether the next ones are read by themselves. */
+/** Whether questions are read by themselves, and "Listen" on the right, above the microphone. */
 export default function ReadAloud({
   controls,
   disabled,
@@ -108,17 +108,6 @@ export default function ReadAloud({
   return (
     <>
       <div className="read-aloud">
-        <button
-          type="button"
-          className="listen"
-          disabled={disabled}
-          onClick={controls.onListen}
-        >
-          <span className="btn voice-btn">
-            <Icon name="sound" />
-          </span>{" "}
-          {t("listen")}
-        </button>
         <label className="check">
           <input
             type="checkbox"
@@ -128,6 +117,17 @@ export default function ReadAloud({
           />
           <span>{t("readQuestionsAloud")}</span>
         </label>
+        <button
+          type="button"
+          className="listen"
+          disabled={disabled}
+          onClick={controls.onListen}
+        >
+          {t("listen")}{" "}
+          <span className="btn voice-btn">
+            <Icon name="sound" />
+          </span>
+        </button>
       </div>
       {controls.problem && (
         <p className="error" role="alert">

@@ -895,8 +895,8 @@ button:focus:not(:focus-visible){outline:none}
 
 .voice-box textarea{flex:1;min-width:0}
 
-/* The Voice button stays on the right in right-to-left languages too. */
-[dir=rtl] .voice-box{flex-direction:row-reverse}
+/* Voice and Listen stay on the right, one above the other, in right-to-left languages too. */
+[dir=rtl] :is(.voice-box,.read-aloud,.listen){flex-direction:row-reverse}
 
 /* The microphone and the circle in "Listen". */
 .btn.voice-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:76px;height:76px;padding:0;border-radius:50%;background:#c0352b}
@@ -905,7 +905,7 @@ button:focus:not(:focus-visible){outline:none}
 .voice-btn .ic{width:34px;height:34px}
 
 /* One line on a phone too, where the text beside the box wraps instead. */
-.read-aloud{display:flex;gap:18px;align-items:center}
+.read-aloud{display:flex;gap:18px;align-items:center;justify-content:space-between}
 
 .listen{flex:none;gap:12px;font-weight:700;font-size:1.05rem}
 
@@ -995,7 +995,7 @@ button:focus:not(:focus-visible){outline:none}
 
  .step-head .tabrow button{padding:7px}
 
- .voice-box{gap:12px}
+ :is(.voice-box,.read-aloud){gap:12px}
 
  .btn.voice-btn{width:64px;height:64px}
 
@@ -1135,6 +1135,10 @@ nav{gap:15px}
 @media(max-width:370px){.top{gap:3px}
 .user{gap:4px}
 .theme-toggle{width:24px}
+}
+/* Too narrow for one row: the setting stands above Listen, which keeps to the right. */
+@media(max-width:350px){.read-aloud,[dir=rtl] .read-aloud{flex-direction:column;align-items:stretch;gap:4px}
+.listen{margin-left:auto}
 }
 
 a.notify{display:block;color:inherit;border-radius:9px}

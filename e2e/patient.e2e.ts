@@ -361,6 +361,51 @@ test("Listen is round, large and red like the microphone, which changes while it
   }
 });
 
+test("Listen stands on the right, straight above the microphone, in every language", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  for (const [locale, language, direction] of [
+    ["en", "English", "ltr"],
+    ["roman_ur", "Roman Urdu", "ltr"],
+    ["ur", "اردو", "rtl"],
+    ["ps", "پښتو", "rtl"],
+  ] as const) {
+    const say = translator(locale);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.getByRole("button", { name: language, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("dir", direction);
+    const listen = page.getByRole("button", { name: say("listen"), exact: true });
+    const microphone = page.getByRole("button", { name: say("dictate"), exact: true });
+    const setting = page.getByRole("checkbox", { name: say("readQuestionsAloud") });
+    // Other phones draw wider letters than this computer: once as they are, once wider.
+    for (const [width, spacing] of [320, 360, 390, 1280].flatMap((width) => [
+      [width, "normal"] as const,
+      [width, "0.06em"] as const,
+    ])) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((value) => {
+        for (const part of document.querySelectorAll<HTMLElement>(".read-aloud *"))
+          part.style.letterSpacing = value;
+      }, spacing);
+      const above = (await listen.locator(".voice-btn").boundingBox())!;
+      const below = (await microphone.boundingBox())!;
+      const beside = (await setting.boundingBox())!;
+      const where = `${locale} at ${width}, letters ${spacing}`;
+      expect(above.x, where).toBeCloseTo(below.x, 0);
+      expect(above.y + above.height, where).toBeLessThanOrEqual(below.y);
+      if (width > 350) expect(beside.x + beside.width, where).toBeLessThan(above.x);
+      else expect(beside.y + beside.height, where).toBeLessThanOrEqual(above.y);
+      // Nothing is pushed out of the page.
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        where,
+      ).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 /**
  * An intake whose question another tab has just answered. The page has noticed and
  * reads the draft again, which takes until `arrive` is called.
