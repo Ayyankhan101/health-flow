@@ -11,6 +11,7 @@ import {
   questionFault,
   readyQuestions,
   standardQuestions,
+  wordsOnly,
   type DoctorQuestion,
 } from "../index";
 
@@ -104,6 +105,16 @@ describe("the ready questions a doctor can pick from", () => {
         for (const locale of LOCALES) {
           expect(findUnsafeContent(text[locale]), `${key} ${locale}`).toBeNull();
         }
+      }
+    }
+  });
+
+  it("are all different, in every language", () => {
+    for (const { specialty } of SPECIALTY_QUESTIONS) {
+      const ready = readyQuestions(specialty);
+      for (const locale of LOCALES) {
+        const texts = ready.map((entry) => wordsOnly(entry.text[locale]));
+        expect(new Set(texts).size, `${specialty} ${locale}`).toBe(texts.length);
       }
     }
   });

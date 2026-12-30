@@ -14,10 +14,12 @@ import {
   evaluateRedFlagsAnyLanguage,
   findUnsafeContent,
   getSlot,
-  getTemplate,
+  OWN_SLOTS,
+  doctorTemplate,
   intakeTemplateFor,
   isLocale,
-  normalizeText,
+  wordsOnly,
+  type DoctorQuestion,
   type ExtractionResult,
   type Locale,
   type QuestionDefinition,
@@ -30,6 +32,7 @@ import {
   applyTurn,
   initialState,
   reopenQuestion,
+  templateOf,
   type EngineState,
 } from "@/packages/interview-engine";
 import {
@@ -52,6 +55,7 @@ import { appointmentForReport } from "./appointments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
+import { questionSetOf, templateOfSubmission } from "./questions";
 import { consumeRateLimit } from "./rate-limit";
 import { assertVerified } from "./verification";
 import {
@@ -114,22 +118,24 @@ async function limitModelCalls(patientId: string): Promise<void> {
 }
 
 /**
- * The questions for this patient. The booked doctor decides them; without a
- * booking, the type of doctor the patient picked does.
+ * The questions for this patient. The booked doctor decides them, with a list of their
+ * own or by their field; without a booking, the type of doctor the patient picked does.
  */
-async function templateFor(
+async function questionsFor(
   patientId: string,
   input: { appointmentId?: string; specialty?: string },
-): Promise<TemplateDefinition> {
+): Promise<{ template: TemplateDefinition; own: DoctorQuestion[] | null }> {
   const booked = input.appointmentId
     ? await appointmentForReport(patientId, input.appointmentId)
     : null;
-  return intakeTemplateFor(booked?.specialty ?? input.specialty ?? null);
+  const base = intakeTemplateFor(booked?.specialty ?? input.specialty ?? null);
+  const own = booked ? await questionSetOf(booked.doctorId) : null;
+  return { template: doctorTemplate(base, own), own };
 }
 
 /** What the description left out, in the order the doctor needs it. */
 function followUps(state: EngineState): QuestionDefinition[] {
-  const template = getTemplate(state.templateId)!;
+  const template = templateOf(state)!;
   return template.completionSlots.flatMap(
     (slot) =>
       template.questions.find(
@@ -174,7 +180,7 @@ function extractionRequest(
         label: choice.label[locale],
       })),
     },
-    allowedSlots: getTemplate(state.templateId)!
+    allowedSlots: templateOf(state)!
       .questions.filter((entry) => !entry.retired || entry.id === question.id)
       .map((entry) => ({
         key: entry.slot,
@@ -255,12 +261,6 @@ function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["up
     );
 }
 
-/** For comparing two quotes, whatever their case, spacing and punctuation. */
-const wordsOnly = (quote: string) =>
-  normalizeText(quote)
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
-    .trim();
-
 /** Files the patient's own words as the answer when nothing else could be read. */
 function verbatim(
   state: EngineState,
@@ -308,6 +308,7 @@ async function loadState(
   }
   return {
     templateId: submission.templateId,
+    template: templateOfSubmission(submission),
     locale: submission.locale,
     answers,
     askedQuestionIds: submission.askedQuestionIds,
@@ -347,10 +348,14 @@ function reportContent(
   redFlag: RedFlag | null,
 ): ReportContent {
   const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  const { questions } = templateOf(state)!;
   const asked = new Set(
-    getTemplate(state.templateId)!
-      .questions.filter((question) => state.askedQuestionIds.includes(question.id))
+    questions
+      .filter((question) => state.askedQuestionIds.includes(question.id))
       .map((question) => question.slot),
+  );
+  const own = questions.filter((question) =>
+    (OWN_SLOTS as readonly SlotKey[]).includes(question.slot),
   );
   return {
     templateId: state.templateId,
@@ -371,6 +376,11 @@ function reportContent(
     originalWords: utterances.map((entry) => entry.text),
     redFlag,
     bankVersion: BANK_VERSION,
+    ...(own.length > 0 && {
+      questionTexts: Object.fromEntries(
+        own.map((question) => [question.slot, question.text]),
+      ),
+    }),
   };
 }
 
@@ -413,7 +423,7 @@ async function draftView(submissionId: string): Promise<Draft> {
     .where(eq(symptomSubmission.id, submissionId));
   const state = await loadState(submission!);
   const utterances = await spoken(db, submissionId);
-  const template = getTemplate(submission!.templateId)!;
+  const template = templateOf(state)!;
   const question = template.questions.find(
     (entry) => entry.id === submission!.currentQuestionId,
   );
@@ -491,10 +501,10 @@ export async function startIntake(
   const consent = await requireConsent(patientId);
   await limitModelCalls(patientId);
 
-  const template = await templateFor(patientId, input);
+  const { template, own } = await questionsFor(patientId, input);
   const opening = template.questions.find((entry) => entry.slot === "chief_complaint")!;
   const utteranceId = randomUUID();
-  let state = initialState(template.id, locale);
+  let state = initialState(template.id, locale, template);
   const result = await extract(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
@@ -551,6 +561,7 @@ export async function startIntake(
           patientId,
           consentRecordId: consent.id,
           templateId: template.id,
+          questions: own,
           locale,
           status: question ? "in_progress" : "ready",
           currentQuestionId: question?.id ?? null,
@@ -592,7 +603,7 @@ export async function openQuestion(
   onScreen?: string,
 ) {
   const submission = await ownSubmission(patientId, submissionId);
-  const question = getTemplate(submission.templateId)!.questions.find(
+  const question = templateOfSubmission(submission).questions.find(
     (entry) => entry.id === submission.currentQuestionId,
   );
   if (submission.status !== "in_progress" || !question) {
@@ -641,7 +652,7 @@ export async function answerFollowUp(
       // model can spread one "nothing at all" over several, and those would then never
       // be asked. A line without a question keeps what they name, but not a mere "no".
       const spent = answered ? wordsOnly(answer?.quote ?? text) : undefined;
-      const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
+      const ownQuestion = templateOf(state)!.completionSlots;
       const spread = ({ slot, value, quote }: (typeof result.updates)[number]) =>
         wordsOnly(quote) === spent &&
         (ownQuestion.includes(slot) ||
@@ -657,7 +668,7 @@ export async function answerFollowUp(
     }
   }
   // Read on its own first: what was said, whether or not that line was filled before.
-  const heard = applyTurn(initialState(state.templateId, state.locale), {
+  const heard = applyTurn(initialState(state.templateId, state.locale, state.template), {
     questionId: question.id,
     utteranceId,
     utteranceText: text,
@@ -754,8 +765,9 @@ export async function changeAnswer(
   submissionId: string,
   slot: string,
 ): Promise<Draft> {
-  const { id, templateId } = await ownSubmission(patientId, submissionId);
-  const question = getTemplate(templateId)!.questions.find(
+  const own = await ownSubmission(patientId, submissionId);
+  const { id } = own;
+  const question = templateOfSubmission(own).questions.find(
     (entry) => entry.slot === slot,
   );
   // The whole intake starts from the main problem: that one is edited, not re-asked.

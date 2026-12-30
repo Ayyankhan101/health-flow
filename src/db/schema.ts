@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { DoctorQuestion } from "@/packages/clinical-protocol";
 import { openedText, sealedJson, sealedText } from "./sealed";
 
 /** Mirrors migrations/0011_srs_mvp.sql; the SQL owns constraints and indexes. */
@@ -96,6 +97,13 @@ export const doctorDocument = pgTable("doctor_document", {
   uploadedAt: at("uploaded_at").notNull().defaultNow(),
 });
 
+/** A doctor's own list of questions. No row: the standard ones of the field. */
+export const doctorQuestionSet = pgTable("doctor_question_set", {
+  doctorId: uuid("doctor_id").primaryKey(),
+  questions: jsonb("questions").$type<DoctorQuestion[]>().notNull(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
+});
+
 export const availabilitySlot = pgTable("availability_slot", {
   id: id(),
   doctorId: uuid("doctor_id").notNull(),
@@ -130,6 +138,8 @@ export const symptomSubmission = pgTable("symptom_submission", {
   submittedAt: at("submitted_at"),
   /** For the doctor: the patient's words and their English, as one encrypted map. */
   englishCipher: text("english_cipher"),
+  /** The list this intake began with, when its doctor had their own. */
+  questions: jsonb("questions").$type<DoctorQuestion[]>(),
 });
 
 export const utterance = pgTable("utterance", {

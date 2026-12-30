@@ -56,6 +56,11 @@ export interface ReportContent {
   originalWords: string[];
   redFlag: RedFlag | null;
   bankVersion: string;
+  /**
+   * The questions in the doctor's own words, by line: that text is the label. Kept with
+   * the report, because the doctor can replace the question afterwards.
+   */
+  questionTexts?: Partial<Record<SlotKey, Record<Locale, string>>>;
 }
 
 export interface ReportView {

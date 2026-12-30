@@ -20,7 +20,7 @@ export {
   type ReadyQuestion,
 } from "./lib/doctor-questions";
 export { SPECIALTY_QUESTIONS, type SpecialtyName } from "./lib/specialty-questions";
-export { normalizeText } from "./lib/denial";
+export { normalizeText, wordsOnly } from "./lib/denial";
 export { hasUrduLetters } from "./lib/script";
 export {
   RED_FLAG_RULES,
