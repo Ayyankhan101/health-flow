@@ -8,6 +8,7 @@ import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
 import { errorText, specialtyLabel, translator } from "@/i18n/app";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 import { requirePage } from "@/lib/server/session";
@@ -34,6 +35,7 @@ export default async function Appointments({
 async function PatientList({ patientId, locale }: { patientId: string; locale: Locale }) {
   const t = translator(locale);
   const rows = await patientAppointments(patientId);
+  const photos = await demoPhotos(rows.map((row) => row.doctorId));
 
   return (
     <div className="wrap page medium">
@@ -51,7 +53,7 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
           <article key={row.id} className="panel stack">
             <div className="spread">
               <div className="person">
-                <Avatar name={row.doctorName} />
+                <Avatar name={row.doctorName} photo={photos[row.doctorId]} />
                 <span>
                   <h3>{row.doctorName}</h3>
                   <span className="muted">{specialtyLabel(row.specialty, locale)}</span>

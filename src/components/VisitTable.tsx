@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { AppointmentStatus } from "@/db/schema";
 import type { CopyKey } from "@/i18n/app";
 import type { doctorAppointments } from "@/lib/server/appointments";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { formatInClinicTime } from "@/lib/time";
+import Avatar from "./Avatar";
 
 export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
   confirmed: { key: "statusConfirmed", tag: "tag" },
@@ -12,11 +14,12 @@ export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = 
 };
 
 /** One row per appointment, for the doctor it belongs to. */
-export default function VisitTable({
+export default async function VisitTable({
   rows,
 }: {
   rows: Awaited<ReturnType<typeof doctorAppointments>>;
 }) {
+  const photos = await demoPhotos(rows.map((row) => row.patientId));
   return (
     <div className="panel scroll">
       <table>
@@ -33,7 +36,12 @@ export default function VisitTable({
           {rows.map((row) => (
             <tr key={row.id}>
               <td>{formatInClinicTime(row.startsAt.toISOString())}</td>
-              <td>{row.patientName}</td>
+              <td>
+                <span className="person">
+                  <Avatar name={row.patientName} photo={photos[row.patientId]} />
+                  <span>{row.patientName}</span>
+                </span>
+              </td>
               <td>
                 <span className={STATUS[row.status].tag}>{row.status}</span>
               </td>

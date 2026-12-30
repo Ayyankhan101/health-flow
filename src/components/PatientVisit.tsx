@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { specialtyLabel, translator } from "@/i18n/app";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound } from "@/lib/server/page";
 import { patientVisit } from "@/lib/server/visit";
@@ -25,6 +26,7 @@ export default async function PatientVisitPage({
   const visit = await orNotFound(patientVisit(patientId, id));
   // Nothing to pay: the appointments list already has every step of the visit.
   if (!visit.hasFee) redirect("/appointments");
+  const photos = await demoPhotos([visit.doctorId]);
   const described = visit.submissionId !== null;
   const paid = !visit.awaitsPayment;
   const steps = [
@@ -40,7 +42,7 @@ export default async function PatientVisitPage({
       <h1>{t("visitTitle")}</h1>
       <div className="panel stack">
         <div className="person">
-          <Avatar name={visit.doctorName} />
+          <Avatar name={visit.doctorName} photo={photos[visit.doctorId]} />
           <span>
             <h2>{visit.doctorName}</h2>
             <span className="muted">{specialtyLabel(visit.specialty, locale)}</span>

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import ActionButton from "@/components/ActionButton";
+import Avatar from "@/components/Avatar";
 import ConsultForm from "@/components/ConsultForm";
 import DoctorReport from "@/components/DoctorReport";
 import Icon from "@/components/Icon";
 import PatientVisitPage from "@/components/PatientVisit";
 import { visitOptions } from "@/lib/server/appointments";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
 import { getPatientProfile } from "@/lib/server/profile";
@@ -39,6 +41,7 @@ export default async function Consultation({
   });
   await auditVisitRead(user.id, id);
   const history = await canReadHistory(user.id, row.patientId);
+  const photos = await demoPhotos([row.patientId]);
   const patient = report?.patient ?? (await getPatientProfile(row.patientId));
   const [note, prescription] = await Promise.all([
     latestNote(row.id),
@@ -48,7 +51,10 @@ export default async function Consultation({
 
   return (
     <div className="wrap page medium" dir="ltr">
-      <h1>{patient.fullName}</h1>
+      <div className="person">
+        <Avatar name={patient.fullName} photo={photos[row.patientId]} />
+        <h1>{patient.fullName}</h1>
+      </div>
       <p className="muted">
         {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
       </p>

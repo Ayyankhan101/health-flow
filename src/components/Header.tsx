@@ -29,7 +29,7 @@ export default function Header({
 }: {
   locale: Locale;
   theme: Theme;
-  user: { name: string; role: Role } | null;
+  user: { name: string; role: Role; photo: string | null } | null;
   notices: Notice[];
 }) {
   const t = translator(locale);
@@ -179,7 +179,7 @@ export default function Header({
               label={t("account")}
               trigger={
                 <>
-                  <Avatar name={user.name} />
+                  <Avatar name={user.name} photo={user.photo} />
                   <Icon name="down" className="chev profile-chevron" />
                 </>
               }

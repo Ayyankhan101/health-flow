@@ -27,9 +27,11 @@ export function nextSlotLabel(at: Date | null, locale: Locale): string {
 
 export default function DoctorCard({
   doctor,
+  photo,
   locale,
 }: {
   doctor: Doctor;
+  photo?: string;
   locale: Locale;
 }) {
   const t = translator(locale);
@@ -37,7 +39,7 @@ export default function DoctorCard({
   return (
     <article className="card">
       <Link className="cardlink" href={href}>
-        <Avatar name={doctor.name} />
+        <Avatar name={doctor.name} photo={photo} />
         <span>
           <strong className="name">
             {doctor.name}

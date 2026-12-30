@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import DoctorCard from "@/components/DoctorCard";
 import Icon from "@/components/Icon";
 import { CITIES, SPECIALTIES, translator, type CopyKey } from "@/i18n/app";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { listDoctors } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 import { currentUser } from "@/lib/server/session";
@@ -49,6 +50,7 @@ export default async function Home() {
   const locale = await getLocale();
   const t = translator(locale);
   const doctors = (await listDoctors({})).filter((doctor) => doctor.nextSlot).slice(0, 3);
+  const photos = await demoPhotos(doctors.map((doctor) => doctor.id));
 
   return (
     <>
@@ -189,7 +191,12 @@ export default async function Home() {
             </div>
             <div className="cards">
               {doctors.map((doctor) => (
-                <DoctorCard key={doctor.id} doctor={doctor} locale={locale} />
+                <DoctorCard
+                  key={doctor.id}
+                  doctor={doctor}
+                  photo={photos[doctor.id]}
+                  locale={locale}
+                />
               ))}
             </div>
           </section>

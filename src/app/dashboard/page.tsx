@@ -1,8 +1,10 @@
 import Link from "next/link";
+import Avatar from "@/components/Avatar";
 import Icon from "@/components/Icon";
 import VisitTable from "@/components/VisitTable";
 import { verificationReason } from "@/lib/server/admin";
 import { doctorDashboard } from "@/lib/server/dashboard";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { orNotFound } from "@/lib/server/page";
 import { requirePage } from "@/lib/server/session";
@@ -22,6 +24,7 @@ export default async function Dashboard() {
   const { today, next, toReview, toClose, coming, freeTimes } = await orNotFound(
     doctorDashboard(user.id),
   );
+  const photos = await demoPhotos(next ? [next.patientId] : []);
   const cards: [string, number, string][] = [
     ["Appointments left today", today.length, "#today"],
     ["Reports to review", toReview.length, "#review"],
@@ -49,11 +52,14 @@ export default async function Dashboard() {
       <div className="stack">
         {next && (
           <section className="panel spread">
-            <div>
-              <h2>Next: {next.patientName}</h2>
-              <p className="muted">
-                {formatInClinicTime(next.startsAt.toISOString())} (PKT)
-              </p>
+            <div className="person">
+              <Avatar name={next.patientName} photo={photos[next.patientId]} />
+              <div>
+                <h2>Next: {next.patientName}</h2>
+                <p className="muted">
+                  {formatInClinicTime(next.startsAt.toISOString())} (PKT)
+                </p>
+              </div>
             </div>
             <div className="tools">
               <Link className="btn outline" href={`/appointments/${next.id}`}>

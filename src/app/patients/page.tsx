@@ -1,5 +1,7 @@
 import Link from "next/link";
+import Avatar from "@/components/Avatar";
 import { doctorPatients } from "@/lib/server/dashboard";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { orNotFound } from "@/lib/server/page";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
@@ -12,6 +14,7 @@ const when = (time: Date | null) => (time ? formatInClinicTime(time.toISOString(
 export default async function MyPatients() {
   const user = await requirePage("doctor");
   const patients = await orNotFound(doctorPatients(user.id));
+  const photos = await demoPhotos(patients.map((patient) => patient.id));
 
   return (
     <div className="wrap page" dir="ltr">
@@ -34,7 +37,12 @@ export default async function MyPatients() {
             <tbody>
               {patients.map((patient) => (
                 <tr key={patient.id}>
-                  <td>{patient.name}</td>
+                  <td>
+                    <span className="person">
+                      <Avatar name={patient.name} photo={photos[patient.id]} />
+                      <span>{patient.name}</span>
+                    </span>
+                  </td>
                   <td>{patient.completed}</td>
                   <td>{when(patient.lastVisit)}</td>
                   <td>{when(patient.nextVisit)}</td>

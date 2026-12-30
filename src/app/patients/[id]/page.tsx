@@ -1,4 +1,6 @@
+import Avatar from "@/components/Avatar";
 import RecordCard from "@/components/RecordCard";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { orNotFound } from "@/lib/server/page";
 import { patientHistory } from "@/lib/server/records";
 import { requirePage } from "@/lib/server/session";
@@ -11,13 +13,18 @@ export default async function PatientHistory({
   params: Promise<{ id: string }>;
 }) {
   const user = await requirePage("doctor");
+  const { id } = await params;
   const { patient, records, shared, canTranslate } = await orNotFound(
-    patientHistory(user.id, (await params).id),
+    patientHistory(user.id, id),
   );
+  const photos = await demoPhotos([id]);
 
   return (
     <div className="wrap page medium" dir="ltr">
-      <h1>{patient.fullName}</h1>
+      <div className="person">
+        <Avatar name={patient.fullName} photo={photos[id]} />
+        <h1>{patient.fullName}</h1>
+      </div>
       <p className="muted">
         {shared
           ? "Completed visits with every doctor, newest first."

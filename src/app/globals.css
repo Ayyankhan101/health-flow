@@ -281,6 +281,16 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#129d91;box-sh
 
 .card .avatar,.person .avatar{width:72px;height:72px}
 
+.page>.person{color:inherit;background:none}
+
+.page>.person+p{margin-top:6px}
+
+td .person{gap:10px}
+
+tr:has(.person) td{vertical-align:middle}
+
+td .person .avatar{width:36px;height:36px;font-size:.8rem}
+
 .card .row{justify-content:start}
 
 .card .name{font-size:1.1rem;letter-spacing:-.03em;display:flex;gap:5px;align-items:center;flex-wrap:wrap}

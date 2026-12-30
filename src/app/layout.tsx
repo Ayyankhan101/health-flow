@@ -4,6 +4,7 @@ import Link from "next/link";
 import Header, { type Notice } from "@/components/Header";
 import { dataMode } from "@/db/config";
 import { noticeKey, translator } from "@/i18n/app";
+import { demoPhoto } from "@/lib/server/demo-photos";
 import { getLocale } from "@/lib/server/locale";
 import { listNotifications } from "@/lib/server/notifications";
 import { currentUser } from "@/lib/server/session";
@@ -73,7 +74,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Header
           locale={locale}
           theme={theme}
-          user={user ? { name: user.fullName, role: user.role } : null}
+          user={
+            user
+              ? { name: user.fullName, role: user.role, photo: demoPhoto(user.email) }
+              : null
+          }
           notices={notices}
         />
         <main>{children}</main>

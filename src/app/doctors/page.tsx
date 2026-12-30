@@ -2,6 +2,7 @@ import Link from "next/link";
 import DoctorCard from "@/components/DoctorCard";
 import Icon from "@/components/Icon";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
+import { demoPhotos } from "@/lib/server/demo-photos";
 import { listDoctors } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
 
@@ -18,6 +19,7 @@ export default async function Doctors({
   const locale = await getLocale();
   const t = translator(locale);
   const doctors = await listDoctors({ q, city, specialty, gender });
+  const photos = await demoPhotos(doctors.map((doctor) => doctor.id));
 
   return (
     <div className="wrap page">
@@ -71,7 +73,12 @@ export default async function Doctors({
       ) : (
         <div className="cards">
           {doctors.map((doctor) => (
-            <DoctorCard key={doctor.id} doctor={doctor} locale={locale} />
+            <DoctorCard
+              key={doctor.id}
+              doctor={doctor}
+              photo={photos[doctor.id]}
+              locale={locale}
+            />
           ))}
         </div>
       )}
