@@ -898,13 +898,16 @@ button:focus:not(:focus-visible){outline:none}
 /* The Voice button stays on the right in right-to-left languages too. */
 [dir=rtl] .voice-box{flex-direction:row-reverse}
 
-.btn.voice-btn{flex:none;width:76px;height:76px;padding:0;border-radius:50%}
+/* The microphone and the circle in "Listen". */
+.btn.voice-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:76px;height:76px;padding:0;border-radius:50%;background:#c0352b}
+.btn.voice-btn:hover:not(:disabled){background:#a02f25}
 
 .voice-btn .ic{width:34px;height:34px}
 
-.read-aloud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+/* One line on a phone too, where the text beside the box wraps instead. */
+.read-aloud{display:flex;gap:18px;align-items:center}
 
-.read-aloud .btn{min-height:44px;padding:8px 15px;font-size:.89rem}
+.listen{flex:none;gap:12px;font-weight:700;font-size:1.05rem}
 
 .read-aloud .check{align-items:center;min-height:44px;font-size:.93rem}
 
@@ -937,9 +940,9 @@ button:focus:not(:focus-visible){outline:none}
 
 .step summary{color:var(--deep)}
 
-/* The ring stays when reduced motion turns the pulse off. */
-.voice-btn.speaking{color:#fff;background:#c0352b;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
-.voice-btn.speaking:hover{background:#a02f25}
+/* Darker than at rest, and the ring stays when reduced motion turns the pulse off. */
+.btn.voice-btn.speaking{background:#8a1c14;box-shadow:0 0 0 6px rgb(192 53 43/.3);animation:listening 1.2s ease-in-out infinite}
+.btn.voice-btn.speaking:hover:not(:disabled){background:#74150e}
 
 @keyframes listening{50%{box-shadow:0 0 0 14px rgb(192 53 43/.08),0 0 24px 8px rgb(192 53 43/.45)}}
 

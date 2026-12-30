@@ -313,6 +313,54 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   expect(await soundFor()).toBe("auto");
 });
 
+test("Listen is round, large and red like the microphone, which changes while it records", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  const listen = page.getByRole("button", { name: t("listen"), exact: true });
+  /** The round part of a button: the button itself, or the circle in it. */
+  const look = (name: "listen" | "dictate" | "stopRecording") =>
+    page.getByRole("button", { name: t(name), exact: true }).evaluate((button) => {
+      const round = button.querySelector(".voice-btn") ?? button;
+      const { width, height } = round.getBoundingClientRect();
+      const { backgroundColor, borderRadius } = getComputedStyle(round);
+      return { width, height, backgroundColor, borderRadius };
+    });
+  const isRed = (color: string) => {
+    const [red, green, blue] = color.match(/\d+/g)!.map(Number);
+    return red! > 2 * green! && red! > 2 * blue!;
+  };
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  for (const [width, size, theme] of [
+    [390, 64, "light"],
+    [1280, 76, "light"],
+    [1280, 76, "dark"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    if (theme === "dark") {
+      await page.getByRole("button", { name: t("darkMode") }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    }
+    // The colour fades back after a recording.
+    await expect
+      .poll(async () => (await look("dictate")).backgroundColor)
+      .toBe((await look("listen")).backgroundColor);
+    const microphone = await look("dictate");
+    expect(await look("listen")).toEqual(microphone);
+    expect(microphone).toMatchObject({ width: size, height: size, borderRadius: "50%" });
+    expect(isRed(microphone.backgroundColor)).toBe(true);
+    // A red circle alone does not say what it does.
+    await expect(listen).toHaveText(t("listen"));
+
+    await page.getByRole("button", { name: t("dictate"), exact: true }).click();
+    await expect(page.getByRole("button", { name: t("stopRecording") })).toBeVisible();
+    const recording = async () => (await look("stopRecording")).backgroundColor;
+    await expect.poll(recording).not.toBe(microphone.backgroundColor);
+    await page.getByRole("button", { name: t("cancelRecording") }).click();
+  }
+});
+
 /**
  * An intake whose question another tab has just answered. The page has noticed and
  * reads the draft again, which takes until `arrive` is called.
