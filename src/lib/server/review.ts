@@ -9,7 +9,6 @@ import { appendAudit, appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
-import { getPatientProfile } from "./profile";
 import {
   applyEdits,
   latestVersion,
@@ -89,7 +88,6 @@ export async function appointmentReport(doctorId: string, appointmentId: string)
   const english = await englishOf(latest.row.submissionId);
   return {
     appointment: { id: row.id, startsAt: row.startsAt, status: row.status },
-    patient: await getPatientProfile(row.patientId),
     reviewed: row.reviewedAt !== null,
     reviewedAt: row.reviewedAt,
     version: latest.row.version,

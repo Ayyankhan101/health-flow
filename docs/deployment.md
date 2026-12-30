@@ -166,7 +166,8 @@ for a patient who is complete and makes a half-made one again.
 | `record.ps@demo.example.test` | Pashto (a parent, for a child) |
 
 The password is that of the demo doctors. To see a record as a doctor does, sign in as
-`doctor01@demo.example.test`, who has a coming visit with each of them.
+`doctor01@demo.example.test`, who has a coming visit with each of them. When that visit
+has ended, `doctor01` sees only their own visits (ADR 0020), so book a new one first.
 
 On the live server, as root, after a backup of both databases:
 

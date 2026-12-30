@@ -3,10 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { bookAppointment, cancelAppointment, OVERRUN_MS } from "../appointments";
+import {
+  bookAppointment,
+  cancelAppointment,
+  markMissed,
+  OVERRUN_MS,
+} from "../appointments";
 import { grantConsent, withdrawConsent } from "../consent";
 import { finishConsultation } from "../consultation";
-import { hasHistory, healthRecord, patientHistory } from "../records";
+import { updatePatientProfile } from "../profile";
+import { hasHistory, healthRecord, patientForDoctor, patientHistory } from "../records";
 import { reviewReport } from "../review";
 import {
   aPatient,
@@ -217,6 +223,54 @@ describe("how long a doctor sees the visits with other doctors", () => {
     expect(doctors(after.records)).toEqual(["Dr Second"]);
     expect(after).toMatchObject({ shared: false, consented: true });
     expect(JSON.stringify(after.records)).not.toContain("Seasonal cough");
+
+    // The audit log says which of these readings held other doctors' visits.
+    const reads = await db
+      .select({ metadata: auditEvent.metadata })
+      .from(auditEvent)
+      .where(and(eq(auditEvent.action, "record.viewed"), eq(auditEvent.actorId, second)))
+      .orderBy(auditEvent.seq);
+    expect(reads.map((read) => read.metadata)).toEqual([
+      { entries: 1, shared: true },
+      { entries: 1, shared: false },
+    ]);
+  });
+
+  it("not through a visit that was missed, whatever came before it", async () => {
+    const { patientId, first, second } = await aPatientWithTwoDoctors();
+    await aFinishedVisit(patientId, first, FIRST_VISIT);
+    await aFinishedVisit(patientId, second, SECOND_VISIT);
+    const visit = await aComingVisit(patientId, second);
+    // Inside the time in which an open visit would still show everything.
+    const ended = new Date(visit.end + 60_000);
+    expect((await patientHistory(second, patientId, ended)).records).toHaveLength(2);
+    await markMissed(second, visit.id, ended);
+    expect(doctors((await patientHistory(second, patientId, ended)).records)).toEqual([
+      "Dr Second",
+    ]);
+  });
+
+  it("and what the patient wrote in their profile about their health", async () => {
+    const { patientId, second } = await aPatientWithTwoDoctors();
+    const profile = { fullName: "Amina Khan", dateOfBirth: "1990-05-01" };
+    await updatePatientProfile(patientId, { ...profile, knownConditions: "Asthma" });
+    const visit = await aComingVisit(patientId, second);
+    const seen = (now?: Date) => patientForDoctor(second, patientId, now);
+    expect(await seen()).toMatchObject({ ...profile, knownConditions: "Asthma" });
+    expect(await seen(new Date(visit.end + OVERRUN_MS + 1))).toMatchObject({
+      ...profile,
+      knownConditions: null,
+    });
+
+    await finishConsultation(second, visit.id, { notes: "Seen." }, visit.startsAt);
+    await updatePatientProfile(patientId, {
+      ...profile,
+      knownConditions: "Something new",
+    });
+    expect(await seen()).toMatchObject({ ...profile, knownConditions: null });
+    expect(JSON.stringify(await patientHistory(second, patientId))).not.toContain(
+      "Something new",
+    );
   });
 
   it("until the call has closed, when nobody completes the visit", async () => {

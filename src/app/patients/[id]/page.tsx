@@ -29,7 +29,7 @@ export default async function PatientHistory({
         {shared
           ? "Completed visits with every doctor, newest first. Other doctors' visits close when your appointment ends."
           : consented
-            ? "Only your own completed visits are shown. Other doctors' visits are open only while you have an appointment with this patient."
+            ? "Only your own completed visits are shown. Other doctors' visits are open from the booking (and its payment, if one is due) until your appointment ends, at the latest 30 minutes after its planned time."
             : "The patient has not agreed to share earlier visits. Only your own completed visits with them are shown."}
       </p>
       <div className="stack">

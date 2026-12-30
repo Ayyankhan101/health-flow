@@ -9,6 +9,7 @@ import { bookAppointment } from "@/lib/server/appointments";
 import { finishConsultation } from "@/lib/server/consultation";
 import { freeSlots } from "@/lib/server/doctors";
 import { payForVisit } from "@/lib/server/payment";
+import { updatePatientProfile } from "@/lib/server/profile";
 import { reviewReport } from "@/lib/server/review";
 import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
 
@@ -264,7 +265,12 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await payForVisit(visit.patientId, id);
 
   await signIn(page, second.email, "/dashboard");
+  await updatePatientProfile(visit.patientId, {
+    fullName: visit.name,
+    knownConditions: "ZQKNOWN since childhood",
+  });
   await page.goto(`/appointments/${id}`);
+  await expect(page.getByText("ZQKNOWN since childhood")).toBeVisible();
   await page.getByRole("link", { name: "Patient history" }).click();
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText(/close when your appointment ends/)).toBeVisible();
@@ -274,6 +280,8 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await page.getByLabel("Consultation notes").fill("ZQSECOND notes.");
   await page.getByRole("button", { name: "Complete the consultation" }).click();
   await expect(page.getByText("Consultation completed.")).toBeVisible();
+  await expect(page.getByText("Shown only until the appointment ends.")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("ZQKNOWN");
   await page.goto(`/patients/${visit.patientId}`);
   await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
   await expect(page.getByText(/Only your own completed visits are shown/)).toBeVisible();

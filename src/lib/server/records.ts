@@ -19,7 +19,7 @@ import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
-import { getPatientProfile } from "./profile";
+import { getPatientProfile, type PatientProfile } from "./profile";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
@@ -47,8 +47,8 @@ async function recordedReport(submissionId: string): Promise<ReportContent | nul
 
 /**
  * What a doctor reads of a patient's past: completed consultations, newest first,
- * never one still waiting for payment. Other doctors' consultations are in it only
- * while the patient's consent to sharing them stands.
+ * never one still waiting for payment. Other doctors' consultations are in it only when
+ * `shared`, which `sharesHistory` decides.
  */
 async function entries(
   patientId: string,
@@ -314,6 +314,20 @@ export async function sharesHistory(
 }
 
 /**
+ * The patient's profile as this doctor may read it. Known conditions are health history
+ * that the patient goes on editing, so they too close with the doctor's visit.
+ */
+export async function patientForDoctor(
+  doctorId: string,
+  patientId: string,
+  now: Date = new Date(),
+): Promise<Omit<PatientProfile, "knownConditions"> & { knownConditions: string | null }> {
+  const profile = await getPatientProfile(patientId);
+  if (await hasOpenVisit(doctorId, patientId, now)) return profile;
+  return { ...profile, knownConditions: null };
+}
+
+/**
  * Whether the history page has a completed visit to show this doctor: their own, or
  * any while the others are shared. It counts rows and reads nothing clinical.
  */
@@ -350,8 +364,7 @@ export async function patientHistory(
   if (!(await canReadHistory(doctorId, patientId))) {
     throw new AppError("not_found", 404);
   }
-  const consented = Boolean(await activeConsent(patientId));
-  const shared = consented && (await hasOpenVisit(doctorId, patientId, now));
+  const shared = await sharesHistory(doctorId, patientId, now);
   const records = await entries(patientId, doctorId, shared);
   await appendAudit({
     actorType: "doctor",
@@ -362,10 +375,11 @@ export async function patientHistory(
     metadata: { entries: records.length, shared },
   });
   return {
-    patient: await getPatientProfile(patientId),
+    patient: await patientForDoctor(doctorId, patientId, now),
     records,
     shared,
-    consented,
+    /** Says which of the two reasons keeps other doctors' visits closed. */
+    consented: Boolean(await activeConsent(patientId)),
     canTranslate: canTranslate(),
   };
 }
