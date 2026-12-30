@@ -1,10 +1,12 @@
 /*
  * The HealthFlow design: tokens, layout and components from the approved HTML
- * prototype. This file is the light theme; dark.css holds the dark one. DM Sans is under the SIL Open Font License
- * (public/fonts/DM-Sans-LICENSE.txt).
+ * prototype. This file is the light theme; dark.css holds the dark one. DM Sans and Noto Naskh Arabic are under
+ * the SIL Open Font License (the LICENSE files in public/fonts). Noto Naskh Arabic is cut down to the letters of
+ * Urdu, Pashto and the languages near them; docs/performance.md says how.
  */
-@font-face{font-family:DM;src:url(/fonts/dm-sans-400.woff) format("woff");font-weight:400;font-display:swap}
-@font-face{font-family:DM;src:url(/fonts/dm-sans-700.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:DM;src:url(/fonts/dm-sans-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(/fonts/dm-sans-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:url(/fonts/noto-naskh-arabic.woff2) format("woff2");font-weight:400 700;font-display:swap}
 
 :root{color-scheme:light;color-scheme:only light;--paper:#fff;--profile-ink:#202c2a;--profile-muted:#485d59;--profile-accent:#00695e;--ink:#102b43;--muted:#50677a;--teal:#008375;--deep:#006b61;--mist:#e7f8f4;--line:#dce7ea;--lite:#f5f9fa;--purple:#6454bc;--red:#b43837;--max:1200px;--shadow:0 12px 38px #13374d1a}
 
@@ -497,6 +499,15 @@ summary{font-weight:700;cursor:pointer}
 to{opacity:1;translate:0 0}
 }
 
+/* Shown by Link and Header while a page loads. It waits a moment, so a quick page does not flash it. */
+.page-loading{position:fixed;inset:0 0 auto;width:auto;height:4px;margin:0;border:0;padding:0;z-index:100;background:var(--teal);box-shadow:0 1px #ffffffd9;pointer-events:none;transform-origin:left;animation:page-loading 6s cubic-bezier(.1,.7,.2,1) .15s both}
+
+[dir=rtl] .page-loading{transform-origin:right}
+
+@keyframes page-loading{from{transform:scaleX(0)}to{transform:scaleX(.95)}}
+
+@keyframes page-loading-still{from{opacity:0}}
+
 @media(max-width:1180px){
 .top{gap:3vw}
 nav{gap:2vw}
@@ -614,7 +625,7 @@ nav{display:none}
 .popular :is(a,button){font-size:.79rem;padding:6px 10px}
 .services{gap:10px}
 .service{min-height:143px;border-radius:15px;align-items:center;padding:10px 5px 14px;text-align:center;justify-content:center;gap:8px}
-.service img{position:static;height:auto;width:68%;max-width:82px;order:-1}
+.service img{position:static;height:auto;aspect-ratio:1;width:68%;max-width:82px;order:-1}
 .service h3{font-size:.97rem;max-width:125px;line-height:1.2}
 .service .call,.service p{display:none}
 .section-top{margin-bottom:18px}
@@ -683,6 +694,7 @@ nav{display:none}
 }
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}
+.page-loading{animation:page-loading-still 1ms .15s both!important}
 }
 
 @media print{.bar,footer,main:has(~dialog[open]),.modal-head button,.modal .tools{display:none!important}

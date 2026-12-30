@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import ApiForm from "@/components/ApiForm";
 import DocumentUpload from "@/components/DocumentUpload";
+import Link from "@/components/Link";
 import WholeRecord from "@/components/WholeRecord";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
 import { verificationReason } from "@/lib/server/admin";

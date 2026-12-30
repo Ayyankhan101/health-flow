@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
@@ -20,10 +19,12 @@ import {
 } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
+import Link, { LoadingBar } from "./Link";
 import ReadAloud, { useReadAloud } from "./ReadAloud";
 import RedFlagNotice from "./RedFlagNotice";
 import { send } from "./request";
 import { pageAfterSubmit, submitReport } from "./submit-report";
+import { useChange } from "./useChange";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
 
@@ -634,19 +635,17 @@ function Step({
 }
 
 function Languages({ locale }: { locale: Locale }) {
-  const router = useRouter();
+  const { loading, change } = useChange();
   return (
     <div className="tabrow">
+      {loading && <LoadingBar />}
       {LOCALES.map((entry) => (
         <button
           key={entry}
           type="button"
           className={entry === locale ? "on" : ""}
           aria-pressed={entry === locale}
-          onClick={async () => {
-            await send("/api/locale", { locale: entry });
-            router.refresh();
-          }}
+          onClick={() => change("/api/locale", { locale: entry })}
         >
           {LANGUAGE_NAMES[entry]}
         </button>

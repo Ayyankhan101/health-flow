@@ -1,9 +1,9 @@
-import Link from "next/link";
 import type { AppointmentStatus } from "@/db/schema";
 import { specialtyLabel, translator, type CopyKey } from "@/i18n/app";
 import type { RecordAppointment as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
+import Link from "./Link";
 
 export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
   confirmed: { key: "statusConfirmed", tag: "tag" },

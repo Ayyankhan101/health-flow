@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { visitOptions } from "@/lib/server/appointments";
 import { formatInClinicTime } from "@/lib/time";
 import Icon from "./Icon";
+import Link from "./Link";
 import RefreshAt from "./RefreshAt";
 
 /**

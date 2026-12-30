@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { errorText, translator } from "@/i18n/app";
@@ -10,6 +9,7 @@ import type { BookedAppointment } from "@/lib/visit-for-answers";
 import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
+import Link from "./Link";
 import { pageAfterSubmit, submitReport } from "./submit-report";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";

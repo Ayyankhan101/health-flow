@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { activityCounts } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 import { clinicDayKey } from "@/lib/time";

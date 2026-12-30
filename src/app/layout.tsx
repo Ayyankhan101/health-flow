@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import Header, { type Notice } from "@/components/Header";
+import Link from "@/components/Link";
 import { dataMode } from "@/db/config";
 import { noticeKey, translator } from "@/i18n/app";
 import { demoPhoto } from "@/lib/server/demo-photos";
@@ -58,14 +58,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       dir={isRtl(locale) ? "rtl" : "ltr"}
       data-theme={theme}
     >
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body data-role={user?.role}>
         {demo && (
           <div className="demo-banner" role="note">

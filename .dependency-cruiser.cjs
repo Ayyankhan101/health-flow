@@ -43,6 +43,14 @@ module.exports = {
       to: { path: `^${R}/[^/]+/tests/` },
     },
     {
+      name: "links-show-loading",
+      comment:
+        "Use src/components/Link: a plain next/link gives no sign that a tap was heard.",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/components/Link[.]tsx$" },
+      to: { path: "next/link" },
+    },
+    {
       name: "no-circular",
       comment: "No dependency cycles.",
       severity: "error",

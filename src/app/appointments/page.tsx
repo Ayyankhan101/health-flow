@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
+import Link from "@/components/Link";
 import ListLimit from "@/components/ListLimit";
 import RefreshAt from "@/components/RefreshAt";
 import VisitTable, { STATUS } from "@/components/VisitTable";

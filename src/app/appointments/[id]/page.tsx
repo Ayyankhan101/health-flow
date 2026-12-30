@@ -1,9 +1,9 @@
-import Link from "next/link";
 import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import ConsultForm from "@/components/ConsultForm";
 import DoctorCall from "@/components/DoctorCall";
 import DoctorReport from "@/components/DoctorReport";
+import Link from "@/components/Link";
 import PatientVisitPage from "@/components/PatientVisit";
 import { callOpensAt } from "@/lib/server/appointments";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";

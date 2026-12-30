@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { specialtyLabel, translator } from "@/i18n/app";
 import type { DoctorCard as Doctor } from "@/lib/server/doctors";
 import { addClinicDays, clinicClock, clinicDayKey, formatClinicDay } from "@/lib/time";
@@ -6,6 +5,7 @@ import type { Locale } from "@/packages/clinical-protocol";
 import Avatar from "./Avatar";
 import BookVisit from "./BookVisit";
 import Icon from "./Icon";
+import Link from "./Link";
 
 export function nextSlotLabel(at: Date | null, locale: Locale): string {
   const t = translator(locale);

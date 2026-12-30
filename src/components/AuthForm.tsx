@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CITIES, errorText, SPECIALTIES, translator } from "@/i18n/app";
 import { signInPath } from "@/lib/next-path";
 import type { Locale } from "@/packages/clinical-protocol";
+import Link from "./Link";
 import { send } from "./request";
 
 const URLS = {

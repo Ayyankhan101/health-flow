@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { Role } from "@/db/schema";
 import { translator } from "@/i18n/app";
 import { isRtl, type Locale } from "@/packages/clinical-protocol";
 import type { ReactNode } from "react";
+import Link from "./Link";
 
 /**
  * What a person reads when a page is missing or has failed: one sentence and the ways

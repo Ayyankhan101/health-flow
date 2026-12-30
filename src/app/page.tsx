@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import DoctorCard from "@/components/DoctorCard";
 import Icon from "@/components/Icon";
+import Link from "@/components/Link";
 import { CITIES, SPECIALTIES, translator, type CopyKey } from "@/i18n/app";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { listDoctors } from "@/lib/server/doctors";
@@ -77,7 +77,14 @@ export default async function Home() {
               </svg>
             ))}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="model" src="/img/hero.webp" alt="" />
+            <img
+              className="model"
+              src="/img/hero.webp"
+              srcSet="/img/hero-560.webp 560w, /img/hero.webp 880w"
+              sizes="(max-width: 640px) 180px, 343px"
+              fetchPriority="high"
+              alt=""
+            />
             <div className="proof">
               <span className="shield">
                 <Icon name="shield" />
@@ -146,7 +153,7 @@ export default async function Home() {
                 <Icon name="right" className="right" />
               </span>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={service.image} alt="" />
+              <img src={service.image} alt="" loading="lazy" />
             </Link>
           ))}
         </section>
@@ -171,7 +178,7 @@ export default async function Home() {
                   style={{ "--tint": entry.tint } as React.CSSProperties}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={entry.image} alt="" />
+                  <img src={entry.image} alt="" loading="lazy" />
                 </span>
                 <span className="spec-long">{entry.label[locale]}</span>
                 <span className="spec-short">{entry.short[locale]}</span>

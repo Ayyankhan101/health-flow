@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { specialtyLabel, translator } from "@/i18n/app";
 import { demoPhotos } from "@/lib/server/demo-photos";
@@ -8,6 +7,7 @@ import { patientVisit } from "@/lib/server/visit";
 import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import Link from "./Link";
 import PayButton from "./PayButton";
 import { STATUS } from "./RecordAppointment";
 import RefreshAt from "./RefreshAt";

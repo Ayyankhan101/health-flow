@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { errorText, translator } from "@/i18n/app";
 import { signInPath } from "@/lib/next-path";
 import { addClinicDays, clinicClock, clinicDayKey, formatClinicDay } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import Icon from "./Icon";
+import Link, { LoadingBar } from "./Link";
 import Modal from "./Modal";
 import { send } from "./request";
 
@@ -43,6 +43,7 @@ export default function BookVisit({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [done, setDone] = useState(false);
+  const [loading, startLoading] = useTransition();
 
   const moving = appointmentId !== undefined;
   const label = moving ? t("reschedule") : t("bookVisit");
@@ -70,7 +71,7 @@ export default function BookVisit({
 
   function close() {
     setOpen(false);
-    if (done) router.refresh();
+    if (done) startLoading(() => router.refresh());
   }
 
   async function confirm() {
@@ -115,6 +116,7 @@ export default function BookVisit({
       <button type="button" className={className} onClick={start}>
         {label}
       </button>
+      {loading && <LoadingBar />}
       {open && (
         <Modal title={t("chooseTime")} closeLabel={t("close")} onClose={close}>
           <h3>{doctorName}</h3>
@@ -128,9 +130,9 @@ export default function BookVisit({
               <p className="success" role="status">
                 {t("booked")}
               </p>
-              <Link className="btn" href="/appointments" onClick={() => setOpen(false)}>
+              <button type="button" className="btn" onClick={close}>
                 {t("navAppointments")}
-              </Link>
+              </button>
             </>
           ) : !times ? (
             !problem && <p className="muted">{t("working")}</p>

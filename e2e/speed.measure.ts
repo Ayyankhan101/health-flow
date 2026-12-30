@@ -53,7 +53,7 @@ async function open(
   cdp.on("Network.loadingFinished", (event) => (bytes += event.encodedDataLength));
   let scriptFont = false;
   page.on("requestfinished", (request) => {
-    if (request.url().startsWith("https://fonts.gstatic.com/")) scriptFont = true;
+    if (request.url().includes("/fonts/noto-naskh-arabic")) scriptFont = true;
   });
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
