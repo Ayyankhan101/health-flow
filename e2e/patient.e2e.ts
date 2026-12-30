@@ -306,26 +306,23 @@ test("questions are read aloud, but never into a recording", async ({ page }) =>
   expect(await soundFor()).toBe("auto");
 });
 
-test("a page that is out of date lets go of the microphone, and Listen catches up", async ({
-  page,
-}) => {
+/**
+ * An intake whose question another tab has just answered. The page has noticed and
+ * reads the draft again, which takes until `arrive` is called.
+ */
+async function aPageLeftBehind(page: Page) {
   await page.addInitScript(() => {
     const tracks: MediaStreamTrack[] = [];
-    Object.assign(window, { tracks });
+    Object.assign(window, { tracks, permission: Promise.resolve() });
     const devices = navigator.mediaDevices;
     const open = devices.getUserMedia.bind(devices);
     devices.getUserMedia = async (wanted) => {
+      await (window as never as { permission: Promise<void> }).permission;
       const stream = await open(wanted);
       tracks.push(...stream.getTracks());
       return stream;
     };
   });
-  const microphones = () =>
-    page.evaluate(() =>
-      (window as never as { tracks: MediaStreamTrack[] }).tracks.map(
-        (track) => track.readyState,
-      ),
-    );
   await registerAndVerify(page);
   await page.goto("/intake");
   await page.getByRole("checkbox", { name: t("consentLabel") }).check();
@@ -346,28 +343,105 @@ test("a page that is out of date lets go of the microphone, and Listen catches u
     .filter({ hasText: errorText("en", "stale_question") });
 
   const first = await answerInOtherTab("Two weeks");
-  // The page is read again slowly, and the patient is already speaking.
-  let arrive = () => {};
-  const slowly = new Promise<void>((resolve) => (arrive = resolve));
+  let release = () => {};
+  const slowly = new Promise<void>((resolve) => (release = resolve));
   await page.route(/\/intake\?_rsc=/, async (route) => {
     await slowly;
     await route.continue();
   });
-  await page.locator("#follow-up-answer").fill("Three weeks");
+  const answer = page.locator("#follow-up-answer");
+  await answer.fill("Three weeks");
   await page.getByRole("button", { name: t("send"), exact: true }).click();
   await expect(outOfDate).toBeVisible();
-  await page.getByRole("button", { name: t("dictate"), exact: true }).click();
-  await expect(page.getByRole("button", { name: t("stopRecording") })).toBeVisible();
-  expect(await microphones()).toEqual(["live"]);
-  arrive();
-  await expect(question).not.toHaveText(first);
-  await expect.poll(microphones).toEqual(["ended"]);
-  await expect(page.locator("#follow-up-answer")).toHaveValue("");
+  return {
+    question,
+    answer,
+    answerInOtherTab,
+    outOfDate,
+    speak: page.getByRole("button", { name: t("dictate"), exact: true }),
+    stop: page.getByRole("button", { name: t("stopRecording") }),
+    microphones: () =>
+      page.evaluate(() =>
+        (window as never as { tracks: MediaStreamTrack[] }).tracks.map(
+          (track) => track.readyState,
+        ),
+      ),
+    arrive: async () => {
+      release();
+      await expect(question).not.toHaveText(first);
+    },
+  };
+}
 
-  const second = await answerInOtherTab("Still two weeks");
+test("a page that is out of date lets go of the microphone, and Listen catches up", async ({
+  page,
+}) => {
+  const left = await aPageLeftBehind(page);
+  await left.speak.click();
+  await expect(left.stop).toBeVisible();
+  expect(await left.microphones()).toEqual(["live"]);
+  await left.arrive();
+  await expect.poll(left.microphones).toEqual(["ended"]);
+  await expect(left.answer).toHaveValue("");
+
+  const second = await left.answerInOtherTab("Still two weeks");
   await page.getByRole("button", { name: t("listen"), exact: true }).click();
-  await expect(outOfDate).toBeVisible();
-  await expect(question).not.toHaveText(second);
+  await expect(left.outOfDate).toBeVisible();
+  await expect(left.question).not.toHaveText(second);
+});
+
+test("words still being written out do not land under the next question", async ({
+  page,
+}) => {
+  const left = await aPageLeftBehind(page);
+  let written = () => {};
+  const slowly = new Promise<void>((resolve) => (written = resolve));
+  await page.route(
+    "**/api/intake/transcribe",
+    async (route) => {
+      await slowly;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await left.speak.click();
+  await page.waitForTimeout(500);
+  await left.stop.click();
+  await left.arrive();
+  await left.speak.click();
+  await expect(left.stop).toBeVisible();
+  const late = page.waitForResponse("**/api/intake/transcribe");
+  written();
+  await late;
+  await page.waitForTimeout(300);
+  await expect(left.answer).toHaveValue("");
+  // It still records for this question, and says so.
+  await expect(left.stop).toBeVisible();
+  expect(await left.microphones()).toEqual(["ended", "live"]);
+  await left.stop.click();
+  await expect(left.answer).toHaveValue("mock transcript");
+});
+
+test("a microphone allowed too late does not record beside the next one", async ({
+  page,
+}) => {
+  const left = await aPageLeftBehind(page);
+  await page.evaluate(() => {
+    const permission = new Promise<void>((allow) => Object.assign(window, { allow }));
+    Object.assign(window, { permission });
+  });
+  await left.speak.click();
+  await left.arrive();
+  await left.speak.click();
+  await page.evaluate(() => (window as never as { allow: () => void }).allow());
+  await expect(left.stop).toBeVisible();
+  await expect
+    .poll(async () => (await left.microphones()).sort())
+    .toEqual(["ended", "live"]);
+  await page.waitForTimeout(300);
+  await left.stop.click();
+  await expect(left.answer).toHaveValue("mock transcript");
+  expect(await left.microphones()).toEqual(["ended", "ended"]);
 });
 
 test("a second tab does not answer a question twice", async ({ page }) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { errorText, LANGUAGE_NAMES, translator } from "@/i18n/app";
 import { withRecording } from "@/lib/voice-text";
 import type { Locale } from "@/packages/clinical-protocol";
@@ -32,24 +32,21 @@ export function useVoice(
   // What the last recording put in the open box, so it can be recorded again.
   const [said, setSaid] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
-  const cancelled = useRef(false);
-  const gone = useRef(false);
+  // The press of the button that counts. What is still on its way for an earlier one,
+  // such as a permission or a transcript, is dropped when it arrives.
+  const press = useRef<object | null>(null);
 
-  // Leaving the page turns the microphone off, and that clip is sent nowhere.
-  useEffect(() => {
-    gone.current = false;
-    return () => {
-      gone.current = true;
-      if (recorder.current?.state === "recording") recorder.current.stop();
-    };
-  }, []);
-
-  // Reset while the microphone was on: the page moved to another question. Nothing
-  // would show that it still listens, so it stops and the clip is sent nowhere.
-  useEffect(() => {
-    if (state !== "idle") return;
-    cancelled.current = true;
+  /** Turns the microphone off, and sends that clip nowhere. */
+  const drop = () => {
+    press.current = null;
     if (recorder.current?.state === "recording") recorder.current.stop();
+  };
+  // Leaving the page.
+  useEffect(() => drop, []);
+  // Cancelled, or reset because the page moved to another question: nothing would show
+  // that it still listens. Before the screen changes, so before a next press.
+  useLayoutEffect(() => {
+    if (state === "idle") drop();
   }, [state]);
 
   /** Back to how a new, empty box finds it. */
@@ -68,13 +65,17 @@ export function useVoice(
     setProblem("");
     // Set before the first wait, so a second press cannot start a second recording.
     setState("starting");
-    cancelled.current = false;
-    if (!(await allowed())) return setState("idle");
+    const mine = {};
+    press.current = mine;
+    const dropped = () => press.current !== mine;
+    const permitted = await allowed();
+    if (dropped()) return;
+    if (!permitted) return setState("idle");
     let stream: MediaStream | undefined;
     const microphoneOff = () => stream?.getTracks().forEach((track) => track.stop());
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (gone.current || cancelled.current) return microphoneOff();
+      if (dropped()) return microphoneOff();
       // Speech needs little: two minutes stays about 1 MB, well under the cap.
       const media = new MediaRecorder(stream, { audioBitsPerSecond: 64_000 });
       const chunks: Blob[] = [];
@@ -83,9 +84,7 @@ export function useVoice(
       media.onstop = async () => {
         window.clearTimeout(limit);
         microphoneOff();
-        if (gone.current) return;
-        // The clip is sent nowhere, and the box stays as it was.
-        if (cancelled.current) return setState("idle");
+        if (dropped()) return;
         setState("transcribing");
         const clip = new Blob(chunks, { type: media.mimeType });
         const result = await send<{ text: string }>(
@@ -100,7 +99,7 @@ export function useVoice(
           // Missing before Safari 16 and Chrome 103: those wait without a limit.
           AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
         );
-        if (cancelled.current) return;
+        if (dropped()) return;
         if (!result.ok) {
           setState("idle");
           refused(result.code);
@@ -116,15 +115,10 @@ export function useVoice(
       setState("recording");
     } catch {
       microphoneOff();
+      if (dropped()) return;
       setState("idle");
       setProblem(translator(locale)("micUnavailable"));
     }
-  }
-
-  function cancel() {
-    if (recorder.current?.state !== "recording") return;
-    cancelled.current = true;
-    recorder.current.stop();
   }
 
   return {
@@ -139,7 +133,7 @@ export function useVoice(
       length: value.length,
       problem,
       onPress: () => dictate(write),
-      onCancel: cancel,
+      onCancel: () => setState("idle"),
       // Edited since: the new recording could not find its place, and would be added.
       onAgain: said && value.includes(said) ? () => dictate(write, said) : undefined,
       onClear: () => {

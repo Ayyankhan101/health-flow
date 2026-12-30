@@ -37,6 +37,7 @@ import {
   FakeLlmProvider,
   createLlmProvider,
   holdsYesOrNo,
+  namesSomething,
   saysNumber,
   type ExtractionRequest,
   type LlmProvider,
@@ -206,69 +207,46 @@ async function extract(
   }
 }
 
-/**
- * How patients speak of what a doctor must not read a false "none" about, for
- * `namesIt`. "Doctor" is not in it: many say it to be polite. These lists were not
- * checked by a native speaker yet; a missing word leaves the line open, never wrong.
- */
-const TOPIC: Partial<Record<SlotKey, RegExp>> = {
-  current_medicines:
-    /medic|tablet|pill|\b(?:take|taking|leta|leti|le rah[aei])\b|dawa|goli|دوا|ادویات|گولی|لیتا|لیتی|لے رہ|درمل|ګول|اخلم|خورم/,
-  allergies: /al+erg|الرج|الرژ|حساسیت/,
-  past_conditions: /illness|disease|condition|\bill\b|bimar|beemar|بیمار|مرض|ناروغ/,
-  prior_consultation:
-    /\b(?:seen|visited|went|gone|consulted)\b|dikha|mashwar|دکھا|مشور|کتلی|تللی/,
-};
-/** Words of a value that say nothing about what it is about. */
-const VAGUE = new Set(
-  (
-    "yes not none nothing never any anything has have had been does doing the and for but " +
-    "with from this that these those like such other else known problem problems doctor"
-  ).split(" "),
-);
-
-/** In a first description it names the line: nobody asked anything to be polite about. */
-const DOCTOR = /doctor|daktar|ڈاکٹر|ډاکټر/;
-
-/** Whether a quote speaks of its line, or of something that the value names. */
-function namesIt(
-  { slot, value, quote }: ExtractionResult["updates"][number],
-  asked: SlotKey,
-): boolean {
-  const said = wordsOnly(quote);
-  return (
-    TOPIC[slot]!.test(said) ||
-    (slot === "prior_consultation" && asked === "chief_complaint" && DOCTOR.test(said)) ||
-    wordsOnly(String(value))
-      .split(" ")
-      .some(
-        (word) =>
-          word.length > 2 && !VAGUE.has(word) && ` ${said} `.includes(` ${word} `),
-      )
-  );
-}
+/** What a doctor must not read a false "none" about. */
+const NEVER_ASSUMED: readonly SlotKey[] = [
+  "current_medicines",
+  "allergies",
+  "past_conditions",
+  "prior_consultation",
+];
 
 /**
- * Drops what a model may not add: an unsupported score, a name of its own, or a "none"
- * from words about something else. Only the line that was asked takes a mere "no".
+ * The lines a model filed with no more than a yes or a no, while the patient was asked
+ * something else and will not be asked this. What the "no" was about cannot be told from
+ * the words in every language, so such a line stays "not asked", also when it was right:
+ * "none" then always means that the patient answered that question. A line that does have
+ * its own question keeps it, unless the same words fill another line too: one "nothing
+ * else" would answer them all, and none would be asked.
  */
-function trustworthy(
+const guessedNone = (
   updates: ExtractionResult["updates"],
   asked: SlotKey,
-): ExtractionResult["updates"] {
+  ownQuestion: readonly SlotKey[],
+): ExtractionResult["updates"] =>
+  updates.filter(
+    ({ slot, value, quote }) =>
+      slot !== asked &&
+      NEVER_ASSUMED.includes(slot) &&
+      !namesSomething(value) &&
+      (!ownQuestion.includes(slot) ||
+        updates.some(
+          (other) => other.slot !== slot && wordsOnly(other.quote) === wordsOnly(quote),
+        )),
+  );
+
+/** Drops what a model may not add: an unsupported score, or a name of its own. */
+function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["updates"] {
   return updates
     .filter(
       (update) =>
         update.slot !== "severity" ||
         ANY_DIGIT.test(update.quote) ||
         saysNumber(update.quote, update.value),
-    )
-    .filter(
-      (update) =>
-        update.slot === asked ||
-        !TOPIC[update.slot] ||
-        !holdsYesOrNo(update.value) ||
-        namesIt(update, asked),
     )
     .map((update) =>
       findUnsafeContent(String(update.value)) && !findUnsafeContent(update.quote)
@@ -521,13 +499,14 @@ export async function startIntake(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
   );
+  const guessed = guessedNone(result.updates, opening.slot, template.completionSlots);
   state = applyTurn(state, {
     questionId: opening.id,
     utteranceId,
     utteranceText: text,
     extraction: {
       intent: "answer",
-      updates: trustworthy(result.updates, "chief_complaint"),
+      updates: trustworthy(result.updates.filter((update) => !guessed.includes(update))),
     },
   });
   state = verbatim(state, opening, text, utteranceId);
@@ -649,6 +628,7 @@ export async function answerFollowUp(
   let extraction: ExtractionResult = { intent: "skip", updates: [] };
   let answered = true;
   let offTopic = false;
+  let guessed: ExtractionResult["updates"] = [];
   if (!skip) {
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
@@ -659,18 +639,20 @@ export async function answerFollowUp(
       offTopic = result.answered === false;
       // The words that answer this question fill no line that has its own question: a
       // model can spread one "nothing at all" over several, and those would then never
-      // be asked. A line without a question keeps what they say, but not a mere "no".
+      // be asked. A line without a question keeps what they name, but not a mere "no".
       const spent = answered ? wordsOnly(answer?.quote ?? text) : undefined;
       const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
       const spread = ({ slot, value, quote }: (typeof result.updates)[number]) =>
         wordsOnly(quote) === spent &&
-        (ownQuestion.includes(slot) || (!TOPIC[slot] && holdsYesOrNo(value)));
+        (ownQuestion.includes(slot) ||
+          (!NEVER_ASSUMED.includes(slot) && holdsYesOrNo(value)));
+      const read = result.updates.filter(
+        (update) => update === answer || !spread(update),
+      );
+      guessed = guessedNone(read, question.slot, ownQuestion);
       extraction = {
         intent: "answer",
-        updates: trustworthy(
-          result.updates.filter((update) => update === answer || !spread(update)),
-          question.slot,
-        ),
+        updates: trustworthy(read.filter((update) => !guessed.includes(update))),
       };
     }
   }
@@ -685,7 +667,7 @@ export async function answerFollowUp(
   // whenever the model could not read them at all, their words are the answer.
   const askAgain =
     !answered &&
-    (offTopic || Object.keys(heard).length > 0) &&
+    (offTopic || guessed.length > 0 || Object.keys(heard).length > 0) &&
     !(await wasAnsweredBefore(submission.id, question.id));
   const taken = Object.values(heard).filter(
     (answer) =>
