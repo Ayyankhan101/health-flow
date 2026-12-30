@@ -5,6 +5,11 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, rateLimit, symptomSubmission } from "@/db/schema";
 import { errorText } from "@/i18n/app";
+import { bookAppointment } from "@/lib/server/appointments";
+import { finishConsultation } from "@/lib/server/consultation";
+import { freeSlots } from "@/lib/server/doctors";
+import { payForVisit } from "@/lib/server/payment";
+import { reviewReport } from "@/lib/server/review";
 import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
 
 // Complete enough that the interview asks nothing more.
@@ -241,6 +246,45 @@ test("a doctor reads in English what a patient wrote in Urdu", async ({ page }) 
   await page.goto("/records");
   await expect(page.locator("body")).toContainText(words);
   await expect(page.getByText("Stand-in translation")).toHaveCount(0);
+});
+
+test("a doctor sees other doctors' visits until the appointment ends, the patient always", async ({
+  page,
+}) => {
+  const first = await aDoctor();
+  const second = await aDoctor();
+  const visit = await aVisit(first.id, WORDS);
+  const now = new Date();
+  await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, visit.id));
+  await reviewReport(first.id, visit.id, {});
+  await finishConsultation(first.id, visit.id, { notes: "ZQFIRST notes." }, now);
+
+  const [slot] = await freeSlots(second.id);
+  const { id } = await bookAppointment(visit.patientId, { slotId: slot!.id });
+  await payForVisit(visit.patientId, id);
+
+  await signIn(page, second.email, "/dashboard");
+  await page.goto(`/appointments/${id}`);
+  await page.getByRole("link", { name: "Patient history" }).click();
+  await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
+  await expect(page.getByText(/close when your appointment ends/)).toBeVisible();
+
+  await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, id));
+  await page.goto(`/appointments/${id}`);
+  await page.getByLabel("Consultation notes").fill("ZQSECOND notes.");
+  await page.getByRole("button", { name: "Complete the consultation" }).click();
+  await expect(page.getByText("Consultation completed.")).toBeVisible();
+  await page.goto(`/patients/${visit.patientId}`);
+  await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
+  await expect(page.getByText(/Only your own completed visits are shown/)).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("ZQFIRST");
+
+  await page.context().clearCookies();
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/signin/);
+  await page.goto("/records");
+  await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
+  await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
 });
 
 test("the call stays shut until the report is reviewed", async ({ page }) => {

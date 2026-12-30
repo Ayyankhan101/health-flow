@@ -2,7 +2,7 @@ import { and, asc, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { callSignal, userAccount, type CallSignalKind, type Role } from "@/db/schema";
 import { awaitsPayment } from "@/packages/payments";
-import { callOpensAt, findAppointment, OVERRUN_MS } from "./appointments";
+import { callClosesAt, callOpensAt, findAppointment } from "./appointments";
 import { appendAudit } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
@@ -56,8 +56,7 @@ export async function callAccess(
   if (row.status === "cancelled") throw new AppError("visit_cancelled", 409);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
   if (now < callOpensAt(row.startsAt)) throw new AppError("too_early", 409);
-  const end = row.startsAt.getTime() + row.durationMinutes * 60_000 + OVERRUN_MS;
-  if (now.getTime() > end) throw new AppError("call_over", 409);
+  if (now > callClosesAt(row)) throw new AppError("call_over", 409);
   await assertApprovedDoctor(db, row.doctorId);
   if (awaitsPayment(row)) throw new AppError("payment_required", 402);
   if (isDoctor && row.submissionId && !row.reviewedAt) {

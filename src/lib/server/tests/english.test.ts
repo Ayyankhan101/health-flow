@@ -376,6 +376,18 @@ describe("in the patient's history", () => {
     );
   });
 
+  it("another doctor's report closes again when this doctor's visit has ended", async () => {
+    const { id, nextDoctor, book } = await aPastVisit();
+    const booked = await book();
+    await db
+      .update(appointment)
+      .set({ startsAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+      .where(eq(appointment.id, booked.id));
+    await expect(
+      translateReport(nextDoctor, id, speaks({}).translator),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
   it("another doctor's report stays closed until that doctor has checked it", async () => {
     const { id, nextDoctor, book } = await aPastVisit();
     await book();
