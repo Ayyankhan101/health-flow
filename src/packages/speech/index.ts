@@ -14,6 +14,8 @@ export { ElevenLabsSpeechProvider } from "./lib/elevenlabs";
 export { LocalMmsSpeechProvider } from "./lib/local";
 export { GroqSpeechProvider } from "./lib/groq";
 export { AzureSpeechProvider } from "./lib/azure";
+export { createQuestionVoice, FakeQuestionVoice } from "./lib/voice";
+export type { QuestionVoice } from "./lib/voice";
 
 export function createSpeechProvider(
   env: Record<string, string | undefined> = process.env,

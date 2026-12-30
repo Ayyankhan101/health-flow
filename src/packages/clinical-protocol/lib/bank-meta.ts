@@ -6,7 +6,7 @@ import type { Locale } from "./types";
  * clinician; the pilot gate is that every locale used with real patients has a
  * reviewer and a date.
  */
-export const BANK_VERSION = "2026.12-pilot.2";
+export const BANK_VERSION = "2026.12-pilot.3";
 
 export const CONTENT_REVIEW: {
   bankVersion: string;
@@ -34,7 +34,11 @@ export const CONTENT_REVIEW: {
     "The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; " +
     "SPECIALTY_REVIEW records the sign-off for each field. " +
     "The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, " +
-    "src/i18n/app.ts) are UNREVIEWED in all four locales.",
+    "src/i18n/app.ts) are UNREVIEWED in all four locales. " +
+    "Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, " +
+    "allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner " +
+    "decided this; no clinician has signed off that medicines and allergies are not asked. " +
+    "The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales.",
 };
 
 interface SpecialtyReview {

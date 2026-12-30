@@ -75,7 +75,11 @@ export default function ReportForm({
             <label className="field">
               <span className="row">
                 {getSlot(item.slot)?.label.en ?? item.slot}
-                {!value && <span className="tag off">{t("missing")}</span>}
+                {!value && (
+                  <span className="tag off">
+                    {item.asked === false ? "Not asked" : t("missing")}
+                  </span>
+                )}
                 {item.value && !item.verified && !edited && (
                   <span className="tag pending">{t("notSure")}</span>
                 )}

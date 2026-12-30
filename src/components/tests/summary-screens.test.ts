@@ -4,12 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { translator } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
 import type { ReportContent, ReportEntry } from "@/lib/server/reports";
-import { getTemplate } from "@/packages/clinical-protocol";
+import { getTemplate, OPENING_QUESTION } from "@/packages/clinical-protocol";
 import DoctorReport from "../DoctorReport";
 import DraftBlocks from "../DraftBlocks";
 import Intake from "../Intake";
 import PatientReport from "../PatientReport";
+import { useReadAloud } from "../ReadAloud";
 import RecordIntake from "../RecordIntake";
+import ReportForm from "../ReportForm";
+import ReportLines from "../ReportLines";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -91,8 +94,70 @@ describe("the summary on screen", () => {
     expect(blocks({ unfinished: true })).not.toContain(t("notMentioned"));
   });
 
+  it("warns a doctor that a question never asked is not a no", () => {
+    const content: ReportContent = {
+      ...summary,
+      items: [...summary.items, { ...line("allergies", null), asked: false }],
+    };
+    expectInOrder(blocks({ content, viewer: "doctor" }), [
+      t("notMentioned"),
+      "<li>Severity",
+      "Not asked. This does not mean “none”:",
+      "<li>Allergies",
+    ]);
+    expect(blocks({ content })).not.toContain("Not asked");
+    expect(blocks({ viewer: "doctor" })).not.toContain("Not asked");
+  });
+
+  it("says so too where the doctor corrects lines and compares with the first draft", () => {
+    const content: ReportContent = {
+      ...summary,
+      items: [...summary.items, { ...line("allergies", null), asked: false }],
+    };
+    const screens = [
+      renderToStaticMarkup(createElement(ReportLines, { content, locale: "en" })),
+      renderToStaticMarkup(
+        createElement(ReportForm, {
+          content,
+          version: 2,
+          saveUrl: "/save",
+          saveLabel: "Save",
+        }),
+      ),
+    ];
+    for (const html of screens) {
+      const [severity, allergies] = [html.indexOf("Severity"), html.indexOf("Allergies")];
+      expect(html.slice(severity, allergies)).toContain(`${t("missing")}</span>`);
+      expect(html.slice(allergies)).toContain("Not asked</span>");
+      expect(html.slice(allergies)).not.toContain(`${t("missing")}</span>`);
+    }
+  });
+
   it("speaks of the patient when a doctor reads it", () => {
     expect(blocks({ viewer: "doctor" })).toContain("The patient&#x27;s own words");
+  });
+});
+
+describe("the voice of the questions", () => {
+  // SPEECH_PROVIDER without a voice: nothing would set the phone back afterwards.
+  it.each([
+    [false, "auto"],
+    [true, "play-and-record"],
+  ])("changes the sound of the phone only when it speaks: %s", (available, type) => {
+    const audioSession = { type: "auto" };
+    vi.stubGlobal("navigator", { audioSession });
+    let voice: ReturnType<typeof useReadAloud> | undefined;
+    const Page = () => {
+      voice = useReadAloud("en", available, null, false);
+      return null;
+    };
+    try {
+      renderToStaticMarkup(createElement(Page));
+      voice!.giveWay();
+      expect(audioSession.type).toBe(type);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -330,5 +395,24 @@ describe("the intake screen", () => {
       t("summaryTitle"),
       t("summaryWaiting"),
     ]);
+  });
+});
+
+describe("questions read aloud", () => {
+  const controls = [`${t("listen")}</button>`, `${t("readQuestionsAloud")}</span>`];
+
+  it("offers to hear the question, and to turn the voice off", () => {
+    const html = intake({ readsAloud: true });
+    for (const text of controls) expect(html).toContain(text);
+  });
+
+  it("can be turned off before the first question, and shows what it says", () => {
+    const html = intake({ readsAloud: true, initial: null });
+    for (const text of [...controls, OPENING_QUESTION.en]) expect(html).toContain(text);
+  });
+
+  it("shows nothing about it when there is no voice service", () => {
+    const html = intake() + intake({ initial: null });
+    for (const text of controls) expect(html).not.toContain(text);
   });
 });

@@ -21,10 +21,12 @@ const NOT_KNOWN = new RegExp(
 // Yes and No in the four languages, and the small words around them. "na" is left
 // out: in "hai na" it only asks for agreement.
 const YES = ["yes", "yeah", "haan", "han", "ہاں", "هو"];
-const NO = [
-  ...["no", "not", "none", "nothing", "never", "nah", "nai", "nahi", "nahin"],
+/** These stand behind what they deny: "koi dawa nahi". */
+const NO_BEHIND = [
+  ...["nai", "nahi", "nahin", "nhi"],
   ...["نہیں", "نہ", "نه", "نشته", "هیڅ"],
 ];
+const NO = ["no", "not", "none", "nothing", "never", "nah", ...NO_BEHIND];
 // On their own, "ji" and "bilkul" are a yes too.
 const POLITE = ["ji", "jee", "جی", "hai", "ہے", "bilkul", "بالکل"];
 const AROUND = [
@@ -33,9 +35,36 @@ const AROUND = [
   ...["کوئی", "کچھ", "بھی", "ابھی"],
 ];
 
+/** With a yes or a no these still name nothing: "nothing like that", "aisa kuch nahi". */
+const FILLER = [
+  ...["like", "that", "this", "these", "those", "them", "such", "thing", "of", "the"],
+  ...["i", "it", "is", "there", "have", "really", "else"],
+  ...["aisa", "aisi", "aise", "masla", "baat", "cheez"],
+  ...["ایسا", "ایسی", "مسئلہ", "بات", "چیز"],
+  ...["داسې", "ستونزه", "شی", "خبره"],
+];
+/** Said out of politeness in a reply: "No, doctor". */
+const ADDRESS = ["sir", "doctor", "sahab", "صاحب", "ڈاکٹر", "صیب", "ډاکټر"];
+
+const wordsOf = (text: string): string[] => text.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+
+/**
+ * Whether a quote says no more than yes or no, so not what it is about. A first
+ * description replies to nobody: "no doctor" in it does say what it is about.
+ */
+function namesNothing(quote: string, isReply: boolean): boolean {
+  const words = wordsOf(quote);
+  const reply = [...YES, ...NO, ...POLITE];
+  const empty = [...reply, ...AROUND, ...FILLER, ...(isReply ? ADDRESS : [])];
+  return (
+    words.some((word) => reply.includes(word)) &&
+    words.every((word) => empty.includes(word))
+  );
+}
+
 /** Whether words start with a yes or a no, hold one anywhere, and hold nothing else. */
 function plainReply(utterance: string) {
-  const words: string[] = utterance.match(/[\p{L}\p{M}\p{N}'’]+/gu) ?? [];
+  const words = wordsOf(utterance);
   const kinds = words.map((word) => {
     if (YES.includes(word)) return "yes";
     if (NO.includes(word)) return "no";
@@ -51,8 +80,86 @@ function plainReply(utterance: string) {
   };
 }
 
-/** Whether a value the model gave is a yes or a no, such as "No known allergies". */
-export const isYesOrNo = (value: unknown) => plainReply(norm(value)).start !== "other";
+/** Whether a value the model gave says yes or no anywhere, such as "Takes no medicines". */
+export const holdsYesOrNo = (value: unknown) => plainReply(norm(value)).holds;
+
+const DENIAL = [
+  ...NO,
+  ...["nil", "nobody", "neither", "nor", "without", "denies", "denied", "negative"],
+  ...["nka", "nkda", "nope"],
+];
+const isDenial = (word: string) => DENIAL.includes(word) || /n['’]t$/.test(word);
+
+/** What the lines about medicines, allergies, illnesses and earlier doctors are called. */
+const LINE_NOUN = (
+  "allergy allergies allergic medicine medicines medication medications tablet tablets " +
+  "pill pills drug drugs illness illnesses condition conditions disease diseases doctor doctors"
+).split(" ");
+/**
+ * With those, the words that name nothing. A word that is missing here counts as a name
+ * and keeps the line, so "regularly" and "hospital" are left out on purpose.
+ */
+const NAMELESS = new Set([
+  ...LINE_NOUN,
+  ...(
+    "yes yeah haan ji i he she they patient child baby family someone anyone is am are was " +
+    "were has have had do does did be been can take takes taking took use uses using on see " +
+    "seen seeing saw visit visited consult consulted go gone went show shown a an the any " +
+    "anything of for to in at with that this it known aware current currently now still yet " +
+    "ever so far as really all history problem problems issue issues healthy fit well fine " +
+    "normal good health otherwise generally overall first time koi kuch bhi " +
+    // No denial: "BP tablets, name unknown" names one, and so does "Panadol leta hoon na".
+    "unknown na"
+  ).split(" "),
+]);
+/** With one of the nouns this is more than a yes: "Saw a doctor", "Allergic to a medicine". */
+const HAPPENED =
+  "saw seen visited consulted went take takes taking took use uses used using has have had on allergic".split(
+    " ",
+  );
+/** "Peanuts, nothing else": these deny the rest, and not the name before them. */
+const THE_REST = ["else", "other", "others", "more"];
+/**
+ * Where a denial stops: "none except peanuts", "no allergies, has asthma". And where
+ * one begins that is about something else: "Diabetes, no medicines".
+ */
+const DENIAL_ENDS = new RegExp(
+  [
+    "\\b(?:except|other than|apart from|besides|but|only|just)\\b",
+    ",(?=\\s*(?:takes?|took|taking|uses?|using|has|have|had|is|was|on|allergic|went|saw|visited)\\b)",
+    "[,(](?=\\s*(?:no|not|never|without)\\s+[a-z])",
+  ].join("|"),
+);
+
+/**
+ * Whether a value names something, such as a medicine, or is no more than a yes or a no.
+ * It reads the English value and not the quote: that can be in any of four languages.
+ * A denial counts for everything behind it ("no diabetes or BP"), and for a name before
+ * it when nothing more is said ("Diabetes: no").
+ */
+export function namesSomething(value: unknown): boolean {
+  const text = norm(Array.isArray(value) ? value.join(", ") : value);
+  return text
+    .replace(/\bn\/a\b/g, "none")
+    .replace(/\bnames? (?:is |are )?not known\b/g, "name unknown")
+    .split(/[.;!\n]+/)
+    .flatMap((sentence) => sentence.split(DENIAL_ENDS))
+    .some((part) => {
+      const words = wordsOf(part);
+      const at = words.findIndex(isDenial);
+      const names = (some: string[]) =>
+        some.some((word) => !NAMELESS.has(word)) ||
+        (some.some((word) => LINE_NOUN.includes(word)) &&
+          some.some((word) => HAPPENED.includes(word)));
+      if (at === -1) return names(words);
+      const behind = words.slice(at + 1).filter((word) => !isDenial(word));
+      const rest = behind.some((word) => THE_REST.includes(word));
+      const deniesTheName =
+        NO_BEHIND.includes(words[at]!) ||
+        (!rest && (!names(behind) || behind.some((word) => LINE_NOUN.includes(word))));
+      return !deniesTheName && names(words.slice(0, at));
+    });
+}
 
 /**
  * Guards around whichever model is configured:
@@ -134,7 +241,8 @@ function guardOutput(
     // line as well, that line would never be asked.
     const asked = update.slot === request.question.slot;
     const quoted = plainReply(norm(update.quote));
-    if (!asked && quoted.start !== "other" && quoted.only) return [];
+    const isReply = request.task !== "extract_all";
+    if (!asked && namesNothing(norm(update.quote), isReply)) return [];
     const copied = request.alreadyProvided.some(
       (entry) => entry.slot !== update.slot && norm(entry.value) === value,
     );

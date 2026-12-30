@@ -147,8 +147,11 @@ const fieldBlocks = SPECIALTY_QUESTIONS.map((set) => {
 parts.push(
   section(
     "Questions by doctor's field",
-    `Every patient is asked the common questions first (\`intake.common\` above), then the five for the ` +
-      `field of their doctor. Anything the patient already said is not asked again.\n\n` +
+    `After describing the problem, a patient is asked only the five for the field of their doctor. ` +
+      `Anything they already said is not asked again.\n\n` +
+      `The common questions (\`intake.common\` above: how long, how bad, medicines, allergies, already seen ` +
+      `a doctor) are **not asked**. They are filed when the patient mentions them, and the doctor's page ` +
+      `says when medicines or allergies were not asked. Please say whether that is acceptable for your field.\n\n` +
       `Please also answer this for each question: **is there an answer that means the patient must go to ` +
       `an emergency department now?** Today a plain "yes" to any of them raises no warning.\n\n` +
       fieldBlocks.join("\n\n"),

@@ -36,7 +36,8 @@ import {
   ExactAnswerLlmProvider,
   FakeLlmProvider,
   createLlmProvider,
-  isYesOrNo,
+  holdsYesOrNo,
+  namesSomething,
   saysNumber,
   type ExtractionRequest,
   type LlmProvider,
@@ -206,6 +207,38 @@ async function extract(
   }
 }
 
+/** What a doctor must not read a false "none" about. */
+const NEVER_ASSUMED: readonly SlotKey[] = [
+  "current_medicines",
+  "allergies",
+  "past_conditions",
+  "prior_consultation",
+];
+
+/**
+ * The lines a model filed with no more than a yes or a no, while the patient was asked
+ * something else and will not be asked this. What the "no" was about cannot be told from
+ * the words in every language, so such a line stays "not asked", also when it was right:
+ * "none" then always means that the patient answered that question. A line that does have
+ * its own question keeps it, unless the same words fill another line too: one "nothing
+ * else" would answer them all, and none would be asked.
+ */
+const guessedNone = (
+  updates: ExtractionResult["updates"],
+  asked: SlotKey,
+  ownQuestion: readonly SlotKey[],
+): ExtractionResult["updates"] =>
+  updates.filter(
+    ({ slot, value, quote }) =>
+      slot !== asked &&
+      NEVER_ASSUMED.includes(slot) &&
+      !namesSomething(value) &&
+      (!ownQuestion.includes(slot) ||
+        updates.some(
+          (other) => other.slot !== slot && wordsOnly(other.quote) === wordsOnly(quote),
+        )),
+  );
+
 /** Drops what a model may not add: an unsupported score, or a name of its own. */
 function trustworthy(updates: ExtractionResult["updates"]): ExtractionResult["updates"] {
   return updates
@@ -314,6 +347,11 @@ function reportContent(
   redFlag: RedFlag | null,
 ): ReportContent {
   const report = assembleReport({ state, locale: "en", utterances, redFlag });
+  const asked = new Set(
+    getTemplate(state.templateId)!
+      .questions.filter((question) => state.askedQuestionIds.includes(question.id))
+      .map((question) => question.slot),
+  );
   return {
     templateId: state.templateId,
     locale: state.locale,
@@ -327,6 +365,8 @@ function reportContent(
         status: item.status,
         verified: item.verified,
         by: "ai",
+        ...(item.status === "not_provided" &&
+          !asked.has(item.slot as SlotKey) && { asked: false }),
       })),
     originalWords: utterances.map((entry) => entry.text),
     redFlag,
@@ -459,11 +499,15 @@ export async function startIntake(
     provider,
     extractionRequest(state, opening, text, "extract_all"),
   );
+  const guessed = guessedNone(result.updates, opening.slot, template.completionSlots);
   state = applyTurn(state, {
     questionId: opening.id,
     utteranceId,
     utteranceText: text,
-    extraction: { intent: "answer", updates: trustworthy(result.updates) },
+    extraction: {
+      intent: "answer",
+      updates: trustworthy(result.updates.filter((update) => !guessed.includes(update))),
+    },
   });
   state = verbatim(state, opening, text, utteranceId);
 
@@ -541,6 +585,24 @@ export async function startIntake(
   return draftView(submissionId);
 }
 
+/** The question the patient has to answer now. `onScreen` is the id of the one they see. */
+export async function openQuestion(
+  patientId: string,
+  submissionId: string,
+  onScreen?: string,
+) {
+  const submission = await ownSubmission(patientId, submissionId);
+  const question = getTemplate(submission.templateId)!.questions.find(
+    (entry) => entry.id === submission.currentQuestionId,
+  );
+  if (submission.status !== "in_progress" || !question) {
+    throw new AppError("not_in_progress", 409);
+  }
+  // Another tab moved on: the page shows a question that is no longer open.
+  if (onScreen && onScreen !== question.id) throw new AppError("stale_question", 409);
+  return { submission, question };
+}
+
 /** One follow-up answered or skipped. A skipped item shows as missing. */
 export async function answerFollowUp(
   patientId: string,
@@ -550,17 +612,11 @@ export async function answerFollowUp(
   provider: LlmProvider = createLlmProvider(),
 ): Promise<Draft> {
   const consent = await requireConsent(patientId);
-  const submission = await ownSubmission(patientId, submissionId);
-  const question = getTemplate(submission.templateId)!.questions.find(
-    (entry) => entry.id === submission.currentQuestionId,
+  const { submission, question } = await openQuestion(
+    patientId,
+    submissionId,
+    input.question,
   );
-  if (submission.status !== "in_progress" || !question) {
-    throw new AppError("not_in_progress", 409);
-  }
-  // Another tab moved on: this reply is to a question that is no longer open.
-  if (input.question && input.question !== question.id) {
-    throw new AppError("stale_question", 409);
-  }
 
   const skip = input.skip === true;
   const text = !skip && typeof input.text === "string" ? input.text.trim() : "";
@@ -572,6 +628,7 @@ export async function answerFollowUp(
   let extraction: ExtractionResult = { intent: "skip", updates: [] };
   let answered = true;
   let offTopic = false;
+  let guessed: ExtractionResult["updates"] = [];
   if (!skip) {
     await limitModelCalls(patientId);
     const result = await extract(provider, extractionRequest(state, question, text));
@@ -582,19 +639,20 @@ export async function answerFollowUp(
       offTopic = result.answered === false;
       // The words that answer this question fill no line that has its own question: a
       // model can spread one "nothing at all" over several, and those would then never
-      // be asked. A line without a question keeps what they say, but not a "no".
-      const spent = answer && wordsOnly(answer.quote);
+      // be asked. A line without a question keeps what they name, but not a mere "no".
+      const spent = answered ? wordsOnly(answer?.quote ?? text) : undefined;
       const ownQuestion = getTemplate(submission.templateId)!.completionSlots;
+      const spread = ({ slot, value, quote }: (typeof result.updates)[number]) =>
+        wordsOnly(quote) === spent &&
+        (ownQuestion.includes(slot) ||
+          (!NEVER_ASSUMED.includes(slot) && holdsYesOrNo(value)));
+      const read = result.updates.filter(
+        (update) => update === answer || !spread(update),
+      );
+      guessed = guessedNone(read, question.slot, ownQuestion);
       extraction = {
         intent: "answer",
-        updates: trustworthy(
-          result.updates.filter(
-            (update) =>
-              update === answer ||
-              wordsOnly(update.quote) !== spent ||
-              !(ownQuestion.includes(update.slot) || isYesOrNo(update.value)),
-          ),
-        ),
+        updates: trustworthy(read.filter((update) => !guessed.includes(update))),
       };
     }
   }
@@ -609,7 +667,7 @@ export async function answerFollowUp(
   // whenever the model could not read them at all, their words are the answer.
   const askAgain =
     !answered &&
-    (offTopic || Object.keys(heard).length > 0) &&
+    (offTopic || guessed.length > 0 || Object.keys(heard).length > 0) &&
     !(await wasAnsweredBefore(submission.id, question.id));
   const taken = Object.values(heard).filter(
     (answer) =>

@@ -27,7 +27,11 @@ export default function DraftBlocks({
   const t = translator(locale);
   // A doctor reads about the patient, so the titles speak of "the patient".
   const doctor = viewer === "doctor";
-  const { complaint, answers, missing, words } = draftBlocks(content, locale, viewer);
+  const { complaint, answers, missing, notAsked, words } = draftBlocks(
+    content,
+    locale,
+    viewer,
+  );
   const notSure = <span className="tag pending">{t("notSure")}</span>;
   const missed = unfinished ? [] : missing;
   const complaintAction = complaint && action?.(complaint, false);
@@ -49,7 +53,7 @@ export default function DraftBlocks({
         </section>
       )}
 
-      {(answers.length > 0 || missed.length > 0) && (
+      {(answers.length > 0 || missed.length > 0 || notAsked.length > 0) && (
         <section className="panel stack">
           <h3>{doctor ? "Questions and answers" : t("blockAnswersTitle")}</h3>
           <p className="muted small">
@@ -83,6 +87,16 @@ export default function DraftBlocks({
                   <li key={item.slot}>
                     {item.label} {action?.(item, true)}
                   </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {notAsked.length > 0 && (
+            <div className="small">
+              Not asked. This does not mean “none”:
+              <ul>
+                {notAsked.map((item) => (
+                  <li key={item.slot}>{item.label}</li>
                 ))}
               </ul>
             </div>

@@ -488,7 +488,10 @@ const FIRST_INTAKE_SLOTS: readonly SlotKey[] = [
   "allergies",
 ];
 
-/** Asked of every patient, before the questions for the doctor's field. */
+/**
+ * Asked only when the doctor's field has no list of its own. For the others they are
+ * filled when the patient mentions them, and listed as missing when not.
+ */
 const COMMON_SLOTS: readonly SlotKey[] = [...FIRST_INTAKE_SLOTS, "prior_consultation"];
 
 /** Filled when the patient mentions them. Never asked. */
@@ -515,6 +518,11 @@ const COMMON_TEMPLATE: TemplateDefinition = {
   questions: intakeQuestions(COMMON_SLOTS),
 };
 
+/** What every intake begins with, whatever the type of doctor. */
+export const OPENING_QUESTION = COMMON_TEMPLATE.questions.find(
+  (question) => question.slot === "chief_complaint",
+)!.text;
+
 const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.map(
   (set) => {
     const asked = set.questions.filter((question) => !question.retired);
@@ -522,7 +530,7 @@ const SPECIALTY_TEMPLATES: readonly TemplateDefinition[] = SPECIALTY_QUESTIONS.m
       id: `intake.${set.specialty.toLowerCase().replace(/ /g, "_")}`,
       specialty: set.specialty,
       name: INTAKE_NAME,
-      completionSlots: [...COMMON_SLOTS, ...asked.map((question) => question.key)],
+      completionSlots: ["chief_complaint", ...asked.map((question) => question.key)],
       questions: [
         ...COMMON_TEMPLATE.questions,
         ...set.questions.map((question, index) => ({

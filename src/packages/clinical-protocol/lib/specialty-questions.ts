@@ -1,5 +1,5 @@
 /**
- * The questions each type of doctor wants answered, asked after the common ones.
+ * The questions each type of doctor wants answered, asked after the first description.
  *
  * To change a field's questions: edit its rows here in all four languages, raise
  * BANK_VERSION, and set the field back to unreviewed in bank-meta.ts. Run

@@ -29,11 +29,19 @@ One patient's run through one intake, from their first description to the report
 _Avoid_: Session, conversation, encounter, interview session
 
 **Question bank**:
-The clinician-reviewed questions an intake may ask, in every supported language: the common questions, then five for the doctor's field. The intake never asks a question that is not in the bank.
+The clinician-reviewed questions an intake may ask, in every supported language: five for the doctor's field. The common questions (how long, how bad, medicines, allergies, already seen a doctor) are asked only when a field has no five of its own; otherwise they are filled when the patient mentions them. The intake never asks a question that is not in the bank.
 _Avoid_: Prompt, script, flow
 
+**Read aloud**:
+A computer voice speaks the question the patient has to answer now. It speaks only questions from the bank, never the patient's words or a report.
+_Avoid_: Narration, voice assistant
+
+**Not asked**:
+A report line that is empty because the intake never asked for it. Shown to the doctor apart from "not mentioned", because it says nothing about the patient.
+_Avoid_: None, missing
+
 **Field**:
-The type of doctor, such as gynecologist or dentist. It decides which five questions follow the common ones. The booked doctor sets it; without a booking the patient picks it.
+The type of doctor, such as gynecologist or dentist. It decides which five questions the patient is asked. The booked doctor sets it; without a booking the patient picks it.
 _Avoid_: Department, category
 
 **Slot**:
