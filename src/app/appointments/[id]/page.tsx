@@ -11,7 +11,7 @@ import { demoPhotos } from "@/lib/server/demo-photos";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
 import { getPatientProfile } from "@/lib/server/profile";
-import { canReadHistory } from "@/lib/server/records";
+import { canReadHistory, hasHistory } from "@/lib/server/records";
 import {
   appointmentReport,
   auditVisitRead,
@@ -40,7 +40,10 @@ export default async function Consultation({
     throw error;
   });
   await auditVisitRead(user.id, id);
-  const history = await canReadHistory(user.id, row.patientId);
+  // Offered only when the page has something to show, so it never leads nowhere.
+  const history =
+    (await canReadHistory(user.id, row.patientId)) &&
+    (await hasHistory(user.id, row.patientId));
   const photos = await demoPhotos([row.patientId]);
   const patient = report?.patient ?? (await getPatientProfile(row.patientId));
   const [note, prescription] = await Promise.all([
@@ -69,7 +72,7 @@ export default async function Consultation({
             {over && (
               <ActionButton
                 url={`/api/appointments/${row.id}/missed`}
-                ask="Mark this visit as missed?"
+                ask="Mark this visit as missed? Notes and a prescription cannot be written afterwards."
                 className="btn outline"
               >
                 Mark missed
@@ -77,7 +80,7 @@ export default async function Consultation({
             )}
             <ActionButton
               url={`/api/appointments/${row.id}/cancel`}
-              ask="Cancel this visit?"
+              ask="Cancel this visit? Its time is taken out of your availability."
               className="btn danger"
             >
               Cancel visit
@@ -187,7 +190,7 @@ function AwaitingPayment({
         {row.status === "confirmed" && (
           <ActionButton
             url={`/api/appointments/${row.id}/cancel`}
-            ask="Cancel this visit?"
+            ask="Cancel this visit? Its time is taken out of your availability."
             className="btn danger"
           >
             Cancel visit

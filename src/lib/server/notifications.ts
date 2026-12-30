@@ -9,6 +9,7 @@ export type NotificationKind =
   | "appointment_paid"
   | "appointment_cancelled"
   | "appointment_rescheduled"
+  | "appointment_missed"
   | "report_attached"
   | "report_changed"
   | "prescription_issued"

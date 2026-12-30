@@ -276,14 +276,19 @@ test("a doctor sees a warning flag, marks a visit missed and cancels another", a
 
   await row(next.name).getByRole("link", { name: "Open" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Warning flag" })).toBeVisible();
-  await confirm(page, page.getByRole("main"), "Cancel visit", "Cancel this visit?");
+  await confirm(
+    page,
+    page.getByRole("main"),
+    "Cancel visit",
+    "Cancel this visit? Its time is taken out of your availability.",
+  );
 
   await page.goto(`/appointments/${gone.id}`);
   await confirm(
     page,
     page.getByRole("main"),
     "Mark missed",
-    "Mark this visit as missed?",
+    "Mark this visit as missed? Notes and a prescription cannot be written afterwards.",
   );
 
   await page.goto("/appointments");

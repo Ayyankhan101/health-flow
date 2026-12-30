@@ -280,6 +280,26 @@ export async function canReadHistory(
   return held.some((row) => !awaitsPayment(row));
 }
 
+/**
+ * Whether the history page has a completed visit to show this doctor: their own, or
+ * any while the patient's consent stands. It counts rows and reads nothing clinical.
+ */
+export async function hasHistory(doctorId: string, patientId: string): Promise<boolean> {
+  if (!isUuid(patientId)) return false;
+  const shared = Boolean(await activeConsent(patientId));
+  const visits = await db
+    .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.patientId, patientId),
+        eq(appointment.status, "completed"),
+        shared ? undefined : eq(appointment.doctorId, doctorId),
+      ),
+    );
+  return visits.some((row) => !awaitsPayment(row));
+}
+
 /** A doctor reads a patient's past only while holding an appointment with them. */
 export async function patientHistory(doctorId: string, patientId: string) {
   await assertApprovedDoctor(db, doctorId);

@@ -186,8 +186,9 @@ export async function cancelAppointment(
     (actor.role === "doctor" && row.doctorId === actor.id);
   if (!involved) throw new AppError("not_found", 404);
   if (actor.role === "doctor") await assertApprovedDoctor(db, actor.id);
+  // An admin follows the patient's rule: the doctor closes a visit that has begun.
   if (
-    actor.role === "patient" &&
+    actor.role !== "doctor" &&
     !patientCanCancel(row, await isApprovedDoctor(db, row.doctorId), now)
   ) {
     throw new AppError("not_confirmed", 409);
@@ -198,8 +199,19 @@ export async function cancelAppointment(
       .update(appointment)
       .set({ status: "cancelled", updatedAt: new Date() })
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
-      .returning({ id: appointment.id });
+      .returning({ id: appointment.id, startsAt: appointment.startsAt });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    // A doctor who drops a visit does not want the same time booked again.
+    if (actor.role === "doctor") {
+      await tx
+        .delete(availabilitySlot)
+        .where(
+          and(
+            eq(availabilitySlot.doctorId, row.doctorId),
+            eq(availabilitySlot.startsAt, changed[0]!.startsAt),
+          ),
+        );
+    }
     // Whoever did not cancel is told.
     for (const userId of [row.patientId, row.doctorId]) {
       if (userId === actor.id) continue;
@@ -417,6 +429,11 @@ export async function markMissed(
       .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
       .returning({ id: appointment.id });
     if (changed.length === 0) throw new AppError("not_confirmed", 409);
+    await notify(tx, {
+      userId: row.patientId,
+      kind: "appointment_missed",
+      appointmentId: row.id,
+    });
     await appendAuditTx(tx, {
       actorType: "doctor",
       actorId: doctorId,
@@ -559,22 +576,26 @@ export function onClinicDay(day: string) {
 }
 
 /** Who and when, for the person running the service: no clinical content. */
-export function adminAppointments(
+export async function adminAppointments(
   filter: { status?: AppointmentStatus; day?: string } = {},
+  now: Date = new Date(),
 ) {
   const patient = alias(userAccount, "patient");
   const doctor = alias(userAccount, "doctor");
-  return db
+  const rows = await db
     .select({
       id: appointment.id,
       startsAt: appointment.startsAt,
       status: appointment.status,
       patientName: patient.fullName,
       doctorName: doctor.fullName,
+      doctorStanding: doctorProfile.status,
+      doctorActive: doctor.active,
     })
     .from(appointment)
     .innerJoin(patient, eq(patient.id, appointment.patientId))
     .innerJoin(doctor, eq(doctor.id, appointment.doctorId))
+    .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(
       and(
         filter.status ? eq(appointment.status, filter.status) : undefined,
@@ -583,6 +604,10 @@ export function adminAppointments(
     )
     .orderBy(desc(appointment.startsAt))
     .limit(200);
+  return rows.map(({ doctorStanding, doctorActive, ...row }) => ({
+    ...row,
+    canCancel: patientCanCancel(row, doctorActive && doctorStanding === "approved", now),
+  }));
 }
 
 /** The newest submitted report that no live or finished visit already holds. */

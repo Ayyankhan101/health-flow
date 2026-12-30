@@ -494,6 +494,7 @@ describe("an administrator and clinical content", () => {
       "name",
     ]);
     expect(Object.keys(visits[0]!).sort()).toEqual([
+      "canCancel",
       "doctorName",
       "id",
       "patientName",

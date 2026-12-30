@@ -53,7 +53,7 @@ export default async function AdminAppointments({
                 <td>{row.doctorName}</td>
                 <td>{row.status}</td>
                 <td>
-                  {row.status === "confirmed" && (
+                  {row.canCancel && (
                     <ActionButton
                       url={`/api/appointments/${row.id}/cancel`}
                       ask="Cancel this visit?"

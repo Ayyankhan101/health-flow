@@ -20,7 +20,7 @@ import {
   savedReportPreview,
 } from "../appointments";
 import { grantConsent, withdrawConsent } from "../consent";
-import { freeSlots } from "../doctors";
+import { freeSlots, ownSlots } from "../doctors";
 import { startIntake } from "../intake";
 import { listNotifications } from "../notifications";
 import { getPatientProfile, updatePatientProfile } from "../profile";
@@ -141,7 +141,39 @@ describe("changing an appointment", () => {
     await cancelAppointment({ id: doctorId, role: "doctor" }, id);
     expect((await patientAppointments(patientId))[0]!.status).toBe("cancelled");
     expect(await kinds(patientId)).toContain("appointment_cancelled");
+  });
+
+  it("takes the time out of the doctor's availability when the doctor cancels", async () => {
+    const { doctorId, id } = await aBooking();
+    await aSlot(doctorId, 72);
+    await cancelAppointment({ id: doctorId, role: "doctor" }, id);
+    // The doctor chose to drop this visit: the time is not offered again, the other stays.
     expect(await freeSlots(doctorId)).toHaveLength(1);
+    expect(await ownSlots(doctorId)).toHaveLength(1);
+  });
+
+  it("frees the time again when the patient or an admin cancels", async () => {
+    const first = await aBooking();
+    await cancelAppointment({ id: first.patientId, role: "patient" }, first.id);
+    expect((await freeSlots(first.doctorId)).map((s) => s.id)).toEqual([first.slot.id]);
+
+    const patientId = await aPatient();
+    await bookAppointment(patientId, { slotId: first.slot.id });
+    const [booked] = await patientAppointments(patientId);
+    await cancelAppointment(
+      { id: "00000000-0000-0000-0000-000000000000", role: "admin" },
+      booked!.id,
+    );
+    expect((await freeSlots(first.doctorId)).map((s) => s.id)).toEqual([first.slot.id]);
+  });
+
+  it("keeps the doctor's time and the cancel together: a refused cancel removes nothing", async () => {
+    const { doctorId, patientId, slot, id } = await aBooking();
+    await cancelAppointment({ id: patientId, role: "patient" }, id);
+    await expect(
+      cancelAppointment({ id: doctorId, role: "doctor" }, id),
+    ).rejects.toMatchObject({ code: "not_confirmed" });
+    expect((await freeSlots(doctorId)).map((s) => s.id)).toEqual([slot.id]);
   });
 
   it("is no longer the patient's to cancel once it has begun, only the doctor's", async () => {
@@ -188,6 +220,28 @@ describe("changing an appointment", () => {
     expect((await patientAppointments(patientId, early))[0]!.opensAt).toBeNull();
   });
 
+  it("is no longer the admin's to cancel once it has begun, as for the patient", async () => {
+    const { doctorId, slot, id } = await aBooking();
+    const admin = { id: "00000000-0000-0000-0000-000000000000", role: "admin" as const };
+    const canCancel = async (now: Date) =>
+      (await adminAppointments({}, now)).find((row) => row.id === id)!.canCancel;
+    expect(await canCancel(new Date())).toBe(true);
+    expect(await canCancel(slot.startsAt)).toBe(false);
+    await expect(cancelAppointment(admin, id, slot.startsAt)).rejects.toMatchObject({
+      code: "not_confirmed",
+    });
+    expect((await adminAppointments({}, slot.startsAt))[0]!.status).toBe("confirmed");
+
+    // A suspended doctor cannot close the visit, so the admin may cancel it.
+    await db
+      .update(doctorProfile)
+      .set({ status: "suspended" })
+      .where(eq(doctorProfile.userId, doctorId));
+    expect(await canCancel(slot.startsAt)).toBe(true);
+    await cancelAppointment(admin, id, slot.startsAt);
+    expect((await adminAppointments({}, slot.startsAt))[0]!.status).toBe("cancelled");
+  });
+
   it("stays the patient's to cancel when the doctor was suspended and cannot close it", async () => {
     const { doctorId, patientId, slot, id } = await aBooking();
     await db
@@ -216,11 +270,21 @@ describe("changing an appointment", () => {
     expect((await patientAppointments(patientId))[0]!.status).toBe("missed");
   });
 
+  it("tells the patient that the visit was marked missed", async () => {
+    const { doctorId, patientId, id } = await aBooking(24);
+    expect(await kinds(patientId)).not.toContain("appointment_missed");
+    await markMissed(doctorId, id, hoursFromNow(26));
+    const notice = (await listNotifications(patientId)).find(
+      (n) => n.kind === "appointment_missed",
+    );
+    expect(notice).toMatchObject({ appointmentId: id, readAt: null });
+  });
+
   it("shows the admin appointments without any clinical content", async () => {
     await aBooking();
     const [row] = await adminAppointments();
     expect(Object.keys(row!).sort()).toEqual(
-      ["doctorName", "id", "patientName", "startsAt", "status"].sort(),
+      ["canCancel", "doctorName", "id", "patientName", "startsAt", "status"].sort(),
     );
     await cancelAppointment(
       { id: "00000000-0000-0000-0000-000000000000", role: "admin" },

@@ -56,7 +56,8 @@ export default async function VisitTable({
                     : "None"}
               </td>
               <td>
-                {row.status !== "cancelled" && (
+                {/* A cancelled or missed visit opens nothing, so there is nothing to open. */}
+                {row.status !== "cancelled" && row.status !== "missed" && (
                   <Link className="btn mini alt" href={`/appointments/${row.id}`}>
                     Open
                   </Link>

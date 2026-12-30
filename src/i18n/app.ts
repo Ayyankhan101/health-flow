@@ -873,6 +873,12 @@ export const APP_COPY = {
     "Appointment ka waqt badal gaya.",
     "د لیدنې وخت بدل شو.",
   ),
+  notice_appointment_missed: c(
+    "Your visit was marked as missed. You can book another time.",
+    "آپ کی اپائنٹمنٹ چھوٹی ہوئی لکھی گئی ہے۔ آپ دوسرا وقت بک کر سکتے ہیں۔",
+    "Aap ki appointment chhooti hui likhi gayi hai. Aap doosra waqt book kar sakte hain.",
+    "ستاسو لیدنه د ورکې شوې په توګه لیکل شوې. تاسو بل وخت نیولای شئ.",
+  ),
   notice_prescription_issued: c(
     "A prescription is ready in your health records.",
     "نسخہ آپ کے طبی ریکارڈ میں موجود ہے۔",

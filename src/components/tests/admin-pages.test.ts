@@ -45,3 +45,28 @@ describe("the admin's doctors page", () => {
     expect(html).not.toContain("No document to check.");
   });
 });
+
+describe("the admin's appointments page", () => {
+  const row = (id: string, canCancel: boolean) => ({
+    id,
+    startsAt: new Date("2026-12-30T10:00:00.000Z"),
+    status: "confirmed",
+    patientName: "Amina Khan",
+    doctorName: "Dr Test",
+    canCancel,
+  });
+
+  async function appointmentsPage(rows: ReturnType<typeof row>[]) {
+    vi.doMock("@/lib/server/appointments", () => ({
+      adminAppointments: async () => rows,
+    }));
+    vi.resetModules();
+    const { default: Page } = await import("@/app/admin/appointments/page");
+    return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+  }
+
+  it("offers Cancel only where the server would take it", async () => {
+    const html = await appointmentsPage([row("a", true), row("b", false)]);
+    expect(html.match(/>Cancel<\/button>/g)).toHaveLength(1);
+  });
+});

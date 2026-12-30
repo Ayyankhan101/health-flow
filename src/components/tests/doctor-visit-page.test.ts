@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -20,15 +21,17 @@ interface Visit {
   report?: { reviewed: boolean } | null;
   history?: boolean;
   prescription?: { items: unknown[]; issuedAt: Date } | null;
+  awaitsPayment?: boolean;
 }
 
 /** The doctor's page for one visit, with every server read replaced. */
-async function visitPage({
+async function visitElement({
   status = "confirmed",
   inMinutes = 0,
   report = null,
   history = true,
   prescription = null,
+  awaitsPayment = false,
 }: Visit) {
   vi.resetModules();
   const row = {
@@ -38,7 +41,7 @@ async function visitPage({
     startsAt: new Date(NOW.getTime() + inMinutes * MINUTE),
     durationMinutes: 30,
     submissionId: report ? "submission" : null,
-    paymentDue: false,
+    paymentDue: awaitsPayment,
     paidAt: null,
   };
   vi.doMock("@/lib/server/session", () => ({
@@ -55,7 +58,10 @@ async function visitPage({
       auditVisitRead: async () => {},
     };
   });
-  vi.doMock("@/lib/server/records", () => ({ canReadHistory: async () => history }));
+  vi.doMock("@/lib/server/records", () => ({
+    canReadHistory: async () => true,
+    hasHistory: async () => history,
+  }));
   vi.doMock("@/lib/server/demo-photos", () => ({ demoPhotos: async () => ({}) }));
   vi.doMock("@/lib/server/profile", () => ({
     getPatientProfile: async () => ({
@@ -70,13 +76,31 @@ async function visitPage({
     latestPrescription: async () => prescription,
   }));
   vi.doMock("@/components/DoctorReport", () => ({ default: () => null }));
+  // The question a button asks only shows once it is pressed, so show it in the markup.
+  vi.doMock("@/components/ActionButton", () => ({
+    default: ({ url, ask }: { url: string; ask?: string }) =>
+      createElement("button", { "data-url": url, "data-ask": ask }),
+  }));
+  if (awaitsPayment) vi.stubEnv("PAYMENT_PROVIDER", "fake");
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   const { default: Page } = await import("@/app/appointments/[id]/page");
-  return renderToStaticMarkup(await Page({ params: Promise.resolve({ id: "visit" }) }));
+  return Page({ params: Promise.resolve({ id: "visit" }) });
+}
+
+const visitPage = async (visit: Visit) => renderToStaticMarkup(await visitElement(visit));
+
+/** The question a button asks before it acts, found by where it posts. */
+async function asks(visit: Visit, endsWith: string) {
+  const html = await visitPage(visit);
+  const buttons = html.match(/<button[^>]*data-url="[^"]*"[^>]*>/g) ?? [];
+  return buttons
+    .filter((tag) => new RegExp(`data-url="[^"]*${endsWith}"`).test(tag))
+    .map((tag) => /data-ask="([^"]*)"/.exec(tag)?.[1]);
 }
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.doUnmock("@/lib/server/session");
 });
 
@@ -119,5 +143,33 @@ describe("the doctor's page for a visit: the call", () => {
   it("offers the call once the answers are reviewed", async () => {
     const html = await visitPage({ inMinutes: 5, report: { reviewed: true } });
     expect(html).toContain('href="/appointments/visit/call"');
+  });
+});
+
+describe("the doctor's page for a visit: what a button asks", () => {
+  it("says that a doctor's cancel takes the time out of the availability", async () => {
+    expect(await asks({ inMinutes: 60 }, "/cancel")).toEqual([
+      "Cancel this visit? Its time is taken out of your availability.",
+    ]);
+    // The same question on the page of a visit that waits for payment.
+    expect(await asks({ inMinutes: 60, awaitsPayment: true }, "/cancel")).toEqual([
+      "Cancel this visit? Its time is taken out of your availability.",
+    ]);
+  });
+
+  it("warns that notes and a prescription cannot be written after a visit is marked missed", async () => {
+    const [ask] = await asks({ inMinutes: -120 }, "/missed");
+    expect(ask).toContain("Mark this visit as missed?");
+    expect(ask).toContain("cannot be written");
+  });
+});
+
+describe("the doctor's page for a visit: the patient's history", () => {
+  it("links to it when there is something in it", async () => {
+    expect(await visitPage({ history: true })).toContain("Patient history");
+  });
+
+  it("does not link to an empty page", async () => {
+    expect(await visitPage({ history: false })).not.toContain("Patient history");
   });
 });
