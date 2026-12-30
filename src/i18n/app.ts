@@ -702,6 +702,36 @@ export const APP_COPY = {
     "Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.",
     "ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.",
   ),
+  wholeRecordTitle: c(
+    "My whole health history",
+    "میرا مکمل طبی ریکارڈ",
+    "Mera poora tibbi record",
+    "زما بشپړ روغتیايي ریکارډ",
+  ),
+  wholeRecordLead: c(
+    "Everything from the day you opened your account until today, oldest first. To see it, type the password you sign in with.",
+    "اکاؤنٹ بننے کے دن سے آج تک سب کچھ، سب سے پرانا پہلے۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
+    "Account banne ke din se aaj tak sab kuch, sab se purana pehle. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.",
+    "د حساب جوړېدو له ورځې تر نن پورې هر څه، تر ټولو زوړ لومړی. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.",
+  ),
+  wholeRecordOpen: c(
+    "Show my whole history",
+    "مکمل ریکارڈ دکھائیں",
+    "Poora record dikhayein",
+    "بشپړ ریکارډ وښایاست",
+  ),
+  wholeRecordDays: c(
+    "From {from} to {to}",
+    "{from} سے {to} تک",
+    "{from} se {to} tak",
+    "له {from} څخه تر {to} پورې",
+  ),
+  wholeRecordConditions: c(
+    "Known health conditions",
+    "پہلے سے موجود بیماریاں",
+    "Pehle se maujood bimariyan",
+    "مخکینۍ ناروغۍ",
+  ),
   noRecords: c(
     "Nothing here yet. Your appointments and answers will appear here.",
     "ابھی کچھ نہیں۔ آپ کی اپائنٹمنٹس اور جوابات یہاں نظر آئیں گے۔",

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import ApiForm from "@/components/ApiForm";
 import DocumentUpload from "@/components/DocumentUpload";
+import WholeRecord from "@/components/WholeRecord";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
 import { verificationReason } from "@/lib/server/admin";
 import { activeConsent } from "@/lib/server/consent";
@@ -92,6 +93,7 @@ async function PatientProfile({
           />
         </label>
       </ApiForm>
+      <WholeRecord locale={locale} />
       <div className="panel stack">
         <h2>{t("consentTitle")}</h2>
         <p>{consent ? t("consentGiven") : t("consentNotGiven")}</p>
