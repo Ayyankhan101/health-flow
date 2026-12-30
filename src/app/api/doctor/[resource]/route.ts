@@ -32,6 +32,8 @@ export async function POST(request: Request, context: Context) {
         typeof value === "string" ? value : undefined;
       const gender = text(data.gender);
       await updateDoctorProfile(user.id, {
+        fullName: optional(data.fullName),
+        registrationNumber: optional(data.registrationNumber),
         specialty: optional(data.specialty),
         city: optional(data.city),
         qualifications: optional(data.qualifications),

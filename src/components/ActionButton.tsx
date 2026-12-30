@@ -51,8 +51,10 @@ export default function ActionButton({
     );
     setBusy(false);
     if (!result.ok) {
-      // The page shows an older report than the one saved: load that one to read.
-      if (result.code === "report_changed") router.refresh();
+      // The page shows an older report or doctor than the one saved: load that one to read.
+      if (result.code === "report_changed" || result.code === "doctor_changed") {
+        router.refresh();
+      }
       return setProblem(errorText(locale, result.code));
     }
     if (onDone) onDone();

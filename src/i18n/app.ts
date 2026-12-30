@@ -1372,6 +1372,8 @@ const STAFF_ERRORS: Record<string, string> = {
   too_many_documents: "No more documents can be added.",
   verified_field_locked: "Verified details cannot be changed. Contact the administrator.",
   documents_required: "The doctor has not uploaded a document yet.",
+  doctor_changed: "This doctor changed since you opened the page. Check again.",
+  invalid_decision: "That decision does not fit this doctor's standing. Check again.",
   invalid_note: "Write the consultation notes (up to the length limit).",
   invalid_prescription: "Every medicine needs a name, dose, frequency and duration.",
   not_over_yet: "The visit time has not ended yet.",

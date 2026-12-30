@@ -203,6 +203,159 @@ describe("doctor verification", () => {
   });
 });
 
+describe("a decision made on a page that is out of date", () => {
+  const upload = (doctorId: string) =>
+    addDoctorDocument(doctorId, {
+      filename: "certificate.pdf",
+      contentType: "application/pdf",
+      data: PDF_BASE64,
+    });
+  const seenOf = async (doctorId: string) =>
+    (await listDoctorApplications()).find((row) => row.id === doctorId)!.seen;
+
+  it("applies a decision made on the state the page showed", async () => {
+    const doctorId = await aPendingDoctor();
+    await upload(doctorId);
+    await decideDoctor(
+      await anAdmin(),
+      doctorId,
+      "approved",
+      undefined,
+      await seenOf(doctorId),
+    );
+    expect((await listDoctors()).map((doctor) => doctor.id)).toEqual([doctorId]);
+  });
+
+  it("refuses with 409 when another admin decided in between", async () => {
+    const doctorId = await aPendingDoctor();
+    await upload(doctorId);
+    const seen = await seenOf(doctorId);
+    await decideDoctor(await anAdmin(), doctorId, "approved", undefined, seen);
+    await expect(
+      decideDoctor(await anAdmin(), doctorId, "rejected", "Late", seen),
+    ).rejects.toMatchObject({ code: "doctor_changed", status: 409 });
+    expect((await listDoctors()).map((doctor) => doctor.id)).toEqual([doctorId]);
+  });
+
+  it.each([
+    ["a document was added", (id: string) => upload(id)],
+    [
+      "the qualifications changed",
+      (id: string) => updateDoctorProfile(id, { qualifications: "MBBS, FCPS" }),
+    ],
+    [
+      "the specialty changed",
+      (id: string) => updateDoctorProfile(id, { specialty: "Dermatologist" }),
+    ],
+    [
+      "the registration number changed",
+      (id: string) => updateDoctorProfile(id, { registrationNumber: "PMDC-NEW" }),
+    ],
+  ])("refuses when %s after the page was made", async (_what, change) => {
+    const doctorId = await aPendingDoctor();
+    await upload(doctorId);
+    const seen = await seenOf(doctorId);
+    await change(doctorId);
+    await expect(
+      decideDoctor(await anAdmin(), doctorId, "approved", undefined, seen),
+    ).rejects.toMatchObject({ code: "doctor_changed", status: 409 });
+    expect(await listDoctors()).toEqual([]);
+  });
+
+  it("refuses a decision that carries no state at all", async () => {
+    const doctorId = await aPendingDoctor();
+    await upload(doctorId);
+    await expect(
+      decideDoctor(await anAdmin(), doctorId, "approved", undefined, ""),
+    ).rejects.toMatchObject({ code: "doctor_changed" });
+  });
+
+  it("allows only the changes the doctors page offers", async () => {
+    const admin = await anAdmin();
+    const approve = async (id: string) => decideDoctor(admin, id, "approved");
+    const refused = (id: string, decision: "approved" | "rejected" | "suspended") =>
+      expect(decideDoctor(admin, id, decision)).rejects.toMatchObject({
+        code: "invalid_decision",
+        status: 409,
+      });
+
+    const pending = await aPendingDoctor();
+    await upload(pending);
+    await refused(pending, "suspended");
+
+    await approve(pending);
+    await refused(pending, "approved");
+    await refused(pending, "rejected");
+
+    await decideDoctor(admin, pending, "suspended", "Licence expired");
+    await refused(pending, "suspended");
+    await refused(pending, "rejected");
+    await approve(pending);
+
+    const rejected = await aPendingDoctor();
+    await upload(rejected);
+    await decideDoctor(admin, rejected, "rejected", "Unreadable scan");
+    await refused(rejected, "rejected");
+    await refused(rejected, "suspended");
+    await approve(rejected);
+  });
+});
+
+describe("correcting the name and the registration number", () => {
+  const nameOf = async (id: string) =>
+    (await db.select().from(userAccount).where(eq(userAccount.id, id)))[0]!.fullName;
+
+  it("lets a pending or rejected doctor correct both, and sends a rejected one back for review", async () => {
+    const pending = await aPendingDoctor({ registrationNumber: "PMDC-1" });
+    await updateDoctorProfile(pending, {
+      fullName: " Dr Corrected ",
+      registrationNumber: " PMDC-2 ",
+    });
+    expect(await nameOf(pending)).toBe("Dr Corrected");
+
+    const rejected = await aPendingDoctor();
+    await decideDoctor(await anAdmin(), rejected, "rejected", "Wrong number");
+    await updateDoctorProfile(rejected, { registrationNumber: "PMDC-3" });
+    const found = (await listDoctorApplications()).filter((row) =>
+      [pending, rejected].includes(row.id),
+    );
+    expect(found.map((row) => [row.registrationNumber, row.status]).sort()).toEqual([
+      ["PMDC-2", "pending"],
+      ["PMDC-3", "pending"],
+    ]);
+  });
+
+  it("locks both once the doctor is approved, as it locks the specialty", async () => {
+    const doctorId = await anApprovedDoctor({ registrationNumber: "PMDC-9" });
+    await expect(
+      updateDoctorProfile(doctorId, { registrationNumber: "PMDC-10" }),
+    ).rejects.toMatchObject({ code: "verified_field_locked" });
+    await expect(
+      updateDoctorProfile(doctorId, { fullName: "Someone Else" }),
+    ).rejects.toMatchObject({ code: "verified_field_locked" });
+    // Saying what is already there changes nothing.
+    await updateDoctorProfile(doctorId, { registrationNumber: "PMDC-9", city: "Lahore" });
+  });
+
+  it("refuses a number another doctor has, with the code the registration form uses", async () => {
+    await aPendingDoctor({ registrationNumber: "PMDC-5" });
+    const second = await aPendingDoctor({ registrationNumber: "PMDC-6" });
+    await expect(
+      updateDoctorProfile(second, { registrationNumber: "PMDC-5" }),
+    ).rejects.toMatchObject({ code: "duplicate_registration_number", status: 409 });
+  });
+
+  it("refuses an empty name or number", async () => {
+    const doctorId = await aPendingDoctor();
+    await expect(updateDoctorProfile(doctorId, { fullName: " " })).rejects.toMatchObject({
+      code: "invalid_name",
+    });
+    await expect(
+      updateDoctorProfile(doctorId, { registrationNumber: "" }),
+    ).rejects.toMatchObject({ code: "invalid_registration_number" });
+  });
+});
+
 describe("doctor directory", () => {
   it("filters by text, city and gender, and shows the next free time", async () => {
     const first = await anApprovedDoctor({ specialty: "Dermatologist", city: "Lahore" });

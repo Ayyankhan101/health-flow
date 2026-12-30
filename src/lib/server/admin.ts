@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
@@ -71,11 +72,55 @@ export async function listDoctorApplications(
         .orderBy(asc(doctorDocument.uploadedAt))
     : [];
 
-  return rows.map((row) => ({
-    ...row,
-    documents: documents.filter((document) => document.doctorId === row.id),
-  }));
+  return rows.map((row) => {
+    const own = documents.filter((document) => document.doctorId === row.id);
+    return {
+      ...row,
+      documents: own,
+      seen: seenState(
+        row,
+        own.map((d) => d.id),
+      ),
+    };
+  });
 }
+
+/**
+ * What a doctor's card showed the admin: a decision is only good for this state.
+ * The profile has no update time, so it is the values an admin checks, and the documents.
+ */
+function seenState(
+  doctor: {
+    name: string;
+    status: string;
+    specialty: string;
+    qualifications: string;
+    registrationNumber: string;
+  },
+  documentIds: string[],
+): string {
+  const { name, status, specialty, qualifications, registrationNumber } = doctor;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        name,
+        status,
+        specialty,
+        qualifications,
+        registrationNumber,
+        [...documentIds].sort(),
+      ]),
+    )
+    .digest("hex");
+}
+
+/** What may follow what: the buttons of the doctors page, and nothing else. */
+const NEXT_STANDING: Record<VerificationStatus, readonly VerificationStatus[]> = {
+  pending: ["approved", "rejected"],
+  approved: ["suspended"],
+  suspended: ["approved"],
+  rejected: ["approved"],
+};
 
 export async function readDoctorDocument(adminId: string, documentId: string) {
   if (!isUuid(documentId)) throw new AppError("not_found", 404);
@@ -98,27 +143,45 @@ export async function readDoctorDocument(adminId: string, documentId: string) {
   };
 }
 
+/** `seen` is the state the card was made from; a page that is out of date is refused. */
 export async function decideDoctor(
   adminId: string,
   doctorId: string,
   decision: "approved" | "rejected" | "suspended",
   note?: string,
+  seen?: string,
 ): Promise<void> {
   if (!isUuid(doctorId)) throw new AppError("not_found", 404);
   await db.transaction(async (tx) => {
     const [profile] = await tx
-      .select({ status: doctorProfile.status })
+      .select()
       .from(doctorProfile)
       .where(eq(doctorProfile.userId, doctorId))
       .for("update");
     if (!profile) throw new AppError("not_found", 404);
-    if (decision === "approved") {
-      const documents = await tx
-        .select({ id: doctorDocument.id })
-        .from(doctorDocument)
-        .where(eq(doctorDocument.doctorId, doctorId))
-        .limit(1);
-      if (documents.length === 0) throw new AppError("documents_required", 409);
+    const [account] = await tx
+      .select({ name: userAccount.fullName })
+      .from(userAccount)
+      .where(eq(userAccount.id, doctorId));
+    const documents = await tx
+      .select({ id: doctorDocument.id })
+      .from(doctorDocument)
+      .where(eq(doctorDocument.doctorId, doctorId));
+    if (
+      seen !== undefined &&
+      seen !==
+        seenState(
+          { ...profile, name: account!.name },
+          documents.map((d) => d.id),
+        )
+    ) {
+      throw new AppError("doctor_changed", 409);
+    }
+    if (!NEXT_STANDING[profile.status].includes(decision)) {
+      throw new AppError("invalid_decision", 409);
+    }
+    if (decision === "approved" && documents.length === 0) {
+      throw new AppError("documents_required", 409);
     }
 
     await tx

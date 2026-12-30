@@ -36,7 +36,8 @@ export async function POST(request: Request, context: Context) {
       ) {
         throw new AppError("invalid_field");
       }
-      return decideDoctor(user.id, id, decision, text(data.note));
+      // A request without the state of its card counts as out of date.
+      return decideDoctor(user.id, id, decision, text(data.note), text(data.seen));
     }
     if (resource === "patients")
       return setPatientActive(user.id, id, data.active === true);

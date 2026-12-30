@@ -95,16 +95,20 @@ export default async function AdminDoctors({
               {doctor.status !== "approved" && (
                 <ActionButton
                   url={`/api/admin/doctors/${doctor.id}`}
-                  body={{ decision: "approved" }}
+                  body={{ decision: "approved", seen: doctor.seen }}
                   ask={`Approve ${doctor.name}?`}
+                  disabled={doctor.documents.length === 0}
                 >
                   Approve
                 </ActionButton>
               )}
+              {doctor.status !== "approved" && doctor.documents.length === 0 && (
+                <span className="quiet">No document to check.</span>
+              )}
               {doctor.status === "pending" && (
                 <ActionButton
                   url={`/api/admin/doctors/${doctor.id}`}
-                  body={{ decision: "rejected" }}
+                  body={{ decision: "rejected", seen: doctor.seen }}
                   ask={`Reject ${doctor.name}?`}
                   noteLabel="Reason (the doctor will see this)"
                   className="btn danger"
@@ -115,7 +119,7 @@ export default async function AdminDoctors({
               {doctor.status === "approved" && (
                 <ActionButton
                   url={`/api/admin/doctors/${doctor.id}`}
-                  body={{ decision: "suspended" }}
+                  body={{ decision: "suspended", seen: doctor.seen }}
                   ask={`Suspend ${doctor.name}?`}
                   noteLabel="Reason (the doctor will see this)"
                   className="btn danger"

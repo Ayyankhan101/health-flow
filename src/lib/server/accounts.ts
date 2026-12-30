@@ -56,7 +56,7 @@ export interface NewDoctor extends NewAccount {
   gender: Gender;
 }
 
-function required(value: string | undefined, code: string, max = 200): string {
+export function required(value: string | undefined, code: string, max = 200): string {
   const trimmed = value?.trim() ?? "";
   if (!trimmed || trimmed.length > max) throw new AppError(code);
   return trimmed;

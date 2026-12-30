@@ -8,9 +8,10 @@ import {
   userAccount,
   type Gender,
 } from "@/db/schema";
-import { encryptString } from "@/lib/crypto";
+import { encryptString, isSealed } from "@/lib/crypto";
+import { required } from "./accounts";
 import { appendAuditTx, type Tx } from "./audit";
-import { AppError } from "./errors";
+import { AppError, uniqueViolation } from "./errors";
 
 export const MAX_DOCUMENT_BYTES = 3 * 1024 * 1024;
 export const MAX_DOCUMENTS = 6;
@@ -322,6 +323,9 @@ export async function getOwnDoctorProfile(doctorId: string) {
 }
 
 export interface DoctorProfileChanges {
+  /** The doctor's name, in the account. */
+  fullName?: string;
+  registrationNumber?: string;
   specialty?: string;
   city?: string;
   qualifications?: string;
@@ -331,18 +335,30 @@ export interface DoctorProfileChanges {
 }
 
 /** What an admin checked cannot be changed after approval. */
-const VERIFIED_FIELDS = ["specialty", "qualifications"] as const;
+const VERIFIED_FIELDS = ["specialty", "qualifications", "registrationNumber"] as const;
 
 export async function updateDoctorProfile(
   doctorId: string,
   changes: DoctorProfileChanges,
 ): Promise<void> {
-  const values: DoctorProfileChanges & { status?: "pending" } = {};
+  const values: Omit<DoctorProfileChanges, "fullName"> & { status?: "pending" } = {};
   for (const key of ["specialty", "city", "qualifications", "languages"] as const) {
     const value = changes[key]?.trim();
     if (value === undefined) continue;
     if (!value || value.length > 200) throw new AppError(`invalid_${key}`);
     values[key] = value;
+  }
+  if (changes.registrationNumber !== undefined) {
+    values.registrationNumber = required(
+      changes.registrationNumber,
+      "invalid_registration_number",
+      60,
+    );
+  }
+  let fullName: string | undefined;
+  if (changes.fullName !== undefined) {
+    fullName = required(changes.fullName, "invalid_name", 120);
+    if (isSealed(fullName)) throw new AppError("invalid_name");
   }
   if (changes.yearsExperience !== undefined) {
     const years = Math.trunc(Number(changes.yearsExperience));
@@ -351,31 +367,58 @@ export async function updateDoctorProfile(
   }
   if (changes.gender !== undefined) values.gender = changes.gender;
 
-  await db.transaction(async (tx) => {
-    // Locked, so an admin cannot decide between this read and the write.
-    const [current] = await tx
-      .select()
-      .from(doctorProfile)
-      .where(eq(doctorProfile.userId, doctorId))
-      .for("update");
-    if (!current) throw new AppError("not_found", 404);
-    const locked = current.status === "approved" || current.status === "suspended";
-    if (
-      locked &&
-      VERIFIED_FIELDS.some((k) => values[k] !== undefined && values[k] !== current[k])
-    ) {
-      throw new AppError("verified_field_locked", 409);
-    }
-    if (current.status === "rejected") values.status = "pending";
+  try {
+    await db.transaction(async (tx) => {
+      // Locked, so an admin cannot decide between this read and the write.
+      const [current] = await tx
+        .select()
+        .from(doctorProfile)
+        .where(eq(doctorProfile.userId, doctorId))
+        .for("update");
+      if (!current) throw new AppError("not_found", 404);
+      const [account] = await tx
+        .select({ fullName: userAccount.fullName })
+        .from(userAccount)
+        .where(eq(userAccount.id, doctorId));
+      const locked = current.status === "approved" || current.status === "suspended";
+      if (
+        locked &&
+        (VERIFIED_FIELDS.some(
+          (k) => values[k] !== undefined && values[k] !== current[k],
+        ) ||
+          (fullName !== undefined && fullName !== account?.fullName))
+      ) {
+        throw new AppError("verified_field_locked", 409);
+      }
+      if (current.status === "rejected") values.status = "pending";
 
-    await tx.update(doctorProfile).set(values).where(eq(doctorProfile.userId, doctorId));
-    await appendAuditTx(tx, {
-      actorType: "doctor",
-      actorId: doctorId,
-      action: "doctor.profile_updated",
-      subjectType: "user_account",
-      subjectId: doctorId,
-      metadata: { fields: Object.keys(values).sort() },
+      if (Object.keys(values).length > 0) {
+        await tx
+          .update(doctorProfile)
+          .set(values)
+          .where(eq(doctorProfile.userId, doctorId));
+      }
+      if (fullName !== undefined) {
+        await tx
+          .update(userAccount)
+          .set({ fullName })
+          .where(eq(userAccount.id, doctorId));
+      }
+      await appendAuditTx(tx, {
+        actorType: "doctor",
+        actorId: doctorId,
+        action: "doctor.profile_updated",
+        subjectType: "user_account",
+        subjectId: doctorId,
+        metadata: {
+          fields: [...Object.keys(values), ...(fullName ? ["fullName"] : [])].sort(),
+        },
+      });
     });
-  });
+  } catch (error) {
+    if (uniqueViolation(error) === "doctor_profile_registration_number_key") {
+      throw new AppError("duplicate_registration_number", 409);
+    }
+    throw error;
+  }
 }
