@@ -705,7 +705,7 @@ describe("the visit that the intake is for", () => {
 });
 
 describe("questions read aloud", () => {
-  const controls = [`${t("listen")}</button>`, `${t("readQuestionsAloud")}</span>`];
+  const controls = [`class="listen">${t("listen")}`, `${t("readQuestionsAloud")}</span>`];
 
   it("offers to hear the question, and to turn the voice off", () => {
     const html = intake({ readsAloud: true });
