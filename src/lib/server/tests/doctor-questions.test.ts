@@ -163,18 +163,22 @@ describe("a patient of a doctor with their own questions", () => {
     const rewritten = await again("Dentist", draft.submissionId);
     expect(rewritten.question).toMatchObject({ slot: "own_1", text: SMOKE });
 
+    // The answer got lost on the way, so the page still names the draft before.
+    const retried = await again("Dentist", draft.submissionId);
+    expect(retried.question).toMatchObject({ slot: "own_1", text: SMOKE });
+
     // Another patient's draft lends nobody its questions.
     const stranger = await aConsentingPatient();
     const theirs = await startIntake(stranger, {
       description: "My tooth hurts.",
       locale: "en",
       specialty: "Dentist",
-      replaces: rewritten.submissionId,
+      replaces: retried.submissionId,
     });
     expect((await answerAll(stranger, theirs)).asked).toEqual(DENTIST);
 
     // Another type of doctor is another set of questions.
-    const other = await again("Cardiologist", rewritten.submissionId);
+    const other = await again("Cardiologist", retried.submissionId);
     expect((await answerAll(patientId, other)).asked).not.toContain("own_1");
   });
 

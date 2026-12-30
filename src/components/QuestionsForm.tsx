@@ -35,8 +35,10 @@ interface Card {
   from: Locale;
   /** Filled in by the AI, and not touched or saved since. */
   translated: Locale[];
-  /** The words were changed after they were translated. */
-  outdated: boolean;
+  /** Translated since it was saved, so `from` stays while the others are corrected. */
+  pinned: boolean;
+  /** Not touched since the words they were translated from changed. */
+  outdated: Locale[];
   /** These words are on the server already, so somebody has checked them. */
   saved: boolean;
   checked: boolean;
@@ -52,7 +54,8 @@ const cardOf = (id: number, ready?: ReadyQuestion): Card => ({
   text: ready?.text ?? EMPTY,
   from: "en",
   translated: [],
-  outdated: false,
+  pinned: false,
+  outdated: [],
   saved: false,
   checked: false,
   open: false,
@@ -110,7 +113,8 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
         ? {
             text: result.data.text,
             translated: LOCALES.filter((locale) => locale !== from),
-            outdated: false,
+            pinned: true,
+            outdated: [],
             saved: false,
             checked: false,
             open: true,
@@ -157,7 +161,8 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
               ...card,
               saved: isOwn(card),
               translated: [],
-              outdated: false,
+              pinned: false,
+              outdated: [],
               checked: false,
             }
           : card,
@@ -169,26 +174,50 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
 
   function remove(id: number) {
     flushSync(() => change((all) => all.filter((card) => card.id !== id)));
-    writeOwn.current?.focus();
+    // Without a jump: on a phone the button is far below the card.
+    writeOwn.current?.focus({ preventScroll: true });
+  }
+
+  /** What the doctor has to know about the words in this language. */
+  const noteOn = ({ outdated, translated }: Card, locale: Locale) =>
+    outdated.includes(locale)
+      ? "Made from your earlier words. Translate again."
+      : translated.includes(locale)
+        ? "Translated by computer. Please check."
+        : "";
+
+  function type(card: Card, locale: Locale, typed: string) {
+    changeCard(card.id, ({ text, from, pinned, translated, outdated, ...old }) => {
+      // Correcting a translation does not make it the text to translate from.
+      const source = pinned && text[from].trim() ? from : locale;
+      const others = (all: readonly Locale[]) => all.filter((entry) => entry !== locale);
+      return {
+        text: { ...text, [locale]: typed },
+        from: source,
+        translated: others(translated),
+        outdated: others(pinned && locale === from ? LOCALES : outdated),
+        // The other languages now stand under different words: bring them into view.
+        open: old.open || old.saved || !isOwn(card),
+        saved: false,
+        checked: false,
+        problem: "",
+      };
+    });
   }
 
   const field = (card: Card, locale: Locale) => (
     <div key={locale} className="field">
       <span className="tools">
         <label htmlFor={`question-${card.id}-${locale}`}>{NAMES[locale]}</label>
-        {card.translated.includes(locale) && (
+        {noteOn(card, locale) && (
           <span id={`note-${card.id}-${locale}`} className="tag pending">
-            {card.outdated
-              ? "Made from your earlier words. Translate again."
-              : "Translated by computer. Please check."}
+            {noteOn(card, locale)}
           </span>
         )}
       </span>
       <textarea
         id={`question-${card.id}-${locale}`}
-        aria-describedby={
-          card.translated.includes(locale) ? `note-${card.id}-${locale}` : undefined
-        }
+        aria-describedby={noteOn(card, locale) ? `note-${card.id}-${locale}` : undefined}
         rows={2}
         lang={locale === "roman_ur" ? "ur-Latn" : locale}
         dir={locale === "ur" || locale === "ps" ? "rtl" : "ltr"}
@@ -196,19 +225,10 @@ export default function QuestionsForm({ initial }: { initial: DoctorQuestions })
         readOnly={translating === card.id}
         autoFocus={card.fresh && locale === "en"}
         value={card.text[locale]}
-        onChange={(event) => {
-          const typed = event.target.value.replace(/\s*[\r\n]+\s*/g, " ");
-          changeCard(card.id, ({ text, from, translated, outdated }) => ({
-            text: { ...text, [locale]: typed },
-            // Correcting a translation does not make it the text to translate from.
-            from: translated.length ? from : locale,
-            outdated: outdated || (translated.length > 0 && locale === from),
-            translated: translated.filter((entry) => entry !== locale),
-            saved: false,
-            checked: false,
-            problem: "",
-          }));
-        }}
+        onChange={(event) =>
+          // A question is one line.
+          type(card, locale, event.target.value.replace(/\s*[\r\n]+\s*/g, " "))
+        }
       />
     </div>
   );

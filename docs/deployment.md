@@ -261,7 +261,8 @@ though. Do this for each database, `healthflow` and `healthflow_demo`:
 1. Back it up.
 2. Stop the service.
 3. Close the intakes that are waiting for an answer to a doctor's list. Those patients
-   have to describe their problem again. What they said stays in their health record:
+   have to describe their problem again. Their first description stays in their health
+   record; the answers they had given are no longer shown:
 
    ```sql
    update symptom_submission set status = 'discarded', updated_at = now()

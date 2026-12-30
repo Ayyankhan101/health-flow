@@ -97,10 +97,17 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
   await expect(outdated).toHaveCount(0);
   await checked.check();
   // Correcting a translation does not make it the text to translate from.
-  await own.getByLabel("Roman Urdu").fill("Kya aap cigarette peete hain?");
-  await own.getByLabel("Roman Urdu").fill("Kya aap cigarette peete hain, aur kitni?");
+  for (const language of ["Roman Urdu", "Urdu", "Pashto"]) {
+    const box = own.getByLabel(language, { exact: true });
+    const text = await box.inputValue();
+    await box.fill(`${text} `);
+    await box.fill(text);
+  }
   await expect(own.getByRole("button", { name: "Translate from English" })).toBeVisible();
-  await expect(own.getByText("Translated by computer. Please check.")).toHaveCount(2);
+  await expect(own.getByText("Translated by computer. Please check.")).toHaveCount(0);
+  // A language that was corrected by hand belongs to the words before as well.
+  await english.fill("Do you smoke, and how much? ");
+  await expect(outdated).toHaveCount(3);
   await checked.check();
   await save(page);
   await page.reload();
@@ -108,6 +115,14 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
     "Do you smoke, and how much?",
   );
   await expect(card(page, 5)).toHaveCount(0);
+  // Other words in one language bring the other three into view.
+  for (const number of [1, 4]) {
+    const urdu = card(page, number).getByLabel("Urdu", { exact: true });
+    await expect(urdu).toBeHidden();
+    await card(page, number).getByLabel("English", { exact: true }).fill("Other words?");
+    await expect(urdu).toBeVisible();
+  }
+  await page.reload();
 
   const patient = await (await browser.newContext()).newPage();
   await registerAndVerify(patient);
