@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DoctorCall from "../DoctorCall";
-import { refreshDelay } from "../RefreshAt";
+import { refreshDelay, refreshFrom } from "../RefreshAt";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -59,5 +59,47 @@ describe("the timer that loads the page when the call opens", () => {
     const farAway = Date.now() + 400 * 24 * 60 * MINUTE;
     expect(refreshDelay(farAway, Date.now())).toBeLessThanOrEqual(2 ** 31 - 1);
     expect(refreshDelay(farAway, Date.now())).toBeGreaterThan(0);
+  });
+});
+
+describe("a page that waits for the call on a computer whose clock is wrong", () => {
+  beforeEach(() => void vi.useFakeTimers({ now: 0 }));
+  afterEach(() => void vi.useRealTimers());
+
+  /** The page as the server sees it: it stops waiting once the server's time has come. */
+  const waiting = (at: number, clockIsFastBy: number) => {
+    let loads = 0;
+    let openedAfter: number | null = null;
+    const stop = refreshFrom(at, () => {
+      loads += 1;
+      if (Date.now() - clockIsFastBy < at) return;
+      openedAfter ??= Date.now() - clockIsFastBy - at;
+      stop();
+    });
+    return () => ({ loads, openedAfter });
+  };
+
+  it("asks again until the call is open when the clock runs a few seconds fast", () => {
+    const seen = waiting(60_000, 3_000);
+    vi.advanceTimersByTime(5 * MINUTE);
+    expect(seen().openedAfter).not.toBeNull();
+    expect(seen().openedAfter!).toBeLessThan(10_000);
+    expect(seen().loads).toBe(2);
+  });
+
+  it("does not load the page all the time when the clock is hours fast", () => {
+    const seen = waiting(60_000, 180 * MINUTE);
+    vi.advanceTimersByTime(200 * MINUTE);
+    expect(seen().openedAfter!).toBeLessThan(5 * MINUTE);
+    // Fewer than one load in three minutes.
+    expect(seen().loads).toBeLessThan(60);
+  });
+
+  it("waits on for a date that is too far away for one timer", () => {
+    const seen = waiting(60 * 24 * 60 * MINUTE, 0);
+    vi.advanceTimersByTime(59 * 24 * 60 * MINUTE);
+    expect(seen()).toEqual({ loads: 2, openedAfter: null });
+    vi.advanceTimersByTime(2 * 24 * 60 * MINUTE);
+    expect(seen()).toEqual({ loads: 3, openedAfter: 1000 });
   });
 });

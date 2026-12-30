@@ -204,16 +204,25 @@ export async function decideDoctor(
 
 /** Cancels what this person has not started yet, and tells the other side of each. */
 async function cancelComing(tx: Tx, side: "doctor" | "patient", id: string) {
+  const coming = and(
+    eq(side === "doctor" ? appointment.doctorId : appointment.patientId, id),
+    eq(appointment.status, "confirmed"),
+    gt(appointment.startsAt, new Date()),
+  );
+  if (side === "doctor") {
+    // The same as `holdPatient`, for all of them. The doctor is held, so no visit is added.
+    const patients = tx.select({ id: appointment.patientId }).from(appointment);
+    await tx
+      .select({ id: userAccount.id })
+      .from(userAccount)
+      .where(inArray(userAccount.id, patients.where(coming)))
+      .orderBy(userAccount.id)
+      .for("key share");
+  }
   const cancelled = await tx
     .update(appointment)
     .set({ status: "cancelled", updatedAt: new Date() })
-    .where(
-      and(
-        eq(side === "doctor" ? appointment.doctorId : appointment.patientId, id),
-        eq(appointment.status, "confirmed"),
-        gt(appointment.startsAt, new Date()),
-      ),
-    )
+    .where(coming)
     .returning({
       id: appointment.id,
       patientId: appointment.patientId,

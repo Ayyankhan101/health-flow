@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, consultationNote, prescription } from "@/db/schema";
 import { decryptString, encryptString } from "@/lib/crypto";
+import { holdPatient } from "./accounts";
 import { callOpensAt } from "./appointments";
 import { appendAuditTx, type Tx } from "./audit";
 import { AppError } from "./errors";
@@ -180,6 +181,7 @@ export async function finishConsultation(
   const items = prescriptionItems(input.prescription);
 
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     const changed = await tx
       .update(appointment)
       .set({
@@ -230,6 +232,7 @@ export async function reissuePrescription(
   if (!Array.isArray(input)) throw new AppError("invalid_prescription");
   const items = prescriptionItems(input);
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     // Held, so two withdrawals at once cannot both find the medicines still there.
     await tx
       .select({ id: appointment.id })

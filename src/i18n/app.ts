@@ -1050,6 +1050,12 @@ export const APP_COPY = {
     "Chand minute baad dobara koshish karein.",
     "یو څو دقیقې وروسته بیا هڅه وکړئ.",
   ),
+  err_translation_limit: c(
+    "You have used all your translations for today. Try again tomorrow.",
+    "آج کے ترجموں کی حد پوری ہو گئی ہے۔ کل دوبارہ کوشش کریں۔",
+    "Aaj ke tarjumon ki had poori ho gayi hai. Kal dobara koshish karein.",
+    "د نن ورځې د ژباړو حد پوره شوی دی. سبا بیا هڅه وکړئ.",
+  ),
   err_empty_description: c(
     "Type what is wrong, or press the Voice button and speak.",
     "اپنا مسئلہ لکھیں، یا ’آواز‘ بٹن دبا کر بولیں۔",

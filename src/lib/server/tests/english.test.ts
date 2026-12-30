@@ -322,7 +322,7 @@ describe("the doctor's button", () => {
     }
     const { asked, translator } = speaks({});
     await expect(translateReport(doctorId, id, translator)).rejects.toMatchObject({
-      code: "rate_limited",
+      code: "translation_limit",
     });
     expect(asked).toEqual([]);
   });

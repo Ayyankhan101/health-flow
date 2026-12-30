@@ -19,6 +19,7 @@ import {
 } from "@/packages/clinical-protocol";
 import { createEnglishTranslator, type EnglishTranslator } from "@/packages/llm";
 import { awaitsPayment } from "@/packages/payments";
+import { holdActivePatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import { isUuid } from "./doctors";
@@ -365,6 +366,7 @@ export async function saveReport(
       : {};
 
   return db.transaction(async (tx) => {
+    await holdActivePatient(tx, patientId);
     // Read under the lock: the draft can be discarded while this save waits.
     const current = await lockReport(tx, submission.id);
     if (current.status !== "ready" && current.status !== "submitted") {

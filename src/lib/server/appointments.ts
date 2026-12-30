@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
+import { holdActivePatient, holdPatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import {
@@ -59,16 +60,6 @@ async function bookableSlot(tx: Tx, slotId: string, now: Date) {
   // Held, so a suspension cannot slip in between this check and the commit.
   await holdApprovedDoctor(tx, slot.doctorId);
   return slot;
-}
-
-/** Same for the patient: a deactivation waits for this booking, or is seen by it. */
-async function holdActivePatient(tx: Tx, patientId: string): Promise<void> {
-  const [account] = await tx
-    .select({ active: userAccount.active })
-    .from(userAccount)
-    .where(eq(userAccount.id, patientId))
-    .for("share");
-  if (!account?.active) throw new AppError("account_disabled", 403);
 }
 
 /** One patient cannot sit in two consultations that overlap. */
@@ -124,9 +115,6 @@ export async function bookAppointment(
 
   return explainingConflicts(() =>
     db.transaction(async (tx) => {
-      // The order of locks, here and wherever two of them are taken: the patient's
-      // account, the report, the consent, the doctor, then the patient's time. An
-      // admin's decision and a removal take them in the same order, so none waits in a circle.
       await holdActivePatient(tx, patientId);
       if (submissionId) {
         await holdSavedReport(tx, submissionId);
@@ -218,6 +206,7 @@ export async function cancelAppointment(
   }
 
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     const changed = await tx
       .update(appointment)
       .set({ status: "cancelled", updatedAt: new Date() })
@@ -449,6 +438,7 @@ export async function markMissed(
     throw new AppError("not_over_yet", 409);
   }
   await db.transaction(async (tx) => {
+    await holdPatient(tx, row.patientId);
     const changed = await tx
       .update(appointment)
       .set({ status: "missed", updatedAt: new Date() })
@@ -540,12 +530,13 @@ export async function patientAppointments(
 
 /**
  * The doctor's visits: those still to come first, the soonest on top, then those whose
- * time has passed, the newest first. The newest `LIST_LIMIT` of them are kept.
+ * time has passed, the newest first. The first `limit` of them are kept.
  */
 export async function doctorAppointments(
   doctorId: string,
   filter: { status?: AppointmentStatus; day?: string } = {},
   now: Date = new Date(),
+  limit: number = LIST_LIMIT,
 ) {
   await assertApprovedDoctor(db, doctorId);
   const over = sql`(${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' <= ${now.toISOString()}::timestamptz)`;
@@ -578,7 +569,7 @@ export async function doctorAppointments(
       sql`case when ${over} then null else ${appointment.startsAt} end`,
       desc(appointment.startsAt),
     )
-    .limit(LIST_LIMIT);
+    .limit(limit);
   const shown = rows.map(
     ({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.

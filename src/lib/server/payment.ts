@@ -7,6 +7,7 @@ import {
   createPaymentProvider,
   type PaymentProvider,
 } from "@/packages/payments";
+import { holdPatient } from "./accounts";
 import { findAppointment } from "./appointments";
 import { appendAuditTx } from "./audit";
 import { AppError } from "./errors";
@@ -114,6 +115,7 @@ export async function confirmPayment(
   const succeeded = outcome === "succeeded";
 
   await db.transaction(async (tx) => {
+    await holdPatient(tx, patientId);
     // Only the update that flips the row writes the events, so racing confirms settle once.
     const flipped = await tx
       .update(payment)

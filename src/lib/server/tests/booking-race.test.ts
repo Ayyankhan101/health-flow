@@ -1,21 +1,39 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, getPool } from "@/db/client";
 import { appointment, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { FakePaymentProvider } from "@/packages/payments";
 import { decideDoctor, setPatientActive } from "../admin";
-import { attachReport, bookAppointment, rescheduleAppointment } from "../appointments";
+import {
+  attachReport,
+  bookAppointment,
+  cancelAppointment,
+  markMissed,
+  rescheduleAppointment,
+} from "../appointments";
+import { grantConsent } from "../consent";
+import { finishConsultation, reissuePrescription } from "../consultation";
+import { startIntake } from "../intake";
+import { confirmPayment, startPayment } from "../payment";
+import { saveReport } from "../reports";
+import { reviewReport } from "../review";
 import {
   aPatient,
   aSlot,
   aSubmittedReport,
   anAdmin,
   anApprovedDoctor,
+  describeFor,
   overlapping,
 } from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 /** Starts `work` while a change that is not committed yet holds a row, then commits it. */
@@ -46,35 +64,121 @@ const statusesOf = async (patientId: string) =>
       .where(eq(appointment.patientId, patientId))
   ).map((row) => row.status);
 
-describe("answers sent while the account is being removed", () => {
-  it("wait for the removal instead of blocking it in a circle", async () => {
+describe("work on a patient's visit or answers while their account is being removed", () => {
+  const ITEM = {
+    medicine: "Syrup",
+    dose: "5 ml",
+    frequency: "Twice",
+    duration: "3 days",
+  };
+
+  /** A booked visit, the people in it, and a time counted in minutes from its start. */
+  const aVisit = async () => {
     const patientId = await aPatient();
-    const submissionId = await aSubmittedReport(patientId);
-    const slot = await aSlot(await anApprovedDoctor());
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId);
     const { id } = await bookAppointment(patientId, { slotId: slot.id });
-    const removal = await getPool().connect();
-    try {
-      // The locks of `removePatientAccount`, in its order, with a send in the middle.
-      await removal.query("begin");
-      for (const table of [
-        "user_account where id",
-        "appointment where patient_id",
-      ] as const) {
-        await removal.query(`select 1 from ${table} = $1 for update`, [patientId]);
+    const at = (minutes: number) => new Date(slot.startsAt.getTime() + minutes * 60_000);
+    return { patientId, doctorId, id, at };
+  };
+
+  const cases: Record<
+    string,
+    () => Promise<{ patientId: string; work: () => Promise<unknown> }>
+  > = {
+    "sending answers to a visit": async () => {
+      const { patientId, id } = await aVisit();
+      const submissionId = await aSubmittedReport(patientId);
+      return { patientId, work: () => attachReport(patientId, id, submissionId) };
+    },
+    "saving the summary": async () => {
+      const patientId = await aPatient();
+      const submissionId = await aSubmittedReport(patientId);
+      return { patientId, work: () => saveReport(patientId, submissionId, {}, null) };
+    },
+    "starting the answers": async () => {
+      const patientId = await aPatient();
+      await grantConsent(patientId, { locale: "en" });
+      const input = { description: "I have a cough for 2 days.", locale: "en" };
+      return { patientId, work: () => startIntake(patientId, input) };
+    },
+    "a cancelled visit": async () => {
+      const { patientId, doctorId, id } = await aVisit();
+      const doctor = { id: doctorId, role: "doctor" as const };
+      return { patientId, work: () => cancelAppointment(doctor, id) };
+    },
+    "a visit marked as missed": async () => {
+      const { patientId, doctorId, id, at } = await aVisit();
+      return { patientId, work: () => markMissed(doctorId, id, at(60)) };
+    },
+    "a finished visit": async () => {
+      const { patientId, doctorId, id, at } = await aVisit();
+      const input = { notes: "Seen.", prescription: [ITEM] };
+      return { patientId, work: () => finishConsultation(doctorId, id, input, at(5)) };
+    },
+    "a corrected prescription": async () => {
+      const { patientId, doctorId, id, at } = await aVisit();
+      await finishConsultation(doctorId, id, { notes: "Seen." }, at(5));
+      return { patientId, work: () => reissuePrescription(doctorId, id, [ITEM]) };
+    },
+    "a reviewed report": async () => {
+      const { patientId, doctorId, id } = await aVisit();
+      await describeFor(patientId, id);
+      return { patientId, work: () => reviewReport(doctorId, id, {}) };
+    },
+    "a settled payment": async () => {
+      vi.stubEnv("PAYMENT_PROVIDER", "fake");
+      const { patientId, id } = await aVisit();
+      const provider = new FakePaymentProvider();
+      const { reference } = await startPayment(patientId, id, provider);
+      return { patientId, work: () => confirmPayment(patientId, reference, provider) };
+    },
+    "a suspended doctor": async () => {
+      const { patientId, doctorId } = await aVisit();
+      const admin = await anAdmin();
+      return { patientId, work: () => decideDoctor(admin, doctorId, "suspended") };
+    },
+  };
+
+  /** What `removePatientAccount` holds, in its order. */
+  const HELD = [
+    "user_account where id = $1",
+    "appointment where patient_id = $1",
+    "payment where appointment_id in (select id from appointment where patient_id = $1)",
+    "symptom_submission where patient_id = $1",
+    "consent_record where patient_id = $1",
+  ];
+
+  // The work begins when the removal holds the account, or the account and the visits.
+  const moments = Object.keys(cases).flatMap((name) =>
+    [1, 2].map((already) => [name, already] as const),
+  );
+
+  it.each(moments)(
+    "%s waits, with %i held, instead of a deadlock",
+    async (name, already) => {
+      const { patientId, work } = await cases[name]!();
+      const removal = await getPool().connect();
+      const hold = async (rows: string[]) => {
+        for (const row of rows) {
+          await removal.query(`select 1 from ${row} for update`, [patientId]);
+        }
+      };
+      try {
+        await removal.query("begin");
+        await hold(HELD.slice(0, already));
+        const running = work();
+        running.catch(() => {});
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await hold(HELD.slice(already));
+        await removal.query("commit");
+        await running;
+      } finally {
+        await removal.query("rollback");
+        removal.release();
       }
-      const sending = attachReport(patientId, id, submissionId);
-      sending.catch(() => {});
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await removal.query("select 1 from symptom_submission where id = $1 for update", [
-        submissionId,
-      ]);
-      await removal.query("commit");
-      await expect(sending).resolves.toBeUndefined();
-    } finally {
-      await removal.query("rollback");
-      removal.release();
-    }
-  });
+    },
+  );
 });
 
 describe("a booking that meets a suspension or a deactivation at the same moment", () => {

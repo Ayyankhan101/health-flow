@@ -71,7 +71,7 @@ describe("the admin's appointments page", () => {
 });
 
 describe("a list that stopped at its limit", () => {
-  const NOTE = "Showing the newest 200. Use the filter or the search to find others.";
+  const NOTE = "Showing the first 200. Use the filter or the search to find others.";
   const many = (count: number) =>
     Array.from({ length: count }, (_, index) => ({
       ...doctor([{ id: `f${index}`, filename: "certificate.pdf" }]),

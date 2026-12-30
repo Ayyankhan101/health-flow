@@ -52,6 +52,7 @@ import {
   type SpeechProvider,
 } from "@/packages/speech";
 import { appointmentForReport } from "./appointments";
+import { holdActivePatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
@@ -553,6 +554,7 @@ export async function startIntake(
 
   const submissionId = await db
     .transaction(async (tx) => {
+      await holdActivePatient(tx, patientId);
       const open = and(
         eq(symptomSubmission.patientId, patientId),
         inArray(symptomSubmission.status, ["in_progress", "ready"]),

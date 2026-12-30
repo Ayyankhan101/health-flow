@@ -22,6 +22,7 @@ import {
   doctorAppointments,
 } from "../appointments";
 import { doctorDashboard, doctorPatients } from "../dashboard";
+import { LIST_LIMIT } from "../limits";
 import { reviewReport, appointmentReport } from "../review";
 import {
   PASSWORD,
@@ -81,6 +82,24 @@ describe("a doctor's dashboard", () => {
     ).toBe(shown.confirmed);
     // The cancelled time is free again.
     expect(shown.freeTimes).toBe(1);
+  });
+
+  it("still names a visit to close behind more coming ones than a list holds", async () => {
+    const doctorId = await anApprovedDoctor();
+    const patientId = await aPatient();
+    const ended = await aVisit(patientId, doctorId, -2);
+    await db.insert(appointment).values(
+      Array.from({ length: LIST_LIMIT + 1 }, (_, index) => ({
+        patientId,
+        doctorId,
+        startsAt: new Date(NOON.getTime() + (index + 1) * 3_600_000),
+        durationMinutes: 30,
+      })),
+    );
+    const shown = await doctorDashboard(doctorId, NOON);
+    expect(shown.toClose.map((row) => row.id)).toEqual([ended]);
+    expect(shown.coming).toBe(LIST_LIMIT + 1);
+    expect(await doctorAppointments(doctorId, {}, NOON)).toHaveLength(LIST_LIMIT);
   });
 
   it("holds nothing of another doctor's", async () => {

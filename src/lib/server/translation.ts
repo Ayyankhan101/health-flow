@@ -47,7 +47,7 @@ export async function translateReport(
   if (isInEnglish(latest.content, known)) return;
   if (!translator) throw new AppError("translation_failed", 503);
   const limit = await consumeRateLimit(`english:${doctorId}`, 20, 24 * 60 * 60);
-  if (!limit.allowed) throw new AppError("rate_limited", 429);
+  if (!limit.allowed) throw new AppError("translation_limit", 429);
   const made = await translateMissing(latest.content, known, translator).catch(
     (error: unknown) => {
       console.error(
