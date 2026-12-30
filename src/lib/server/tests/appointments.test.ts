@@ -208,6 +208,24 @@ describe("changing an appointment", () => {
     expect(await at(overAt + 1)).toMatchObject({ canJoin: false });
   });
 
+  it("lists the patient's next visit first, and what is over or cancelled below", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const at = async (hours: number) => {
+      const slot = await aSlot(doctorId, hours);
+      return (await bookAppointment(patientId, { slotId: slot.id })).id;
+    };
+    const [over, next, later, cancelled] = [
+      await at(2),
+      await at(24),
+      await at(72),
+      await at(48),
+    ];
+    await cancelAppointment({ id: patientId, role: "patient" }, cancelled);
+    const rows = await patientAppointments(patientId, hoursFromNow(5));
+    expect(rows.map((row) => row.id)).toEqual([next, later, cancelled, over]);
+  });
+
   it("says when the call opens, until it does", async () => {
     const { patientId, slot, id } = await aBooking();
     const opensAt = new Date(slot.startsAt.getTime() - JOIN_EARLY_MS);

@@ -4,8 +4,15 @@ import { db, getPool } from "@/db/client";
 import { appointment, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { decideDoctor, setPatientActive } from "../admin";
-import { bookAppointment, rescheduleAppointment } from "../appointments";
-import { aPatient, aSlot, anAdmin, anApprovedDoctor, overlapping } from "./fixtures";
+import { attachReport, bookAppointment, rescheduleAppointment } from "../appointments";
+import {
+  aPatient,
+  aSlot,
+  aSubmittedReport,
+  anAdmin,
+  anApprovedDoctor,
+  overlapping,
+} from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -38,6 +45,37 @@ const statusesOf = async (patientId: string) =>
       .from(appointment)
       .where(eq(appointment.patientId, patientId))
   ).map((row) => row.status);
+
+describe("answers sent while the account is being removed", () => {
+  it("wait for the removal instead of blocking it in a circle", async () => {
+    const patientId = await aPatient();
+    const submissionId = await aSubmittedReport(patientId);
+    const slot = await aSlot(await anApprovedDoctor());
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    const removal = await getPool().connect();
+    try {
+      // The locks of `removePatientAccount`, in its order, with a send in the middle.
+      await removal.query("begin");
+      for (const table of [
+        "user_account where id",
+        "appointment where patient_id",
+      ] as const) {
+        await removal.query(`select 1 from ${table} = $1 for update`, [patientId]);
+      }
+      const sending = attachReport(patientId, id, submissionId);
+      sending.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await removal.query("select 1 from symptom_submission where id = $1 for update", [
+        submissionId,
+      ]);
+      await removal.query("commit");
+      await expect(sending).resolves.toBeUndefined();
+    } finally {
+      await removal.query("rollback");
+      removal.release();
+    }
+  });
+});
 
 describe("a booking that meets a suspension or a deactivation at the same moment", () => {
   it("is refused when the doctor is suspended just before it commits", async () => {

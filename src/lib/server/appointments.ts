@@ -325,6 +325,7 @@ export async function attachReport(
 
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
+      await holdActivePatient(tx, patientId);
       await holdSavedReport(tx, submission.id);
       await holdConsent(tx, patientId);
       const changed = await tx
@@ -492,6 +493,7 @@ export interface PatientAppointment {
   specialty: string;
 }
 
+/** The patient's visits: those still ahead first, the soonest on top, then the rest, newest first. */
 export async function patientAppointments(
   patientId: string,
   now: Date = new Date(),
@@ -517,7 +519,7 @@ export async function patientAppointments(
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
-  return rows.map(
+  const visits = rows.map(
     ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => {
       const doctorApproved = doctorActive && doctorStatus === "approved";
       return {
@@ -530,6 +532,10 @@ export async function patientAppointments(
       };
     },
   );
+  const ahead = (visit: (typeof visits)[number]) =>
+    visit.status === "confirmed" &&
+    visit.startsAt.getTime() + visit.durationMinutes * 60_000 > now.getTime();
+  return [...visits.filter(ahead).reverse(), ...visits.filter((visit) => !ahead(visit))];
 }
 
 /**

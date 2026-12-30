@@ -218,13 +218,13 @@ test("permission taken back in another tab is asked for again", async ({ page })
   await expect(box).toHaveCount(0);
 
   // The finished summary asks in the same way.
-  await (await finishQuestions(page)).click();
-  await expect(page).toHaveURL(/\/report\//);
+  const approve = await finishQuestions(page);
   await withdrawConsent(patientId);
-  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await approve.click();
   await expect(page.getByText(errorText("en", "consent_required"))).toBeVisible();
   await box.check();
-  await page.getByRole("button", { name: t("saveAnswers") }).click();
+  await approve.click();
+  await expect(page).toHaveURL(/\/report\/[^/]+\?appointment=none$/);
   await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
 });
 

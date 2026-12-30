@@ -10,6 +10,7 @@ import { appointmentReport, reviewReport } from "@/lib/server/review";
 import { EMERGENCY_COPY, SPECIALTY_QUESTIONS } from "@/packages/clinical-protocol";
 import {
   aDoctor,
+  approveButton,
   book,
   chooseTime,
   finishQuestions,
@@ -25,7 +26,7 @@ test.beforeEach(async () => {
 const SYMPTOMS =
   "Headache for three days, worse in the evening, no fever. I take no regular medicine.";
 
-/** Rewrites the main complaint on the summary page. It is not sent yet. */
+/** Rewrites the main complaint of a summary that was sent. The change is not sent yet. */
 async function changeFirstLine(page: Page, text: string) {
   await page
     .getByRole("button", { name: `${t("change")}: ` })
@@ -49,21 +50,21 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   await page.getByRole("checkbox", { name: t("consentLabel") }).check();
   await page.getByRole("textbox", { name: t("ownWords") }).fill(SYMPTOMS);
   await page.getByRole("button", { name: t("continue") }).click();
-  await (await finishQuestions(page)).click();
 
-  // Check the summary, correct a line, send it, then pay.
-  await expect(page).toHaveURL(/\/report\//);
-  await changeFirstLine(page, "Headache for four days");
-  await page
-    .getByRole("button", { name: t("sendTo").replace("{doctor}", doctor.name) })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/appointments/${id}$`));
+  // Approving the summary sends it to the doctor. Then the visit is paid.
+  await (await finishQuestions(page, doctor.name)).click();
+  await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
   await page.getByRole("button", { name: t("payNow") }).click();
   await expect(page.getByText(t("paidDone"))).toBeVisible();
   const sentFirst = await appointmentReport(doctor.id, id);
-  expect(JSON.stringify(sentFirst.content)).toContain("Headache for four days");
+  expect(JSON.stringify(sentFirst.content)).toContain("Headache for three days");
 
-  // It was still wrong: change it again, from the appointment.
+  // The draft is closed: going back must not open it again.
+  await page.goto("/intake");
+  await expect(page.locator(".summary")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue("");
+
+  // It was wrong after all: change it, from the appointment.
   await page.goto("/appointments");
   await expect(page.getByText(t("answersSent"))).toBeVisible();
   await page.getByRole("link", { name: t("viewOrChange") }).click();
@@ -144,16 +145,19 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
   await page.getByRole("checkbox", { name: t("consentLabel") }).check();
   await describe(page, SYMPTOMS);
 
-  // The summary is on top from the first words on, with the main complaint marked.
-  await expect(page.getByRole("heading", { name: t("summaryTitle") })).toBeVisible();
-  await expect(page.locator(".complaint mark")).toContainText("Headache");
   const [{ questions }] = SPECIALTY_QUESTIONS.filter(
     (set) => set.specialty === "Gynecologist",
   ) as [(typeof SPECIALTY_QUESTIONS)[number]];
   const asked: string[] = [];
   const answer = page.locator("#follow-up-answer");
-  const review = page.getByRole("link", { name: t("reviewDetails") });
-  while (!(await review.isVisible())) {
+  const words = page.getByRole("textbox", { name: t("ownWords") });
+  const summary = page.locator(".summary");
+  const approve = approveButton(page);
+  await expect(answer).toBeVisible();
+  while (!(await approve.isVisible())) {
+    // One window at a time: neither the first words nor the summary beside a question.
+    await expect(words).toHaveCount(0);
+    await expect(summary).toHaveCount(0);
     asked.push(await page.locator('label[for="follow-up-answer"]').innerText());
     await answer.fill(`Reply number ${asked.length}`);
     const saved = page.waitForResponse((r) => /\/api\/intake\//.test(r.url()));
@@ -162,6 +166,8 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
     await expect(page.getByRole("button", { name: t("working") })).toHaveCount(0);
   }
   expect(asked).toEqual(questions.map(({ text }) => text.en));
+  await expect(answer).toHaveCount(0);
+  await expect(page.locator(".complaint mark")).toContainText("Headache");
 
   // One answer was wrong: it is asked again and the others stay.
   const wrong = questions[1]!.text.en;
@@ -169,15 +175,16 @@ test("a patient answers their doctor's questions, fixes them and removes the dra
   await expect(page.locator('label[for="follow-up-answer"]')).toHaveText(wrong);
   await answer.fill("Every four weeks");
   await page.getByRole("button", { name: t("send"), exact: true }).click();
-  await expect(review).toBeVisible();
-  await expect(page.locator(".summary").first()).toContainText("Every four weeks");
+  await expect(approve).toBeVisible();
+  await expect(summary).toContainText("Every four weeks");
   await expect(page.locator("body")).not.toContainText("Reply number 2");
   await expect(page.locator("body")).toContainText("Reply number 5");
 
   // The first words were wrong: they are rewritten in the box, and no copy is left.
   await page.getByRole("button", { name: t("editWords") }).click();
-  await expect(page.getByRole("textbox", { name: t("ownWords") })).toHaveValue(SYMPTOMS);
+  await expect(words).toHaveValue(SYMPTOMS);
   await describe(page, "Back pain for two weeks");
+  await finishQuestions(page);
   await expect(page.locator(".complaint mark")).toContainText("Back pain");
   await expect(page.locator("body")).not.toContainText("Headache");
   expect(await drafts()).toBe(1);
@@ -464,8 +471,9 @@ test("a second tab does not answer a question twice", async ({ page }) => {
     page.getByRole("alert").filter({ hasText: errorText("en", "stale_question") }),
   ).toBeVisible();
   await expect(question).not.toHaveText(first);
-  await expect(page.locator("body")).toContainText("Two weeks");
-  await expect(page.locator("body")).not.toContainText("Three weeks");
+  await finishQuestions(page);
+  await expect(page.locator(".summary")).toContainText("Two weeks");
+  await expect(page.locator(".summary")).not.toContainText("Three weeks");
 });
 
 test("a tab lets go of a draft that was removed in another one", async ({ page }) => {
@@ -506,6 +514,75 @@ test("emergency words show the warning and numbers to call", async ({ page }) =>
   await page.getByRole("button", { name: t("editWords") }).click();
   await expect(page.getByText(t("editWordsWarned"))).toBeVisible();
   await expect(page.getByText(t("editWordsWarning"))).toHaveCount(0);
+});
+
+test("each window opens at its top on a phone, with the focus on its heading", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/intake");
+  const atTop = async (heading: string) => {
+    await expect(page.getByRole("heading", { name: heading })).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  const count = (n: number) =>
+    t("questionCount").replace("{n}", `${n}`).replace("{total}", "5");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  await atTop(count(1));
+  // The next question does not move the page away from its answer box.
+  const skip = page.getByRole("button", { name: t("skip"), exact: true });
+  await skip.click();
+  await expect(page.getByRole("heading", { name: count(2) })).toBeFocused();
+  const reachable = (button: Element) => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2) === button;
+  };
+  await expect.poll(() => skip.evaluate(reachable)).toBe(true);
+  const approve = await finishQuestions(page);
+  await atTop(t("reviewDetails"));
+
+  // A refusal is said where the button is, however long the summary is.
+  await page.route("**/api/reports/*", (route) =>
+    route.fulfill({ status: 500, json: { error: "server_error" } }),
+  );
+  await approve.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: errorText("en", "server_error") }),
+  ).toBeInViewport();
+  await expect(approve).toBeEnabled();
+  await page.reload();
+  await expect(approve).toBeVisible();
+});
+
+test("answers begun from the menu still reach the doctor of the coming visit", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  await registerAndVerify(page);
+  const id = await book(page, doctor.name);
+  await page.goto("/intake");
+  await expect(page.locator(".for-visit")).toContainText(doctor.name);
+
+  // About something else: no doctor gets it, and Back does not offer it again.
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, "Back pain");
+  await finishQuestions(page, doctor.name);
+  await page.reload();
+  await page.getByRole("link", { name: t("somethingElse") }).click();
+  await expect(page.locator(".for-visit")).toHaveCount(0);
+  await approveButton(page).click();
+  await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText(doctor.name).first()).toBeVisible();
+  await expect(page.locator(".summary")).toHaveCount(0);
+
+  await describe(page, SYMPTOMS);
+  await (await finishQuestions(page, doctor.name)).click();
+  await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
+  const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+  expect(visit!.submissionId).not.toBeNull();
 });
 
 test("a patient moves a visit and then cancels it", async ({ page }) => {

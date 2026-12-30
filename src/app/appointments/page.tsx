@@ -19,7 +19,12 @@ import type { Locale } from "@/packages/clinical-protocol";
 
 export const dynamic = "force-dynamic";
 
-type Query = { status?: string | string[]; day?: string | string[] };
+type Query = {
+  status?: string | string[];
+  day?: string | string[];
+  /** The visit that a patient has just sent their answers to. */
+  sent?: string | string[];
+};
 
 export default async function Appointments({
   searchParams,
@@ -28,15 +33,30 @@ export default async function Appointments({
 }) {
   const user = await requirePage("patient", "doctor", "admin", "/appointments");
   if (user.role === "admin") redirect("/admin/appointments");
-  if (user.role === "doctor") {
-    return <DoctorList doctorId={user.id} query={await searchParams} />;
-  }
-  return <PatientList patientId={user.id} locale={await getLocale()} />;
+  const query = await searchParams;
+  if (user.role === "doctor") return <DoctorList doctorId={user.id} query={query} />;
+  return <PatientList patientId={user.id} locale={await getLocale()} sent={query.sent} />;
 }
 
-async function PatientList({ patientId, locale }: { patientId: string; locale: Locale }) {
+async function PatientList({
+  patientId,
+  locale,
+  sent,
+}: {
+  patientId: string;
+  locale: Locale;
+  sent: Query["sent"];
+}) {
   const t = translator(locale);
   const rows = await patientAppointments(patientId);
+  // Said only while it is true, whatever the address says.
+  const sentTo = rows.find(
+    (row) =>
+      row.id === sent &&
+      row.submissionId &&
+      row.status === "confirmed" &&
+      !row.awaitsPayment,
+  );
   const photos = await demoPhotos(rows.map((row) => row.doctorId));
 
   // One timer, for the call that opens first: the page loads again then.
@@ -48,6 +68,11 @@ async function PatientList({ patientId, locale }: { patientId: string; locale: L
     <div className="wrap page medium">
       <h1>{t("navAppointments")}</h1>
       {nextOpening && <RefreshAt at={nextOpening.toISOString()} />}
+      {sentTo && (
+        <p className="success" role="status">
+          {t("answersSentTo").replace("{doctor}", sentTo.doctorName)}
+        </p>
+      )}
       <div className="stack">
         {rows.length === 0 && (
           <div className="empty">

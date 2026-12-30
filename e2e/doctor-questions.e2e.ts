@@ -5,7 +5,15 @@ import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
 import { errorText } from "@/i18n/app";
 import { appointmentReport } from "@/lib/server/review";
-import { aDoctor, aVisit, book, registerAndVerify, signIn, t } from "./fixtures";
+import {
+  aDoctor,
+  approveButton,
+  aVisit,
+  book,
+  registerAndVerify,
+  signIn,
+  t,
+} from "./fixtures";
 
 test.beforeEach(async () => {
   await db.delete(rateLimit);
@@ -144,14 +152,11 @@ test("a patient is asked the questions their doctor wrote", async ({ page, brows
     if (number < 4) await expect(question).not.toHaveText(asked.at(-1)!);
   }
   expect(asked[3]).toBe("Do you smoke, and how much?");
-  await patient
-    .getByRole("link", { name: t("checkAndSendTo").replace("{doctor}", doctor.name) })
-    .click();
+  const approve = approveButton(patient, doctor.name);
+  await expect(approve).toBeVisible();
   await expect(patient.getByText("Do you smoke, and how much?")).toBeVisible();
-  await patient
-    .getByRole("button", { name: t("sendTo").replace("{doctor}", doctor.name) })
-    .click();
-  await expect(patient).toHaveURL(new RegExp(`/appointments/${id}$`));
+  await approve.click();
+  await expect(patient).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
   await patient.getByRole("button", { name: t("payNow") }).click();
   await expect(patient.getByText(t("paidDone"))).toBeVisible();
 

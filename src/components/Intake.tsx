@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   errorText,
   LANGUAGE_NAMES,
@@ -10,36 +10,40 @@ import {
   specialtyLabel,
   translator,
 } from "@/i18n/app";
-import { emergencyDialLinks } from "@/lib/emergency-numbers";
 import type { Draft } from "@/lib/server/intake";
+import type { BookedAppointment } from "@/lib/visit-for-answers";
 import {
-  EMERGENCY_COPY,
   LOCALES,
   OPENING_QUESTION,
-  URGENT_COPY,
   type Locale,
   type SlotKey,
 } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import ReadAloud, { useReadAloud } from "./ReadAloud";
+import RedFlagNotice from "./RedFlagNotice";
 import { send } from "./request";
+import { pageAfterSubmit, submitReport } from "./submit-report";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
 
 const MAX_DESCRIPTION = 3000;
 const MAX_ANSWER = 1000;
 /** Refusals that mean the draft on this page is not the one on the server any more. */
-const OUTDATED = ["stale_question", "not_in_progress", "already_saved", "not_found"];
+const OUTDATED = [
+  "stale_question",
+  "not_in_progress",
+  "not_ready",
+  "already_saved",
+  "not_found",
+];
 
-/** The appointment just booked, when the patient came here straight from booking. */
-export interface BookedAppointment {
-  id: string;
-  doctorName: string;
-  specialty: string;
-  /** Formatted on the server: browsers and Node format some languages differently. */
-  when: string;
-}
+/** The three windows, in order. Only one is on the screen. */
+const STEPS = [
+  { name: "stepWords", title: "intakeTitle", lead: "intakeLead" },
+  { name: "stepQuestions", title: "questionsTitle", lead: "questionsLead" },
+  { name: "stepCheck", title: "reviewDetails", lead: "checkLead" },
+] as const;
 
 /** A report the patient finished earlier and has not sent anywhere yet. */
 export interface SavedReport {
@@ -51,7 +55,10 @@ export interface SavedReport {
   words: string;
 }
 
-/** Describe, answer what is missing, then check the report. */
+/**
+ * Three windows, one after the other: the patient's own words, the questions, then the
+ * summary to approve. Approving it sends it to the doctor of the visit.
+ */
 export default function Intake({
   locale,
   initial,
@@ -59,6 +66,7 @@ export default function Intake({
   consented,
   initialStarted = null,
   appointment = null,
+  closed = null,
   saved = null,
   readsAloud = false,
 }: {
@@ -70,6 +78,8 @@ export default function Intake({
   /** When `initial` was started, formatted on the server. */
   initialStarted?: string | null;
   appointment?: BookedAppointment | null;
+  /** Why the visit that the patient came from takes no answers any more. */
+  closed?: string | null;
   saved?: SavedReport | null;
   /** Whether there is a voice service that can read the questions. */
   readsAloud?: boolean;
@@ -117,12 +127,20 @@ export default function Intake({
     voice.reset();
   }
 
-  // The summary above grows with each answer and would push the next question away.
-  const questionForm = useRef<HTMLFormElement>(null);
-  const answered = draft !== initial;
+  const step = describing ? 1 : draft.question ? 2 : 3;
+  // A new window starts at its top, a new question at its own, with the focus on it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const place = step === 2 ? `${draft!.question!.id} ${draft!.askedAgain}` : "";
+  const shown = useRef({ step, place });
   useEffect(() => {
-    if (answered) questionForm.current?.scrollIntoView({ block: "nearest" });
-  }, [draft, answered]);
+    const before = shown.current;
+    if (before.step === step && before.place === place) return;
+    shown.current = { step, place };
+    // The next question comes where the last one was: its answer box stays in sight.
+    if (before.step === step) heading.current?.scrollIntoView();
+    else window.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [step, place]);
 
   /** Reads the draft again when a refusal means that this one is out of date. */
   function takesOver(code: string) {
@@ -203,18 +221,41 @@ export default function Intake({
     setRewriting(true);
   }
 
+  /** Stays busy until the page changes, so nothing can be sent twice. */
+  async function submit() {
+    if (!draft) return;
+    setBusy(true);
+    setProblem("");
+    if (!(await consent.ensure())) return setBusy(false);
+    const visit = appointment?.id ?? null;
+    const result = await submitReport({
+      submissionId: draft.submissionId,
+      knownWarning: draft.redFlag,
+      appointmentId: visit,
+    });
+    if (result.ok) {
+      // In place of this page, whose draft is closed now.
+      router.replace(pageAfterSubmit(draft.submissionId, visit, result));
+      return;
+    }
+    setBusy(false);
+    consent.refused(result.code);
+    if (!takesOver(result.code)) setProblem(errorText(locale, result.code));
+  }
+
   async function sendSaved() {
     if (!appointment || !saved) return;
     setBusy(true);
     setProblem("");
     // Permission may have been taken back since the answers were saved.
     if (!(await consent.ensure())) return setBusy(false);
+    const { submissionId } = saved;
     const result = await send(`/api/appointments/${appointment.id}/attach`, {
-      submissionId: saved.submissionId,
+      submissionId,
     });
     if (result.ok) {
-      // Stay busy until the page changes, so it cannot be sent twice.
-      router.push(`/appointments/${appointment.id}`);
+      const done = { refused: null, warned: false };
+      router.replace(pageAfterSubmit(submissionId, appointment.id, done));
       return;
     }
     setBusy(false);
@@ -243,302 +284,343 @@ export default function Intake({
   const resumed = Boolean(
     draft && initial && draft.submissionId === initial.submissionId && initialStarted,
   );
-  const emergency = draft?.redFlag?.severity === "emergency";
+  const { title, lead } = STEPS[step - 1]!;
+  // Straight from booking, in whichever window the draft was left.
+  const justBooked =
+    appointment && !appointment.picked && !rewriting && draft === initial;
+  const otherField =
+    appointment && draft?.specialty && draft.specialty !== appointment.specialty;
+  const visit = appointment && (
+    <>
+      <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
+    </>
+  );
   return (
-    <div className="intake-page">
-      <div className="intake-sheet">
-        {draft?.redFlag && (
-          <div className={emergency ? "error" : "warn"} role="alert">
-            {emergency ? (
-              <>
-                <h3>{EMERGENCY_COPY[locale].title}</h3>
-                <p>{EMERGENCY_COPY[locale].body}</p>
-                <p>
-                  <b>{EMERGENCY_COPY[locale].instruction}</b>
-                </p>
-                <p className="tools">
-                  {emergencyDialLinks(EMERGENCY_COPY[locale].numbers).map((link) => (
-                    <a key={link.dial} className="btn danger" href={`tel:${link.dial}`}>
-                      {link.label}
-                    </a>
-                  ))}
-                </p>
-              </>
-            ) : (
-              <>
-                <h3>{URGENT_COPY[locale].title}</h3>
-                <p>{URGENT_COPY[locale].body}</p>
-              </>
-            )}
-          </div>
-        )}
-        {appointment && (
-          <div className="success booked-banner" role="status">
-            <h3>{t("booked")}</h3>
-            <p>
-              <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
-            </p>
-            <p>{t("bookedNextStep")}</p>
-            <div className="tools">
-              <Link className="btn outline" href="/appointments">
-                {t("skipForNow")}
-              </Link>
-              <span className="small">{t("skipForNowHint")}</span>
-            </div>
-          </div>
-        )}
-        {appointment && saved && (
-          <div className="panel stack saved-answers">
-            <h3>{t("savedAnswersTitle")}</h3>
-            <p className="small muted">
-              {t("savedOn")} {saved.when}
-              {saved.specialty && (
-                <>
-                  <br />
-                  {t("questionsFor")} {specialtyLabel(saved.specialty, locale)}
-                </>
-              )}
-            </p>
-            {saved.words && (
-              <p className="quote" dir="auto">
-                {saved.words}
-              </p>
-            )}
-            {consent.box}
-            <button
-              type="button"
-              className="btn"
-              disabled={busy || listening}
-              onClick={sendSaved}
-            >
-              {busy ? t("working") : t("sendSavedAnswers")}
-            </button>
-          </div>
-        )}
-        {problem && (
-          <p className="error" role="alert">
-            {problem}
-          </p>
-        )}
-
-        {draft && !describing && (
-          <section className="stack">
-            <h2>{t("summaryTitle")}</h2>
-            {resumed && (
-              <p className="small muted">
-                {t("startedOn")} {initialStarted}
-              </p>
-            )}
-            {draft.specialty && (
-              <p className="small muted">
-                {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
-              </p>
-            )}
-            <DraftBlocks
-              content={draft.summary}
-              locale={locale}
-              unfinished={draft.status === "in_progress"}
-              action={lineAction}
-            />
-            {draft.status === "ready" && (
-              <Link
-                className="btn big"
-                href={`/report/${draft.submissionId}${appointment ? `?appointment=${appointment.id}` : ""}`}
-              >
-                {appointment
-                  ? t("checkAndSendTo").replace("{doctor}", appointment.doctorName)
-                  : t("reviewDetails")}
-              </Link>
-            )}
-          </section>
-        )}
-
-        {describing && (
-          <>
-            <Step number={1} title={t("ownWords")} aside={<Languages locale={locale} />}>
-              {rewriting && (
-                <p className="warn">
-                  {t(emergency ? "editWordsWarned" : "editWordsWarning")}
-                </p>
-              )}
-              {appointment ? (
-                <p className="hint">
-                  {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
-                </p>
-              ) : (
-                <label className="field doctor-type">
-                  {t("doctorType")}
-                  <select
-                    value={doctorType}
-                    onChange={(event) => setDoctorType(event.target.value)}
-                  >
-                    {SPECIALTIES.map((entry) => (
-                      <option key={entry.value} value={entry.value}>
-                        {entry.label[locale]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {readsAloud && <p className="question">{OPENING_QUESTION[locale]}</p>}
-              <ReadAloud controls={aloud.controls} disabled={listening} />
-              <VoiceInput
-                {...voice.boxFor(description, setDescription)}
-                disabled={busy}
-                max={MAX_DESCRIPTION}
-              >
-                <textarea
-                  className="transcript"
-                  // "auto" turns an empty box, and its example text, left to right.
-                  dir={description ? "auto" : undefined}
-                  maxLength={MAX_DESCRIPTION}
-                  value={description}
-                  placeholder={t("describePlaceholder")}
-                  aria-label={t("ownWords")}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              </VoiceInput>
-              {consent.box}
-            </Step>
-            <Step number={2} title={t("questionsTitle")}>
-              <p className="subtle">{t("questionsWaiting")}</p>
-            </Step>
-            <Step number={3} title={t("summaryTitle")}>
-              <p className="subtle">{t("summaryWaiting")}</p>
-            </Step>
-          </>
-        )}
-
-        {!describing && draft?.question && draft.progress && (
-          <Step
-            title={t("questionCount")
-              .replace("{n}", String(draft.progress.number))
-              .replace("{total}", String(draft.progress.total))}
-            aside={<Languages locale={locale} />}
+    <>
+      <h1 ref={step === 2 ? undefined : heading} tabIndex={-1}>
+        {t(title)}
+      </h1>
+      <p className="muted">{t(lead)}</p>
+      <ol className="intake-steps">
+        {STEPS.map(({ name }, index) => (
+          <li
+            key={name}
+            className={index + 1 < step ? "done" : undefined}
+            aria-current={index + 1 === step ? "step" : undefined}
           >
-            <form
-              ref={questionForm}
-              className="stack"
-              // A spoken answer can pass the limit; our own message is translated.
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                void reply(false);
-              }}
-            >
-              <p className={draft.askedAgain ? "warn" : "hint"} role="status">
-                {draft.askedAgain ? t("askedAgain") : t("followUpHint")}
-              </p>
-              <label className="field" htmlFor="follow-up-answer">
-                {draft.question.text[locale]}
-              </label>
-              <ReadAloud controls={aloud.controls} disabled={listening} />
-              <VoiceInput
-                {...voice.boxFor(answer, setAnswer)}
-                disabled={busy}
-                max={MAX_ANSWER}
-              >
-                <textarea
-                  id="follow-up-answer"
-                  dir={answer ? "auto" : undefined}
-                  rows={2}
-                  maxLength={MAX_ANSWER}
-                  value={answer}
-                  placeholder={t("answer")}
-                  onChange={(event) => setAnswer(event.target.value)}
-                />
-              </VoiceInput>
+            <span className="index">{index + 1}</span>
+            {t(name)}
+          </li>
+        ))}
+      </ol>
+      <div className="intake-page">
+        <div className="intake-sheet">
+          <RedFlagNotice redFlag={draft?.redFlag ?? null} locale={locale} />
+          {justBooked && (
+            <div className="success booked-banner" role="status">
+              <h2>{t("booked")}</h2>
+              <p>{visit}</p>
+              {step === 1 && <p>{t("bookedNextStep")}</p>}
               <div className="tools">
-                <button
-                  type="submit"
-                  className="btn"
-                  disabled={busy || listening || !answer.trim()}
-                >
-                  {busy ? t("working") : t("send")}
-                </button>
-                <button
-                  type="button"
-                  className="btn outline"
-                  disabled={busy || listening}
-                  onClick={() => reply(true)}
-                >
-                  {t("skip")}
-                </button>
+                <Link className="btn outline" href="/appointments">
+                  {t("skipForNow")}
+                </Link>
+                <span className="small">{t("skipForNowHint")}</span>
               </div>
-            </form>
-            {consent.box}
-          </Step>
-        )}
+            </div>
+          )}
+          {appointment && !justBooked && (
+            <p className="for-visit small">
+              {t("answersFor")} {visit}
+              {appointment.picked && step !== 2 && !busy && (
+                <Link className="more" href="/intake?appointment=none" replace>
+                  {t("somethingElse")}
+                </Link>
+              )}
+            </p>
+          )}
+          {step !== 1 && resumed && (
+            <p className="small muted">
+              {t("startedOn")} {initialStarted}
+            </p>
+          )}
+          {closed && <p className="warn">{errorText(locale, closed)}</p>}
+          {step !== 1 && draft?.specialty && !appointment && (
+            <p className="small muted">
+              {t("questionsFor")} {specialtyLabel(draft.specialty, locale)}
+            </p>
+          )}
+          {step !== 1 && otherField && (
+            <p className="warn">
+              {t("otherFieldAnswered")
+                .replace("{answered}", specialtyLabel(draft.specialty!, locale))
+                .replace("{booked}", specialtyLabel(appointment.specialty, locale))
+                .replace("{button}", t("editWords"))}
+            </p>
+          )}
 
-        <div className="sheet-actions">
-          <span>{t("notEmergencyService")}</span>
-          {describing ? (
-            <span className="tools">
-              {rewriting && (
-                <button
-                  type="button"
-                  className="btn outline"
-                  disabled={busy || listening}
-                  onClick={() => {
-                    setRewriting(false);
-                    setProblem("");
-                    resetBox();
+          {step === 1 && (
+            <>
+              {!rewriting && appointment && saved && (
+                <div className="panel stack saved-answers">
+                  <h2>{t("savedAnswersTitle")}</h2>
+                  <p className="small muted">
+                    {t("savedOn")} {saved.when}
+                    {saved.specialty && (
+                      <>
+                        <br />
+                        {t("questionsFor")} {specialtyLabel(saved.specialty, locale)}
+                      </>
+                    )}
+                  </p>
+                  {saved.words && (
+                    <p className="quote" dir="auto">
+                      {saved.words}
+                    </p>
+                  )}
+                  {consent.box}
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy || listening}
+                    onClick={sendSaved}
+                  >
+                    {busy ? t("working") : t("sendSavedAnswers")}
+                  </button>
+                </div>
+              )}
+              <Step title={t("ownWords")} aside={<Languages locale={locale} />}>
+                {rewriting && (
+                  <p className="warn">
+                    {t(
+                      draft?.redFlag?.severity === "emergency"
+                        ? "editWordsWarned"
+                        : "editWordsWarning",
+                    )}
+                  </p>
+                )}
+                {appointment ? (
+                  <p className="hint">
+                    {t("questionsFor")} {specialtyLabel(appointment.specialty, locale)}
+                  </p>
+                ) : (
+                  <label className="field doctor-type">
+                    {t("doctorType")}
+                    <select
+                      value={doctorType}
+                      onChange={(event) => setDoctorType(event.target.value)}
+                    >
+                      {SPECIALTIES.map((entry) => (
+                        <option key={entry.value} value={entry.value}>
+                          {entry.label[locale]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {readsAloud && <p className="question">{OPENING_QUESTION[locale]}</p>}
+                <ReadAloud controls={aloud.controls} disabled={listening} />
+                <VoiceInput
+                  {...voice.boxFor(description, setDescription)}
+                  disabled={busy}
+                  max={MAX_DESCRIPTION}
+                >
+                  <textarea
+                    className="transcript"
+                    // "auto" turns an empty box, and its example text, left to right.
+                    dir={description ? "auto" : undefined}
+                    maxLength={MAX_DESCRIPTION}
+                    value={description}
+                    placeholder={t("describePlaceholder")}
+                    aria-label={t("ownWords")}
+                    onChange={(event) => setDescription(event.target.value)}
+                  />
+                </VoiceInput>
+                {consent.box}
+              </Step>
+            </>
+          )}
+
+          {step === 2 && draft?.question && (
+            <>
+              {resumed && (
+                <p className="quote first-words" dir="auto">
+                  {draft.description}
+                </p>
+              )}
+              <Step
+                headingRef={heading}
+                title={t("questionCount")
+                  .replace("{n}", String(draft.progress?.number))
+                  .replace("{total}", String(draft.progress?.total))}
+                aside={<Languages locale={locale} />}
+              >
+                <form
+                  className="stack"
+                  // A spoken answer can pass the limit; our own message is translated.
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void reply(false);
                   }}
                 >
-                  {t("backToAnswers")}
+                  <p className={draft.askedAgain ? "warn" : "hint"} role="status">
+                    {draft.askedAgain ? t("askedAgain") : t("followUpHint")}
+                  </p>
+                  <label className="field" htmlFor="follow-up-answer">
+                    {draft.question.text[locale]}
+                  </label>
+                  <ReadAloud controls={aloud.controls} disabled={listening} />
+                  <VoiceInput
+                    {...voice.boxFor(answer, setAnswer)}
+                    disabled={busy}
+                    max={MAX_ANSWER}
+                  >
+                    <textarea
+                      id="follow-up-answer"
+                      dir={answer ? "auto" : undefined}
+                      rows={2}
+                      maxLength={MAX_ANSWER}
+                      value={answer}
+                      placeholder={t("answer")}
+                      onChange={(event) => setAnswer(event.target.value)}
+                    />
+                  </VoiceInput>
+                  <div className="tools">
+                    <button
+                      type="submit"
+                      className="btn"
+                      disabled={busy || listening || !answer.trim()}
+                    >
+                      {busy ? t("working") : t("send")}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn outline"
+                      disabled={busy || listening}
+                      onClick={() => reply(true)}
+                    >
+                      {t("skip")}
+                    </button>
+                  </div>
+                </form>
+                {consent.box}
+              </Step>
+            </>
+          )}
+
+          {step === 3 && draft && (
+            <>
+              <DraftBlocks content={draft.summary} locale={locale} action={lineAction} />
+              {consent.box}
+            </>
+          )}
+
+          {step !== 1 && draft && (
+            <div className="tools">
+              {step === 2 && (
+                <button
+                  type="button"
+                  className="btn outline"
+                  disabled={busy || listening}
+                  onClick={editWords}
+                >
+                  {t("editWords")}
                 </button>
               )}
+              <ActionButton
+                // A new draft must not show what was said about the last one.
+                key={draft.submissionId}
+                url={`/api/intake/${draft.submissionId}`}
+                method="DELETE"
+                ask={t("removeDraftAsk")}
+                className="btn danger"
+                disabled={busy || listening}
+                locale={locale}
+                onDone={() => {
+                  setDraft(null);
+                  setDescription("");
+                  setProblem("");
+                  resetBox();
+                }}
+              >
+                {t("removeDraft")}
+              </ActionButton>
+            </div>
+          )}
+
+          <div className="sheet-actions">
+            {/* Here, because this bar is in sight wherever the button was. */}
+            {problem && (
+              <p className="error" role="alert">
+                {problem}
+              </p>
+            )}
+            <span>{t("notEmergencyService")}</span>
+            {step === 1 && (
+              <span className="tools">
+                {rewriting && (
+                  <button
+                    type="button"
+                    className="btn outline"
+                    disabled={busy || listening}
+                    onClick={() => {
+                      setRewriting(false);
+                      setProblem("");
+                      resetBox();
+                    }}
+                  >
+                    {t("backToAnswers")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || listening || !description.trim()}
+                  onClick={start}
+                >
+                  {busy ? t("working") : t("continue")}
+                </button>
+              </span>
+            )}
+            {step === 3 && (
               <button
                 type="button"
-                className="btn"
-                disabled={busy || listening || !description.trim()}
-                onClick={start}
+                className="btn big"
+                disabled={busy || listening}
+                onClick={submit}
               >
-                {busy ? t("working") : t("continue")}
+                {busy
+                  ? t("working")
+                  : appointment
+                    ? t("approveAndSend").replace("{doctor}", appointment.doctorName)
+                    : t("approveAndSave")}
               </button>
-            </span>
-          ) : (
-            <ActionButton
-              // A new draft must not show what was said about the last one.
-              key={draft.submissionId}
-              url={`/api/intake/${draft.submissionId}`}
-              method="DELETE"
-              ask={t("removeDraftAsk")}
-              className="btn danger"
-              disabled={busy || listening}
-              locale={locale}
-              onDone={() => {
-                setDraft(null);
-                setDescription("");
-                setProblem("");
-                resetBox();
-              }}
-            >
-              {t("removeDraft")}
-            </ActionButton>
-          )}
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
 function Step({
-  number,
   title,
+  headingRef,
   aside,
   children,
 }: {
-  number?: 1 | 2 | 3;
   title: string;
-  aside?: ReactNode;
+  headingRef?: Ref<HTMLHeadingElement>;
+  aside: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className={number ? `step s${number}` : "step"}>
+    <section className="step">
       <div className="step-head">
-        {number && <span className="index">{number}</span>}
-        <h3>{title}</h3>
+        <h2 ref={headingRef} tabIndex={-1}>
+          {title}
+        </h2>
         {aside}
       </div>
       {children}

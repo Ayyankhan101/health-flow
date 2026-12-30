@@ -84,7 +84,10 @@ async function visitElement({
   if (awaitsPayment) vi.stubEnv("PAYMENT_PROVIDER", "fake");
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   const { default: Page } = await import("@/app/appointments/[id]/page");
-  return Page({ params: Promise.resolve({ id: "visit" }) });
+  return Page({
+    params: Promise.resolve({ id: "visit" }),
+    searchParams: Promise.resolve({}),
+  });
 }
 
 const visitPage = async (visit: Visit) => renderToStaticMarkup(await visitElement(visit));
