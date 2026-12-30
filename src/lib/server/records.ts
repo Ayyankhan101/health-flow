@@ -12,13 +12,14 @@ import {
 import { decryptString } from "@/lib/crypto";
 import type { English } from "@/lib/english";
 import { awaitsPayment } from "@/packages/payments";
+import { callClosesAt } from "./appointments";
 import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
 import { latestNote, latestPrescription } from "./consultation";
 import { assertApprovedDoctor, isUuid } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
-import { getPatientProfile } from "./profile";
+import { getPatientProfile, type PatientProfile } from "./profile";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
@@ -46,8 +47,8 @@ async function recordedReport(submissionId: string): Promise<ReportContent | nul
 
 /**
  * What a doctor reads of a patient's past: completed consultations, newest first,
- * never one still waiting for payment. Other doctors' consultations are in it only
- * while the patient's consent to sharing them stands.
+ * never one still waiting for payment. Other doctors' consultations are in it only when
+ * `shared`, which `sharesHistory` decides.
  */
 async function entries(
   patientId: string,
@@ -257,36 +258,86 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
   return record;
 }
 
+/** This doctor's visits with the patient that stand and are not waiting for payment. */
+async function visitsHeld(doctorId: string, patientId: string) {
+  if (!isUuid(patientId)) return [];
+  const rows = await db
+    .select({
+      status: appointment.status,
+      startsAt: appointment.startsAt,
+      durationMinutes: appointment.durationMinutes,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
+    })
+    .from(appointment)
+    .where(
+      and(
+        eq(appointment.doctorId, doctorId),
+        eq(appointment.patientId, patientId),
+        inArray(appointment.status, ["confirmed", "completed"]),
+      ),
+    );
+  return rows.filter((row) => !awaitsPayment(row));
+}
+
 /**
- * A doctor may read a patient's history while they hold a visit with them that
- * stands and is not waiting for payment.
+ * A doctor may open a patient's history page while they hold a visit with them, coming
+ * or completed. How much it shows is up to `sharesHistory`.
  */
 export async function canReadHistory(
   doctorId: string,
   patientId: string,
 ): Promise<boolean> {
-  const held = isUuid(patientId)
-    ? await db
-        .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
-        .from(appointment)
-        .where(
-          and(
-            eq(appointment.doctorId, doctorId),
-            eq(appointment.patientId, patientId),
-            inArray(appointment.status, ["confirmed", "completed"]),
-          ),
-        )
-    : [];
-  return held.some((row) => !awaitsPayment(row));
+  return (await visitsHeld(doctorId, patientId)).length > 0;
+}
+
+/** From the booking until the visit is completed, or its call has closed. */
+async function hasOpenVisit(doctorId: string, patientId: string, now: Date) {
+  return (await visitsHeld(doctorId, patientId)).some(
+    (row) => row.status === "confirmed" && now <= callClosesAt(row),
+  );
+}
+
+/**
+ * Whether this doctor may read the patient's visits with other doctors: only for the
+ * length of their own visit, and only while the patient's consent stands.
+ */
+export async function sharesHistory(
+  doctorId: string,
+  patientId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  return (
+    (await hasOpenVisit(doctorId, patientId, now)) &&
+    Boolean(await activeConsent(patientId))
+  );
+}
+
+/**
+ * The patient's profile as this doctor may read it. Known conditions are health history
+ * that the patient goes on editing, so they too close with the doctor's visit.
+ */
+export async function patientForDoctor(
+  doctorId: string,
+  patientId: string,
+  now: Date = new Date(),
+): Promise<Omit<PatientProfile, "knownConditions"> & { knownConditions: string | null }> {
+  const profile = await getPatientProfile(patientId);
+  if (await hasOpenVisit(doctorId, patientId, now)) return profile;
+  return { ...profile, knownConditions: null };
 }
 
 /**
  * Whether the history page has a completed visit to show this doctor: their own, or
- * any while the patient's consent stands. It counts rows and reads nothing clinical.
+ * any while the others are shared. It counts rows and reads nothing clinical.
  */
-export async function hasHistory(doctorId: string, patientId: string): Promise<boolean> {
+export async function hasHistory(
+  doctorId: string,
+  patientId: string,
+  now: Date = new Date(),
+): Promise<boolean> {
   if (!isUuid(patientId)) return false;
-  const shared = Boolean(await activeConsent(patientId));
+  const shared = await sharesHistory(doctorId, patientId, now);
   const visits = await db
     .select({ paymentDue: appointment.paymentDue, paidAt: appointment.paidAt })
     .from(appointment)
@@ -300,13 +351,20 @@ export async function hasHistory(doctorId: string, patientId: string): Promise<b
   return visits.some((row) => !awaitsPayment(row));
 }
 
-/** A doctor reads a patient's past only while holding an appointment with them. */
-export async function patientHistory(doctorId: string, patientId: string) {
+/**
+ * What a doctor reads of a patient's past: their own completed visits, and those with
+ * other doctors while `sharesHistory` allows it.
+ */
+export async function patientHistory(
+  doctorId: string,
+  patientId: string,
+  now: Date = new Date(),
+) {
   await assertApprovedDoctor(db, doctorId);
   if (!(await canReadHistory(doctorId, patientId))) {
     throw new AppError("not_found", 404);
   }
-  const shared = Boolean(await activeConsent(patientId));
+  const shared = await sharesHistory(doctorId, patientId, now);
   const records = await entries(patientId, doctorId, shared);
   await appendAudit({
     actorType: "doctor",
@@ -317,9 +375,11 @@ export async function patientHistory(doctorId: string, patientId: string) {
     metadata: { entries: records.length, shared },
   });
   return {
-    patient: await getPatientProfile(patientId),
+    patient: await patientForDoctor(doctorId, patientId, now),
     records,
     shared,
+    /** Says which of the two reasons keeps other doctors' visits closed. */
+    consented: Boolean(await activeConsent(patientId)),
     canTranslate: canTranslate(),
   };
 }

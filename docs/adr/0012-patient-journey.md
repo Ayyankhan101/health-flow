@@ -1,6 +1,6 @@
 # 0012. The patient journey: verified contact, book first, pay, lifelong log
 
-Date: 2026-12-18, changed 2026-12-26 when it was merged. Amends 0010 (verification and prepayment).
+Date: 2026-12-18, changed 2026-12-26 when it was merged. Amends 0010 (verification and prepayment). Amended by [0020](./0020-shared-history-ends-with-the-visit.md) (how long a doctor sees other doctors' visits).
 
 ## Decision
 

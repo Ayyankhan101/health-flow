@@ -10,7 +10,7 @@ import { assertApprovedDoctor } from "./doctors";
 import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english";
 import { AppError } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
-import { canReadHistory } from "./records";
+import { sharesHistory } from "./records";
 import { latestVersion, lockReport, withWarning } from "./reports";
 import { readableAppointment } from "./review";
 
@@ -26,8 +26,7 @@ async function visitInReach(doctorId: string, appointmentId: string) {
     row.status === "completed" &&
     row.reviewedAt !== null &&
     !awaitsPayment(row) &&
-    (await canReadHistory(doctorId, row.patientId)) &&
-    (await activeConsent(row.patientId));
+    (await sharesHistory(doctorId, row.patientId));
   if (!shared) throw new AppError("not_found", 404);
   return row;
 }

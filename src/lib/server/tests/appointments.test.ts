@@ -352,7 +352,6 @@ describe("doctor review", () => {
   it("is open only to the appointment's own doctor", async () => {
     const { id, doctorId } = await aBooking();
     const report = await appointmentReport(doctorId, id);
-    expect(report.patient.fullName).toBe("Amina Khan");
     expect(report.reviewed).toBe(false);
     await expect(appointmentReport(await anApprovedDoctor(), id)).rejects.toMatchObject({
       code: "not_found",

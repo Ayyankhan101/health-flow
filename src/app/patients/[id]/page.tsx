@@ -14,7 +14,7 @@ export default async function PatientHistory({
 }) {
   const { id } = await params;
   const user = await requirePage("doctor", `/patients/${id}`);
-  const { patient, records, shared, canTranslate } = await orNotFound(
+  const { patient, records, shared, consented, canTranslate } = await orNotFound(
     patientHistory(user.id, id),
   );
   const photos = await demoPhotos([id]);
@@ -27,8 +27,10 @@ export default async function PatientHistory({
       </div>
       <p className="muted">
         {shared
-          ? "Completed visits with every doctor, newest first."
-          : "The patient has not agreed to share earlier visits. Only your own completed visits with them are shown."}
+          ? "Completed visits with every doctor, newest first. Other doctors' visits close when your appointment ends."
+          : consented
+            ? "Only your own completed visits are shown. Other doctors' visits are open from the booking (and its payment, if one is due) until your appointment ends, at the latest 30 minutes after its planned time."
+            : "The patient has not agreed to share earlier visits. Only your own completed visits with them are shown."}
       </p>
       <div className="stack">
         {records.length === 0 ? (

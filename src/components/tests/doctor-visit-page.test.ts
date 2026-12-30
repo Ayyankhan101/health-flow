@@ -20,6 +20,7 @@ interface Visit {
   inMinutes?: number;
   report?: { reviewed: boolean } | null;
   history?: boolean;
+  knownConditions?: string | null;
   prescription?: { items: unknown[]; issuedAt: Date } | null;
   awaitsPayment?: boolean;
 }
@@ -30,6 +31,7 @@ async function visitElement({
   inMinutes = 0,
   report = null,
   history = true,
+  knownConditions = "",
   prescription = null,
   awaitsPayment = false,
 }: Visit) {
@@ -61,16 +63,14 @@ async function visitElement({
   vi.doMock("@/lib/server/records", () => ({
     canReadHistory: async () => true,
     hasHistory: async () => history,
-  }));
-  vi.doMock("@/lib/server/demo-photos", () => ({ demoPhotos: async () => ({}) }));
-  vi.doMock("@/lib/server/profile", () => ({
-    getPatientProfile: async () => ({
+    patientForDoctor: async () => ({
       fullName: "Amina Khan",
       dateOfBirth: null,
       gender: null,
-      knownConditions: "",
+      knownConditions,
     }),
   }));
+  vi.doMock("@/lib/server/demo-photos", () => ({ demoPhotos: async () => ({}) }));
   vi.doMock("@/lib/server/consultation", () => ({
     latestNote: async () => null,
     latestPrescription: async () => prescription,
@@ -127,6 +127,22 @@ describe("the doctor's page for a visit: writing the notes", () => {
     const html = await visitPage({ status: "completed", inMinutes: 3 * 24 * 60 });
     expect(html).not.toContain("You can write notes from");
     expect(html).toContain("Save corrected notes");
+  });
+});
+
+describe("the doctor's page for a visit: known conditions", () => {
+  const CLOSED = "Shown only until the appointment ends.";
+
+  it("shows them, or that none were given, while the visit is open", async () => {
+    const html = await visitPage({ knownConditions: "Asthma" });
+    expect(html).toContain("Asthma");
+    expect(html).not.toContain(CLOSED);
+    expect(await visitPage({ knownConditions: "" })).not.toContain(CLOSED);
+  });
+
+  it("says why they are gone once it has ended, not that none were given", async () => {
+    const html = await visitPage({ status: "completed", knownConditions: null });
+    expect(html).toMatch(new RegExp(`Known conditions</dt><dd[^>]*>${CLOSED}`));
   });
 });
 

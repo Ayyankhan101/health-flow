@@ -10,8 +10,7 @@ import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { AppError } from "@/lib/server/errors";
 import { orNotFound } from "@/lib/server/page";
-import { getPatientProfile } from "@/lib/server/profile";
-import { canReadHistory, hasHistory } from "@/lib/server/records";
+import { canReadHistory, hasHistory, patientForDoctor } from "@/lib/server/records";
 import {
   appointmentReport,
   auditVisitRead,
@@ -50,7 +49,7 @@ export default async function Consultation({
     (await canReadHistory(user.id, row.patientId)) &&
     (await hasHistory(user.id, row.patientId));
   const photos = await demoPhotos([row.patientId]);
-  const patient = report?.patient ?? (await getPatientProfile(row.patientId));
+  const patient = await patientForDoctor(user.id, row.patientId);
   const [note, prescription] = await Promise.all([
     latestNote(row.id),
     latestPrescription(row.id),
@@ -111,7 +110,11 @@ export default async function Consultation({
           </div>
           <div className="span">
             <dt>Known conditions</dt>
-            <dd dir="auto">{patient.knownConditions || "Not given"}</dd>
+            {patient.knownConditions === null ? (
+              <dd className="quiet">Shown only until the appointment ends.</dd>
+            ) : (
+              <dd dir="auto">{patient.knownConditions || "Not given"}</dd>
+            )}
           </div>
         </dl>
       </div>

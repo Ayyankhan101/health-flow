@@ -154,6 +154,10 @@ export async function bookAppointment(
 export const callOpensAt = (startsAt: Date) =>
   new Date(startsAt.getTime() - JOIN_EARLY_MS);
 
+/** The last moment of its call: a visit that nobody closed ends here at the latest. */
+export const callClosesAt = (row: { startsAt: Date; durationMinutes: number }) =>
+  new Date(row.startsAt.getTime() + row.durationMinutes * 60_000 + OVERRUN_MS);
+
 /** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
   row: { status: AppointmentStatus; startsAt: Date; durationMinutes: number },
@@ -164,10 +168,7 @@ export function visitOptions(
   const untilStart = row.startsAt.getTime() - now.getTime();
   const opensAt = callOpensAt(row.startsAt);
   return {
-    canJoin:
-      open &&
-      now >= opensAt &&
-      untilStart >= -(row.durationMinutes * 60_000 + OVERRUN_MS),
+    canJoin: open && now >= opensAt && now <= callClosesAt(row),
     /** While the call is not open yet: when it will be. */
     opensAt: open && now < opensAt ? opensAt : null,
     canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,

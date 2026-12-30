@@ -51,7 +51,7 @@ import { STORIES, type Story, type Telling, type Visit } from "./demo-stories";
  */
 const DOMAIN = "demo.example.test";
 const CONFIRM = "this-is-a-demo-database";
-/** The doctor with a visit coming from each of them, who so sees all four records. */
+/** The doctor with a visit coming from each of them, who sees all four records until it ends. */
 const FAMILY_DOCTOR = `doctor01@${DOMAIN}`;
 const FICTIONAL = "(Fictional demo record.)";
 
