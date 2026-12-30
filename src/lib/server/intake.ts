@@ -520,7 +520,7 @@ export async function startIntake(
   if (!text) throw new AppError("empty_description");
   if (text.length > MAX_DESCRIPTION) throw new AppError("description_too_long");
   await assertVerified(patientId);
-  const consent = await requireConsent(patientId);
+  await requireConsent(patientId);
   await limitModelCalls(patientId);
 
   const { template, own } = await questionsFor(patientId, input);
