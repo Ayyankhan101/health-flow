@@ -29,14 +29,16 @@ export default function PayButton({
       return;
     }
     router.refresh();
+    // What comes next starts at the top of the page.
+    window.scrollTo({ top: 0 });
   }
 
   return (
     <div className="stack">
-      <button type="button" className="btn" disabled={busy} onClick={pay}>
+      <p className="warn">{t("payTestMode")}</p>
+      <button type="button" className="btn big" disabled={busy} onClick={pay}>
         {busy ? t("working") : t("payNow")}
       </button>
-      <p className="small muted">{t("payTestMode")}</p>
       {problem && (
         <p className="error" role="alert">
           {problem}

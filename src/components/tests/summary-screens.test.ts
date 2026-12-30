@@ -225,8 +225,19 @@ describe("answers in the health record", () => {
 });
 
 describe("the finished summary", () => {
-  const nobody = { doctorName: null, sent: false, awaitsPayment: false, reviewed: false };
-  const withDoctor = { ...nobody, doctorName: "Dr. Bilal", sent: true };
+  const nobody = {
+    appointmentId: null,
+    doctorName: null,
+    sent: false,
+    awaitsPayment: false,
+    reviewed: false,
+  };
+  const withDoctor = {
+    ...nobody,
+    appointmentId: "visit",
+    doctorName: "Dr. Bilal",
+    sent: true,
+  };
   const page = (props: Partial<Parameters<typeof PatientReport>[0]> = {}) =>
     renderToStaticMarkup(
       createElement(PatientReport, {
@@ -287,6 +298,9 @@ describe("the finished summary", () => {
     expect(html).toContain(t("saveChanges"));
     expect(html).not.toContain(t("answersSent"));
     expect(html).not.toContain(t("sendChanges"));
+    // Also after a warning, which keeps the patient here instead of on the payment page.
+    expect(html).toContain('href="/appointments/visit"');
+    expect(page({ holder: withDoctor })).not.toContain('href="/appointments/visit"');
   });
 
   it("can only be read once a doctor has checked it, or a newer one took its place", () => {

@@ -361,6 +361,16 @@ input[type=checkbox]{flex:none;width:19px;height:19px;appearance:auto;accent-col
 
 .quiet{background:#f3f7fa;color:#465d6c}
 
+.fee{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 14px}
+
+.fee strong{font-size:1.75rem;letter-spacing:-.02em}
+
+.done{display:grid;justify-items:center;gap:10px;text-align:center}
+
+.done-mark{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--teal);color:#fff}
+
+.done-mark .ic{width:44px;height:44px;stroke-width:3}
+
 .empty{text-align:center;background:var(--lite);padding:40px 15px;border-radius:18px;display:grid;gap:15px;justify-items:center}
 
 .tag{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:.86rem;font-weight:700;line-height:1.5;background:var(--mist);color:var(--deep)}

@@ -51,11 +51,23 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   await page.getByRole("textbox", { name: t("ownWords") }).fill(SYMPTOMS);
   await page.getByRole("button", { name: t("continue") }).click();
 
-  // Approving the summary sends it to the doctor. Then the visit is paid.
+  // Approving the summary opens the payment page. The doctor gets the answers once paid.
   await (await finishQuestions(page, doctor.name)).click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
+  await expect(page.getByRole("heading", { name: t("payTitle") })).toBeVisible();
+  await expect(page.getByText("PKR 2,000")).toBeVisible();
+  await expect(page.getByText(t("payTestMode"))).toBeVisible();
+  await expect(appointmentReport(doctor.id, id)).rejects.toMatchObject({
+    code: "payment_required",
+  });
   await page.getByRole("button", { name: t("payNow") }).click();
+  await expect(page.getByRole("heading", { name: t("processDone") })).toBeVisible();
   await expect(page.getByText(t("paidDone"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: t("waitForVisit") })).toBeVisible();
+  // Opened again, it is still done: nobody is asked to pay twice.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: t("processDone") })).toBeVisible();
+  await expect(page.getByRole("button", { name: t("payNow") })).toHaveCount(0);
   const sentFirst = await appointmentReport(doctor.id, id);
   expect(JSON.stringify(sentFirst.content)).toContain("Headache for three days");
 

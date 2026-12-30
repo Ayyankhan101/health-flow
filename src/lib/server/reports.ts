@@ -256,7 +256,9 @@ export async function patientReport(
 
 /** Where the patient's report is, which decides what they can still do with it. */
 export interface ReportHolder {
-  /** The doctor whose open or finished visit holds it now. */
+  /** The open or finished visit that holds it now. */
+  appointmentId: string | null;
+  /** That visit's doctor. */
   doctorName: string | null;
   /** Some visit has held it, even one cancelled since, so it cannot be removed. */
   sent: boolean;
@@ -272,6 +274,7 @@ export async function reportHolder(
 ): Promise<ReportHolder> {
   const rows = await db
     .select({
+      appointmentId: appointment.id,
       doctorName: userAccount.fullName,
       status: appointment.status,
       reviewedAt: appointment.reviewedAt,
@@ -290,6 +293,7 @@ export async function reportHolder(
     (row) => row.status === "confirmed" || row.status === "completed",
   );
   return {
+    appointmentId: live?.appointmentId ?? null,
     doctorName: live?.doctorName ?? null,
     sent: rows.length > 0,
     awaitsPayment: Boolean(live && awaitsPayment(live)),
