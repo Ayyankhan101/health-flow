@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
 import {
@@ -10,7 +10,6 @@ import {
   type AppointmentStatus,
   type Role,
 } from "@/db/schema";
-import { clinicDayKey } from "@/lib/time";
 import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
@@ -22,6 +21,7 @@ import {
   isUuid,
 } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
+import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
@@ -532,11 +532,17 @@ export async function patientAppointments(
   );
 }
 
+/**
+ * The doctor's visits: those still to come first, the soonest on top, then those whose
+ * time has passed, the newest first. The newest `LIST_LIMIT` of them are kept.
+ */
 export async function doctorAppointments(
   doctorId: string,
   filter: { status?: AppointmentStatus; day?: string } = {},
+  now: Date = new Date(),
 ) {
   await assertApprovedDoctor(db, doctorId);
+  const over = sql`(${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' <= ${now.toISOString()}::timestamptz)`;
   const rows = await db
     .select({
       id: appointment.id,
@@ -558,12 +564,17 @@ export async function doctorAppointments(
       and(
         eq(appointment.doctorId, doctorId),
         filter.status ? eq(appointment.status, filter.status) : undefined,
+        filter.day ? onClinicDay(filter.day) : undefined,
       ),
     )
-    .orderBy(asc(appointment.startsAt));
-  const shown = rows
-    .filter((row) => !filter.day || clinicDayKey(row.startsAt) === filter.day)
-    .map(({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
+    .orderBy(
+      over,
+      sql`case when ${over} then null else ${appointment.startsAt} end`,
+      desc(appointment.startsAt),
+    )
+    .limit(LIST_LIMIT);
+  const shown = rows.map(
+    ({ submissionId, redFlagRuleId, reviewedAt, paymentDue, paidAt, ...row }) => {
       // Until the patient pays, the doctor learns that a visit exists and nothing of its content.
       const locked = awaitsPayment({ paymentDue, paidAt });
       // A missed or cancelled visit opens nothing the patient reported.
@@ -575,7 +586,8 @@ export async function doctorAppointments(
         redFlag: !locked && stands ? redFlagFor(redFlagRuleId) : null,
         reviewed: !locked && reviewedAt !== null,
       };
-    });
+    },
+  );
   // A flag comes from what the patient reported, so showing one is a clinical read.
   const flagged = shown.filter((row) => row.redFlag).map((row) => row.id);
   if (flagged.length > 0) {
@@ -628,7 +640,7 @@ export async function adminAppointments(
       ),
     )
     .orderBy(desc(appointment.startsAt))
-    .limit(200);
+    .limit(LIST_LIMIT);
   return rows.map(({ doctorStanding, doctorActive, ...row }) => ({
     ...row,
     canCancel: patientCanCancel(row, doctorActive && doctorStanding === "approved", now),

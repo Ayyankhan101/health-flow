@@ -15,7 +15,12 @@ import {
   sealSearch,
   setPatientActive,
 } from "../admin";
-import { adminAppointments, bookAppointment, cancelAppointment } from "../appointments";
+import {
+  adminAppointments,
+  bookAppointment,
+  cancelAppointment,
+  doctorAppointments,
+} from "../appointments";
 import { doctorDashboard, doctorPatients } from "../dashboard";
 import { reviewReport, appointmentReport } from "../review";
 import {
@@ -69,6 +74,11 @@ describe("a doctor's dashboard", () => {
     expect(ids(shown.toReview)).toEqual([later]);
     expect(ids(shown.toClose)).toEqual([ended]);
     expect(shown.coming).toBe(3);
+    // The card and the list it links to count the same: every confirmed visit.
+    expect(shown.confirmed).toBe(4);
+    expect(
+      (await doctorAppointments(doctorId, { status: "confirmed" }, NOON)).length,
+    ).toBe(shown.confirmed);
     // The cancelled time is free again.
     expect(shown.freeTimes).toBe(1);
   });
@@ -83,6 +93,7 @@ describe("a doctor's dashboard", () => {
       toReview: [],
       toClose: [],
       coming: 0,
+      confirmed: 0,
       freeTimes: 0,
     });
     expect(await doctorPatients(mine, NOON)).toEqual([]);
@@ -219,12 +230,21 @@ describe("an administrator's lists", () => {
     await aVisit(patientId, doctorId, 1);
     await aVisit(patientId, doctorId, 24);
     await setPatientActive(await anAdmin(), await aPatient(), false);
+    // A cancelled visit is in the list the card links to, so it is in the card.
+    const cancelledToday = await aVisit(await aPatient(), doctorId, 2);
+    await db
+      .update(appointment)
+      .set({ status: "cancelled" })
+      .where(eq(appointment.id, cancelledToday));
+    expect((await adminAppointments({ day: clinicDayKey(NOON) })).length).toBe(
+      (await activityCounts(NOON)).today,
+    );
     expect(await activityCounts(NOON)).toMatchObject({
-      patients: 2,
+      patients: 3,
       deactivatedPatients: 1,
       approvedDoctors: 1,
       pendingDoctors: 1,
-      today: 1,
+      today: 2,
       confirmed: 2,
     });
   });

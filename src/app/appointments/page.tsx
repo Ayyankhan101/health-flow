@@ -4,6 +4,7 @@ import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
 import Icon from "@/components/Icon";
+import ListLimit from "@/components/ListLimit";
 import RefreshAt from "@/components/RefreshAt";
 import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
@@ -193,6 +194,7 @@ async function DoctorList({ doctorId, query }: { doctorId: string; query: Query 
       ) : (
         <VisitTable rows={rows} />
       )}
+      <ListLimit count={rows.length} />
     </div>
   );
 }

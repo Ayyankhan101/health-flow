@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -16,11 +16,10 @@ import { onClinicDay } from "./appointments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
+import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 
 /** Admins see accounts and documents, never clinical content. */
-
-const MAX_ROWS = 200;
 
 /** Doctors of one standing or all, searched by name, registration number, specialty or city. */
 export async function listDoctorApplications(
@@ -53,7 +52,7 @@ export async function listDoctorApplications(
         value.toLowerCase().includes(needle),
       ),
     )
-    .slice(0, MAX_ROWS);
+    .slice(0, LIST_LIMIT);
 
   const documents = rows.length
     ? await db
@@ -304,7 +303,7 @@ export async function listPatients(filter: { q?: string; active?: boolean } = {}
         row.email === needle ||
         (mobile !== null && row.mobile === mobile),
     )
-    .slice(0, MAX_ROWS)
+    .slice(0, LIST_LIMIT)
     .map((row) => ({
       ...row,
       email: masked.email(row.email),
@@ -347,10 +346,8 @@ export async function activityCounts(now: Date = new Date()) {
     userAccount,
     and(eq(userAccount.role, "patient"), eq(userAccount.active, false)),
   );
-  const today = await db.$count(
-    appointment,
-    and(onClinicDay(clinicDayKey(now)), ne(appointment.status, "cancelled")),
-  );
+  // Every status, as the list it links to shows them.
+  const today = await db.$count(appointment, onClinicDay(clinicDayKey(now)));
   const doctors = await db
     .select({ status: doctorProfile.status, total: count() })
     .from(doctorProfile)

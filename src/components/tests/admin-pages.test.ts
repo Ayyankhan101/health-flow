@@ -70,3 +70,61 @@ describe("the admin's appointments page", () => {
     expect(html.match(/>Cancel<\/button>/g)).toHaveLength(1);
   });
 });
+
+describe("a list that stopped at its limit", () => {
+  const NOTE = "Showing the newest 200. Use the filter or the search to find others.";
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...doctor([{ id: `f${index}`, filename: "certificate.pdf" }]),
+      id: `d${index}`,
+    }));
+
+  it("says so under the doctors", async () => {
+    expect(await doctorsPage(many(200))).toContain(NOTE);
+    expect(await doctorsPage(many(199))).not.toContain(NOTE);
+  });
+
+  it("says so under the appointments", async () => {
+    const row = (id: number) => ({
+      id: String(id),
+      startsAt: new Date("2026-12-30T10:00:00.000Z"),
+      status: "completed",
+      patientName: "Amina Khan",
+      doctorName: "Dr Test",
+      canCancel: false,
+    });
+    const page = async (count: number) => {
+      vi.doMock("@/lib/server/appointments", () => ({
+        adminAppointments: async () => Array.from({ length: count }, (_, i) => row(i)),
+      }));
+      vi.resetModules();
+      const { default: Page } = await import("@/app/admin/appointments/page");
+      return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    };
+    expect(await page(200)).toContain(NOTE);
+    expect(await page(5)).not.toContain(NOTE);
+  });
+
+  it("says so under the patients", async () => {
+    const patient = (id: number) => ({
+      id: String(id),
+      name: "Amina Khan",
+      email: "a•••@example.test",
+      mobile: null,
+      active: true,
+      createdAt: new Date("2026-12-01T10:00:00.000Z"),
+    });
+    const page = async (count: number) => {
+      vi.doMock("@/lib/server/admin", () => ({
+        listPatients: async () => Array.from({ length: count }, (_, i) => patient(i)),
+        openSearch: () => "",
+        sealSearch: () => "",
+      }));
+      vi.resetModules();
+      const { default: Page } = await import("@/app/admin/patients/page");
+      return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    };
+    expect(await page(200)).toContain(NOTE);
+    expect(await page(5)).not.toContain(NOTE);
+  });
+});

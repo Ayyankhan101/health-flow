@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { auditEvent, doctorProfile, patientProfile } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { clinicDayKey } from "@/lib/time";
 import {
   adminAppointments,
   attachableReport,
@@ -290,6 +291,42 @@ describe("changing an appointment", () => {
       { id: "00000000-0000-0000-0000-000000000000", role: "admin" },
       row!.id,
     );
+  });
+});
+
+describe("the doctor's list of visits", () => {
+  it("shows the coming ones first, soonest on top, then the past, newest first", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const visit = async (hours: number) => {
+      const slot = await aSlot(doctorId, hours);
+      return (await bookAppointment(patientId, { slotId: slot.id })).id;
+    };
+    // Booked in no order; "now" is a day and a half after the second one.
+    const farAgo = await visit(24);
+    const later = await visit(96);
+    const justOver = await visit(48);
+    const soon = await visit(72);
+    const evenLater = await visit(120);
+    const now = hoursFromNow(60);
+    const ids = (await doctorAppointments(doctorId, {}, now)).map((row) => row.id);
+    expect(ids).toEqual([soon, later, evenLater, justOver, farAgo]);
+    const filtered = await doctorAppointments(doctorId, { status: "confirmed" }, now);
+    expect(filtered.map((row) => row.id)).toEqual(ids);
+  });
+
+  it("filters by the day in Pakistan before it counts the rows", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId, 30);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await aSlot(doctorId, 80).then((other) =>
+      bookAppointment(patientId, { slotId: other.id }),
+    );
+    const day = clinicDayKey(slot.startsAt);
+    expect((await doctorAppointments(doctorId, { day })).map((row) => row.id)).toEqual([
+      id,
+    ]);
   });
 });
 

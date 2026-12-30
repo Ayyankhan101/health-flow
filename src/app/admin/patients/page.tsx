@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import AdminFilters, { oneOf } from "@/components/AdminFilters";
+import ListLimit from "@/components/ListLimit";
 import { listPatients, openSearch, sealSearch } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 import { formatInClinicTime } from "@/lib/time";
@@ -93,6 +94,7 @@ export default async function AdminPatients({
           </tbody>
         </table>
       </div>
+      <ListLimit count={patients.length} />
     </div>
   );
 }

@@ -18,17 +18,21 @@ export default async function Dashboard() {
   const profile = await getOwnDoctorProfile(user.id);
   if (profile.status !== "approved") {
     return (
-      <NotApproved status={profile.status} reason={await verificationReason(user.id)} />
+      <NotApproved
+        status={profile.status}
+        reason={await verificationReason(user.id)}
+        noDocument={profile.documents.length === 0}
+      />
     );
   }
-  const { today, next, toReview, toClose, coming, freeTimes } = await orNotFound(
+  const { today, next, toReview, toClose, confirmed, freeTimes } = await orNotFound(
     doctorDashboard(user.id),
   );
   const photos = await demoPhotos(next ? [next.patientId] : []);
   const cards: [string, number, string][] = [
     ["Appointments left today", today.length, "#today"],
     ["Reports to review", toReview.length, "#review"],
-    ["Coming appointments", coming, "/appointments?status=confirmed"],
+    ["Confirmed appointments", confirmed, "/appointments?status=confirmed"],
     ["Free times open", freeTimes, "/availability"],
   ];
 
@@ -115,16 +119,23 @@ const WHY = {
 function NotApproved({
   status,
   reason,
+  noDocument,
 }: {
   status: keyof typeof WHY;
   reason: string | null;
+  /** Nothing has been uploaded, so there is nothing for an administrator to check. */
+  noDocument: boolean;
 }) {
   return (
     <div className="wrap page medium" dir="ltr">
       <h1>Dashboard</h1>
       <div className="panel stack">
         <span className="tag pending">Verification: {status}</span>
-        <p>{WHY[status]}</p>
+        <p>
+          {noDocument && status !== "suspended"
+            ? "Upload your registration certificate in your profile, so that we can check it."
+            : WHY[status]}
+        </p>
         {reason && (
           <p className="warn" dir="auto">
             Reason: {reason}

@@ -1,5 +1,6 @@
 import ActionButton from "@/components/ActionButton";
 import AdminFilters, { oneOf } from "@/components/AdminFilters";
+import ListLimit from "@/components/ListLimit";
 import { listDoctorApplications } from "@/lib/server/admin";
 import { requirePage } from "@/lib/server/session";
 
@@ -130,6 +131,7 @@ export default async function AdminDoctors({
             </div>
           </article>
         ))}
+        <ListLimit count={doctors.length} />
       </div>
     </div>
   );

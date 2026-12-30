@@ -1,5 +1,6 @@
 import ActionButton from "@/components/ActionButton";
 import AdminFilters, { oneOf } from "@/components/AdminFilters";
+import ListLimit from "@/components/ListLimit";
 import { adminAppointments } from "@/lib/server/appointments";
 import { requirePage } from "@/lib/server/session";
 import { clinicDay, formatInClinicTime } from "@/lib/time";
@@ -68,6 +69,7 @@ export default async function AdminAppointments({
           </tbody>
         </table>
       </div>
+      <ListLimit count={rows.length} />
     </div>
   );
 }
