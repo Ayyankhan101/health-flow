@@ -188,6 +188,10 @@ export async function decideDoctor(
       .update(doctorProfile)
       .set({ status: decision, decidedAt: new Date(), decidedBy: adminId })
       .where(eq(doctorProfile.userId, doctorId));
+    await notify(tx, { userId: doctorId, kind: `doctor_${decision}` });
+    // A doctor who may no longer consult cannot keep patients waiting.
+    if (decision !== "approved") await cancelComing(tx, "doctor", doctorId);
+    // Last, as in every transaction: the audit lock is held until the end.
     await appendAuditTx(tx, {
       actorType: "admin",
       actorId: adminId,
@@ -196,10 +200,6 @@ export async function decideDoctor(
       subjectId: doctorId,
       metadata: { from: profile.status, note: note?.trim().slice(0, 300) || null },
     });
-    await notify(tx, { userId: doctorId, kind: `doctor_${decision}` });
-
-    // A doctor who may no longer consult cannot keep patients waiting.
-    if (decision !== "approved") await cancelComing(tx, "doctor", doctorId);
   });
 }
 
@@ -325,6 +325,9 @@ export async function setPatientActive(
       .where(and(eq(userAccount.id, patientId), eq(userAccount.role, "patient")))
       .returning({ id: userAccount.id });
     if (updated.length === 0) throw new AppError("not_found", 404);
+    // Nobody could join these, and the doctor's time would stay taken.
+    if (!active) await cancelComing(tx, "patient", patientId);
+    // Last, as in every transaction: the audit lock is held until the end.
     await appendAuditTx(tx, {
       actorType: "admin",
       actorId: adminId,
@@ -332,8 +335,6 @@ export async function setPatientActive(
       subjectType: "user_account",
       subjectId: patientId,
     });
-    // Nobody could join these, and the doctor's time would stay taken.
-    if (!active) await cancelComing(tx, "patient", patientId);
   });
 }
 

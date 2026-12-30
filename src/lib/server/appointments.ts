@@ -15,7 +15,12 @@ import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
 import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
-import { assertApprovedDoctor, isApprovedDoctor, isUuid } from "./doctors";
+import {
+  assertApprovedDoctor,
+  holdApprovedDoctor,
+  isApprovedDoctor,
+  isUuid,
+} from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
@@ -51,8 +56,19 @@ async function bookableSlot(tx: Tx, slotId: string, now: Date) {
     : [];
   if (!slot) throw new AppError("slot_not_found", 404);
   if (slot.startsAt <= now) throw new AppError("slot_in_past", 409);
-  await assertApprovedDoctor(tx, slot.doctorId);
+  // Held, so a suspension cannot slip in between this check and the commit.
+  await holdApprovedDoctor(tx, slot.doctorId);
   return slot;
+}
+
+/** Same for the patient: a deactivation waits for this booking, or is seen by it. */
+async function holdActivePatient(tx: Tx, patientId: string): Promise<void> {
+  const [account] = await tx
+    .select({ active: userAccount.active })
+    .from(userAccount)
+    .where(eq(userAccount.id, patientId))
+    .for("share");
+  if (!account?.active) throw new AppError("account_disabled", 403);
 }
 
 /** One patient cannot sit in two consultations that overlap. */
@@ -108,6 +124,10 @@ export async function bookAppointment(
 
   return explainingConflicts(() =>
     db.transaction(async (tx) => {
+      // The order of locks, here and wherever two of them are taken: the patient's
+      // account, the report, the consent, the doctor, then the patient's time. An
+      // admin's decision and a removal take them in the same order, so none waits in a circle.
+      await holdActivePatient(tx, patientId);
       if (submissionId) {
         await holdSavedReport(tx, submissionId);
         await holdConsent(tx, patientId);
@@ -246,6 +266,7 @@ export async function rescheduleAppointment(
 
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
+      await holdActivePatient(tx, patientId);
       const slot = await bookableSlot(tx, slotId, now);
       if (slot.doctorId !== row.doctorId) throw new AppError("wrong_doctor", 409);
       await assertPatientFree(tx, patientId, slot, row.id);

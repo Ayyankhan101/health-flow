@@ -168,6 +168,26 @@ export async function assertApprovedDoctor(
   }
 }
 
+/**
+ * The doctor's standing, held against a decision until the transaction ends. Locks
+ * are taken one table at a time, the profile first, as a decision and a profile save do.
+ */
+export async function holdApprovedDoctor(tx: Tx, doctorId: string): Promise<void> {
+  const [profile] = await tx
+    .select({ status: doctorProfile.status })
+    .from(doctorProfile)
+    .where(eq(doctorProfile.userId, doctorId))
+    .for("share");
+  const [account] = await tx
+    .select({ active: userAccount.active })
+    .from(userAccount)
+    .where(eq(userAccount.id, doctorId))
+    .for("share");
+  if (profile?.status !== "approved" || !account?.active) {
+    throw new AppError("doctor_not_approved", 403);
+  }
+}
+
 export async function isApprovedDoctor(
   tx: Tx | typeof db,
   doctorId: string,
