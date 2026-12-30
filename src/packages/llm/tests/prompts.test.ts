@@ -101,6 +101,7 @@ describe("the English a doctor reads", () => {
     ["لاس مې پړسېدلی دی", "پړسېدلی", "swollen"],
     ["زنگون مې درد کوي", "زنگون", "knee"],
     ["زنګنونه مې درد کوي", "زنګنونه", "knee"],
+    ["د زنګنو درد لرم", "زنګنو", "knee"],
     ["په کانګو کې مې وینه وه", "کانګو", "vomiting"],
   ])("gives the meaning of a Pashto symptom word: %s", (utterance, said, means) => {
     const message = JSON.parse(
