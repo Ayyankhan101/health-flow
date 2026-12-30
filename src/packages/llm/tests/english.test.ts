@@ -103,6 +103,8 @@ describe("the patient's words in English", () => {
       null,
       "Two days",
     ]);
+    groqReplies({ english: { 1: null, 2: "No" } });
+    expect(await translate([COUGH, "نہیں"])).toEqual([null, "No"]);
     groqReplies({ english: { 2: "No", 1: "Yes" } });
     expect(await translate(["ہاں", "نہیں"])).toEqual(["Yes", "No"]);
   });

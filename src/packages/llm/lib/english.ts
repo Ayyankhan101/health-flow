@@ -4,7 +4,7 @@ import { askGroq } from "./groq-chat";
 import { buildEnglishUserMessage, ENGLISH_SYSTEM_PROMPT } from "./prompts";
 import type { EnglishRequest, EnglishTranslator, GroqConfig } from "./types";
 
-const replySchema = z.object({ english: z.record(z.string(), z.string()) });
+const replySchema = z.object({ english: z.record(z.string(), z.string().nullable()) });
 
 /** The message of `JSON.parse` quotes the text, which is about a patient's health. */
 function parseReply(reply: string): unknown {

@@ -45,7 +45,7 @@ const EXPRESSIONS: { pattern: RegExp; means: string }[] = [
     means: "sweating",
   },
   // Not "زنګونه", which are telephone calls.
-  { pattern: word("زن[ګگ](?:ون(?:ونه|ونو|و)?|نون(?:ه|و)|ان(?:ه|و))"), means: "knee" },
+  { pattern: word("زن[ګگ](?:ون(?:ونه|ونو|و)?|نون(?:ه|و)|نو|ان(?:ه|و))"), means: "knee" },
   { pattern: word("پړس\\p{L}*"), means: "swollen" },
 ];
 

@@ -86,7 +86,7 @@ export const holdsYesOrNo = (value: unknown) => plainReply(norm(value)).holds;
 const DENIAL = [
   ...NO,
   ...["nil", "nobody", "neither", "nor", "without", "denies", "denied", "negative"],
-  ...["na", "nka", "nkda", "nope", "unknown"],
+  ...["nka", "nkda", "nope"],
 ];
 const isDenial = (word: string) => DENIAL.includes(word) || /n['’]t$/.test(word);
 
@@ -107,12 +107,14 @@ const NAMELESS = new Set([
     "seen seeing saw visit visited consult consulted go gone went show shown a an the any " +
     "anything of for to in at with that this it known aware current currently now still yet " +
     "ever so far as really all history problem problems issue issues healthy fit well fine " +
-    "normal good health otherwise generally overall first time koi kuch bhi"
+    "normal good health otherwise generally overall first time koi kuch bhi " +
+    // No denial: "BP tablets, name unknown" names one, and so does "Panadol leta hoon na".
+    "unknown na"
   ).split(" "),
 ]);
-/** With one of the nouns this is more than a yes: "Saw a doctor", "Takes medicine". */
+/** With one of the nouns this is more than a yes: "Saw a doctor", "Allergic to a medicine". */
 const HAPPENED =
-  "saw seen visited consulted went take takes taking took use uses used using has have had on".split(
+  "saw seen visited consulted went take takes taking took use uses used using has have had on allergic".split(
     " ",
   );
 /** "Peanuts, nothing else": these deny the rest, and not the name before them. */
@@ -139,6 +141,7 @@ export function namesSomething(value: unknown): boolean {
   const text = norm(Array.isArray(value) ? value.join(", ") : value);
   return text
     .replace(/\bn\/a\b/g, "none")
+    .replace(/\bnames? (?:is |are )?not known\b/g, "name unknown")
     .split(/[.;!\n]+/)
     .flatMap((sentence) => sentence.split(DENIAL_ENDS))
     .some((part) => {
