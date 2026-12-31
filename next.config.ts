@@ -1,8 +1,16 @@
+import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
+  webpack(config) {
+    config.module.rules.push({
+      test: /next\/dist\/compiled\/react-dom\/cjs\/react-dom-client\.(production|development)\.js$/,
+      loader: resolve("scripts/next-react-loader.cjs"),
+    });
+    return config;
+  },
   async headers() {
     return [
       {
