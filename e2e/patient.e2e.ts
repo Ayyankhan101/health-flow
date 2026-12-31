@@ -17,6 +17,7 @@ import {
   book,
   chooseTime,
   finishQuestions,
+  openRecords,
   register,
   registerAndVerify,
   signIn,
@@ -118,7 +119,7 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
       { medicine: "Sample tablet", dose: "1", frequency: "daily", duration: "2 days" },
     ],
   });
-  await page.goto("/records");
+  await openRecords(page);
   await expect(page.getByText("Rest and drink water.")).toBeVisible();
   await expect(page.getByText("Sample tablet")).toBeVisible();
 

@@ -260,7 +260,7 @@ export async function healthRecord(patientId: string): Promise<PatientRecord> {
   return record;
 }
 
-/** The whole record as the patient's profile shows it once the password was given. */
+/** The record as the patient gets it once the password was given. */
 export interface WholeRecord extends PatientRecord {
   /** The moment it was opened: where the record ends. */
   until: Date;
@@ -269,12 +269,13 @@ export interface WholeRecord extends PatientRecord {
 
 /**
  * The patient's record from the day of the account until now, for the patient who gives
- * their password again. A visit still to come is not part of it yet.
+ * their password again. A visit still to come is not part of the history yet; the health
+ * records page lists it all the same, with `coming`.
  */
 export async function wholeRecord(
   patientId: string,
   password: string,
-  now: Date = new Date(),
+  { now = new Date(), coming = false }: { now?: Date; coming?: boolean } = {},
 ): Promise<WholeRecord> {
   const tries = `whole-record:${patientId}`;
   await takeRate(tries, 10, 900);
@@ -297,7 +298,7 @@ export async function wholeRecord(
     patient: { fullName, dateOfBirth, knownConditions },
     // A doctor can complete a visit a little before its time.
     appointments: record.appointments.filter(
-      (entry) => entry.status === "completed" || entry.startsAt <= now,
+      (entry) => coming || entry.status === "completed" || entry.startsAt <= now,
     ),
   };
 }

@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { translator } from "@/i18n/app";
 import type { WholeRecord as Data } from "@/lib/server/records";
-import LifeLog from "../LifeLog";
-import WholeRecord, { OpenRecord, withDates } from "../WholeRecord";
+import { LOCALES } from "@/packages/clinical-protocol";
+import HealthRecords, { OpenRecords } from "../HealthRecords";
+import { withDates } from "../RecordPassword";
+import WholeRecord, { OpenRecord } from "../WholeRecord";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -78,6 +80,16 @@ const record: Data = {
   ],
 };
 
+const opened = (data: Data) =>
+  renderToStaticMarkup(
+    createElement(OpenRecords, {
+      record: data,
+      locale: "en",
+      onClose: () => {},
+      onRemoved: () => {},
+    }),
+  );
+
 const order = (html: string, parts: string[]) => parts.map((part) => html.indexOf(part));
 
 describe("the whole record on the profile", () => {
@@ -114,10 +126,30 @@ describe("the whole record on the profile", () => {
   it("reads the dates back from what the server sends", () => {
     expect(withDates(JSON.parse(JSON.stringify(record)))).toEqual(record);
   });
+});
 
-  it("leaves the health records page newest first, with its buttons", () => {
-    const html = renderToStaticMarkup(createElement(LifeLog, { record, locale: "en" }));
+describe("the health records page", () => {
+  it("asks for the password first, and shows none of the record", () => {
+    for (const locale of LOCALES) {
+      const html = renderToStaticMarkup(createElement(HealthRecords, { locale }));
+      const say = translator(locale);
+      expect(html).toContain(`>${say("navRecords")}</h1>`);
+      expect(html).toContain(say("recordsPassword"));
+      expect(html).toMatch(
+        /<input[^>]*type="password"[^>]*autoComplete="current-password"/,
+      );
+      expect(html).toContain(say("recordsOpen"));
+      expect(html).not.toContain(say("logAccountCreated"));
+      // An empty record is not given away either.
+      expect(html).not.toContain(say("noRecords"));
+      expect(html).not.toContain(say("print"));
+    }
+  });
+
+  it("opens newest first, with its buttons", () => {
+    const html = opened(record);
     const places = order(html, [
+      t("recordsLead"),
       "Dr Late",
       "ZQWORDS",
       "Dr Early",
@@ -125,6 +157,16 @@ describe("the whole record on the profile", () => {
     ]);
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
-    expect(html).toContain(t("removeDraft"));
+    for (const button of ["print", "close", "continueAnswers", "removeDraft"] as const) {
+      expect(html).toContain(t(button));
+    }
+  });
+
+  it("says so when there is nothing in it yet, with nothing to print", () => {
+    const html = opened({ ...record, appointments: [], intakes: [] });
+    expect(html).toContain(t("noRecords"));
+    expect(html).not.toContain(t("recordsLead"));
+    expect(html).not.toContain(t("print"));
+    expect(html).toContain(t("logAccountCreated"));
   });
 });

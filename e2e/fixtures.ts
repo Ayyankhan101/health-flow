@@ -178,3 +178,11 @@ export async function finishQuestions(page: Page, doctorName?: string) {
   }
   throw new Error("The questions did not end.");
 }
+
+/** Opens the health records page, which asks a signed-in patient for the password again. */
+export async function openRecords(page: Page) {
+  await page.goto("/records");
+  await page.getByLabel(t("password")).fill(PASSWORD);
+  await page.getByRole("button", { name: t("recordsOpen") }).click();
+  await expect(page.getByText(t("logAccountCreated"))).toBeVisible();
+}

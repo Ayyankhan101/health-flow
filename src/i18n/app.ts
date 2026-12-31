@@ -702,6 +702,18 @@ export const APP_COPY = {
     "Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.",
     "ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.",
   ),
+  recordsPassword: c(
+    "Your records open with your password. Type the password you sign in with.",
+    "آپ کا ریکارڈ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
+    "Aap ka record aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.",
+    "ستاسو ریکارډ ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.",
+  ),
+  recordsOpen: c(
+    "Show my records",
+    "میرا ریکارڈ دکھائیں",
+    "Mera record dikhayein",
+    "زما ریکارډ وښایاست",
+  ),
   wholeRecordTitle: c(
     "My whole health history",
     "میرا مکمل طبی ریکارڈ",
