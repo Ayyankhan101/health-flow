@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
 test("a part that arrives while React waits for it does not start the page over", async ({
   page,
 }) => {
-  await page.goto("/login");
+  await page.goto("/signin");
   const result = await page.evaluate(async () => {
     type Load = ((id: string) => any) & { m: Record<string, unknown> };
     let load: Load | undefined;

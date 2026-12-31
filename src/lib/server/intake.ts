@@ -52,7 +52,7 @@ import {
   type SpeechProvider,
 } from "@/packages/speech";
 import { appointmentForReport } from "./appointments";
-import { holdActivePatient } from "./accounts";
+import { holdActivePatient, holdPatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
@@ -743,6 +743,7 @@ export async function answerFollowUp(
         : (followUps(state)[0] ?? null);
 
   await db.transaction(async (tx) => {
+    await holdActivePatient(tx, patientId);
     // Two tabs on one draft: only the first one counts. This reply was read together
     // with the answers of that moment, so any change since makes it out of date.
     const [locked] = await tx
@@ -803,6 +804,7 @@ export async function changeAnswer(
   if (!question || slot === "chief_complaint") throw new AppError("invalid_field");
 
   await db.transaction(async (tx) => {
+    await holdActivePatient(tx, patientId);
     const [submission] = await tx
       .select()
       .from(symptomSubmission)
@@ -881,6 +883,7 @@ export async function removeDraft(
 ): Promise<void> {
   const { id } = await ownSubmission(patientId, submissionId);
   await db.transaction(async (tx) => {
+    await holdPatient(tx, patientId);
     await lockReport(tx, id, "update");
     // A cancelled visit counts too: its doctor may have read them.
     const [held] = await tx

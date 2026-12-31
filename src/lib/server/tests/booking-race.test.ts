@@ -24,7 +24,7 @@ import { callAccess, sendSignal } from "../call";
 import { grantConsent } from "../consent";
 import { correctNote, finishConsultation, reissuePrescription } from "../consultation";
 import { removeSlot } from "../doctors";
-import { startIntake } from "../intake";
+import { answerFollowUp, changeAnswer, removeDraft, startIntake } from "../intake";
 import { confirmPayment, startPayment } from "../payment";
 import { saveReport } from "../reports";
 import { reviewReport } from "../review";
@@ -35,6 +35,7 @@ import {
   anAdmin,
   anApprovedDoctor,
   describeFor,
+  hoursFromNow,
   overlapping,
   stoppedAt,
 } from "./fixtures";
@@ -93,6 +94,13 @@ describe("work on a patient's visit or answers while their account is being remo
     return { patientId, doctorId, id, at };
   };
 
+  const aDraft = async (description: string) => {
+    const patientId = await aPatient();
+    await grantConsent(patientId, { locale: "en" });
+    const draft = await startIntake(patientId, { description, locale: "en" });
+    return { patientId, draft };
+  };
+
   const cases: Record<
     string,
     () => Promise<{ patientId: string; work: () => Promise<unknown> }>
@@ -112,6 +120,25 @@ describe("work on a patient's visit or answers while their account is being remo
       await grantConsent(patientId, { locale: "en" });
       const input = { description: "I have a cough for 2 days.", locale: "en" };
       return { patientId, work: () => startIntake(patientId, input) };
+    },
+    "answering a question": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      const answer = { text: "It is 3/10.", question: draft.question!.id };
+      return {
+        patientId,
+        work: () => answerFollowUp(patientId, draft.submissionId, answer),
+      };
+    },
+    "taking an answer back": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      return {
+        patientId,
+        work: () => changeAnswer(patientId, draft.submissionId, "duration"),
+      };
+    },
+    "removing the answers": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      return { patientId, work: () => removeDraft(patientId, draft.submissionId) };
     },
     "a cancelled visit": async () => {
       const { patientId, doctorId, id } = await aVisit();
@@ -178,13 +205,15 @@ describe("work on a patient's visit or answers while their account is being remo
     "user_account where id = $1",
     "appointment where patient_id = $1",
     "payment where appointment_id in (select id from appointment where patient_id = $1)",
+    "slot_value where submission_id in (select id from symptom_submission where patient_id = $1)",
     "symptom_submission where patient_id = $1",
     "consent_record where patient_id = $1",
   ];
 
-  // The work begins when the removal holds the account, or the account and the visits.
+  // The work begins when the removal holds the account, the visits too, or all that comes
+  // before the answers themselves.
   const moments = Object.keys(cases).flatMap((name) =>
-    [1, 2].map((already) => [name, already] as const),
+    [1, 2, 4].map((already) => [name, already] as const),
   );
 
   it.each(moments)(
@@ -508,6 +537,8 @@ describe("a doctor suspended while they write on a visit that has begun", () => 
     "a review": (doctorId, id) => reviewReport(doctorId, id, {}),
     "the end of the visit": (doctorId, id) =>
       finishConsultation(doctorId, id, { notes: "Seen." }),
+    "a visit marked as missed": (doctorId, id) =>
+      markMissed(doctorId, id, hoursFromNow(1)),
     "a corrected note": (doctorId, id) => correctNote(doctorId, id, { notes: "Again." }),
     "a new prescription": (doctorId, id) =>
       reissuePrescription(doctorId, id, [
@@ -544,6 +575,20 @@ describe("a doctor suspended while they write on a visit that has begun", () => 
       ),
     ).rejects.toMatchObject({ code: "doctor_not_approved" });
     expect(await written()).toEqual(before);
+  });
+});
+
+describe("a payment started for a visit that is just being removed", () => {
+  it("says that the visit is gone", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const patientId = await aPatient();
+    const slot = await aSlot(await anApprovedDoctor());
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await expect(
+      whileChanging("delete from appointment where id = $1", [id], () =>
+        startPayment(patientId, id, new FakePaymentProvider()),
+      ),
+    ).rejects.toMatchObject({ code: "not_found" });
   });
 });
 

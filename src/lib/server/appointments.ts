@@ -525,6 +525,7 @@ export async function markMissed(
   }
   await db.transaction(async (tx) => {
     await holdPatient(tx, row.patientId);
+    await holdApprovedDoctor(tx, doctorId);
     const changed = await tx
       .update(appointment)
       .set({ status: "missed", updatedAt: new Date() })

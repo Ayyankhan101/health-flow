@@ -48,11 +48,12 @@ export async function startPayment(
 
   return db.transaction(async (tx) => {
     // Two taps on Pay wait here, and the second reads the first one's checkout.
-    await tx
+    const [visit] = await tx
       .select({ id: appointment.id })
       .from(appointment)
       .where(eq(appointment.id, row.id))
       .for("update");
+    if (!visit) throw new AppError("not_found", 404);
 
     const [existing] = await tx
       .select()
