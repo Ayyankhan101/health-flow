@@ -117,13 +117,15 @@ async function releaseLapsed(
 
 /**
  * Asked once the visit is written into its time. A doctor who cancels the visit that was
- * there takes the time out as well, and the write waited for that to finish.
+ * there takes the time out as well, and the write waited for that to finish. The time is
+ * held from here on, so a doctor who takes it off the list waits and finds the visit.
  */
 async function assertStillOffered(tx: Tx, slotId: string): Promise<void> {
   const [slot] = await tx
     .select({ id: availabilitySlot.id })
     .from(availabilitySlot)
-    .where(eq(availabilitySlot.id, slotId));
+    .where(eq(availabilitySlot.id, slotId))
+    .for("key share");
   if (!slot) throw new AppError("slot_not_found", 404);
 }
 

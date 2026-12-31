@@ -5,6 +5,7 @@ import { decryptString, encryptString } from "@/lib/crypto";
 import { holdPatient } from "./accounts";
 import { callOpensAt } from "./appointments";
 import { appendAuditTx, type Tx } from "./audit";
+import { holdApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 import { doctorsAppointment, paidAppointment } from "./review";
@@ -182,6 +183,7 @@ export async function finishConsultation(
 
   await db.transaction(async (tx) => {
     await holdPatient(tx, row.patientId);
+    await holdApprovedDoctor(tx, doctorId);
     const changed = await tx
       .update(appointment)
       .set({
@@ -206,6 +208,24 @@ export async function finishConsultation(
   });
 }
 
+/**
+ * What a correction holds: the patient, the doctor's standing, and the visit, so two
+ * corrections take turns and the second one builds on the first.
+ */
+async function holdVisit(
+  tx: Tx,
+  row: { id: string; patientId: string },
+  doctorId: string,
+) {
+  await holdPatient(tx, row.patientId);
+  await holdApprovedDoctor(tx, doctorId);
+  await tx
+    .select({ id: appointment.id })
+    .from(appointment)
+    .where(eq(appointment.id, row.id))
+    .for("update");
+}
+
 async function completedAppointment(doctorId: string, appointmentId: string) {
   const row = await doctorsAppointment(doctorId, appointmentId);
   if (row.status !== "completed") throw new AppError("not_completed", 409);
@@ -219,7 +239,10 @@ export async function correctNote(
 ): Promise<void> {
   const row = await completedAppointment(doctorId, appointmentId);
   const note = noteContent(input);
-  await db.transaction((tx) => addNote(tx, row.id, doctorId, note));
+  await db.transaction(async (tx) => {
+    await holdVisit(tx, row, doctorId);
+    await addNote(tx, row.id, doctorId, note);
+  });
 }
 
 /** An empty list takes the last prescription back; it needs one with medicines to take back. */
@@ -232,13 +255,8 @@ export async function reissuePrescription(
   if (!Array.isArray(input)) throw new AppError("invalid_prescription");
   const items = prescriptionItems(input);
   await db.transaction(async (tx) => {
-    await holdPatient(tx, row.patientId);
-    // Held, so two withdrawals at once cannot both find the medicines still there.
-    await tx
-      .select({ id: appointment.id })
-      .from(appointment)
-      .where(eq(appointment.id, row.id))
-      .for("update");
+    // Two withdrawals at once cannot both find the medicines still there.
+    await holdVisit(tx, row, doctorId);
     if (items.length === 0 && !(await lastPrescription(tx, row.id))?.items.length) {
       throw new AppError("invalid_prescription");
     }

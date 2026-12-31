@@ -6,7 +6,7 @@ import { awaitsPayment } from "@/packages/payments";
 import { holdPatient } from "./accounts";
 import { findAppointment } from "./appointments";
 import { appendAudit, appendAuditTx } from "./audit";
-import { assertApprovedDoctor } from "./doctors";
+import { assertApprovedDoctor, holdApprovedDoctor } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
 import {
@@ -146,6 +146,7 @@ export async function reviewReport(
   await db.transaction(async (tx) => {
     await holdPatient(tx, row.patientId);
     await lockReport(tx, submissionId);
+    await holdApprovedDoctor(tx, doctorId);
     const latest = await latestVersion(tx, submissionId);
     if (!latest) throw new AppError("no_report", 404);
     if (seenVersion !== undefined && seenVersion !== latest.row.version) {
