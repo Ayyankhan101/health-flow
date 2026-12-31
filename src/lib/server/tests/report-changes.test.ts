@@ -72,7 +72,7 @@ describe("the warning check when a summary is saved", () => {
       .where(eq(reportVersion.submissionId, draft.submissionId));
 
     const saved = await saveReport(patientId, draft.submissionId, { severity: "4" });
-    expect(saved.redFlag?.ruleId).toBe("persistent_vomiting");
+    expect(saved.content.redFlag?.ruleId).toBe("persistent_vomiting");
     const { content } = await patientReport(patientId, draft.submissionId);
     expect(content.redFlag?.ruleId).toBe("persistent_vomiting");
   });
@@ -92,7 +92,10 @@ describe("the warning check when a summary is saved", () => {
     const saved = await saveReport(patientId, draft.submissionId, {
       gp_better_or_worse: "I get chest pain when I climb stairs",
     });
-    expect(saved.redFlag).toEqual({ ruleId: "chest_pain", severity: "emergency" });
+    expect(saved.content.redFlag).toEqual({
+      ruleId: "chest_pain",
+      severity: "emergency",
+    });
   });
 });
 

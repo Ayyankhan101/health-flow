@@ -1,12 +1,11 @@
-import { decryptString, encryptString } from "@/lib/crypto";
 import { bookedAppointment, visitForAnswers, whyClosed } from "@/lib/visit-for-answers";
 import type { Locale } from "@/packages/clinical-protocol";
-import { SESSION_MAX_MS } from "@/packages/tenancy";
 import { assertOwnPassword } from "./accounts";
 import { patientAppointments } from "./appointments";
 import { activeConsent } from "./consent";
 import { isUuid } from "./doctors";
 import { AppError } from "./errors";
+import { passOpens, reportPass } from "./report-pass";
 import { ownSubmission, patientReport, reportHolder, saveReport } from "./reports";
 
 /** Why a visit does not take a summary. Any other failure can be tried again. */
@@ -16,28 +15,6 @@ const REFUSALS = [
   "too_late_to_add_report",
   "report_already_attached",
 ];
-
-const PASS = "report-pass:";
-
-/**
- * Shows that this patient has given their password for this report. The page that shows
- * the report keeps it in its memory only, so it is gone when the page is.
- */
-function reportPass(patientId: string, submissionId: string): string {
-  const until = Date.now() + SESSION_MAX_MS;
-  return encryptString(PASS + JSON.stringify([patientId, submissionId, until]));
-}
-
-function passOpens(pass: string, patientId: string, submissionId: string): boolean {
-  try {
-    const opened = decryptString(pass);
-    if (!opened.startsWith(PASS)) return false;
-    const [who, report, until] = JSON.parse(opened.slice(PASS.length)) as unknown[];
-    return who === patientId && report === submissionId && Date.now() < Number(until);
-  } catch {
-    return false;
-  }
-}
 
 /** What the page of one saved report shows. */
 async function reportView(
@@ -113,9 +90,9 @@ export async function openReport(
 }
 
 /**
- * What the patient approved on their screen. The first time it is the summary they have
- * just finished; after that it is a report that opens with the password, so changing it
- * takes the pass. Even a save without a change tells which warning the report has.
+ * What the patient approved on their screen: the summary they have just finished, or a
+ * change to a report that they opened. Both screens have the pass. Even a save without a
+ * change tells which warning the report has, so one whose answer got lost can be repeated.
  */
 export async function saveApproved(
   patientId: string,
@@ -123,10 +100,10 @@ export async function saveApproved(
   edits: Record<string, unknown>,
   pass: string,
 ) {
-  const { status } = await ownSubmission(patientId, submissionId);
-  if (status === "submitted" && !passOpens(pass, patientId, submissionId)) {
+  await ownSubmission(patientId, submissionId);
+  if (!passOpens(pass, patientId, submissionId)) {
     throw new AppError("password_needed", 403);
   }
-  const { redFlag } = await saveReport(patientId, submissionId, edits);
-  return { redFlag, pass: reportPass(patientId, submissionId) };
+  const saved = await saveReport(patientId, submissionId, edits);
+  return { ...saved, pass: reportPass(patientId, submissionId) };
 }

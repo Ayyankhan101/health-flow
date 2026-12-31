@@ -39,21 +39,22 @@ export async function startPayment(
   now: Date = new Date(),
 ): Promise<Checkout> {
   const row = await ownAppointment(patientId, appointmentId);
-  if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
-  if (row.paidAt) throw new AppError("already_paid", 409);
-  // Nothing is owed, which is every visit while payment is off.
-  if (!awaitsPayment(row)) throw new AppError("payment_not_found", 404);
-  // The page may have been left open. From here on the doctor can mark the visit missed.
-  if (now >= visitEndsAt(row)) throw new AppError("call_over", 409);
 
   return db.transaction(async (tx) => {
-    // Two taps on Pay wait here, and the second reads the first one's checkout.
+    // Two taps on Pay wait here, and the second reads the first one's checkout. So does a
+    // tap at the moment when the visit is cancelled, moved or paid for in another tab.
     const [visit] = await tx
-      .select({ id: appointment.id })
+      .select()
       .from(appointment)
       .where(eq(appointment.id, row.id))
       .for("update");
     if (!visit) throw new AppError("not_found", 404);
+    if (visit.status !== "confirmed") throw new AppError("not_confirmed", 409);
+    if (visit.paidAt) throw new AppError("already_paid", 409);
+    // Nothing is owed, which is every visit while payment is off.
+    if (!awaitsPayment(visit)) throw new AppError("payment_not_found", 404);
+    // The page may have been left open. From here on the doctor can mark it missed.
+    if (now >= visitEndsAt(visit)) throw new AppError("call_over", 409);
 
     const [existing] = await tx
       .select()

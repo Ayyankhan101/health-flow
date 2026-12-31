@@ -70,13 +70,14 @@ export default function ReportGate({
 
   /** Gives back why it did not open. */
   async function open(key: { password: string } | { pass: string }) {
+    const mine = ++turn.current;
+    setProblem("");
     const result = await ask(key);
+    // The page was left before the answer came, and can be shown again by "back".
+    if (mine !== turn.current) return null;
     if (!result.ok) return result.code;
-    // An answer still on its way is for the summary that was put away before.
-    turn.current += 1;
     setOpened(result.data);
     setJustSaved(null);
-    setProblem("");
     return null;
   }
 
@@ -89,6 +90,12 @@ export default function ReportGate({
     if (result.ok) setOpened((shown) => shown && result.data);
     setProblem(result.ok ? "" : errorText(locale, result.code));
   }
+
+  useEffect(() => {
+    const leave = () => void (turn.current += 1);
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, []);
 
   useEffect(() => {
     forgetHandedOver();
@@ -111,15 +118,10 @@ export default function ReportGate({
     if (opened) void reload(opened.pass);
   });
 
-  function saved({ redFlag, pass }: Saved) {
-    // A new warning must not wait for the summary to be read again.
-    setOpened(
-      (shown) =>
-        shown && {
-          pass,
-          view: { ...shown.view, content: { ...shown.view.content, redFlag } },
-        },
-    );
+  function saved({ version, content, pass }: Saved) {
+    // The saved lines and a new warning do not wait for the summary to be read again,
+    // which is for the rest: the doctor who has it now, or why the visit did not take it.
+    setOpened((shown) => shown && { pass, view: { ...shown.view, version, content } });
     void reload(pass);
   }
 

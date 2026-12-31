@@ -59,6 +59,7 @@ import { AppError, uniqueViolation } from "./errors";
 import { questionSetOf, templateOfSubmission } from "./questions";
 import { consumeRateLimit, giveBackRate, takeRate } from "./rate-limit";
 import { assertVerified } from "./verification";
+import { reportPass } from "./report-pass";
 import {
   deleteSubmissions,
   lockReport,
@@ -101,6 +102,8 @@ export interface Draft {
   description: string;
   /** The report as it stands: the one the patient checks and sends at the end. */
   summary: ReportContent;
+  /** Saves the finished summary and opens it afterwards; null while questions are left. */
+  pass: string | null;
 }
 
 interface StoredAnswer {
@@ -466,6 +469,10 @@ async function draftView(submissionId: string): Promise<Draft> {
     redFlag,
     description: utterances[0]?.text ?? "",
     summary: reportContent(state, utterances, redFlag),
+    pass:
+      submission!.status === "ready"
+        ? reportPass(submission!.patientId, submissionId)
+        : null,
   };
 }
 

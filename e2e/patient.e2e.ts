@@ -824,6 +824,7 @@ test("a saved summary asks for the password each time it opens", async ({ page }
   await expect(page.locator("main").getByRole("alert")).toHaveText(
     errorText("en", "wrong_password"),
   );
+  await expect(page.getByLabel(t("password"))).toBeFocused();
   await locked();
   await openSummary(page);
   await expect(page.locator("main")).toContainText("chest pain");
@@ -870,6 +871,9 @@ test("an open summary shows a new warning at once, and stays open in another lan
   await expect.poll(() => readAgain).toBe(1);
   await expect(page.getByText(errorText("en", "server_error"))).toBeVisible();
   await expect(page.locator(".summary")).toBeVisible();
+  // The saved line is not offered as a change that still has to be sent.
+  await expect(page.locator("mark").first()).toHaveText(WARNED);
+  await expect(page.getByText(t("changedNotSent"))).toHaveCount(0);
 
   await page.unroute("**/api/reports/*/open");
   await page.getByRole("button", { name: t("language") }).click();
@@ -881,7 +885,7 @@ test("an open summary shows a new warning at once, and stays open in another lan
   await expect(page.locator("main").getByLabel(inUrdu("password"))).toHaveCount(0);
 });
 
-test("a summary saved while the connection broke is sent after the password", async ({
+test("a summary whose saving got no answer is sent on the second try, with its new warning", async ({
   page,
 }) => {
   const doctor = await aDoctor();
@@ -899,13 +903,31 @@ test("a summary saved while the connection broke is sent after the password", as
   await expect(page.getByText(errorText("en", "server_error"))).toBeVisible();
   await page.unroute("**/api/reports/*");
 
+  // The last check can find a danger sign that nothing before it saw.
+  await page.route("**/api/reports/*", async (route) => {
+    const response = await route.fetch();
+    const saved = await response.json();
+    saved.content.redFlag = { ruleId: "found-last", severity: "emergency" };
+    await route.fulfill({ response, json: saved });
+  });
+  let bringNextPage = () => {};
+  const held = new Promise<void>((resolve) => (bringNextPage = resolve));
+  await page.route(/\/report\/[^/]+$/, async (route) => {
+    await held;
+    await route.continue();
+  });
   await approve.click();
-  await expect(page).toHaveURL(new RegExp(`/report/[^/]+\\?appointment=${id}$`));
-  await openSummary(page);
-  await page
-    .getByRole("button", { name: t("sendTo").replace("{doctor}", doctor.name) })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
+  // It is on the screen before the next page is, whatever becomes of that page.
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: EMERGENCY_COPY.en.instruction });
+  await expect(warning).toBeInViewport();
+  await expect(page).toHaveURL(/\/intake/);
+  bringNextPage();
+  // It opens without the password, and the visit has the summary.
+  await expect(page).toHaveURL(/\/report\/[^/?]+$/);
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect(page.locator("main").getByText(doctor.name).first()).toBeVisible();
   const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
   expect(visit!.submissionId).not.toBeNull();
 });

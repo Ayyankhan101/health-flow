@@ -6,6 +6,7 @@ import {
   availabilitySlot,
   callSignal,
   consultationNote,
+  payment,
   prescription,
   reportVersion,
   userAccount,
@@ -589,6 +590,25 @@ describe("a payment started for a visit that is just being removed", () => {
         startPayment(patientId, id, new FakePaymentProvider()),
       ),
     ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("a payment started while the visit changes", () => {
+  it.each([
+    ["status = 'cancelled'", "not_confirmed"],
+    ["paid_at = now()", "already_paid"],
+    ["starts_at = now() - interval '1 day'", "call_over"],
+  ])("opens no checkout for a visit with %s", async (change, code) => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const patientId = await aPatient();
+    const slot = await aSlot(await anApprovedDoctor());
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await expect(
+      whileChanging(`update appointment set ${change} where id = $1`, [id], () =>
+        startPayment(patientId, id, new FakePaymentProvider()),
+      ),
+    ).rejects.toMatchObject({ code });
+    expect(await db.$count(payment)).toBe(0);
   });
 });
 

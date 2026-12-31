@@ -236,19 +236,23 @@ export default function Intake({
     const visit = appointment?.id ?? null;
     const result = await submitReport({
       submissionId: draft.submissionId,
+      pass: draft.pass,
       knownWarning: draft.redFlag,
       appointmentId: visit,
     });
     if (result.ok) {
+      const { redFlag } = result.content;
+      if (result.warned) {
+        // At once: the next page can take a while, or ask for the password.
+        setDraft({ ...draft, redFlag });
+        window.scrollTo({ top: 0 });
+      }
       // In place of this page, whose draft is closed now.
       const next = pageAfterSubmit(draft.submissionId, visit, result);
-      if (next.startsWith("/report/")) handOver(draft.submissionId, result);
+      if (next.startsWith("/report/")) {
+        handOver(draft.submissionId, { redFlag, pass: result.pass });
+      }
       router.replace(next);
-      return;
-    }
-    if (result.code === "password_needed") {
-      // Saved already, by an earlier try whose answer got lost or in another tab.
-      router.replace(`/report/${draft.submissionId}?appointment=${visit ?? "none"}`);
       return;
     }
     setBusy(false);

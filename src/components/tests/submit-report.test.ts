@@ -22,12 +22,18 @@ function server(...answers: { status?: number; body: unknown }[]) {
 }
 
 const chest = { ruleId: "chest", severity: "emergency" } as const;
+/** What the server answers to a save. */
+const given = (redFlag: typeof chest | null) => ({
+  version: 2,
+  content: { redFlag },
+  pass: "next",
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("saving the summary and sending it to the doctor", () => {
   it("saves it first, then gives it to the visit", async () => {
-    const calls = server({ body: { redFlag: null, pass: "next" } }, { body: {} });
+    const calls = server({ body: given(null) }, { body: {} });
     const result = await submitReport({
       submissionId: "s",
       pass: "now",
@@ -39,8 +45,7 @@ describe("saving the summary and sending it to the doctor", () => {
       ok: true,
       refused: null,
       warned: false,
-      redFlag: null,
-      pass: "next",
+      ...given(null),
     });
     expect(calls).toEqual([
       { url: "/api/reports/s", body: { edits: { duration: "Two days" }, pass: "now" } },
@@ -49,31 +54,51 @@ describe("saving the summary and sending it to the doctor", () => {
   });
 
   it("only saves it when there is no visit", async () => {
-    const calls = server({ body: { redFlag: null } });
-    await submitReport({ submissionId: "s", knownWarning: null, appointmentId: null });
+    const calls = server({ body: given(null) });
+    await submitReport({
+      submissionId: "s",
+      pass: "now",
+      knownWarning: null,
+      appointmentId: null,
+    });
     expect(calls.map((call) => call.url)).toEqual(["/api/reports/s"]);
   });
 
   it("sends nothing when it could not be saved", async () => {
     const calls = server({ status: 409, body: { error: "not_ready" } });
     expect(
-      await submitReport({ submissionId: "s", knownWarning: null, appointmentId: "v" }),
+      await submitReport({
+        submissionId: "s",
+        pass: "now",
+        knownWarning: null,
+        appointmentId: "v",
+      }),
     ).toEqual({ ok: false, code: "not_ready" });
     expect(calls).toHaveLength(1);
   });
 
   it("tells a refusal to send, and a warning the patient has not seen, apart from success", async () => {
     server(
-      { body: { redFlag: chest } },
+      { body: given(chest) },
       { status: 409, body: { error: "too_late_to_add_report" } },
     );
     expect(
-      await submitReport({ submissionId: "s", knownWarning: null, appointmentId: "v" }),
+      await submitReport({
+        submissionId: "s",
+        pass: "now",
+        knownWarning: null,
+        appointmentId: "v",
+      }),
     ).toMatchObject({ ok: true, refused: "too_late_to_add_report", warned: true });
     // The one that was on the screen already is no news.
-    server({ body: { redFlag: chest } }, { body: {} });
+    server({ body: given(chest) }, { body: {} });
     expect(
-      await submitReport({ submissionId: "s", knownWarning: chest, appointmentId: "v" }),
+      await submitReport({
+        submissionId: "s",
+        pass: "now",
+        knownWarning: chest,
+        appointmentId: "v",
+      }),
     ).toMatchObject({ warned: false });
   });
 });

@@ -106,15 +106,31 @@ describe("opening one report", () => {
 });
 
 describe("saving the summary", () => {
-  it("needs no password the first time, and leaves the report open", async () => {
+  it("takes the pass that came with the finished draft, and leaves the report open", async () => {
     await grantConsent(patientId, { locale: "en" });
-    const { submissionId } = await startIntake(patientId, {
+    const { submissionId, pass: ofDraft } = await startIntake(patientId, {
       description: WARNED,
       locale: "en",
     });
-    const { redFlag, pass } = await saveApproved(patientId, submissionId, {}, "");
-    expect(redFlag?.severity).toBe("emergency");
+    // The first answer gets lost on its way. Trying again must tell of the warning too.
+    await saveApproved(patientId, submissionId, {}, ofDraft!);
+    const { content, pass } = await saveApproved(patientId, submissionId, {}, ofDraft!);
+    expect(content.redFlag?.severity).toBe("emergency");
     expect((await open(patientId, submissionId, { pass })).view.status).toBe("submitted");
+  });
+
+  it("gives no pass for a draft with questions left, and saves none without a pass", async () => {
+    await grantConsent(patientId, { locale: "en" });
+    const begun = await startIntake(patientId, { description: "I cough.", locale: "en" });
+    expect(begun).toMatchObject({ status: "in_progress", pass: null });
+    const ready = await startIntake(patientId, {
+      description: WARNED,
+      locale: "en",
+      replaces: begun.submissionId,
+    });
+    await expect(
+      saveApproved(patientId, ready.submissionId, {}, ""),
+    ).rejects.toMatchObject({ code: "password_needed" });
   });
 
   it("is refused later without the password, before anything is written", async () => {
@@ -132,10 +148,11 @@ describe("saving the summary", () => {
   it("takes a change from the page where the report is open", async () => {
     const { pass } = await open(patientId, id, { password: PASSWORD });
     const saved = await saveApproved(patientId, id, { duration: "5 days" }, pass);
-    expect(saved.redFlag).toBeNull();
     const { view } = await open(patientId, id, { pass: saved.pass });
     expect(view.content.items.find((item) => item.slot === "duration")?.value).toBe(
       "5 days",
     );
+    // The page shows the saved lines before it has read the report again.
+    expect(saved).toMatchObject({ version: view.version, content: view.content });
   });
 });

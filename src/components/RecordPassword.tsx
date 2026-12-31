@@ -80,6 +80,7 @@ export function PasswordForm({
   const t = translator(locale);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const field = useRef<HTMLInputElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,14 +89,23 @@ export function PasswordForm({
     setProblem("");
     const code = await open(password);
     setBusy(false);
-    if (code) setProblem(errorText(locale, code));
+    if (!code) return;
+    setProblem(errorText(locale, code));
+    // The button that had the focus was switched off meanwhile.
+    field.current?.focus();
   }
 
   return (
     <form className="stack" onSubmit={submit}>
       <label className="field">
         {t("password")}
-        <input name="password" type="password" autoComplete="current-password" required />
+        <input
+          ref={field}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
       </label>
       {problem && (
         <p className="error" role="alert">

@@ -1,12 +1,13 @@
 "use client";
 
-import type { RedFlag } from "@/lib/server/reports";
+import type { RedFlag, ReportContent } from "@/lib/server/reports";
 import type { SlotKey } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
-/** What a save gives back: the warning it carries now, and the pass to open it with. */
+/** What a save gives back: the summary as it is now, and the pass to open it with. */
 export interface Saved {
-  redFlag: RedFlag | null;
+  version: number;
+  content: ReportContent;
   pass: string;
 }
 
@@ -26,15 +27,15 @@ export async function submitReport({
   appointmentId,
 }: {
   submissionId: string;
-  /** From the open report. The first save of a summary has none. */
-  pass?: string;
+  /** From the open report, or from the draft that is finished. */
+  pass: string | null;
   edits?: Partial<Record<SlotKey, string>>;
   knownWarning: RedFlag | null;
   appointmentId: string | null;
 }): Promise<({ ok: true } & Submitted & Saved) | { ok: false; code: string }> {
   const saved = await send<Saved>(`/api/reports/${submissionId}`, { edits, pass });
   if (!saved.ok) return saved;
-  const { redFlag } = saved.data;
+  const { redFlag } = saved.data.content;
   const warned = redFlag !== null && redFlag.ruleId !== knownWarning?.ruleId;
   if (!appointmentId) return { ok: true, refused: null, warned, ...saved.data };
   const sent = await send(`/api/appointments/${appointmentId}/attach`, { submissionId });
@@ -56,17 +57,21 @@ export function pageAfterSubmit(
 
 /** Long enough for a slow connection to bring the next page. */
 const HANDED_OVER_MS = 60_000;
-let handed: (Saved & { submissionId: string; at: number }) | null = null;
+interface HandedOver {
+  pass: string;
+  redFlag: RedFlag | null;
+}
+let handed: (HandedOver & { submissionId: string; at: number }) | null = null;
 
 /**
  * Lets the summary's page, which comes next, open what the patient has just approved
  * without asking for the password. It is in this page's memory only.
  */
-export function handOver(submissionId: string, { redFlag, pass }: Saved): void {
+export function handOver(submissionId: string, { redFlag, pass }: HandedOver): void {
   handed = { redFlag, pass, submissionId, at: Date.now() };
 }
 
-export function handedOver(submissionId: string): Saved | null {
+export function handedOver(submissionId: string): HandedOver | null {
   const fits =
     handed?.submissionId === submissionId && Date.now() - handed.at < HANDED_OVER_MS;
   return fits ? handed : null;
