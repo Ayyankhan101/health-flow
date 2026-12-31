@@ -635,6 +635,11 @@ describe("a visit waiting for payment", () => {
     expect(JSON.stringify(await pageFor(own, visit, id))).toContain(
       translator("en")("payTitle"),
     );
+
+    // The same page shows it all once the visit is paid for.
+    await payForVisit(patient, id);
+    const paid = JSON.stringify(await pageFor(token.doctorB, visit, id));
+    for (const shown of ["ZQSYMPTOM", "Patient C"]) expect(paid).toContain(shown);
   });
 });
 

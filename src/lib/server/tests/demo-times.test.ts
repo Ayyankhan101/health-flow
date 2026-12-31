@@ -1,4 +1,5 @@
 /** The demo doctors always have times to book, for the next thirty days. */
+import { spawnSync } from "node:child_process";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
@@ -101,4 +102,28 @@ describe("addDemoTimes", () => {
       expect(await timesOf(doctorId)).toEqual({});
     }
   });
+
+  it("does nothing when it is started without DATA_MODE=demo", async () => {
+    const doctorId = await aDemoDoctor();
+    const { DATABASE_URL, PHONE_ENCRYPTION_KEY, SESSION_SECRET, ...rest } = process.env;
+    const start = (settings: Record<string, string | undefined>) =>
+      spawnSync("npx", ["tsx", "scripts/demo-times.ts"], {
+        encoding: "utf8",
+        env: { ...rest, ...settings },
+      });
+
+    const refused = start({ DATABASE_URL, PHONE_ENCRYPTION_KEY, SESSION_SECRET });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("DATA_MODE=demo");
+    expect(await timesOf(doctorId)).toEqual({});
+
+    // The same start works in the demo, so the refusal is what stopped it.
+    const demo = start({
+      DATA_MODE: "demo",
+      DEMO_DATABASE_URL: DATABASE_URL,
+      DEMO_PHONE_ENCRYPTION_KEY: PHONE_ENCRYPTION_KEY,
+      DEMO_SESSION_SECRET: SESSION_SECRET,
+    });
+    expect(demo.stdout).toContain("Added 180 open times for 1 demo doctors.");
+  }, 30_000);
 });

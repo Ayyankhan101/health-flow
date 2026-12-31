@@ -57,7 +57,7 @@ import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
 import { AppError, uniqueViolation } from "./errors";
 import { questionSetOf, templateOfSubmission } from "./questions";
-import { consumeRateLimit, takeRate } from "./rate-limit";
+import { consumeRateLimit, giveBackRate, takeRate } from "./rate-limit";
 import { assertVerified } from "./verification";
 import {
   deleteSubmissions,
@@ -73,6 +73,7 @@ export const MAX_DESCRIPTION = 3000;
 export const MAX_ANSWER = 1000;
 // Sent as base64 JSON; Vercel refuses request bodies over 4.5 MB.
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const DAY_SECONDS = 24 * 60 * 60;
 const AUDIO_TYPES = new Set([
   "audio/webm",
   "audio/ogg",
@@ -919,7 +920,8 @@ export async function transcribeClip(
     throw new AppError("invalid_audio");
   }
   // Each clip is paid for. An intake with every answer spoken twice takes about twenty.
-  const day = await consumeRateLimit(`transcribe-day:${patientId}`, 60, 24 * 60 * 60);
+  const dayKey = `transcribe-day:${patientId}`;
+  const day = await consumeRateLimit(dayKey, 60, DAY_SECONDS);
   if (!day.allowed) throw new AppError("voice_limit", 429);
   const locale = isLocale(input.locale) ? input.locale : "en";
 
@@ -935,6 +937,7 @@ export async function transcribeClip(
   } catch (error) {
     // The vendor's refusal only: never the clip or the words.
     console.error("transcribe failed:", error instanceof Error ? error.message : error);
+    await giveBackRate(dayKey, DAY_SECONDS);
     throw new AppError("transcribe_failed", 502);
   }
   // Silence: say so, rather than ask the patient to check an empty box.

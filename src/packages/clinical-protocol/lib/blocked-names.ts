@@ -13,7 +13,9 @@ import type { Locale } from "./types";
  *   with another ending, like "دمے", has a place of its own.
  * - One spelling is enough where only the kind of yeh, kaf or heh, a vowel sign or a
  *   doubled letter differs.
- * - Roman Urdu has what the English list does not find already.
+ * - Roman Urdu has what the English list does not find already. Its spelling is free, so
+ *   "tb" (then) and "dengi" (will give) stay out. Each question is checked in all four
+ *   languages, and the Urdu names of those two illnesses are found.
  */
 export const BLOCKED_NAMES: readonly {
   en: readonly string[];
@@ -70,13 +72,13 @@ export const BLOCKED_NAMES: readonly {
   {
     en: ["dengue"],
     ur: ["ڈینگی", "ڈینگو"],
-    roman_ur: ["dengi", "dengy", "dengu"],
+    roman_ur: ["dengi bukhar", "dengy", "dengu"],
     ps: ["ډینګي", "ډینګو", "ډېنګي", "ډنګي"],
   },
   {
     en: ["tuberculosis"],
     ur: ["ٹی بی", "تپ دق"],
-    roman_ur: ["tb", "t b", "tap e diq", "tape diq", "tap diq"],
+    roman_ur: ["t b", "tap e diq", "tape diq", "tap diq"],
     ps: ["ټي بي", "نری رنځ", "نري رنځ", "توبرکلوز"],
   },
   {
@@ -348,11 +350,15 @@ export const BLOCKED_NAMES: readonly {
 ];
 
 // One form for letters that look alike and are typed for each other: the Arabic, Urdu and
-// Pashto kinds of yeh, kaf and heh.
+// Pashto kinds of yeh, kaf and heh, and the Pashto letters an Urdu keyboard lacks.
 const ALIKE: [RegExp, string][] = [
   [/[يىېۍ]/g, "ی"],
   [/ك/g, "ک"],
   [/[هة]/g, "ہ"],
+  [/ګ/g, "گ"],
+  [/ټ/g, "ٹ"],
+  [/ډ/g, "ڈ"],
+  [/ړ/g, "ڑ"],
   // "ٹائیفائیڈ" and "ٹائفائیڈ", "khoon" and "khon".
   [/(\p{L})\1+/gu, "$1"],
 ];

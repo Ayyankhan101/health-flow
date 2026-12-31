@@ -838,8 +838,8 @@ A question that names one of these is refused, in the language it is written in.
 | diabetes, diabetic | شوگر, ذیابیطس, ذیابطیس, ذیابطس | sugar, shugar, shoogar, ziabetes, ziabetus, ziabitis, zayabetes | شوګر, شکر ناروغي, شکرې ناروغي, شکرو ناروغي, شکر رنځ, شکرې رنځ, شکر مرض, شکرې مرض, ډیابېټس, ډایابېټس, دیابت, دیابیت |
 | typhoid | ٹائیفائیڈ, ٹائیفائڈ, میعادی بخار, معیادی بخار | taifaid, taifoid, tifaid, tifoid, miyadi bukhar, miadi bukhar | محرقه, محرقې, ټایفایډ, تیفوید |
 | malaria | ملیریا | maleria, maleriya, malariya | ملاریا, ملیریا |
-| dengue | ڈینگی, ڈینگو | dengi, dengy, dengu | ډینګي, ډینګو, ډېنګي, ډنګي |
-| tuberculosis | ٹی بی, تپ دق | tb, t b, tap e diq, tape diq, tap diq | ټي بي, نری رنځ, نري رنځ, توبرکلوز |
+| dengue | ڈینگی, ڈینگو | dengi bukhar, dengy, dengu | ډینګي, ډینګو, ډېنګي, ډنګي |
+| tuberculosis | ٹی بی, تپ دق | t b, tap e diq, tape diq, tap diq | ټي بي, نری رنځ, نري رنځ, توبرکلوز |
 | hepatitis | ہیپاٹائٹس, ہیپاٹائیٹس, یرقان | hepatites, hepatitus, hepatits, yarqan, yarkan, yerqan | هیپاټایټس, هیپاتیت, یرقان |
 | covid | کووڈ, کوویڈ, کورونا, کرونا | corona, karona, korona | کووېډ, کوویډ, کووید, کرونا, کورونا |
 | pneumonia | نمونیا, نمونیہ, نمونیے | namonia, namoniya, nimonia, nimoniya, numonia | نمونیا, نمونیه, سینه بغل ناروغي |

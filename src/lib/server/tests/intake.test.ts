@@ -124,6 +124,34 @@ describe("voice", () => {
     expect(await transcribeClip(patientId, clip, speech)).toEqual({ text: "headache" });
   });
 
+  it("does not count a recording that the company could not read", async () => {
+    stopTheClock();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const patientId = await aConsentingPatient();
+    const down = {
+      id: "down",
+      transcribe: async () => {
+        throw new Error("vendor down");
+      },
+    };
+    const midday = new Date("2027-01-05T12:00:00+05:00").getTime();
+    try {
+      for (let made = 0; made < 60; made += 1) {
+        vi.setSystemTime(midday + Math.floor(made / 20) * 60_000);
+        await expect(transcribeClip(patientId, clip, down)).rejects.toMatchObject({
+          code: "transcribe_failed",
+          status: 502,
+        });
+      }
+    } finally {
+      log.mockRestore();
+    }
+    vi.setSystemTime(midday + 10 * 60_000);
+    expect(await transcribeClip(patientId, clip, hears("headache"))).toEqual({
+      text: "headache",
+    });
+  });
+
   it("says so when nothing was heard", async () => {
     const patientId = await aConsentingPatient();
     await expect(transcribeClip(patientId, clip, hears(" "))).rejects.toMatchObject({

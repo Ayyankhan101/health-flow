@@ -1,4 +1,4 @@
-import { eq, lt, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimit } from "@/db/schema";
 import { contactIndex } from "@/lib/crypto";
@@ -14,14 +14,18 @@ export const LOGIN_IP_LIMIT = 10;
 export const LOGIN_ACCOUNT_LIMIT = 20;
 const KEPT_MS = 24 * 60 * 60 * 1000;
 
+const windowStartOf = (windowSeconds: number) => {
+  const windowMs = windowSeconds * 1000;
+  return new Date(Math.floor(Date.now() / windowMs) * windowMs);
+};
+
 /** Fixed-window counter keyed by IP hash or account. */
 export async function consumeRateLimit(
   key: string,
   limit: number,
   windowSeconds: number,
 ): Promise<RateLimitResult> {
-  const windowMs = windowSeconds * 1000;
-  const windowStart = new Date(Math.floor(Date.now() / windowMs) * windowMs);
+  const windowStart = windowStartOf(windowSeconds);
 
   const [row] = await db
     .insert(rateLimit)
@@ -47,6 +51,19 @@ export async function takeRate(
 ): Promise<void> {
   if ((await consumeRateLimit(key, limit, windowSeconds)).allowed) return;
   throw new AppError(windowSeconds > 60 ? "rate_limited_later" : "rate_limited", 429);
+}
+
+/** Gives one counted try back, when it failed through no fault of the person. */
+export async function giveBackRate(key: string, windowSeconds: number): Promise<void> {
+  await db
+    .update(rateLimit)
+    .set({ count: sql`greatest(${rateLimit.count} - 1, 0)` })
+    .where(
+      and(
+        eq(rateLimit.key, key),
+        eq(rateLimit.windowStart, windowStartOf(windowSeconds)),
+      ),
+    );
 }
 
 /** Forgets the tries counted under a key, once the person has shown who they are. */

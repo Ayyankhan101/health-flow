@@ -61,6 +61,10 @@ describe("the names a question must not use, in each language", () => {
     expect(namesBlocked("کیا آپ کو ٹائفائڈ ہوا؟", "ur")).toBe(true);
     expect(namesBlocked("کیا آپ کو یَرقان ہوا؟", "ur")).toBe(true);
     expect(namesBlocked("ایا تاسو ملاريا درلوده؟", "ps")).toBe(true);
+    // Pashto typed on an Urdu keyboard.
+    expect(namesBlocked("ایا تاسو شوگر لرئ؟", "ps")).toBe(true);
+    expect(namesBlocked("ایا تاسو ڈینگي درلوده؟", "ps")).toBe(true);
+    expect(namesBlocked("ایا تاسو ٹي بي درلوده؟", "ps")).toBe(true);
   });
 
   it.each<[Locale, string, string]>([
@@ -71,6 +75,8 @@ describe("the names a question must not use, in each language", () => {
     ["ur", "کیا درد آدھے سر میں ہوتا ہے؟", "where it hurts"],
     ["roman_ur", "Kya sadma pohncha hai?", "a shock"],
     ["roman_ur", "Kya bukhar ya khansi hai?", "what a patient feels"],
+    ["roman_ur", "Kya aap bata dengi?", "will give"],
+    ["roman_ur", "Jab chalte hain tb dard hota hai?", "then"],
     ["ps", "ایا د تګ پر مهال دمه کوئ؟", "to rest, in Pashto"],
     ["ps", "ایا سترګې مو زېړې شوې دي؟", "yellow eyes"],
     ["ps", "ایا ساه لنډي لرئ؟", "short of breath"],

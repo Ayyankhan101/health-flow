@@ -1,4 +1,5 @@
 /** The permission belongs to one text: a new text is asked for again. */
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -70,6 +71,16 @@ beforeEach(async () => {
 });
 
 describe("the consent text", () => {
+  it("has a new version whenever a word of it changes", () => {
+    const text = LOCALES.map((locale) => APP_COPY.consentLabel[locale]).join("\n");
+    const mark = createHash("sha256").update(text).digest("hex").slice(0, 16);
+    // Another mark? Raise CONSENT_VERSION too, so that everybody is asked again.
+    expect({ version: CONSENT_VERSION, mark }).toEqual({
+      version: "mvp-2026-12-31",
+      mark: "cf3157f89fc35153",
+    });
+  });
+
   it.each(LOCALES)("names each outside company in %s", (locale) => {
     expect(Object.values(CONSENT_COMPANIES)).toEqual(["Microsoft Azure", "Groq"]);
     for (const company of Object.values(CONSENT_COMPANIES)) {
