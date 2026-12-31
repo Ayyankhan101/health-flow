@@ -67,6 +67,7 @@ const draft: Draft = {
   redFlag: null,
   description: summary.originalWords[0]!,
   summary,
+  pass: null,
 };
 /** The same draft once every question is answered. */
 const ready: Draft = { ...draft, status: "ready", question: null, progress: null };
@@ -249,6 +250,8 @@ describe("the finished summary", () => {
         content: summary,
         holder: nobody,
         consented: true,
+        pass: "pass",
+        onSaved: () => {},
         locale: "en",
         ...props,
       }),

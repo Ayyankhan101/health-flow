@@ -40,12 +40,12 @@ export function withDates(sent: Sent<Data>): Data {
 }
 
 /**
- * The patient's own record behind their password. Once opened it lives in this page's
- * memory: closing it, reloading or leaving the page puts it away. `heading` is what gets
- * the focus when it opens or closes.
+ * The patient's own record, or one report of it, behind their password. Once opened it
+ * lives in this page's memory: closing it, reloading or leaving the page puts it away.
+ * `heading` is what gets the focus when it opens or closes.
  */
-export function useOwnRecord() {
-  const [record, setRecord] = useState<Data | null>(null);
+export function useOwnRecord<T = Data>() {
+  const [record, setRecord] = useState<T | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const open = record !== null;
 
@@ -67,7 +67,59 @@ export function useOwnRecord() {
   return { record, setRecord, close, heading };
 }
 
-/** Asks for the password the patient signs in with, and fetches the record with it. */
+/** Asks for the password the patient signs in with. `open` gives back why it failed. */
+export function PasswordForm({
+  locale,
+  openLabel,
+  open,
+}: {
+  locale: Locale;
+  openLabel: string;
+  open: (password: string) => Promise<string | null>;
+}) {
+  const t = translator(locale);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("password"));
+    setBusy(true);
+    setProblem("");
+    const code = await open(password);
+    setBusy(false);
+    if (!code) return;
+    setProblem(errorText(locale, code));
+    // The button that had the focus was switched off meanwhile.
+    field.current?.focus();
+  }
+
+  return (
+    <form className="stack" onSubmit={submit}>
+      <label className="field">
+        {t("password")}
+        <input
+          ref={field}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+      </label>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      <button type="submit" className="btn" disabled={busy}>
+        {busy ? t("working") : openLabel}
+      </button>
+    </form>
+  );
+}
+
+/** The password for the health record, which it fetches. */
 export function RecordPassword({
   locale,
   openLabel,
@@ -80,35 +132,11 @@ export function RecordPassword({
   coming?: boolean;
   onOpen: (record: Data) => void;
 }) {
-  const t = translator(locale);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
-
-  async function open(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const password = new FormData(event.currentTarget).get("password");
-    setBusy(true);
-    setProblem("");
+  async function open(password: string) {
     const result = await send<Sent<Data>>("/api/profile/record", { password, coming });
-    setBusy(false);
-    if (!result.ok) return setProblem(errorText(locale, result.code));
+    if (!result.ok) return result.code;
     onOpen(withDates(result.data));
+    return null;
   }
-
-  return (
-    <form className="stack" onSubmit={open}>
-      <label className="field">
-        {t("password")}
-        <input name="password" type="password" autoComplete="current-password" required />
-      </label>
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
-      <button type="submit" className="btn" disabled={busy}>
-        {busy ? t("working") : openLabel}
-      </button>
-    </form>
-  );
+  return <PasswordForm locale={locale} openLabel={openLabel} open={open} />;
 }

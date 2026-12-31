@@ -44,3 +44,13 @@ describe("a request that a suspended doctor makes from a page left open", () => 
     expect(assign).not.toHaveBeenCalled();
   });
 });
+
+describe("an answer that breaks off", () => {
+  it("is a failure, so the page does not go on with half of it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response('{"content":{"redFl', { status: 200 }),
+    );
+    expect(await send("/api/reports/s", {})).toEqual({ ok: false, code: "server_error" });
+  });
+});

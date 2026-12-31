@@ -1,16 +1,18 @@
 /** Where the patient's answers go: which visit the pages choose, and what they open. */
 import { eq } from "drizzle-orm";
-import type { ReactElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
+import { OpenReport } from "@/components/ReportGate";
 import { translator } from "@/i18n/app";
 import { login } from "../accounts";
 import { attachReport, bookAppointment, cancelAppointment } from "../appointments";
 import { grantConsent } from "../consent";
 import { answerFollowUp, startIntake } from "../intake";
+import { openReport } from "../report-page";
 import { saveReport } from "../reports";
 import { PASSWORD, aPatient, aSlot, anApprovedDoctor } from "./fixtures";
 
@@ -157,6 +159,22 @@ describe("the intake page opened from a visit", () => {
   });
 });
 
+/** The summary as it opens with the password, by the page's own address. */
+const summary = async (
+  id: string,
+  query: { appointment?: string; refused?: string } = {},
+) => {
+  const opened = await openReport(
+    patientId,
+    id,
+    { password: PASSWORD },
+    { ...query, locale: "en" },
+  );
+  return renderToStaticMarkup(
+    createElement(OpenReport, { opened, locale: "en", onSaved: () => {} }),
+  );
+};
+
 describe("the page of a summary", () => {
   const reads = async () =>
     (await db.select().from(auditEvent)).filter(
@@ -175,15 +193,27 @@ describe("the page of a summary", () => {
     expect(await reads()).toEqual([]);
   });
 
+  it("asks for the password first, with nothing of the summary and no reading", async () => {
+    const id = await aSavedReport();
+    await aVisit(24);
+    const html = await reportPage(id);
+    expect(html).toContain(t("reportPassword"));
+    expect(html).toContain('type="password"');
+    for (const hidden of ["cough", "Dr in 24 hours", t("submitted")]) {
+      expect(html, hidden).not.toContain(hidden);
+    }
+    expect(await reads()).toEqual([]);
+  });
+
   it("offers a saved one to the visit that waits for it, unless the patient said no", async () => {
     const id = await aSavedReport();
     await aVisit(24);
-    expect(await reportPage(id)).toContain("Send to Dr in 24 hours</button>");
+    expect(await summary(id)).toContain("Send to Dr in 24 hours</button>");
     // A line can be corrected without sending it to the doctor that the page chose.
-    expect(await reportPage(id)).toContain(
+    expect(await summary(id)).toContain(
       `href="/report/${id}?appointment=none">${t("somethingElse")}`,
     );
-    const alone = await reportPage(id, { appointment: "none" });
+    const alone = await summary(id, { appointment: "none" });
     expect(alone).not.toContain("Dr in 24 hours");
     expect(alone).toContain(t("submitted"));
     expect(alone).toContain(t("findDoctorWithReport"));
@@ -193,13 +223,12 @@ describe("the page of a summary", () => {
   it("says why a visit did not take it, in our words only", async () => {
     const id = await aSavedReport();
     const visit = await aVisit(24);
-    const refused = (code: string) =>
-      reportPage(id, { appointment: visit, refused: code });
+    const refused = (code: string) => summary(id, { appointment: visit, refused: code });
     expect(await refused("not_confirmed")).toContain(t("err_not_confirmed"));
     // The visit itself says more than the address does.
     const gone = await aVisit(48);
     await cancelAppointment({ id: patientId, role: "patient" }, gone);
-    const html = await reportPage(id, { appointment: gone });
+    const html = await summary(id, { appointment: gone });
     expect(html).toContain(t("err_not_confirmed"));
     expect(html).not.toContain(t("err_too_late_to_add_report"));
     const other = await refused("<b>made up</b>");

@@ -300,18 +300,21 @@ export async function removeSlot(doctorId: string, slotId: string): Promise<void
     eq(availabilitySlot.id, slotId),
     eq(availabilitySlot.doctorId, doctorId),
   );
-  const removed = await db
-    .delete(availabilitySlot)
-    .where(and(owned, not(booked)))
-    .returning({ id: availabilitySlot.id });
-  if (removed.length > 0) return;
-  const exists = await db
-    .select({ id: availabilitySlot.id })
-    .from(availabilitySlot)
-    .where(owned);
-  throw exists.length > 0
-    ? new AppError("slot_booked", 409)
-    : new AppError("not_found", 404);
+  await db.transaction(async (tx) => {
+    // Held first and asked second: a booking of this time that was waited for here shows
+    // only in a statement that starts after it.
+    const [slot] = await tx
+      .select({ id: availabilitySlot.id })
+      .from(availabilitySlot)
+      .where(owned)
+      .for("update");
+    if (!slot) throw new AppError("not_found", 404);
+    const removed = await tx
+      .delete(availabilitySlot)
+      .where(and(owned, not(booked)))
+      .returning({ id: availabilitySlot.id });
+    if (removed.length === 0) throw new AppError("slot_booked", 409);
+  });
 }
 
 /** The content decides the type; the name and declared type are not trusted. */

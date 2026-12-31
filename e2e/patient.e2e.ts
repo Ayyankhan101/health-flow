@@ -18,6 +18,8 @@ import {
   chooseTime,
   finishQuestions,
   openRecords,
+  openSummary,
+  PASSWORD,
   register,
   registerAndVerify,
   signIn,
@@ -89,6 +91,7 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   await page.goto("/appointments");
   await expect(page.getByText(t("answersSent"))).toBeVisible();
   await page.getByRole("link", { name: t("viewOrChange") }).click();
+  await openSummary(page);
   await changeFirstLine(page, "Headache for five days");
   await page.getByRole("button", { name: t("sendChanges") }).click();
   await expect(page.getByText(t("changesSent"))).toBeVisible();
@@ -123,11 +126,17 @@ test("a patient goes from a new account to a finished visit", async ({ page }) =
   await expect(page.getByText("Rest and drink water.")).toBeVisible();
   await expect(page.getByText("Sample tablet")).toBeVisible();
 
-  // The report page carries the content to the browser, so read all it was sent.
+  // Nothing of the report is in the page. With the password, read all that is sent.
   const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
-  const sent = await (await page.request.get(`/report/${visit!.submissionId}`)).text();
-  expect(sent).toContain("about a week");
-  expect(sent).not.toContain("PRIVATE-REASON");
+  const address = `/report/${visit!.submissionId}`;
+  const locked = await (await page.request.get(address)).text();
+  expect(locked).toContain(t("reportPassword"));
+  expect(locked).not.toContain("about a week");
+  const sent = await page.request.post(`/api/reports/${visit!.submissionId}/open`, {
+    data: { password: PASSWORD },
+  });
+  expect(await sent.text()).toContain("about a week");
+  expect(await sent.text()).not.toContain("PRIVATE-REASON");
 });
 
 test("a voice mistake is recorded again or cleared, not added to", async ({ page }) => {
@@ -794,6 +803,237 @@ test("a time that was booked and not paid goes to the next patient who books it"
   await expect(page).toHaveURL(/\/doctors$/);
 });
 
+test("a saved summary asks for the password each time it opens", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WARNED, { paid: false });
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+  const [{ submissionId }] = (await db
+    .select()
+    .from(appointment)
+    .where(eq(appointment.id, visit.id))) as [typeof appointment.$inferSelect];
+  const locked = async () => {
+    await expect(page.getByLabel(t("password"))).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("chest pain");
+  };
+
+  await page.goto(`/report/${submissionId}`);
+  await locked();
+  await page.getByLabel(t("password")).fill("not-the-password");
+  await page.getByRole("button", { name: t("reportOpen") }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    errorText("en", "wrong_password"),
+  );
+  await expect(page.getByLabel(t("password"))).toBeFocused();
+  await locked();
+  await openSummary(page);
+  await expect(page.locator("main")).toContainText("chest pain");
+
+  await page.reload();
+  await locked();
+  await openSummary(page);
+  await page
+    .getByRole("link", { name: t("navAppointments") })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/appointments$/);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/report/${submissionId}$`));
+  await locked();
+});
+
+test("an open summary shows a new warning at once, and stays open in another language", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(
+    doctor.id,
+    "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
+  );
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+  await page.goto("/appointments");
+  await page.getByRole("link", { name: t("viewOrChange") }).click();
+  await openSummary(page);
+  await changeFirstLine(page, WARNED);
+
+  // The warning came with the save. It does not wait for the summary to be read again.
+  let readAgain = 0;
+  await page.route("**/api/reports/*/open", (route) => {
+    readAgain += 1;
+    return route.fulfill({ status: 500, json: { error: "server_error" } });
+  });
+  await page.getByRole("button", { name: t("sendChanges") }).click();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: EMERGENCY_COPY.en.instruction });
+  await expect(warning).toBeInViewport();
+  await expect.poll(() => readAgain).toBe(1);
+  await expect(page.getByText(errorText("en", "server_error"))).toBeVisible();
+  await expect(page.locator(".summary")).toBeVisible();
+  // The saved line is not offered as a change that still has to be sent.
+  await expect(page.locator("mark").first()).toHaveText(WARNED);
+  await expect(page.getByText(t("changedNotSent"))).toHaveCount(0);
+
+  await page.unroute("**/api/reports/*/open");
+  await page.getByRole("button", { name: t("language") }).click();
+  await page.getByRole("button", { name: "Roman Urdu", exact: true }).click();
+  const inUrdu = translator("roman_ur");
+  await expect(page.getByRole("heading", { name: inUrdu("summaryTitle") })).toBeVisible();
+  await expect(page.locator("mark").first()).toHaveText(WARNED);
+  await expect(page.getByText(inUrdu("answersSent"))).toBeVisible();
+  await expect(page.locator("main").getByLabel(inUrdu("password"))).toHaveCount(0);
+});
+
+test("a new warning does not wait until the visit has the summary", async ({ page }) => {
+  const doctor = await aDoctor();
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, SYMPTOMS);
+  await (await finishQuestions(page)).click();
+  await expect(page).toHaveURL(/\/report\//);
+  const report = new URL(page.url()).pathname;
+  const id = await book(page, doctor.name);
+  await page.goto(`${report}?appointment=${id}`);
+  await openSummary(page);
+  await changeFirstLine(page, WARNED);
+
+  let answerVisit = () => {};
+  const held = new Promise<void>((resolve) => (answerVisit = resolve));
+  await page.route("**/attach", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page
+    .getByRole("button", { name: t("sendTo").replace("{doctor}", doctor.name) })
+    .click();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: EMERGENCY_COPY.en.instruction });
+  await expect(warning).toBeInViewport();
+  answerVisit();
+  // The doctor gets it once the visit is paid.
+  await expect(page.locator("main").getByText(t("answersSaved"))).toBeVisible();
+  await expect(warning).toBeVisible();
+});
+
+test("a summary whose saving got no answer is sent on the second try, with its new warning", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  await registerAndVerify(page);
+  const id = await book(page, doctor.name);
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, SYMPTOMS);
+  const approve = await finishQuestions(page, doctor.name);
+  // The server saves it, but the answer never arrives.
+  await page.route("**/api/reports/*", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await approve.click();
+  await expect(page.getByText(errorText("en", "server_error"))).toBeVisible();
+  await page.unroute("**/api/reports/*");
+
+  // The last check can find a danger sign that nothing before it saw.
+  await page.route("**/api/reports/*", async (route) => {
+    const response = await route.fetch();
+    const saved = await response.json();
+    saved.content.redFlag = { ruleId: "found-last", severity: "emergency" };
+    await route.fulfill({ response, json: saved });
+  });
+  let answerVisit = () => {};
+  const held = new Promise<void>((resolve) => (answerVisit = resolve));
+  await page.route("**/attach", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await approve.click();
+  // It is on the screen before the visit has the summary, and it stays there until the
+  // patient goes on: the next page could be slow, or ask for the password.
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: EMERGENCY_COPY.en.instruction });
+  await expect(warning).toBeInViewport();
+  answerVisit();
+  const goOn = page.getByRole("button", { name: t("reportOpen") });
+  await expect(goOn).toBeEnabled();
+  await expect(approve).toHaveCount(0);
+  await expect(page.getByText(t("checkLead"))).toHaveCount(0);
+  await expect(page).toHaveURL(/\/intake/);
+  // The visit has the summary now, and still the warning can be read in another language.
+  await page.getByRole("button", { name: t("language") }).click();
+  await page.getByRole("button", { name: "Roman Urdu", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: EMERGENCY_COPY.roman_ur.instruction }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: translator("roman_ur")("reportOpen") }).click();
+  // It opens without the password, and the visit has the summary.
+  await expect(page).toHaveURL(/\/report\/[^/?]+$/);
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect(page.locator("main").getByText(doctor.name).first()).toBeVisible();
+  const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+  expect(visit!.submissionId).not.toBeNull();
+});
+
+test("a finished draft whose pass is too old is read again, and can be saved", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, SYMPTOMS);
+  const approve = await finishQuestions(page);
+  let first: string | null = null;
+  await page.route("**/api/reports/*", async (route) => {
+    const sent = route.request().postDataJSON();
+    first ??= sent.pass;
+    if (sent.pass === first) sent.pass = "too old";
+    await route.continue({ postData: JSON.stringify(sent) });
+  });
+  await approve.click();
+  await expect(page.getByText(errorText("en", "server_error"))).toBeVisible();
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(page).toHaveURL(/\/report\//);
+  await expect(page.locator(".summary")).toBeVisible();
+});
+
+test("Back does not bring a saved draft again", async ({ page }) => {
+  const doctor = await aDoctor();
+  await registerAndVerify(page);
+  const id = await book(page, doctor.name);
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, SYMPTOMS);
+  await finishQuestions(page, doctor.name);
+  await page
+    .getByRole("link", { name: t("navHome"), exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.locator('main a[href="/intake"]').first().click();
+  await expect(page).toHaveURL(/\/intake$/);
+  await expect(page.locator(".summary")).toBeVisible();
+  await page
+    .getByRole("link", { name: t("navAppointments") })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/appointments$/);
+  await page.locator(`main a[href*="/intake?appointment=${id}"]`).first().click();
+  await expect(page).toHaveURL(new RegExp(`/intake\\?appointment=${id}`));
+  await page
+    .getByRole("button", { name: t("approveAndSend").replace("{doctor}", doctor.name) })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
+  await page.goBack();
+  await expect(page).toHaveURL(/\/appointments$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/intake$/);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator(".summary")).toHaveCount(0);
+});
+
 test("a change that is not saved is not lost by going on to pay", async ({ page }) => {
   const doctor = await aDoctor();
   const visit = await aVisit(doctor.id, WARNED, { paid: false });
@@ -804,6 +1044,7 @@ test("a change that is not saved is not lost by going on to pay", async ({ page 
     .from(appointment)
     .where(eq(appointment.id, visit.id))) as [typeof appointment.$inferSelect];
   await page.goto(`/report/${submissionId}?appointment=${visit.id}`);
+  await openSummary(page);
   const pay = page.getByRole("link", { name: t("stepPay"), exact: true });
   await expect(pay).toBeVisible();
   await changeFirstLine(page, "Headache for five days");

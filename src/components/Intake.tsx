@@ -10,6 +10,7 @@ import {
   translator,
 } from "@/i18n/app";
 import type { Draft } from "@/lib/server/intake";
+import type { RedFlag } from "@/lib/server/reports";
 import type { BookedAppointment } from "@/lib/visit-for-answers";
 import {
   LOCALES,
@@ -23,7 +24,7 @@ import Link, { LoadingBar } from "./Link";
 import ReadAloud, { useReadAloud } from "./ReadAloud";
 import RedFlagNotice from "./RedFlagNotice";
 import { send } from "./request";
-import { pageAfterSubmit, submitReport } from "./submit-report";
+import { handOver, pageAfterSubmit, submitReport } from "./submit-report";
 import { useChange } from "./useChange";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
@@ -37,6 +38,8 @@ const OUTDATED = [
   "not_ready",
   "already_saved",
   "not_found",
+  // The page was open for longer than its pass lasts. The draft comes with a new one.
+  "password_needed",
 ];
 
 /** The three windows, in order. Only one is on the screen. */
@@ -54,6 +57,14 @@ export interface SavedReport {
   /** Formatted on the server, like `BookedAppointment.when`. */
   when: string;
   words: string;
+}
+
+/** Where the patient goes after saving, with what the summary's page needs to open. */
+interface Next {
+  href: string;
+  submissionId: string;
+  redFlag: RedFlag | null;
+  pass: string;
 }
 
 /**
@@ -95,6 +106,8 @@ export default function Intake({
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  // Saved, with a warning that the patient has to see before the next page.
+  const [next, setNext] = useState<Next | null>(null);
   const consent = useConsent(locale, consented, setProblem);
   const voice = useVoice(
     locale,
@@ -152,7 +165,8 @@ export default function Intake({
   function takesOver(code: string) {
     // Not while describing: loading the draft again would drop the words typed.
     if (describing || !OUTDATED.includes(code)) return false;
-    setProblem(errorText(locale, code));
+    // There is no saved summary yet to open with the password: trying again is enough.
+    setProblem(errorText(locale, code === "password_needed" ? "server_error" : code));
     setOutdated(loadedAt);
     router.refresh();
     return true;
@@ -227,6 +241,15 @@ export default function Intake({
     setRewriting(true);
   }
 
+  /** To the saved summary or the visit, in place of this page: its draft is closed. */
+  function leave({ href, submissionId, ...handed }: Next) {
+    setBusy(true);
+    if (href.startsWith("/report/")) handOver(submissionId, handed);
+    router.replace(href);
+    // Empties the router's memory: "back" would bring the draft again, with its pass.
+    router.refresh();
+  }
+
   /** Stays busy until the page changes, so nothing can be sent twice. */
   async function submit() {
     if (!draft) return;
@@ -236,12 +259,29 @@ export default function Intake({
     const visit = appointment?.id ?? null;
     const result = await submitReport({
       submissionId: draft.submissionId,
+      pass: draft.pass,
       knownWarning: draft.redFlag,
       appointmentId: visit,
+      onSaved: ({ content }, warned) => {
+        if (!warned) return;
+        setDraft({ ...draft, redFlag: content.redFlag });
+        // Loading this page again, for another language, would go on to the appointments
+        // once the visit has the summary. Without the visit in the address it stays.
+        window.history.replaceState(null, "", "/intake?appointment=none");
+        window.scrollTo({ top: 0 });
+      },
     });
     if (result.ok) {
-      // In place of this page, whose draft is closed now.
-      router.replace(pageAfterSubmit(draft.submissionId, visit, result));
+      const next = {
+        href: pageAfterSubmit(draft.submissionId, visit, result),
+        submissionId: draft.submissionId,
+        redFlag: result.content.redFlag,
+        pass: result.pass,
+      };
+      if (!result.warned) return leave(next);
+      // The patient goes on after reading it: the next page can ask for the password.
+      setNext(next);
+      setBusy(false);
       return;
     }
     setBusy(false);
@@ -317,7 +357,8 @@ export default function Intake({
       <h1 ref={step === 2 ? undefined : heading} tabIndex={-1}>
         {t(title)}
       </h1>
-      <p className="muted">{t(lead)}</p>
+      {/* Saved already: there is nothing left here to change or approve. */}
+      {!next && <p className="muted">{t(lead)}</p>}
       <ol className="intake-steps">
         {STEPS.map(({ name }, index) => (
           <li
@@ -530,12 +571,16 @@ export default function Intake({
 
           {step === 3 && draft && (
             <>
-              <DraftBlocks content={draft.summary} locale={locale} action={lineAction} />
-              {consent.box}
+              <DraftBlocks
+                content={draft.summary}
+                locale={locale}
+                action={next ? undefined : lineAction}
+              />
+              {!next && consent.box}
             </>
           )}
 
-          {step !== 1 && draft && (
+          {step !== 1 && draft && !next && (
             <div className="tools">
               {step === 2 && (
                 <button
@@ -575,6 +620,11 @@ export default function Intake({
                 {problem}
               </p>
             )}
+            {next && (
+              <p className="success" role="status">
+                {t("submitted")}
+              </p>
+            )}
             <span>{t("notEmergencyService")}</span>
             {step === 1 && (
               <span className="tools">
@@ -607,13 +657,15 @@ export default function Intake({
                 type="button"
                 className="btn big"
                 disabled={busy || listening}
-                onClick={submit}
+                onClick={next ? () => leave(next) : submit}
               >
                 {busy
                   ? t("working")
-                  : appointment
-                    ? t("approveAndSend").replace("{doctor}", appointment.doctorName)
-                    : t("approveAndSave")}
+                  : next
+                    ? t("reportOpen")
+                    : appointment
+                      ? t("approveAndSend").replace("{doctor}", appointment.doctorName)
+                      : t("approveAndSave")}
               </button>
             )}
           </div>

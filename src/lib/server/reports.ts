@@ -365,7 +365,7 @@ export async function saveReport(
   submissionId: string,
   edits: Record<string, unknown>,
   translator: EnglishTranslator | null = createEnglishTranslator(),
-): Promise<{ redFlag: RedFlag | null }> {
+): Promise<{ version: number; content: ReportContent }> {
   if (!(await activeConsent(patientId))) throw new AppError("consent_required", 403);
   const submission = await ownSubmission(patientId, submissionId);
   // Checked again under the lock. Here it keeps words that will be refused from the AI.
@@ -424,6 +424,6 @@ export async function saveReport(
       subjectId: submission.id,
       metadata: { version: version.version },
     });
-    return { redFlag: content.redFlag };
+    return { version: version.version, content: withoutCorrections(content) };
   });
 }

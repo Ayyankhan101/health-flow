@@ -149,7 +149,7 @@ describe("when the patient sends", () => {
     const { patientId, submissionId } = await aFinishedDraft();
     const edit = { duration: "سینے میں درد ہے اور سانس نہیں آ رہی" };
     const saved = await saveReport(patientId, submissionId, edit, broken);
-    expect(saved.redFlag?.severity).toBe("emergency");
+    expect(saved.content.redFlag?.severity).toBe("emergency");
   });
 
   it.each([
@@ -197,9 +197,9 @@ describe("when the patient sends", () => {
     const { patientId, submissionId } = await aFinishedDraft();
     const { translator } = speaks({ [SCHOOL]: "I have chest pain and cannot breathe" });
     const saved = await saveReport(patientId, submissionId, {}, translator);
-    expect(saved.redFlag?.severity).toBe("emergency");
+    expect(saved.content.redFlag?.severity).toBe("emergency");
     expect((await patientReport(patientId, submissionId)).content.redFlag).toEqual(
-      saved.redFlag,
+      saved.content.redFlag,
     );
   });
 

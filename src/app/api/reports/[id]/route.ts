@@ -1,5 +1,5 @@
-import { body, userRoute } from "@/lib/server/api";
-import { saveReport } from "@/lib/server/reports";
+import { body, text, userRoute } from "@/lib/server/api";
+import { saveApproved } from "@/lib/server/report-page";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,12 @@ export async function POST(
 ) {
   const { id } = await context.params;
   return userRoute(request, ["patient"], async (user) => {
-    const edits = (await body(request)).edits;
-    return saveReport(user.id, id, (edits ?? {}) as Record<string, unknown>);
+    const { edits, pass } = await body(request);
+    return saveApproved(
+      user.id,
+      id,
+      (edits ?? {}) as Record<string, unknown>,
+      text(pass),
+    );
   });
 }

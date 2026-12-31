@@ -2,8 +2,9 @@ import { and, asc, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { callSignal, userAccount, type CallSignalKind, type Role } from "@/db/schema";
 import { awaitsPayment } from "@/packages/payments";
+import { holdPatient } from "./accounts";
 import { callClosesAt, callOpensAt, findAppointment } from "./appointments";
-import { appendAudit } from "./audit";
+import { appendAuditTx } from "./audit";
 import { assertApprovedDoctor } from "./doctors";
 import { AppError } from "./errors";
 import { consumeRateLimit } from "./rate-limit";
@@ -42,11 +43,7 @@ export function iceServers(
 }
 
 /** Checked on joining and on every signal: two parties, at the booked time. */
-export async function callAccess(
-  actor: Actor,
-  appointmentId: string,
-  now: Date = new Date(),
-) {
+async function openCall(actor: Actor, appointmentId: string, now: Date) {
   const row = await findAppointment(appointmentId);
   const isDoctor = actor.role === "doctor" && row.doctorId === actor.id;
   const isPatient = actor.role === "patient" && row.patientId === actor.id;
@@ -67,10 +64,21 @@ export async function callAccess(
     .select({ fullName: userAccount.fullName })
     .from(userAccount)
     .where(eq(userAccount.id, isDoctor ? row.patientId : row.doctorId));
+  // The account, and the visit with it, was removed since the visit was read.
+  if (!peer) throw new AppError("not_found", 404);
+  return { row, peer };
+}
+
+export async function callAccess(
+  actor: Actor,
+  appointmentId: string,
+  now: Date = new Date(),
+) {
+  const { row, peer } = await openCall(actor, appointmentId, now);
   return {
     appointmentId: row.id,
     startsAt: row.startsAt,
-    peerName: peer!.fullName,
+    peerName: peer.fullName,
     iceServers: iceServers(),
   };
 }
@@ -81,7 +89,7 @@ export async function sendSignal(
   input: { kind: string; payload?: unknown },
   now: Date = new Date(),
 ): Promise<{ id: number }> {
-  await callAccess(actor, appointmentId, now);
+  const visit = (await openCall(actor, appointmentId, now)).row;
   const kind = input.kind as CallSignalKind;
   const payload = (input.payload ?? {}) as Record<string, unknown>;
   if (
@@ -94,20 +102,23 @@ export async function sendSignal(
   const limit = await consumeRateLimit(`signal:${actor.id}`, 600, 60);
   if (!limit.allowed) throw new AppError("rate_limited", 429);
 
-  const [row] = await db
-    .insert(callSignal)
-    .values({ appointmentId, senderId: actor.id, kind, payload })
-    .returning({ id: callSignal.id });
-  if (kind === "join") {
-    await appendAudit({
-      actorType: actor.role,
-      actorId: actor.id,
-      action: "call.joined",
-      subjectType: "appointment",
-      subjectId: appointmentId,
-    });
-  }
-  return { id: row!.id };
+  return db.transaction(async (tx) => {
+    await holdPatient(tx, visit.patientId);
+    const [row] = await tx
+      .insert(callSignal)
+      .values({ appointmentId, senderId: actor.id, kind, payload })
+      .returning({ id: callSignal.id });
+    if (kind === "join") {
+      await appendAuditTx(tx, {
+        actorType: actor.role,
+        actorId: actor.id,
+        action: "call.joined",
+        subjectType: "appointment",
+        subjectId: appointmentId,
+      });
+    }
+    return { id: row!.id };
+  });
 }
 
 /** What the other side has sent since `after`. */

@@ -10,7 +10,7 @@ import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import Link from "./Link";
-import { pageAfterSubmit, submitReport } from "./submit-report";
+import { pageAfterSubmit, submitReport, type Saved } from "./submit-report";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
 
@@ -30,6 +30,8 @@ export default function PatientReport({
   holder,
   sendTo = null,
   consented,
+  pass,
+  onSaved,
   locale,
 }: {
   submissionId: string;
@@ -41,6 +43,13 @@ export default function PatientReport({
   /** The visit that is waiting for this summary. */
   sendTo?: BookedAppointment | null;
   consented: boolean;
+  /** Shows that the patient gave their password for this report. */
+  pass: string;
+  /**
+   * Saved, and the patient stays here: the page has to show it as it is now. It is not
+   * settled while the visit is still being asked.
+   */
+  onSaved: (saved: Saved, settled: boolean) => void;
   locale: Locale;
 }) {
   const t = translator(locale);
@@ -102,9 +111,16 @@ export default function PatientReport({
     const visit = sendTo?.id ?? null;
     const result = await submitReport({
       submissionId,
+      pass,
       edits: changes,
       knownWarning: content.redFlag,
       appointmentId: visit,
+      // The last check raised a warning. It is shown on top of this page.
+      onSaved: (now, warned) => {
+        if (!warned) return;
+        onSaved(now, false);
+        window.scrollTo({ top: 0 });
+      },
     });
     if (!result.ok) {
       setBusy(false);
@@ -119,9 +135,7 @@ export default function PatientReport({
     if (result.refused) setProblem(errorText(locale, result.refused));
     setBusy(false);
     setSaved(true);
-    router.refresh();
-    // The last check raised a warning. It is shown on top of this page.
-    if (result.warned) window.scrollTo({ top: 0 });
+    onSaved(result, true);
   }
 
   const lineAction = (line: { slot: SlotKey; label: string }, missing: boolean) => {
@@ -135,6 +149,8 @@ export default function PatientReport({
           <VoiceInput {...voice.boxFor(text, write)} disabled={busy} max={MAX_LINE}>
             <textarea
               autoFocus
+              // What is typed after the tap on "save" would not be saved.
+              readOnly={busy}
               rows={2}
               dir={text ? "auto" : undefined}
               maxLength={MAX_LINE}

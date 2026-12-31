@@ -1,7 +1,16 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, getPool } from "@/db/client";
-import { appointment, reportVersion, userAccount } from "@/db/schema";
+import {
+  appointment,
+  availabilitySlot,
+  callSignal,
+  consultationNote,
+  payment,
+  prescription,
+  reportVersion,
+  userAccount,
+} from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { FakePaymentProvider } from "@/packages/payments";
 import { decideDoctor, setPatientActive } from "../admin";
@@ -12,9 +21,11 @@ import {
   markMissed,
   rescheduleAppointment,
 } from "../appointments";
+import { callAccess, sendSignal } from "../call";
 import { grantConsent } from "../consent";
-import { finishConsultation, reissuePrescription } from "../consultation";
-import { startIntake } from "../intake";
+import { correctNote, finishConsultation, reissuePrescription } from "../consultation";
+import { removeSlot } from "../doctors";
+import { answerFollowUp, changeAnswer, removeDraft, startIntake } from "../intake";
 import { confirmPayment, startPayment } from "../payment";
 import { saveReport } from "../reports";
 import { reviewReport } from "../review";
@@ -25,6 +36,7 @@ import {
   anAdmin,
   anApprovedDoctor,
   describeFor,
+  hoursFromNow,
   overlapping,
   stoppedAt,
 } from "./fixtures";
@@ -83,6 +95,13 @@ describe("work on a patient's visit or answers while their account is being remo
     return { patientId, doctorId, id, at };
   };
 
+  const aDraft = async (description: string) => {
+    const patientId = await aPatient();
+    await grantConsent(patientId, { locale: "en" });
+    const draft = await startIntake(patientId, { description, locale: "en" });
+    return { patientId, draft };
+  };
+
   const cases: Record<
     string,
     () => Promise<{ patientId: string; work: () => Promise<unknown> }>
@@ -103,6 +122,25 @@ describe("work on a patient's visit or answers while their account is being remo
       const input = { description: "I have a cough for 2 days.", locale: "en" };
       return { patientId, work: () => startIntake(patientId, input) };
     },
+    "answering a question": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      const answer = { text: "It is 3/10.", question: draft.question!.id };
+      return {
+        patientId,
+        work: () => answerFollowUp(patientId, draft.submissionId, answer),
+      };
+    },
+    "taking an answer back": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      return {
+        patientId,
+        work: () => changeAnswer(patientId, draft.submissionId, "duration"),
+      };
+    },
+    "removing the answers": async () => {
+      const { patientId, draft } = await aDraft("I have a cough for 2 days.");
+      return { patientId, work: () => removeDraft(patientId, draft.submissionId) };
+    },
     "a cancelled visit": async () => {
       const { patientId, doctorId, id } = await aVisit();
       const doctor = { id: doctorId, role: "doctor" as const };
@@ -121,6 +159,16 @@ describe("work on a patient's visit or answers while their account is being remo
       const { patientId, doctorId, id, at } = await aVisit();
       await finishConsultation(doctorId, id, { notes: "Seen." }, at(5));
       return { patientId, work: () => reissuePrescription(doctorId, id, [ITEM]) };
+    },
+    "a corrected note": async () => {
+      const { patientId, doctorId, id, at } = await aVisit();
+      await finishConsultation(doctorId, id, { notes: "Seen." }, at(5));
+      return { patientId, work: () => correctNote(doctorId, id, { notes: "Again." }) };
+    },
+    "a call message from the patient": async () => {
+      const { patientId, id, at } = await aVisit();
+      const patient = { id: patientId, role: "patient" as const };
+      return { patientId, work: () => sendSignal(patient, id, { kind: "leave" }, at(5)) };
     },
     "a reviewed report": async () => {
       const { patientId, doctorId, id } = await aVisit();
@@ -158,13 +206,15 @@ describe("work on a patient's visit or answers while their account is being remo
     "user_account where id = $1",
     "appointment where patient_id = $1",
     "payment where appointment_id in (select id from appointment where patient_id = $1)",
+    "slot_value where submission_id in (select id from symptom_submission where patient_id = $1)",
     "symptom_submission where patient_id = $1",
     "consent_record where patient_id = $1",
   ];
 
-  // The work begins when the removal holds the account, or the account and the visits.
+  // The work begins when the removal holds the account, the visits too, or all that comes
+  // before the answers themselves.
   const moments = Object.keys(cases).flatMap((name) =>
-    [1, 2].map((already) => [name, already] as const),
+    [1, 2, 4].map((already) => [name, already] as const),
   );
 
   it.each(moments)(
@@ -323,6 +373,59 @@ describe("a booking that meets the doctor's own cancel of the visit in that time
   });
 });
 
+describe("a free time taken off the list while a patient takes it", () => {
+  const timesOf = (doctorId: string) =>
+    db.select().from(availabilitySlot).where(eq(availabilitySlot.doctorId, doctorId));
+
+  /** Both ways into a time: a new visit, and one moved from another time. */
+  const ways: Record<
+    string,
+    (
+      patientId: string,
+      doctorId: string,
+      slotId: string,
+    ) => Promise<() => Promise<unknown>>
+  > = {
+    booked: async (patientId, _doctorId, slotId) => () =>
+      bookAppointment(patientId, { slotId }),
+    "moved into": async (patientId, doctorId, slotId) => {
+      const { id } = await bookAppointment(patientId, {
+        slotId: (await aSlot(doctorId, 72)).id,
+      });
+      return () => rescheduleAppointment(patientId, id, slotId);
+    },
+  };
+
+  it.each(Object.keys(ways))("stays when it is being %s", async (way) => {
+    const doctorId = await anApprovedDoctor();
+    const patientId = await aPatient();
+    const slot = await aSlot(doctorId);
+    const take = await ways[way]!(patientId, doctorId, slot.id);
+    const [taken, removed] = await overlapping(take, () => removeSlot(doctorId, slot.id));
+    expect(taken!.status).toBe("fulfilled");
+    expect(removed).toMatchObject({
+      status: "rejected",
+      reason: { code: "slot_booked" },
+    });
+    expect((await timesOf(doctorId)).map((time) => time.id)).toContain(slot.id);
+  });
+
+  it.each(Object.keys(ways))("cannot be %s once it is going", async (way) => {
+    const doctorId = await anApprovedDoctor();
+    const patientId = await aPatient();
+    const slot = await aSlot(doctorId);
+    const take = await ways[way]!(patientId, doctorId, slot.id);
+    await expect(
+      whileChanging("delete from availability_slot where id = $1", [slot.id], take),
+    ).rejects.toMatchObject({ code: "slot_not_found" });
+    const visits = await db
+      .select()
+      .from(appointment)
+      .where(eq(appointment.startsAt, slot.startsAt));
+    expect(visits).toEqual([]);
+  });
+});
+
 describe("a review that meets the end of its visit at the same moment", () => {
   const ends: [
     string,
@@ -425,5 +528,154 @@ describe("a suspension that meets the doctor's own work on a visit", () => {
         name === "a reviewed report" && done!.status === "fulfilled",
       );
     }
+  });
+});
+
+describe("a doctor suspended while they write on a visit that has begun", () => {
+  // The suspension cancels the visits still to come and leaves this one, so nothing but
+  // the doctor's standing can refuse the work.
+  const works: Record<string, (doctorId: string, id: string) => Promise<void>> = {
+    "a review": (doctorId, id) => reviewReport(doctorId, id, {}),
+    "the end of the visit": (doctorId, id) =>
+      finishConsultation(doctorId, id, { notes: "Seen." }),
+    "a visit marked as missed": (doctorId, id) =>
+      markMissed(doctorId, id, hoursFromNow(1)),
+    "a corrected note": (doctorId, id) => correctNote(doctorId, id, { notes: "Again." }),
+    "a new prescription": (doctorId, id) =>
+      reissuePrescription(doctorId, id, [
+        { medicine: "Syrup", dose: "5 ml", frequency: "Twice", duration: "3 days" },
+      ]),
+  };
+
+  it.each(Object.keys(works))("%s is refused", async (name) => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const { id } = await bookAppointment(patientId, {
+      slotId: (await aSlot(doctorId)).id,
+    });
+    if (name === "a review") await describeFor(patientId, id);
+    await db
+      .update(appointment)
+      .set({ startsAt: new Date(Date.now() - 60_000) })
+      .where(eq(appointment.id, id));
+    if (name === "a corrected note" || name === "a new prescription") {
+      await finishConsultation(doctorId, id, { notes: "Seen." });
+    }
+    const written = async () => ({
+      visit: await db.select().from(appointment).where(eq(appointment.id, id)),
+      notes: await db.select().from(consultationNote),
+      prescriptions: await db.select().from(prescription),
+      reports: await db.select().from(reportVersion),
+    });
+    const before = await written();
+    await expect(
+      whileChanging(
+        "update doctor_profile set status = 'suspended' where user_id = $1",
+        [doctorId],
+        () => works[name]!(doctorId, id),
+      ),
+    ).rejects.toMatchObject({ code: "doctor_not_approved" });
+    expect(await written()).toEqual(before);
+  });
+});
+
+describe("a payment started for a visit that is just being removed", () => {
+  it("says that the visit is gone", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const patientId = await aPatient();
+    const slot = await aSlot(await anApprovedDoctor());
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await expect(
+      whileChanging("delete from appointment where id = $1", [id], () =>
+        startPayment(patientId, id, new FakePaymentProvider()),
+      ),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("a payment started while the visit changes", () => {
+  it.each([
+    ["status = 'cancelled'", "not_confirmed"],
+    ["paid_at = now()", "already_paid"],
+    ["starts_at = now() - interval '1 day'", "call_over"],
+  ])("opens no checkout for a visit with %s", async (change, code) => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const patientId = await aPatient();
+    const slot = await aSlot(await anApprovedDoctor());
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await expect(
+      whileChanging(`update appointment set ${change} where id = $1`, [id], () =>
+        startPayment(patientId, id, new FakePaymentProvider()),
+      ),
+    ).rejects.toMatchObject({ code });
+    expect(await db.$count(payment)).toBe(0);
+  });
+});
+
+describe("two corrections of one note at the same moment", () => {
+  it("are both kept, one after the other", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    await finishConsultation(doctorId, id, { notes: "Seen." }, slot.startsAt);
+    const results = await overlapping(
+      () => correctNote(doctorId, id, { notes: "First." }),
+      () => correctNote(doctorId, id, { notes: "Second." }),
+    );
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
+    const notes = await db.select().from(consultationNote);
+    expect(notes.map((note) => note.version).sort()).toEqual([1, 2, 3]);
+  });
+});
+
+describe("a call while the patient's account is being removed", () => {
+  /** Stops `work` where it first needs `table`, removes the patient, then lets it go on. */
+  async function removedAt(
+    table: string,
+    patientId: string,
+    work: () => Promise<unknown>,
+  ) {
+    const removal = await getPool().connect();
+    try {
+      await removal.query("begin");
+      await removal.query(`lock table ${table} in access exclusive mode`);
+      const running = work();
+      running.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await removal.query("delete from appointment where patient_id = $1", [patientId]);
+      await removal.query("delete from user_account where id = $1", [patientId]);
+      await removal.query("commit");
+      return await running;
+    } finally {
+      await removal.query("rollback");
+      removal.release();
+    }
+  }
+
+  const aCall = async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId);
+    const { id } = await bookAppointment(patientId, { slotId: slot.id });
+    const doctor = { id: doctorId, role: "doctor" as const };
+    return { patientId, doctor, id, now: slot.startsAt };
+  };
+
+  it("says that the visit is gone when the other person cannot be found", async () => {
+    const { patientId, doctor, id, now } = await aCall();
+    await expect(
+      removedAt("doctor_profile", patientId, () => callAccess(doctor, id, now)),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("says so when a message comes too late, and keeps nothing of it", async () => {
+    const { patientId, doctor, id, now } = await aCall();
+    await expect(
+      removedAt("rate_limit", patientId, () =>
+        sendSignal(doctor, id, { kind: "leave" }, now),
+      ),
+    ).rejects.toMatchObject({ code: "not_found" });
+    expect(await db.select().from(callSignal)).toEqual([]);
   });
 });
