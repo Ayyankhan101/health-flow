@@ -265,6 +265,9 @@ export default function Intake({
       onSaved: ({ content }, warned) => {
         if (!warned) return;
         setDraft({ ...draft, redFlag: content.redFlag });
+        // Loading this page again, for another language, would go on to the appointments
+        // once the visit has the summary. Without the visit in the address it stays.
+        window.history.replaceState(null, "", "/intake?appointment=none");
         window.scrollTo({ top: 0 });
       },
     });
@@ -354,7 +357,8 @@ export default function Intake({
       <h1 ref={step === 2 ? undefined : heading} tabIndex={-1}>
         {t(title)}
       </h1>
-      <p className="muted">{t(lead)}</p>
+      {/* Saved already: there is nothing left here to change or approve. */}
+      {!next && <p className="muted">{t(lead)}</p>}
       <ol className="intake-steps">
         {STEPS.map(({ name }, index) => (
           <li

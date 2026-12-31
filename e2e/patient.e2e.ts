@@ -960,8 +960,15 @@ test("a summary whose saving got no answer is sent on the second try, with its n
   const goOn = page.getByRole("button", { name: t("reportOpen") });
   await expect(goOn).toBeEnabled();
   await expect(approve).toHaveCount(0);
+  await expect(page.getByText(t("checkLead"))).toHaveCount(0);
   await expect(page).toHaveURL(/\/intake/);
-  await goOn.click();
+  // The visit has the summary now, and still the warning can be read in another language.
+  await page.getByRole("button", { name: t("language") }).click();
+  await page.getByRole("button", { name: "Roman Urdu", exact: true }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: EMERGENCY_COPY.roman_ur.instruction }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: translator("roman_ur")("reportOpen") }).click();
   // It opens without the password, and the visit has the summary.
   await expect(page).toHaveURL(/\/report\/[^/?]+$/);
   await expect(page.locator(".summary")).toBeVisible();
