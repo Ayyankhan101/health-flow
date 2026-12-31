@@ -7,7 +7,7 @@ export default function RedFlagNotice({
   redFlag,
   locale,
 }: {
-  redFlag: RedFlag | null;
+  redFlag: Pick<RedFlag, "severity"> | null;
   locale: Locale;
 }) {
   if (!redFlag) return null;

@@ -977,6 +977,32 @@ test("a summary whose saving got no answer is sent on the second try, with its n
   expect(visit!.submissionId).not.toBeNull();
 });
 
+test("answers saved before a booking are sent with their warning on the screen", async ({
+  page,
+}) => {
+  const doctor = await aDoctor();
+  await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await describe(page, WARNED);
+  await approveButton(page).click();
+  await expect(page).toHaveURL(/\/report\//);
+
+  const id = await book(page, doctor.name);
+  const main = page.locator("main");
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: EMERGENCY_COPY.en.instruction });
+  await expect(warning).toBeInViewport();
+  await expect(main).not.toContainText("chest pain");
+  expect(await page.content()).not.toContain("chest pain");
+  await main.getByRole("link", { name: t("reportOpen") }).click();
+  await expect(main.getByLabel(t("password"))).toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: t("sendSavedAnswers") }).click();
+  await expect(page).toHaveURL(new RegExp(`/appointments/${id}\\?sent=1$`));
+});
+
 test("a finished draft whose pass is too old is read again, and can be saved", async ({
   page,
 }) => {

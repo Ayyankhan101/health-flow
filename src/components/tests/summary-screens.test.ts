@@ -664,7 +664,7 @@ describe("the visit that the intake is for", () => {
     submissionId: "00000000-0000-4000-8000-000000000002",
     specialty: "Dentist",
     when: "Sunday",
-    words: "My tooth hurts",
+    warning: null,
   };
 
   it("is confirmed on the page that booking opens, in any window", () => {
@@ -690,14 +690,30 @@ describe("the visit that the intake is for", () => {
     const html = intake({ initial: null, appointment: visit, saved });
     expectInOrder(html, [
       t("savedAnswersTitle"),
-      "My tooth hurts",
-      t("sendSavedAnswers"),
+      "Sunday",
+      // To read them first. That page asks for the password.
+      `href="/report/${saved.submissionId}?appointment=${visit.id}">${t("reportOpen")}`,
     ]);
+    expect(html).toContain(t("sendSavedAnswers"));
     for (const initial of [draft, ready]) {
       expect(intake({ initial, appointment: visit, saved })).not.toContain(
         t("sendSavedAnswers"),
       );
     }
+  });
+
+  it("shows the warning of answers saved earlier before they are sent", () => {
+    const { instruction } = EMERGENCY_COPY.en;
+    const warned = { ...saved, warning: "emergency" as const };
+    const html = intake({ initial: null, appointment: visit, saved: warned });
+    expectInOrder(html, [instruction, t("savedAnswersTitle"), t("sendSavedAnswers")]);
+    expect(intake({ initial: null, appointment: visit, saved })).not.toContain(
+      instruction,
+    );
+    // Not over new answers, which are checked by themselves.
+    expect(intake({ initial: draft, appointment: visit, saved: warned })).not.toContain(
+      instruction,
+    );
   });
 
   it("is not mixed up with the field that the questions were for", () => {

@@ -25,7 +25,13 @@ import {
 import { AppError, uniqueViolation } from "./errors";
 import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
-import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
+import {
+  lockReport,
+  ownSubmission,
+  patientReport,
+  redFlagFor,
+  type RedFlag,
+} from "./reports";
 import { assertVerified } from "./verification";
 import { paymentOptions, visitEndsAt } from "./visit-payment";
 
@@ -34,7 +40,6 @@ const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 export const JOIN_EARLY_MS = 10 * 60 * 1000;
 /** And stays open this long after its end, because visits run late. */
 export const OVERRUN_MS = 30 * 60 * 1000;
-const PREVIEW_CHARS = 140;
 
 const CONFLICTS: Record<string, string> = {
   appointment_doctor_time_unique: "slot_taken",
@@ -772,11 +777,14 @@ export async function attachableReport(patientId: string): Promise<string | null
   return row?.id ?? null;
 }
 
-/** The saved, unused report as the patient will recognise it: when, and how it began. */
+/**
+ * The saved, unused report as the intake page offers it: when it was saved, and whether
+ * it carries a warning. None of its words, because the summary asks for the password.
+ */
 export async function savedReportPreview(patientId: string): Promise<{
   submissionId: string;
   submittedAt: Date;
-  words: string;
+  warning: RedFlag["severity"] | null;
   /** The type of doctor it was answered for, or null when none was named. */
   specialty: SpecialtyName | null;
 } | null> {
@@ -784,14 +792,10 @@ export async function savedReportPreview(patientId: string): Promise<{
   if (!submissionId) return null;
   const submission = await ownSubmission(patientId, submissionId);
   const report = await patientReport(patientId, submissionId);
-  const first = (report.content.originalWords[0] ?? "").trim();
   return {
     submissionId,
     submittedAt: submission.submittedAt ?? submission.createdAt,
     specialty: getTemplate(submission.templateId)?.specialty ?? null,
-    words:
-      first.length > PREVIEW_CHARS
-        ? `${first.slice(0, PREVIEW_CHARS).trimEnd()}…`
-        : first,
+    warning: report.content.redFlag?.severity ?? null,
   };
 }
