@@ -918,6 +918,9 @@ export async function transcribeClip(
   ) {
     throw new AppError("invalid_audio");
   }
+  // Each clip is paid for. An intake with every answer spoken twice takes about twenty.
+  const day = await consumeRateLimit(`transcribe-day:${patientId}`, 60, 24 * 60 * 60);
+  if (!day.allowed) throw new AppError("voice_limit", 429);
   const locale = isLocale(input.locale) ? input.locale : "en";
 
   let heard: string;

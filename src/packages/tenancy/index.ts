@@ -15,6 +15,7 @@ export {
   sessionExpiry,
 } from "./lib/tokens";
 export {
+  CONSENT_COMPANIES,
   CONSENT_VERSION,
   canPractise,
   homePathFor,

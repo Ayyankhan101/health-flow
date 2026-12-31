@@ -1,7 +1,21 @@
 import { dataConfig, isLocalDatabase, type DataConfig } from "@/db/config";
 import { allowedOrigins, trustedOrigins } from "@/lib/origin";
+import { CONSENT_COMPANIES } from "@/packages/tenancy";
 
 type Env = Record<string, string | undefined>;
+
+/** Services that run on a machine of one's own, or not at all. */
+const OWN_SERVICES = new Set(["fake", "ollama", "local"]);
+
+/** Whether the setting sends patients' words to a company the consent text leaves out. */
+const goesToAnUnnamedCompany = (setting = "") =>
+  setting
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .some(
+      (name) =>
+        name && !OWN_SERVICES.has(name) && !Object.hasOwn(CONSENT_COMPANIES, name),
+    );
 
 const MIN_SECRET = 32;
 
@@ -80,6 +94,11 @@ export function productionProblems(env: Env): string[] {
   // A server of one's own may be plain HTTP (ADR-0007); Vercel never is.
   if (env.VERCEL && env.COOKIE_SECURE === "0") {
     problems.push("COOKIE_SECURE must not be 0 on Vercel");
+  }
+  for (const name of ["LLM_PROVIDER", "SPEECH_PROVIDER"]) {
+    if (goesToAnUnnamedCompany(env[name])) {
+      problems.push(`${name} has a service that the consent text does not name`);
+    }
   }
   return problems;
 }

@@ -360,10 +360,10 @@ export const APP_COPY = {
     "مایکروفون نشته. مهرباني وکړئ ولیکئ.",
   ),
   consentLabel: c(
-    "I agree that HealthFlow may use AI to organise what I write or say into a report, share that report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
-    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے، وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھائے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھائے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
-    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de, wo report mere chune hue doctor ko dikhaye, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikhaye. Main apne profile se ye razamandi wapas le sakta hoon.",
-    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي، هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
+    "I agree that HealthFlow may use AI to organise what I write or say into a report and to translate it. For this, my words and voice recordings go to outside companies: Microsoft Azure and Groq. HealthFlow may share the report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
+    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے اور اس کا ترجمہ کرے۔ اس کے لیے میری باتیں اور آواز کی ریکارڈنگ باہر کی کمپنیوں Microsoft Azure اور Groq کو بھیجی جاتی ہیں۔ HealthFlow وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھا سکتا ہے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھا سکتا ہے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
+    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de aur us ka tarjuma kare. Is ke liye meri baatein aur awaaz ki recordings bahar ki companies Microsoft Azure aur Groq ko bheji jati hain. HealthFlow wo report mere chune hue doctor ko dikha sakta hai, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikha sakta hai. Main apne profile se ye razamandi wapas le sakta hoon.",
+    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي او ویې ژباړي. د دې لپاره زما خبرې او د غږ ثبتونه بهرنیو شرکتونو Microsoft Azure او Groq ته لېږل کېږي. HealthFlow کولی شي هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
   ),
   continue: c("Continue", "آگے بڑھیں", "Aage barhein", "دوام ورکړئ"),
   working: c(
@@ -890,11 +890,12 @@ export const APP_COPY = {
     "تاسو اجازه ورکړې ده.",
   ),
   consentNotGiven: c(
-    "You have not given your permission.",
-    "آپ نے اجازت نہیں دی۔",
-    "Aap ne ijazat nahi di.",
-    "تاسو اجازه نه ده ورکړې.",
+    "You have not agreed to the text below.",
+    "آپ نے نیچے دی گئی تحریر پر رضامندی نہیں دی۔",
+    "Aap ne neeche di gayi tehreer par razamandi nahi di.",
+    "تاسو لاندې متن نه دی منلی.",
   ),
+  giveConsent: c("I agree", "میں متفق ہوں", "Main razi hoon", "زه منم"),
   withdrawConsent: c(
     "Take back my permission",
     "میری اجازت واپس لیں",
@@ -1091,6 +1092,18 @@ export const APP_COPY = {
     "چند منٹ بعد دوبارہ کوشش کریں۔",
     "Chand minute baad dobara koshish karein.",
     "یو څو دقیقې وروسته بیا هڅه وکړئ.",
+  ),
+  err_voice_limit: c(
+    "You have used all your voice recordings for today. Please type instead, or record again tomorrow.",
+    "آج کی آواز کی ریکارڈنگ کی حد پوری ہو گئی ہے۔ براہِ کرم لکھ کر بتائیں، یا کل دوبارہ ریکارڈ کریں۔",
+    "Aaj ki awaaz ki recording ki had poori ho gayi hai. Baraye meharbani likh kar batayein, ya kal dobara record karein.",
+    "د نن ورځې د غږ ثبتولو حد پوره شوی دی. مهرباني وکړئ ولیکئ، یا سبا بیا ثبت کړئ.",
+  ),
+  err_consent_changed: c(
+    "The text of the permission has changed. Load this page again and read the new text.",
+    "اجازت کی تحریر بدل گئی ہے۔ یہ صفحہ دوبارہ کھولیں اور نئی تحریر پڑھیں۔",
+    "Ijazat ki tehreer badal gayi hai. Ye safha dobara kholein aur nayi tehreer parhein.",
+    "د اجازې متن بدل شوی دی. دا پاڼه بیا پرانیزئ او نوی متن ولولئ.",
   ),
   err_translation_limit: c(
     "You have used all your translations for today. Try again tomorrow.",
@@ -1399,10 +1412,10 @@ export const APP_COPY = {
     "ناروغ تر اوسه پیسې نه دي ورکړي.",
   ),
   err_consent_withdrawn: c(
-    "The patient took back their permission, so nothing more is sent to the translation service.",
-    "مریض نے اپنی اجازت واپس لے لی ہے، اس لیے ترجمے کی سروس کو مزید کچھ نہیں بھیجا جاتا۔",
-    "Mareez ne apni ijazat wapas le li hai, is liye tarjume ki service ko mazeed kuch nahi bheja jata.",
-    "ناروغ خپله اجازه بېرته اخیستې، ځکه د ژباړې خدمت ته نور څه نه لېږل کېږي.",
+    "There is no permission from the patient now, so nothing more is sent to the translation service.",
+    "اس وقت مریض کی اجازت موجود نہیں، اس لیے ترجمے کی سروس کو مزید کچھ نہیں بھیجا جاتا۔",
+    "Is waqt mareez ki ijazat maujood nahi, is liye tarjume ki service ko mazeed kuch nahi bheja jata.",
+    "اوس د ناروغ اجازه نشته، ځکه د ژباړې خدمت ته نور څه نه لېږل کېږي.",
   ),
   err_translation_failed: c(
     "The translation did not work now. Please try again later.",

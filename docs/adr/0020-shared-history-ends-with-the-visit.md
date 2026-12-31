@@ -18,4 +18,4 @@ Date: 2026-12-30. Amends 0012 (the lifelong log, as a doctor sees it).
 - A doctor who writes the notes more than 30 minutes after the planned end no longer has the other doctors' visits beside them.
 - After the last coming visit of a demo patient, `doctor01` sees only their own visit with them. Book a new one before showing the whole record.
 - What a doctor has already read cannot be taken back. Every opening of the history is in the audit log, with whether other doctors' visits were in it.
-- The consent text needs no change: it says that earlier records are shown to a doctor the patient books, and this shows them for a shorter time.
+- The consent text needs no change for this: it says that earlier records are shown to a doctor the patient books, and this shows them for a shorter time.

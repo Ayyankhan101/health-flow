@@ -36,6 +36,20 @@ describe("what production needs before it starts", () => {
     },
   );
 
+  it.each([
+    { LLM_PROVIDER: "groq", SPEECH_PROVIDER: "azure" },
+    { LLM_PROVIDER: "groq", SPEECH_PROVIDER: " Groq " },
+    { LLM_PROVIDER: "ollama", SPEECH_PROVIDER: "local" },
+    { LLM_PROVIDER: "fake", SPEECH_PROVIDER: "" },
+  ])("accepts a service the consent text names, or one of its own: %o", (services) => {
+    expect(problems(services)).toBe("");
+  });
+
+  it("refuses a company the patient was not told about", () => {
+    expect(problems({ LLM_PROVIDER: "groq, Anthropic" })).toContain("LLM_PROVIDER");
+    expect(problems({ SPEECH_PROVIDER: "elevenlabs" })).toContain("SPEECH_PROVIDER");
+  });
+
   it("names every problem at once, and never a value", () => {
     const found = productionProblems({ NODE_ENV: "production", DATABASE_URL: HOSTED });
     expect(found).toHaveLength(4);

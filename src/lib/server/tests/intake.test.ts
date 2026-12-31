@@ -100,6 +100,30 @@ describe("voice", () => {
     }
   });
 
+  it("takes sixty recordings a day from one patient, then asks them to type", async () => {
+    stopTheClock();
+    const patientId = await aConsentingPatient();
+    const speech = hears("headache");
+    const midday = new Date("2027-01-05T12:00:00+05:00").getTime();
+    for (let made = 0; made < 60; made += 1) {
+      // Twenty a minute is a limit of its own.
+      vi.setSystemTime(midday + Math.floor(made / 20) * 60_000);
+      await transcribeClip(patientId, clip, speech);
+    }
+    vi.setSystemTime(midday + 10 * 60_000);
+    await expect(transcribeClip(patientId, clip, speech)).rejects.toMatchObject({
+      code: "voice_limit",
+      status: 429,
+    });
+    expect(speech.transcribe).toHaveBeenCalledTimes(60);
+    expect(await transcribeClip(await aConsentingPatient(), clip, speech)).toEqual({
+      text: "headache",
+    });
+
+    vi.setSystemTime(midday + 24 * 60 * 60_000);
+    expect(await transcribeClip(patientId, clip, speech)).toEqual({ text: "headache" });
+  });
+
   it("says so when nothing was heard", async () => {
     const patientId = await aConsentingPatient();
     await expect(transcribeClip(patientId, clip, hears(" "))).rejects.toMatchObject({

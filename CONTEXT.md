@@ -84,7 +84,7 @@ _Avoid_: Revision, override
 A report item whose supporting utterance could not be confirmed. Displayed separately and never counted as reported history.
 
 **Consent record**:
-The patient's recorded permission for AI processing and for sharing their report with the doctor they book, tied to a consent text version and a time. It can be withdrawn. No utterance exists without one.
+The patient's recorded permission for AI processing by the outside companies the text names, and for sharing their report with the doctor they book, tied to a consent text version, the language they read and a time. It can be withdrawn. A new text version needs a new one. No utterance exists without one.
 _Avoid_: Agreement, opt-in
 
 **Red flag**:

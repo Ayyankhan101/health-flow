@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import ApiForm from "@/components/ApiForm";
 import DocumentUpload from "@/components/DocumentUpload";
-import Link from "@/components/Link";
 import WholeRecord from "@/components/WholeRecord";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
 import { verificationReason } from "@/lib/server/admin";
@@ -111,9 +110,15 @@ async function PatientProfile({
             </ActionButton>
           </div>
         ) : (
-          <Link className="btn alt" href="/intake">
-            {t("intakeTitle")}
-          </Link>
+          <div className="tools">
+            <ActionButton
+              url="/api/consent"
+              body={{ text: t("consentLabel") }}
+              locale={locale}
+            >
+              {t("giveConsent")}
+            </ActionButton>
+          </div>
         )}
       </div>
       <details className="panel">
