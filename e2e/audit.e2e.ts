@@ -228,6 +228,24 @@ test("permission taken back in another tab is asked for again", async ({ page })
   await expect(page.getByText(t("submitted"), { exact: true })).toBeVisible();
 });
 
+test("permission is taken back and given again in the profile", async ({ page }) => {
+  const patientId = await registerAndVerify(page);
+  await grantConsent(patientId, { locale: "en" });
+  await page.goto("/profile");
+  const takeBack = page.getByRole("button", { name: t("withdrawConsent") });
+  await takeBack.click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("withdrawConsent") })
+    .click();
+  await expect(page.getByText(t("consentNotGiven"))).toBeVisible();
+  await expect(page.getByText(t("consentLabel"))).toBeVisible();
+
+  await page.getByRole("button", { name: t("giveConsent"), exact: true }).click();
+  await expect(page.getByText(t("consentGiven"))).toBeVisible();
+  await expect(takeBack).toBeVisible();
+});
+
 test("a correction being written survives the report being marked as reviewed", async ({
   page,
 }) => {
