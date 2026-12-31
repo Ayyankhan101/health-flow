@@ -64,7 +64,7 @@ export default async function IntakePage({
                 submissionId: saved.submissionId,
                 specialty: saved.specialty,
                 when: formatInClinicTime(saved.submittedAt.toISOString(), locale),
-                words: saved.words,
+                warning: saved.warning,
               }
             : null
         }

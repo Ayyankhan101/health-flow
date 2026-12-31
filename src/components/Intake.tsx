@@ -56,7 +56,7 @@ export interface SavedReport {
   specialty: string | null;
   /** Formatted on the server, like `BookedAppointment.when`. */
   when: string;
-  words: string;
+  warning: RedFlag["severity"] | null;
 }
 
 /** Where the patient goes after saving, with what the summary's page needs to open. */
@@ -331,6 +331,8 @@ export default function Intake({
     draft && initial && draft.submissionId === initial.submissionId && initialStarted,
   );
   const { title, lead } = STEPS[step - 1]!;
+  // Answers saved earlier can go to this visit, until new ones are begun.
+  const offered = step === 1 && !rewriting && appointment && saved;
   // Straight from booking, in whichever window the draft was left.
   const justBooked =
     appointment && !appointment.picked && !rewriting && draft === initial;
@@ -373,7 +375,14 @@ export default function Intake({
       </ol>
       <div className="intake-page">
         <div className="intake-sheet">
-          <RedFlagNotice redFlag={draft?.redFlag ?? null} locale={locale} />
+          <RedFlagNotice
+            redFlag={
+              offered && saved.warning
+                ? { severity: saved.warning }
+                : (draft?.redFlag ?? null)
+            }
+            locale={locale}
+          />
           {justBooked && (
             <div className="success booked-banner" role="status">
               <h2>{t("booked")}</h2>
@@ -421,7 +430,7 @@ export default function Intake({
 
           {step === 1 && (
             <>
-              {!rewriting && appointment && saved && (
+              {offered && (
                 <div className="panel stack saved-answers">
                   <h2>{t("savedAnswersTitle")}</h2>
                   <p className="small muted">
@@ -433,20 +442,24 @@ export default function Intake({
                       </>
                     )}
                   </p>
-                  {saved.words && (
-                    <p className="quote" dir="auto">
-                      {saved.words}
-                    </p>
-                  )}
                   {consent.box}
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={busy || listening}
-                    onClick={sendSaved}
-                  >
-                    {busy ? t("working") : t("sendSavedAnswers")}
-                  </button>
+                  <div className="tools">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={busy || listening}
+                      onClick={sendSaved}
+                    >
+                      {busy ? t("working") : t("sendSavedAnswers")}
+                    </button>
+                    {/* To read them first. That page asks for the password. */}
+                    <Link
+                      className="btn outline"
+                      href={`/report/${saved.submissionId}?appointment=${appointment.id}`}
+                    >
+                      {t("reportOpen")}
+                    </Link>
+                  </div>
                 </div>
               )}
               <Step title={t("ownWords")} aside={<Languages locale={locale} />}>

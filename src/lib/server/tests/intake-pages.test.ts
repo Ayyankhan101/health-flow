@@ -8,6 +8,7 @@ import { appointment, auditEvent, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { OpenReport } from "@/components/ReportGate";
 import { translator } from "@/i18n/app";
+import { EMERGENCY_COPY } from "@/packages/clinical-protocol";
 import { login } from "../accounts";
 import { attachReport, bookAppointment, cancelAppointment } from "../appointments";
 import { grantConsent } from "../consent";
@@ -130,6 +131,18 @@ describe("the intake page opened without a visit in its address", () => {
     expect(await intakePage({ appointment: "none" })).not.toContain(
       t("sendSavedAnswers"),
     );
+  });
+
+  it("shows the warning of the answers saved earlier, and none of their words", async () => {
+    const { submissionId } = await startIntake(patientId, {
+      description: "I have severe chest pain since this morning.",
+      locale: "en",
+    });
+    await saveReport(patientId, submissionId, {});
+    const html = await intakePage({ appointment: await aVisit(24) });
+    expect(html).toContain(t("sendSavedAnswers"));
+    expect(html).toContain(EMERGENCY_COPY.en.instruction);
+    expect(html).not.toContain("chest");
   });
 });
 

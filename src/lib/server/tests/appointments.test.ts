@@ -34,13 +34,12 @@ beforeEach(async () => {
   await resetDatabase();
 });
 
-async function aSubmittedReport(patientId: string) {
+async function aSubmittedReport(
+  patientId: string,
+  description = "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
+) {
   await grantConsent(patientId, { locale: "en" });
-  const draft = await startIntake(patientId, {
-    description:
-      "I have a cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.",
-    locale: "en",
-  });
+  const draft = await startIntake(patientId, { description, locale: "en" });
   await saveReport(patientId, draft.submissionId, {});
   return draft.submissionId;
 }
@@ -621,17 +620,22 @@ describe("an appointment booked too close to its time", () => {
 });
 
 describe("the saved report offered after booking", () => {
-  it("shows its date and first words, and stops once an appointment holds it", async () => {
+  it("gives its date and warning but no words, until an appointment holds it", async () => {
     const { patientId, id } = await aBookingWithoutReport();
     expect(await savedReportPreview(patientId)).toBeNull();
 
     const submissionId = await aSubmittedReport(patientId);
     const preview = await savedReportPreview(patientId);
-    expect(preview).toMatchObject({ submissionId });
-    expect(preview!.words).toContain("cough");
+    expect(preview).toMatchObject({ submissionId, warning: null });
     expect(preview!.submittedAt).toBeInstanceOf(Date);
+    // The summary asks for the password, so nothing of it is given here.
+    expect(JSON.stringify(preview)).not.toContain("cough");
 
     await attachReport(patientId, id, submissionId);
     expect(await savedReportPreview(patientId)).toBeNull();
+
+    const other = await aBookingWithoutReport(48);
+    await aSubmittedReport(other.patientId, "I have severe chest pain.");
+    expect((await savedReportPreview(other.patientId))!.warning).toBe("emergency");
   });
 });
