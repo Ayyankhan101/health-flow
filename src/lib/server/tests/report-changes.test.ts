@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
-import { reportVersion, symptomSubmission } from "@/db/schema";
+import { appointment, reportVersion, symptomSubmission } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { encryptString } from "@/lib/crypto";
 import type { LlmProvider } from "@/packages/llm";
@@ -132,6 +132,7 @@ describe("who has the summary", () => {
       doctorName: null,
       sent: false,
       awaitsPayment: false,
+      canPay: false,
       reviewed: false,
     });
 
@@ -142,6 +143,7 @@ describe("who has the summary", () => {
       doctorName: "Dr Bilal",
       sent: true,
       awaitsPayment: false,
+      canPay: false,
       reviewed: false,
     });
     await reviewReport(sent.doctorId, sent.id, {});
@@ -164,6 +166,22 @@ describe("who has the summary", () => {
     expect(await inTheRecord()).toMatchObject({ sent: true, awaitsPayment: false });
   });
 
+  it("offers to pay for that visit only until its time is over", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const { patientId, submissionId, id } = await aSentReport();
+    const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+    const { startsAt, durationMinutes } = visit!;
+    const end = startsAt.getTime() + durationMinutes * 60_000;
+    expect(
+      await reportHolder(patientId, submissionId, new Date(end - 60_000)),
+    ).toMatchObject({ awaitsPayment: true, canPay: true });
+    // Still not sent: the doctor never could open it.
+    expect(await reportHolder(patientId, submissionId, new Date(end))).toMatchObject({
+      awaitsPayment: true,
+      canPay: false,
+    });
+  });
+
   it("names no doctor after the visit is cancelled, but stays sent", async () => {
     const { patientId, submissionId, id } = await aSentReport();
     await cancelAppointment({ id: patientId, role: "patient" }, id);
@@ -172,6 +190,7 @@ describe("who has the summary", () => {
       doctorName: null,
       sent: true,
       awaitsPayment: false,
+      canPay: false,
       reviewed: false,
     });
   });

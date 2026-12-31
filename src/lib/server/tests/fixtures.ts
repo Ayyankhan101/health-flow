@@ -39,7 +39,10 @@ export async function aPatient(fullName = "Test Patient") {
     password: PASSWORD,
     locale: "en",
   });
-  await db.update(userAccount).set({ verifiedAt: new Date() }).where(eq(userAccount.id, userId));
+  await db
+    .update(userAccount)
+    .set({ verifiedAt: new Date() })
+    .where(eq(userAccount.id, userId));
   return userId;
 }
 
@@ -145,6 +148,30 @@ export async function overlapping(
     await pause();
     await gate.query("commit");
     return await Promise.allSettled([a, b]);
+  } finally {
+    gate.release();
+  }
+}
+
+/** Starts each piece of work while a lock is held that all of them need, then lets go. */
+export async function stoppedAt(
+  lock: string,
+  id: string,
+  works: (() => Promise<unknown>)[],
+) {
+  const gate = await getPool().connect();
+  try {
+    await gate.query("begin");
+    await gate.query(lock, [id]);
+    const running: Promise<unknown>[] = [];
+    for (const work of works) {
+      const one = work();
+      one.catch(() => {});
+      running.push(one);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    await gate.query("commit");
+    return await Promise.allSettled(running);
   } finally {
     gate.release();
   }

@@ -17,6 +17,7 @@ import {
   doctorsAppointment,
 } from "@/lib/server/review";
 import { requirePage } from "@/lib/server/session";
+import { visitEndsAt } from "@/lib/server/visit-payment";
 import { formatInClinicTime } from "@/lib/time";
 import { awaitsPayment } from "@/packages/payments";
 
@@ -54,7 +55,7 @@ export default async function Consultation({
     latestNote(row.id),
     latestPrescription(row.id),
   ]);
-  const over = Date.now() > row.startsAt.getTime() + row.durationMinutes * 60_000;
+  const over = new Date() >= visitEndsAt(row);
   const notesFrom = callOpensAt(row.startsAt);
 
   return (
@@ -73,22 +74,7 @@ export default async function Consultation({
               visit={{ ...row, status: "confirmed" }}
               unreviewed={Boolean(report && !report.reviewed)}
             />
-            {over && (
-              <ActionButton
-                url={`/api/appointments/${row.id}/missed`}
-                ask="Mark this visit as missed? Notes and a prescription cannot be written afterwards."
-                className="btn outline"
-              >
-                Mark missed
-              </ActionButton>
-            )}
-            <ActionButton
-              url={`/api/appointments/${row.id}/cancel`}
-              ask="Cancel this visit? Its time is taken out of your availability."
-              className="btn danger"
-            >
-              Cancel visit
-            </ActionButton>
+            <CloseVisit id={row.id} over={over} />
           </>
         )}
         {history && (
@@ -163,6 +149,30 @@ export default async function Consultation({
   );
 }
 
+/** Ends a visit that did not happen: missed once its time is over, or cancelled. */
+function CloseVisit({ id, over }: { id: string; over: boolean }) {
+  return (
+    <>
+      {over && (
+        <ActionButton
+          url={`/api/appointments/${id}/missed`}
+          ask="Mark this visit as missed? Notes and a prescription cannot be written afterwards."
+          className="btn outline"
+        >
+          Mark missed
+        </ActionButton>
+      )}
+      <ActionButton
+        url={`/api/appointments/${id}/cancel`}
+        ask="Cancel this visit? Its time is taken out of your availability."
+        className="btn danger"
+      >
+        Cancel visit
+      </ActionButton>
+    </>
+  );
+}
+
 /** A missed visit keeps its time on record and opens nothing of the patient's. */
 function MissedVisit({ row }: { row: { startsAt: Date; status: string } }) {
   return (
@@ -182,27 +192,29 @@ function MissedVisit({ row }: { row: { startsAt: Date; status: string } }) {
 function AwaitingPayment({
   row,
 }: {
-  row: { id: string; startsAt: Date; status: string };
+  row: { id: string; startsAt: Date; durationMinutes: number; status: string };
 }) {
+  // From here on the patient cannot pay any more, so there is nothing to wait for.
+  const over = new Date() >= visitEndsAt(row);
+  const cancelled = row.status === "cancelled";
   return (
     <div className="wrap page medium" dir="ltr">
-      <h1>Awaiting payment</h1>
+      <h1>{cancelled ? "Cancelled visit" : "Awaiting payment"}</h1>
       <p className="muted">
         {formatInClinicTime(row.startsAt.toISOString())} (PKT) · {row.status}
       </p>
       <div className="panel stack">
         <p className="quiet">
-          The patient has not paid yet. Their report and history reach you as soon as they
-          do.
+          {cancelled
+            ? "It was cancelled before the patient paid."
+            : over
+              ? "The patient did not pay before this visit was over."
+              : "The patient has not paid yet. Their report and history reach you as soon as they do."}
         </p>
         {row.status === "confirmed" && (
-          <ActionButton
-            url={`/api/appointments/${row.id}/cancel`}
-            ask="Cancel this visit? Its time is taken out of your availability."
-            className="btn danger"
-          >
-            Cancel visit
-          </ActionButton>
+          <div className="tools">
+            <CloseVisit id={row.id} over={over} />
+          </div>
         )}
       </div>
     </div>

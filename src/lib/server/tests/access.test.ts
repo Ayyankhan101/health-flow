@@ -27,6 +27,7 @@ import * as questionsRoute from "@/app/api/doctor/questions/route";
 import * as translateQuestionRoute from "@/app/api/doctor/questions/translate/route";
 import * as doctorSlotRoute from "@/app/api/doctor/slots/[id]/route";
 import * as doctorRoute from "@/app/api/doctor/[resource]/route";
+import * as freeTimesRoute from "@/app/api/doctors/[id]/slots/route";
 import * as answerRoute from "@/app/api/intake/[id]/route";
 import * as intakeRoute from "@/app/api/intake/route";
 import * as speechRoute from "@/app/api/intake/speech/route";
@@ -282,6 +283,27 @@ describe("every API route", () => {
         });
       }
     }
+  });
+});
+
+describe("a doctor's free times", () => {
+  it("leave out a time that the one who asks still has a visit in", async () => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const doctorId = await anApprovedDoctor();
+    const [patientId, other] = [await aPatient(), await aPatient()];
+    const slot = await aSlot(doctorId);
+    await bookAppointment(
+      patientId,
+      { slotId: slot.id },
+      new Date(Date.now() - 16 * 60_000),
+    );
+    const timesFor = async (token: string | null) => {
+      const { text } = await call(token, freeTimesRoute.GET, { id: doctorId }, {}, "GET");
+      return (JSON.parse(text) as { slots: { id: string }[] }).slots.map(({ id }) => id);
+    };
+    expect(await timesFor(null)).toEqual([slot.id]);
+    expect(await timesFor(await signIn(other))).toEqual([slot.id]);
+    expect(await timesFor(await signIn(patientId))).toEqual([]);
   });
 });
 

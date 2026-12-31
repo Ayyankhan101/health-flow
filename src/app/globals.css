@@ -1056,7 +1056,7 @@ button:focus:not(:focus-visible){outline:none}
 .step h2{scroll-margin-top:34px}
 /* And below the buttons, for the bar that stays at the bottom. */
 .step .tools{scroll-margin-bottom:90px}
-.for-visit .more{margin-inline-start:10px}
+:is(.for-visit,.pay-by) .more{margin-inline-start:10px}
 
 /* The start of what they said, to know which draft this is. */
 .first-words{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}

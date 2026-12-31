@@ -7,7 +7,7 @@ import type { Locale } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
 /** The visit has changed since the page was loaded: only the page can say how. */
-const OUT_OF_DATE = ["already_paid", "not_confirmed", "payment_not_found"];
+const OUT_OF_DATE = ["already_paid", "not_confirmed", "payment_not_found", "call_over"];
 
 /** The simulated pay button: no real money moves while the fake provider is on. */
 export default function PayButton({

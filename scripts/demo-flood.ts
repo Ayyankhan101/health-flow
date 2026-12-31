@@ -198,9 +198,9 @@ function fail(message: string): never {
 
 const payments = new FakePaymentProvider();
 
-async function pay(patientId: string, appointmentId: string) {
+async function pay(patientId: string, appointmentId: string, now?: Date) {
   if (!paymentsOn()) return;
-  const checkout = await startPayment(patientId, appointmentId, payments);
+  const checkout = await startPayment(patientId, appointmentId, payments, now);
   await confirmPayment(patientId, checkout.reference, payments);
 }
 
@@ -251,7 +251,7 @@ async function pastVisit(patient: Patient, doctorId: string, startsAt: Date) {
     { slotId: slot!.id, submissionId },
     before(2 * DAY),
   );
-  await pay(patient.id, id);
+  await pay(patient.id, id, before(2 * DAY));
   await reviewReport(doctorId, id, {});
   await finishConsultation(
     doctorId,

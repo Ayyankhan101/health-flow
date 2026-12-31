@@ -1,6 +1,6 @@
 /** Four fictional patients whose health record shows what one looks like. */
 import { and, eq, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, getPool } from "@/db/client";
 import {
   appointment,
@@ -374,4 +374,24 @@ describe("refuses and writes nothing", () => {
     await expect(makeDemoRecords(CONFIRM)).rejects.toThrow("approved demo");
     await nothingMade();
   });
+});
+
+describe("where patients pay", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("makes the same story, with every visit in it paid", async () => {
+    await aDemoDatabase();
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    expect((await makeDemoRecords(CONFIRM)).made).toEqual(EMAILS);
+    const visits = await db
+      .select({ status: appointment.status, paidAt: appointment.paidAt })
+      .from(appointment)
+      .innerJoin(userAccount, eq(userAccount.id, appointment.patientId))
+      .where(inArray(userAccount.emailIndex, EMAILS.map(contactIndex)));
+    const kept = visits.filter((visit) => visit.status !== "cancelled");
+    expect(kept.length).toBeGreaterThan(EMAILS.length * 4);
+    expect(kept.filter((visit) => visit.paidAt === null)).toEqual([]);
+  }, 120_000);
 });

@@ -20,12 +20,14 @@ import {
   holdApprovedDoctor,
   isApprovedDoctor,
   isUuid,
+  paymentLapsed,
 } from "./doctors";
 import { AppError, uniqueViolation } from "./errors";
 import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
+import { paymentOptions, visitEndsAt } from "./visit-payment";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 /** The call opens a little before the booked time. */
@@ -51,7 +53,8 @@ async function explainingConflicts<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-async function bookableSlot(tx: Tx, slotId: string, now: Date) {
+/** The time a patient asked for, theirs to use, and the visit that had to give it up. */
+async function bookableSlot(tx: Tx, patientId: string, slotId: string, now: Date) {
   const [slot] = isUuid(slotId)
     ? await tx.select().from(availabilitySlot).where(eq(availabilitySlot.id, slotId))
     : [];
@@ -59,7 +62,81 @@ async function bookableSlot(tx: Tx, slotId: string, now: Date) {
   if (slot.startsAt <= now) throw new AppError("slot_in_past", 409);
   // Held, so a suspension cannot slip in between this check and the commit.
   await holdApprovedDoctor(tx, slot.doctorId);
-  return slot;
+  return { slot, lapsedId: await releaseLapsed(tx, patientId, slot, now) };
+}
+
+/**
+ * Cancels another patient's visit in this time when its fee was not paid in time. One
+ * doctor's bookings take turns here: two patients who move into each other's time would
+ * otherwise each wait for the other. The caller writes `auditLapsed` at its end.
+ */
+async function releaseLapsed(
+  tx: Tx,
+  patientId: string,
+  slot: { doctorId: string; startsAt: Date },
+  now: Date,
+): Promise<string | null> {
+  if (!paymentsOn()) return null;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${slot.doctorId}))`);
+  const inTheWay = and(
+    eq(appointment.doctorId, slot.doctorId),
+    eq(appointment.startsAt, slot.startsAt),
+    ne(appointment.patientId, patientId),
+    paymentLapsed(now),
+  );
+  const [found] = await tx
+    .select({ id: appointment.id, patientId: appointment.patientId })
+    .from(appointment)
+    .where(inTheWay);
+  if (!found) return null;
+  // Like `holdPatient`, but an account removed meanwhile has taken its visit with it.
+  await tx
+    .select({ id: userAccount.id })
+    .from(userAccount)
+    .where(eq(userAccount.id, found.patientId))
+    .for("key share");
+  // Asked again in full: the visit may just have been paid, moved or cancelled.
+  const [lapsed] = await tx
+    .update(appointment)
+    .set({ status: "cancelled", updatedAt: new Date() })
+    .where(and(eq(appointment.id, found.id), inTheWay))
+    .returning({ id: appointment.id });
+  if (!lapsed) return null;
+  await notify(tx, {
+    userId: found.patientId,
+    kind: "appointment_lapsed",
+    appointmentId: lapsed.id,
+  });
+  await notify(tx, {
+    userId: slot.doctorId,
+    kind: "appointment_cancelled",
+    appointmentId: lapsed.id,
+  });
+  return lapsed.id;
+}
+
+/**
+ * Asked once the visit is written into its time. A doctor who cancels the visit that was
+ * there takes the time out as well, and the write waited for that to finish.
+ */
+async function assertStillOffered(tx: Tx, slotId: string): Promise<void> {
+  const [slot] = await tx
+    .select({ id: availabilitySlot.id })
+    .from(availabilitySlot)
+    .where(eq(availabilitySlot.id, slotId));
+  if (!slot) throw new AppError("slot_not_found", 404);
+}
+
+/** Who took the time is not written here: this visit belongs to another patient. */
+async function auditLapsed(tx: Tx, lapsedId: string | null): Promise<void> {
+  if (!lapsedId) return;
+  await appendAuditTx(tx, {
+    actorType: "system",
+    actorId: null,
+    action: "appointment.lapsed",
+    subjectType: "appointment",
+    subjectId: lapsedId,
+  });
 }
 
 /** One patient cannot sit in two consultations that overlap. */
@@ -120,7 +197,7 @@ export async function bookAppointment(
         await holdSavedReport(tx, submissionId);
         await holdConsent(tx, patientId);
       }
-      const slot = await bookableSlot(tx, input.slotId, now);
+      const { slot, lapsedId } = await bookableSlot(tx, patientId, input.slotId, now);
       await assertPatientFree(tx, patientId, slot);
       const [row] = await tx
         .insert(appointment)
@@ -131,13 +208,17 @@ export async function bookAppointment(
           startsAt: slot.startsAt,
           durationMinutes: slot.durationMinutes,
           paymentDue: paymentsOn(),
+          // The clock that `paymentLapsed` is asked with, not the database's own.
+          createdAt: now,
         })
         .returning({ id: appointment.id });
+      await assertStillOffered(tx, slot.id);
       await notify(tx, {
         userId: slot.doctorId,
         kind: "appointment_booked",
         appointmentId: row!.id,
       });
+      await auditLapsed(tx, lapsedId);
       await appendAuditTx(tx, {
         actorType: "patient",
         actorId: patientId,
@@ -156,7 +237,7 @@ export const callOpensAt = (startsAt: Date) =>
 
 /** The last moment of its call: a visit that nobody closed ends here at the latest. */
 export const callClosesAt = (row: { startsAt: Date; durationMinutes: number }) =>
-  new Date(row.startsAt.getTime() + row.durationMinutes * 60_000 + OVERRUN_MS);
+  new Date(visitEndsAt(row).getTime() + OVERRUN_MS);
 
 /** What a page still offers for a visit; the server refuses the rest. */
 export function visitOptions(
@@ -257,7 +338,7 @@ export async function rescheduleAppointment(
   await explainingConflicts(() =>
     db.transaction(async (tx) => {
       await holdActivePatient(tx, patientId);
-      const slot = await bookableSlot(tx, slotId, now);
+      const { slot, lapsedId } = await bookableSlot(tx, patientId, slotId, now);
       if (slot.doctorId !== row.doctorId) throw new AppError("wrong_doctor", 409);
       await assertPatientFree(tx, patientId, slot, row.id);
       const changed = await tx
@@ -270,11 +351,13 @@ export async function rescheduleAppointment(
         .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
         .returning({ id: appointment.id });
       if (changed.length === 0) throw new AppError("not_confirmed", 409);
+      await assertStillOffered(tx, slot.id);
       await notify(tx, {
         userId: row.doctorId,
         kind: "appointment_rescheduled",
         appointmentId: row.id,
       });
+      await auditLapsed(tx, lapsedId);
       await appendAuditTx(tx, {
         actorType: "patient",
         actorId: patientId,
@@ -435,7 +518,7 @@ export async function markMissed(
   const row = await findAppointment(appointmentId);
   if (row.doctorId !== doctorId) throw new AppError("not_found", 404);
   await assertApprovedDoctor(db, doctorId);
-  if (row.startsAt.getTime() + row.durationMinutes * 60_000 > now.getTime()) {
+  if (visitEndsAt(row) > now) {
     throw new AppError("not_over_yet", 409);
   }
   await db.transaction(async (tx) => {
@@ -479,6 +562,12 @@ export interface PatientAppointment {
   canCancel: boolean;
   /** True while this visit has a fee the patient has not paid. */
   awaitsPayment: boolean;
+  /** It can still be paid: not once its time is over. */
+  canPay: boolean;
+  /** While an unpaid visit keeps its time: until when. */
+  payBy: Date | null;
+  /** That is over: it can still be paid, but others can book the time. */
+  lapsed: boolean;
   doctorId: string;
   doctorName: string;
   specialty: string;
@@ -499,6 +588,7 @@ export async function patientAppointments(
       reviewedAt: appointment.reviewedAt,
       paymentDue: appointment.paymentDue,
       paidAt: appointment.paidAt,
+      createdAt: appointment.createdAt,
       doctorId: appointment.doctorId,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
@@ -511,15 +601,28 @@ export async function patientAppointments(
     .where(eq(appointment.patientId, patientId))
     .orderBy(desc(appointment.startsAt));
   const visits = rows.map(
-    ({ reviewedAt, paymentDue, paidAt, doctorStatus, doctorActive, ...row }) => {
+    ({
+      reviewedAt,
+      paymentDue,
+      paidAt,
+      createdAt,
+      doctorStatus,
+      doctorActive,
+      ...row
+    }) => {
       const doctorApproved = doctorActive && doctorStatus === "approved";
+      const owed = awaitsPayment({ paymentDue, paidAt });
+      const payment = paymentOptions({ ...row, paymentDue, paidAt, createdAt }, now);
+      const options = visitOptions(row, doctorApproved, now);
       return {
         ...row,
         canCancel: patientCanCancel(row, doctorApproved, now),
         reviewed: reviewedAt !== null,
-        awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
+        awaitsPayment: owed,
         canAddReport: canAddReport(row, now),
-        ...visitOptions(row, doctorApproved, now),
+        ...options,
+        ...payment,
+        canJoin: options.canJoin && (!owed || payment.canPay),
       };
     },
   );

@@ -27,6 +27,7 @@ import { englishOf, isInEnglish, keepEnglish, translateMissing } from "./english
 import { AppError } from "./errors";
 import { notify } from "./notifications";
 import { consumeRateLimit } from "./rate-limit";
+import { paymentOptions } from "./visit-payment";
 
 export const MAX_FIELD = 2000;
 export const MAX_REASON = 500;
@@ -264,6 +265,8 @@ export interface ReportHolder {
   sent: boolean;
   /** That doctor cannot open it before the visit is paid. */
   awaitsPayment: boolean;
+  /** The patient can still pay for it: its time is not over. */
+  canPay: boolean;
   /** A doctor has checked it, so it cannot be changed. */
   reviewed: boolean;
 }
@@ -271,6 +274,7 @@ export interface ReportHolder {
 export async function reportHolder(
   patientId: string,
   submissionId: string,
+  now: Date = new Date(),
 ): Promise<ReportHolder> {
   const rows = await db
     .select({
@@ -278,6 +282,9 @@ export async function reportHolder(
       doctorName: userAccount.fullName,
       status: appointment.status,
       reviewedAt: appointment.reviewedAt,
+      startsAt: appointment.startsAt,
+      durationMinutes: appointment.durationMinutes,
+      createdAt: appointment.createdAt,
       paymentDue: appointment.paymentDue,
       paidAt: appointment.paidAt,
     })
@@ -297,6 +304,7 @@ export async function reportHolder(
     doctorName: live?.doctorName ?? null,
     sent: rows.length > 0,
     awaitsPayment: Boolean(live && awaitsPayment(live)),
+    canPay: Boolean(live && paymentOptions(live, now).canPay),
     reviewed: rows.some((row) => row.reviewedAt !== null),
   };
 }

@@ -15,7 +15,7 @@ export async function GET(
     if (!(await getDoctor(id))) throw new AppError("not_found", 404);
     const user = await currentUser();
     return {
-      slots: await freeSlots(id),
+      slots: await freeSlots(id, new Date(), user?.id),
       signedInAs: user?.role ?? null,
     };
   });

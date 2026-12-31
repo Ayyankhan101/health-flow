@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { specialtyLabel, translator } from "@/i18n/app";
+import { errorText, specialtyLabel, translator } from "@/i18n/app";
+import { payByText } from "@/lib/pay-by";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { getLocale } from "@/lib/server/locale";
 import { orNotFound } from "@/lib/server/page";
@@ -44,6 +45,7 @@ export default async function PatientVisitPage({
   ];
   const open = visit.status === "confirmed";
   const ahead = visit.canJoin || visit.opensAt !== null;
+  const keep = payByText(visit, locale);
 
   const appointment = (
     <>
@@ -63,6 +65,8 @@ export default async function PatientVisitPage({
   const pay = (
     <>
       <p className="muted">{t("payFirst")}</p>
+      {keep && <p className={visit.lapsed ? "warn" : "quiet"}>{keep}</p>}
+      {visit.payBy && <RefreshAt at={visit.payBy.toISOString()} />}
       <p className="fee">
         {t("payFee")}
         <strong dir="ltr">
@@ -94,7 +98,7 @@ export default async function PatientVisitPage({
     </>
   );
 
-  if (described && ahead && !paid) {
+  if (described && ahead && visit.canPay) {
     return (
       <div className="wrap page medium">
         <h1 tabIndex={-1}>{t("payTitle")}</h1>
@@ -106,7 +110,7 @@ export default async function PatientVisitPage({
     );
   }
 
-  if (described && ahead) {
+  if (described && ahead && paid) {
     return (
       <div className="wrap page medium">
         <div className="done">
@@ -174,11 +178,15 @@ export default async function PatientVisitPage({
         </div>
       )}
 
-      {open && !paid && (
-        <div className="panel stack">
+      {visit.canPay && (
+        <div className="panel stack" id="pay">
           <h2>{t("stepPay")}</h2>
           {pay}
         </div>
+      )}
+
+      {open && !paid && !visit.canPay && (
+        <p className="quiet">{errorText(locale, "call_over")}</p>
       )}
 
       {paid && (

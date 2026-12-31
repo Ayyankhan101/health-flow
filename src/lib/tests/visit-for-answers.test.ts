@@ -43,7 +43,12 @@ describe("a visit named in the address", () => {
   });
 
   it("names the field as the questions do, also for a doctor with an older name of it", () => {
-    const old = { ...visit("heart", 4, "Cardiology"), doctorName: "Dr. Bilal" };
+    const old = {
+      ...visit("heart", 4, "Cardiology"),
+      doctorName: "Dr. Bilal",
+      payBy: null,
+      lapsed: false,
+    };
     expect(bookedAppointment(old, false, "en").specialty).toBe("Cardiologist");
   });
 });
