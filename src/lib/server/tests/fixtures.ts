@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { onTestFinished, vi } from "vitest";
 import { db, getPool } from "@/db/client";
 import { userAccount } from "@/db/schema";
 import { createAdmin, registerDoctor, registerPatient } from "../accounts";
@@ -15,6 +16,17 @@ export const PASSWORD = "test-password-123";
 
 /** A tiny but real PDF header, so the content check accepts it. */
 export const PDF_BASE64 = Buffer.from("%PDF-1.4\n% test document\n").toString("base64");
+
+/**
+ * Holds the time still until the test ends. Tries are counted per minute, quarter of an
+ * hour or day, so a test that counts them fails when its run crosses into the next one.
+ */
+export function stopTheClock() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
 
 let counter = 0;
 const next = () => (counter += 1);

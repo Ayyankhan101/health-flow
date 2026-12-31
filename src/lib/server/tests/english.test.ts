@@ -13,7 +13,7 @@ import { patientHistory } from "../records";
 import { patientReport, saveReport } from "../reports";
 import { appointmentReport, reviewReport } from "../review";
 import { translateReport } from "../translation";
-import { aPatient, aSlot, anApprovedDoctor } from "./fixtures";
+import { aPatient, aSlot, anApprovedDoctor, stopTheClock } from "./fixtures";
 
 const COUGH = "مجھے دو دن سے کھانسی ہے";
 const SCHOOL = "بیٹے کو سکول سے لگی";
@@ -314,6 +314,7 @@ describe("the doctor's button", () => {
   });
 
   it("is limited for each doctor, because patients need the same service", async () => {
+    stopTheClock();
     const { doctorId, id } = await atTheDoctor();
     for (let press = 0; press < 20; press += 1) {
       await expect(translateReport(doctorId, id, broken)).rejects.toMatchObject({

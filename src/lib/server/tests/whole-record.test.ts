@@ -15,6 +15,7 @@ import {
   aSlot,
   aSubmittedReport,
   anApprovedDoctor,
+  stopTheClock,
 } from "./fixtures";
 
 beforeEach(async () => {
@@ -143,6 +144,7 @@ describe("the whole record", () => {
   });
 
   it("stops someone guessing the password", async () => {
+    stopTheClock();
     const patientId = await aPatient();
     for (let i = 0; i < 10; i += 1) {
       await expect(wholeRecord(patientId, `guess number ${i}`)).rejects.toMatchObject({

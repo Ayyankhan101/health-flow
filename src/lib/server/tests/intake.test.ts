@@ -6,7 +6,7 @@ import type { LlmProvider } from "@/packages/llm";
 import { grantConsent, withdrawConsent } from "../consent";
 import { answerFollowUp, currentDraft, startIntake, transcribeClip } from "../intake";
 import { patientReport, saveReport } from "../reports";
-import { aPatient } from "./fixtures";
+import { aPatient, stopTheClock } from "./fixtures";
 
 const DESCRIPTION = "I have a headache for 3 days. I am taking Panadol.";
 
@@ -290,6 +290,7 @@ describe("the report", () => {
 
 describe("the limit on how often the AI is asked", () => {
   it("tells the patient to try again in a few minutes, not in a minute", async () => {
+    stopTheClock();
     const patientId = await aConsentingPatient();
     // The window is ten minutes long, and this patient has used all of it.
     const windowStart = new Date(Math.floor(Date.now() / 600_000) * 600_000);
