@@ -64,6 +64,19 @@ describe("saving the summary and sending it to the doctor", () => {
     expect(calls.map((call) => call.url)).toEqual(["/api/reports/s"]);
   });
 
+  it("tells what was saved, and a new warning, before the visit is asked", async () => {
+    const calls = server({ body: given(chest) }, { body: {} });
+    const told: unknown[] = [];
+    await submitReport({
+      submissionId: "s",
+      pass: "now",
+      knownWarning: null,
+      appointmentId: "v",
+      onSaved: (saved, warned) => told.push([saved, warned, calls.length]),
+    });
+    expect(told).toEqual([[given(chest), true, 1]]);
+  });
+
   it("sends nothing when it could not be saved", async () => {
     const calls = server({ status: 409, body: { error: "not_ready" } });
     expect(

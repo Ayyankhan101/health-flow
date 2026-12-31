@@ -25,6 +25,7 @@ export async function submitReport({
   edits = {},
   knownWarning,
   appointmentId,
+  onSaved,
 }: {
   submissionId: string;
   /** From the open report, or from the draft that is finished. */
@@ -32,11 +33,14 @@ export async function submitReport({
   edits?: Partial<Record<SlotKey, string>>;
   knownWarning: RedFlag | null;
   appointmentId: string | null;
+  /** Called before the visit is asked, which can take a while: a warning cannot wait. */
+  onSaved?: (saved: Saved, warned: boolean) => void;
 }): Promise<({ ok: true } & Submitted & Saved) | { ok: false; code: string }> {
   const saved = await send<Saved>(`/api/reports/${submissionId}`, { edits, pass });
   if (!saved.ok) return saved;
   const { redFlag } = saved.data.content;
   const warned = redFlag !== null && redFlag.ruleId !== knownWarning?.ruleId;
+  onSaved?.(saved.data, warned);
   if (!appointmentId) return { ok: true, refused: null, warned, ...saved.data };
   const sent = await send(`/api/appointments/${appointmentId}/attach`, { submissionId });
   return { ok: true, refused: sent.ok ? null : sent.code, warned, ...saved.data };

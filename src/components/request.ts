@@ -16,17 +16,16 @@ export async function send<T = unknown>(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     });
-    const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-    if (!response.ok) {
-      const code = data.error ?? "server_error";
-      // A doctor who was suspended meanwhile still sees buttons that will all fail:
-      // load the dashboard, which says why. A patient's page is about another doctor.
-      if (code === "doctor_not_approved" && document.body.dataset.role === "doctor") {
-        window.location.assign("/dashboard");
-      }
-      return { ok: false, code };
+    // Every route answers in JSON, so one that cannot be read broke off on the way.
+    if (response.ok) return { ok: true, data: (await response.json()) as T };
+    const refusal = (await response.json().catch(() => ({}))) as { error?: string };
+    const code = refusal.error ?? "server_error";
+    // A doctor who was suspended meanwhile still sees buttons that will all fail:
+    // load the dashboard, which says why. A patient's page is about another doctor.
+    if (code === "doctor_not_approved" && document.body.dataset.role === "doctor") {
+      window.location.assign("/dashboard");
     }
-    return { ok: true, data };
+    return { ok: false, code };
   } catch {
     return { ok: false, code: "server_error" };
   }

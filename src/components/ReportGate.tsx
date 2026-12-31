@@ -18,7 +18,7 @@ export function OpenReport({
 }: {
   opened: OpenedReport;
   locale: Locale;
-  onSaved: (saved: Saved) => void;
+  onSaved: (saved: Saved, settled: boolean) => void;
 }) {
   const t = translator(locale);
   const { refusal, ...report } = view;
@@ -118,11 +118,11 @@ export default function ReportGate({
     if (opened) void reload(opened.pass);
   });
 
-  function saved({ version, content, pass }: Saved) {
+  function saved({ version, content, pass }: Saved, settled: boolean) {
     // The saved lines and a new warning do not wait for the summary to be read again,
     // which is for the rest: the doctor who has it now, or why the visit did not take it.
     setOpened((shown) => shown && { pass, view: { ...shown.view, version, content } });
-    void reload(pass);
+    if (settled) void reload(pass);
   }
 
   return (
