@@ -3,7 +3,7 @@
 **Question bank version:** 2026.12-pilot.3
 **Consent version:** mvp-2026-12-26
 **Current review state:** reviewed by `Dr. Sara Malik` at 2026-10-24, locales signed off: en, ur, roman_ur
-**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales.
+**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words are outside this bank: that doctor confirms the four languages, and nobody else signs them off. The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a doctor's own question must not use, are UNREVIEWED: a native speaker has to check them.
 
 > Sign-off rule (from the bank's own documentation): nothing in this sheet is cleared for live patient use until a named clinician reviews it. Fill the sign-off block at the end, then record the reviewer name, date and reviewed locales in `src/packages/clinical-protocol/lib/bank-meta.ts`.
 
@@ -766,6 +766,31 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: ڈاکٹر سے سوالات
   - **Roman Urdu**: Doctor se sawalat
   - **پښتو (Pashto)**: ډاکټر ته پوښتنې
+- **own_1** (section C, kind: text)
+  - **English**: The doctor's question
+  - **اردو (Urdu)**: ڈاکٹر کا سوال
+  - **Roman Urdu**: Doctor ka sawal
+  - **پښتو (Pashto)**: د ډاکټر پوښتنه
+- **own_2** (section C, kind: text)
+  - **English**: The doctor's question
+  - **اردو (Urdu)**: ڈاکٹر کا سوال
+  - **Roman Urdu**: Doctor ka sawal
+  - **پښتو (Pashto)**: د ډاکټر پوښتنه
+- **own_3** (section C, kind: text)
+  - **English**: The doctor's question
+  - **اردو (Urdu)**: ڈاکٹر کا سوال
+  - **Roman Urdu**: Doctor ka sawal
+  - **پښتو (Pashto)**: د ډاکټر پوښتنه
+- **own_4** (section C, kind: text)
+  - **English**: The doctor's question
+  - **اردو (Urdu)**: ڈاکٹر کا سوال
+  - **Roman Urdu**: Doctor ka sawal
+  - **پښتو (Pashto)**: د ډاکټر پوښتنه
+- **own_5** (section C, kind: text)
+  - **English**: The doctor's question
+  - **اردو (Urdu)**: ڈاکٹر کا سوال
+  - **Roman Urdu**: Doctor ka sawal
+  - **پښتو (Pashto)**: د ډاکټر پوښتنه
 ## Report and emergency copy
 
 **Diagnostic disclaimer**
@@ -803,6 +828,61 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: میں تشخیص یا دوا تجویز نہیں کر سکتا۔ یہ فیصلہ آپ کے مشورے کے دوران ڈاکٹر کریں گے۔
   - **Roman Urdu**: Main diagnosis ya dawa tajweez nahi kar sakta. Ye faisla aap ke mashware ke doran doctor karenge.
   - **پښتو (Pashto)**: زه نشم کولای تشخیص یا درمل وړاندیز کړم. دا پریکړه به ستاسو د مشورې پر مهال ډاکټر وکړي.
+## Names a doctor's own question must not use
+
+A question that names one of these is refused, in the language it is written in. ⚠️ NOT reviewed. Please check each name as a native speaker: is it right, is a common one missing, and does any of them also mean something harmless?
+
+| English | Urdu | Roman Urdu | Pashto |
+| --- | --- | --- | --- |
+| cancer | کینسر, سرطان | kansar, kensar, sartan, saratan | سرطان, کینسر, کانسر |
+| diabetes, diabetic | شوگر, ذیابیطس, ذیابطیس, ذیابطس | sugar, shugar, shoogar, ziabetes, ziabetus, ziabitis, zayabetes | شوګر, شکر ناروغي, شکرې ناروغي, شکرو ناروغي, شکر رنځ, شکرې رنځ, شکر مرض, شکرې مرض, ډیابېټس, ډایابېټس, دیابت, دیابیت |
+| typhoid | ٹائیفائیڈ, ٹائیفائڈ, میعادی بخار, معیادی بخار | taifaid, taifoid, tifaid, tifoid, miyadi bukhar, miadi bukhar | محرقه, محرقې, ټایفایډ, تیفوید |
+| malaria | ملیریا | maleria, maleriya, malariya | ملاریا, ملیریا |
+| dengue | ڈینگی, ڈینگو | dengi, dengy, dengu | ډینګي, ډینګو, ډېنګي, ډنګي |
+| tuberculosis | ٹی بی, تپ دق | tb, t b, tap e diq, tape diq, tap diq | ټي بي, نری رنځ, نري رنځ, توبرکلوز |
+| hepatitis | ہیپاٹائٹس, ہیپاٹائیٹس, یرقان | hepatites, hepatitus, hepatits, yarqan, yarkan, yerqan | هیپاټایټس, هیپاتیت, یرقان |
+| covid | کووڈ, کوویڈ, کورونا, کرونا | corona, karona, korona | کووېډ, کوویډ, کووید, کرونا, کورونا |
+| pneumonia | نمونیا, نمونیہ, نمونیے | namonia, namoniya, nimonia, nimoniya, numonia | نمونیا, نمونیه, سینه بغل ناروغي |
+| bronchitis | برونکائٹس, برانکائٹس | bronkaitis, bronkitis | برونشیت, برونکایټس, برانکایټس |
+| asthma | دمہ, دمے, استھما, ایستھما | dama, dame ki, damay, astma, asthama | استما, ازما |
+| heart attack, myocardial infarction | دل کا دورہ, دل کے دورے, دل کے دورہ, ہارٹ اٹیک | dil ka daura, dil ka dora, dil ke daure, dil ke dore, hart attack | زړه حمله, زړه حملې, قلبي حمله, زړه دوره, هارټ اټیک |
+| stroke | فالج, اسٹروک, سٹروک | falij, falig, falaj | فالج, ګوزڼ, سکته, سټروک |
+| migraine | مائیگرین, میگرین, درد شقیقہ, شقیقہ | migrane, migrain, maigrain, shaqiqa | مایګرین, میګرین, میګرېن |
+| depression, depressed | ڈپریشن, ڈیپریشن | dipreshan, depreshan, dipression | ډپرېشن, ډیپرېشن, ژور خپګان |
+| anxiety disorder | اینگزائٹی ڈس آرڈر, اینزائٹی ڈس آرڈر | anxiety ki bimari, anxiety ka marz | اضطراب ناروغي, انزایټي ډس آرډر |
+| bipolar | بائی پولر, بائپولر | bai polar, baipolar | بای پولر, بایپولر, دوه قطبي |
+| schizophrenia | شیزوفرینیا, شیزوفرنیا | shizophrenia, shizofrenia, schizofrenia | شیزوفرینیا, شیزوفرنیا, شیزوفرني |
+| epilepsy | مرگی | mirgi, mirgee, mirghi | میرګي, اپیلپسي, ایپیلیپسي |
+| kidney failure | گردے فیل, گردہ فیل, گردوں کی ناکامی | gurde fail, gurday fail, gurda fail | پښتورګي فیل, پښتورګو ناکامي, بډوډي فیل |
+| liver failure | جگر فیل, جگر کی ناکامی | jigar fail, jigar ka fail | ځیګر فیل, ځیګر ناکامي, ینې ناکامي |
+| anemia, anaemia | خون کی کمی, انیمیا, اینیمیا | khoon ki kami, khun ki kami, animia | وینې کموالی, وینې کمښت, کم خوني, کمخوني, انیمیا |
+| thyroid | تھائیرائیڈ, تھائیرائڈ, تھائی رائیڈ | thairaid, thairoid, thyraid, tyroid | تایرایډ, تایروید, تیرویید, تهایرایډ |
+| ulcer | السر, معدے کا زخم | alsar, ulsar | السر, معدې زخم, معدې ټپ |
+| appendicitis | اپینڈیسائٹس, اپینڈسائٹس | apendicitis, appendisitis, apendisitis | اپنډیسایټس, اپینډیسایټس, اپاندیسیت |
+| infection | انفیکشن | infekshan, infekshun, infaction | انفیکشن, عفونت, انتان |
+| paracetamol | پیراسیٹامول, پیراسٹامول, پیراسیٹمول | parasitamol, paracitamol, perasitamol | پاراسیټامول, پیراسیټامول, پراسیټامول |
+| panadol | پیناڈول, پینا ڈول, پیناڈال | penadol, pinadol, panadole | پیناډول, پناډول |
+| calpol | کالپول, کیلپول | kalpol, kelpol | کالپول, کلپول |
+| ibuprofen | آئبوپروفین, آئی بوپروفین, ایبوپروفین | ibuprofin, aibuprofen, ibrufen | ایبوپروفین, ایبوپروفن |
+| brufen | بروفین, بروفن | brufin, brofen, bruffin | بروفین, بروفن |
+| aspirin | اسپرین, ایسپرین | asprin, aspreen | اسپرین, اسپېرین |
+| disprin | ڈسپرین, ڈسپرن | dispreen, desprin | ډسپرین, ډیسپرین |
+| amoxicillin | اموکسیسلین, ایموکسیسلین, اموکسی سلین | amoxicilin, amoxilin, amoksicilin | اموکسیسیلین, اموکسیسلین |
+| augmentin | آگمینٹن, آگمنٹن, اوگمینٹن | agmentin, ogmentin | اګمنټین, اوګمنټین, اګمینټن |
+| azithromycin | ازیتھرومائسین, ایزیتھرومائسین, ازتھرومائسین | azithromicin, azitromycin | ازیترومایسین, ازیترومایسن |
+| ciprofloxacin | سپروفلوکساسین, سیپروفلوکساسین | ciprofloxacine, siprofloxacin | سیپروفلوکساسین, سپروفلوکساسین |
+| metformin | میٹفارمن, میٹفورمن, میٹفارمین | metfarmin, metformine | میټفارمین, میټفورمین, میتفورمین |
+| insulin | انسولین, انسولن | insolin, insuleen | انسولین, انسولن |
+| omeprazole | اومیپرازول, اومپرازول | omeprazol, omiprazole | اومیپرازول, امیپرازول |
+| cetirizine | سیٹیریزین, سیٹریزین | cetrizine, setirizine, citrizine | سیټیریزین, سیتیریزین |
+| loratadine | لوراٹاڈین, لوراٹیڈین | loratadin, loretadine | لوراټاډین, لوراتادین |
+| prednisolone | پریڈنیسولون, پریڈنیسولان | prednisolon, pridnisolone | پریډنیسولون, پردنیزولون |
+| diazepam | ڈائزیپام, ڈایازیپام | diazipam, daizepam | ډیازیپام, ډایازیپام, دیازپام |
+| sertraline | سرٹرالین, سرٹرلین | sertralin, sartraline | سرټرالین, سرترالین |
+| fluoxetine | فلوکسیٹین, فلواوکسیٹین | fluoxetin, floxetine | فلوکسیټین, فلوکستین |
+| risperidone | رسپیریڈون, رسپریڈون | risperidon, resperidone | ریسپیریډون, ریسپریدون |
+| antibiotic | اینٹی بائیوٹک, اینٹی بایوٹک, انٹی بائیوٹک, اینٹی بائیوٹکس | anti biotic, antibaiotic, antibiotik | انټي بیوټیک, انټي بایوټیک, انټي بیوټیکونه, انتي بیوتیک |
+| painkiller | درد کش, پین کلر | pain killer, dard kush, dard kash | درد ضد, درد کموونکي, پین کلر |
 ## Report sections
 
 - **A**: en = Main complaint / ur = بنیادی شکایت / roman_ur = Bunyadi shikayat / ps = اصلي شکایت
@@ -819,6 +899,18 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: ہوم
   - **Roman Urdu**: Home
   - **پښتو (Pashto)**: کور
+
+**pageNotFound** — ⚠️ NOT reviewed
+  - **English**: This page could not be found.
+  - **اردو (Urdu)**: یہ صفحہ نہیں ملا۔
+  - **Roman Urdu**: Ye safha nahi mila.
+  - **پښتو (Pashto)**: دا پاڼه ونه موندل شوه.
+
+**tryAgain** — ⚠️ NOT reviewed
+  - **English**: Try again
+  - **اردو (Urdu)**: دوبارہ کوشش کریں
+  - **Roman Urdu**: Dobara koshish karein
+  - **پښتو (Pashto)**: بیا هڅه وکړئ
 
 **navDoctors** — ⚠️ NOT reviewed
   - **English**: Find doctors
@@ -1168,6 +1260,12 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Pakistan time
   - **پښتو (Pashto)**: د پاکستان وخت
 
+**callOpensAt** — ⚠️ NOT reviewed
+  - **English**: The call opens at {time}, Pakistan time.
+  - **اردو (Urdu)**: کال {time} پر کھلے گی، پاکستانی وقت۔
+  - **Roman Urdu**: Call {time} par khulegi, Pakistan ka waqt.
+  - **پښتو (Pashto)**: کال به په {time} خلاص شي، د پاکستان وخت.
+
 **earlier** — ⚠️ NOT reviewed
   - **English**: Earlier
   - **اردو (Urdu)**: پہلے
@@ -1198,6 +1296,12 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Aap ka waqt book ho gaya hai.
   - **پښتو (Pashto)**: ستاسو وخت ونیول شو.
 
+**onlyPatientsBook** — ⚠️ NOT reviewed
+  - **English**: Only patients can book a visit.
+  - **اردو (Urdu)**: صرف مریض اپائنٹمنٹ بک کر سکتے ہیں۔
+  - **Roman Urdu**: Sirf mareez appointment book kar sakte hain.
+  - **پښتو (Pashto)**: یوازې ناروغان لیدنه نیولای شي.
+
 **signInToBook** — ⚠️ NOT reviewed
   - **English**: Sign in to book
   - **اردو (Urdu)**: بک کرنے کے لیے سائن ان کریں
@@ -1216,11 +1320,29 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Apne alfaz mein batayein ke kya masla hai. Doctor ko jaane se pehle aap sab kuch parh aur badal sakte hain. Ye nahi batata ke aap ko kya bimari hai ya kaun si dawa leni hai.
   - **پښتو (Pashto)**: په خپلو ټکو ووایاست چې څه ستونزه ده. ډاکټر ته له تللو مخکې هر څه لوستلی او بدلولی شئ. دا نه وايي چې تاسو کومه ناروغي لرئ یا کوم درمل واخلئ.
 
+**stepWords** — ⚠️ NOT reviewed
+  - **English**: Your problem
+  - **اردو (Urdu)**: آپ کا مسئلہ
+  - **Roman Urdu**: Aap ka masla
+  - **پښتو (Pashto)**: ستاسو ستونزه
+
+**stepQuestions** — ⚠️ NOT reviewed
+  - **English**: Questions
+  - **اردو (Urdu)**: سوالات
+  - **Roman Urdu**: Sawalat
+  - **پښتو (Pashto)**: پوښتنې
+
+**stepCheck** — ⚠️ NOT reviewed
+  - **English**: Check and approve
+  - **اردو (Urdu)**: دیکھیں اور منظور کریں
+  - **Roman Urdu**: Dekhein aur manzoor karein
+  - **پښتو (Pashto)**: وګورئ او تایید یې کړئ
+
 **ownWords** — ⚠️ NOT reviewed
-  - **English**: What you told us
-  - **اردو (Urdu)**: آپ نے ہمیں کیا بتایا
-  - **Roman Urdu**: Aap ne humein kya bataya
-  - **پښتو (Pashto)**: تاسو موږ ته څه وویل
+  - **English**: In your own words
+  - **اردو (Urdu)**: اپنے الفاظ میں
+  - **Roman Urdu**: Apne alfaz mein
+  - **پښتو (Pashto)**: په خپلو ټکو کې
 
 **questionsTitle** — ⚠️ NOT reviewed
   - **English**: A few short questions
@@ -1228,11 +1350,11 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Chand mukhtasar sawalat
   - **پښتو (Pashto)**: څو لنډې پوښتنې
 
-**questionsWaiting** — ⚠️ NOT reviewed
-  - **English**: After you tell us the problem, we ask what your doctor needs to know.
-  - **اردو (Urdu)**: آپ کے مسئلہ بتانے کے بعد ہم وہ پوچھتے ہیں جو آپ کے ڈاکٹر کو جاننا ضروری ہے۔
-  - **Roman Urdu**: Aap ke masla batane ke baad hum wo poochte hain jo aap ke doctor ko jaanna zaroori hai.
-  - **پښتو (Pashto)**: کله چې خپله ستونزه ووایاست، موږ هغه څه پوښتو چې ستاسو ډاکټر ته پکار دي.
+**questionsLead** — ⚠️ NOT reviewed
+  - **English**: Answer by voice or typing. You can read and change every answer in the next step.
+  - **اردو (Urdu)**: بول کر یا لکھ کر جواب دیں۔ اگلے مرحلے میں آپ ہر جواب پڑھ اور بدل سکتے ہیں۔
+  - **Roman Urdu**: Bol kar ya likh kar jawab dein. Agle marhale mein aap har jawab parh aur badal sakte hain.
+  - **پښتو (Pashto)**: په غږ یا لیکلو ځواب ورکړئ. په بل ګام کې هر ځواب لوستلی او بدلولی شئ.
 
 **questionCount** — ⚠️ NOT reviewed
   - **English**: Question {n} of {total}
@@ -1360,11 +1482,47 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Apna khulasa dekhein
   - **پښتو (Pashto)**: خپل لنډیز وګورئ
 
-**summaryWaiting** — ⚠️ NOT reviewed
-  - **English**: It builds as you answer, with your main problem on top.
-  - **اردو (Urdu)**: آپ کے جوابات کے ساتھ یہ بنتا جاتا ہے، اور آپ کا اصل مسئلہ سب سے اوپر ہوتا ہے۔
-  - **Roman Urdu**: Aap ke jawabat ke saath ye banta jata hai, aur aap ka asal masla sab se upar hota hai.
-  - **پښتو (Pashto)**: ستاسو له ځوابونو سره جوړېږي، او ستاسو اصلي ستونزه تر ټولو پورته وي.
+**checkLead** — ⚠️ NOT reviewed
+  - **English**: Read each line. “Change” asks that question again and deletes the old answer. No doctor sees anything until you approve it.
+  - **اردو (Urdu)**: ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔
+  - **Roman Urdu**: Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.
+  - **پښتو (Pashto)**: هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.
+
+**otherFieldAnswered** — ⚠️ NOT reviewed
+  - **English**: You answered the questions for: {answered}. This appointment is with: {booked}. To get the questions for this doctor, press “{button}”.
+  - **اردو (Urdu)**: آپ نے ان کے سوالات کے جواب دیے ہیں: {answered}۔ یہ اپائنٹمنٹ ان کے ساتھ ہے: {booked}۔ اس ڈاکٹر کے سوالات کے لیے ”{button}“ دبائیں۔
+  - **Roman Urdu**: Aap ne in ke sawalat ke jawab diye hain: {answered}. Ye appointment in ke saath hai: {booked}. Is doctor ke sawalat ke liye “{button}” dabayein.
+  - **پښتو (Pashto)**: تاسو د دې ډاکټر پوښتنو ته ځواب ورکړی: {answered}. دا لیدنه له دې ډاکټر سره ده: {booked}. د دې ډاکټر د پوښتنو لپاره «{button}» کېکاږئ.
+
+**approveAndSend** — ⚠️ NOT reviewed
+  - **English**: Approve and send to {doctor}
+  - **اردو (Urdu)**: منظور کریں اور {doctor} کو بھیجیں
+  - **Roman Urdu**: Manzoor karein aur {doctor} ko bhejein
+  - **پښتو (Pashto)**: تایید یې کړئ او {doctor} ته یې ولیږئ
+
+**approveAndSave** — ⚠️ NOT reviewed
+  - **English**: Approve and save
+  - **اردو (Urdu)**: منظور کر کے محفوظ کریں
+  - **Roman Urdu**: Manzoor kar ke mehfooz karein
+  - **پښتو (Pashto)**: تایید یې کړئ او خوندي یې کړئ
+
+**answersFor** — ⚠️ NOT reviewed
+  - **English**: These answers are for your appointment:
+  - **اردو (Urdu)**: یہ جوابات آپ کی اس اپائنٹمنٹ کے لیے ہیں:
+  - **Roman Urdu**: Ye jawabat aap ki is appointment ke liye hain:
+  - **پښتو (Pashto)**: دا ځوابونه ستاسو د دې لیدنې لپاره دي:
+
+**somethingElse** — ⚠️ NOT reviewed
+  - **English**: This is about something else
+  - **اردو (Urdu)**: یہ کسی اور مسئلے کے بارے میں ہے
+  - **Roman Urdu**: Ye kisi aur masle ke baare mein hai
+  - **پښتو (Pashto)**: دا د بلې ستونزې په اړه ده
+
+**answersSentTo** — ⚠️ NOT reviewed
+  - **English**: Your answers were sent to {doctor}.
+  - **اردو (Urdu)**: آپ کے جوابات {doctor} کو بھیج دیے گئے ہیں۔
+  - **Roman Urdu**: Aap ke jawabat {doctor} ko bhej diye gaye hain.
+  - **پښتو (Pashto)**: ستاسو ځوابونه {doctor} ته ولیږل شول.
 
 **listeningIn** — ⚠️ NOT reviewed
   - **English**: Listening in: {language}
@@ -1443,12 +1601,6 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: بدل دیا گیا۔ ابھی بھیجا نہیں گیا۔
   - **Roman Urdu**: Badal diya gaya. Abhi bheja nahi gaya.
   - **پښتو (Pashto)**: بدل شو. لا نه دی لیږل شوی.
-
-**checkAndSendTo** — ⚠️ NOT reviewed
-  - **English**: Check and send to {doctor}
-  - **اردو (Urdu)**: دیکھیں اور {doctor} کو بھیجیں
-  - **Roman Urdu**: Dekhein aur {doctor} ko bhejein
-  - **پښتو (Pashto)**: وګورئ او {doctor} ته یې ولیږئ
 
 **sendTo** — ⚠️ NOT reviewed
   - **English**: Send to {doctor}
@@ -1557,12 +1709,6 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: محفوظ ہو گیا۔ ڈاکٹر یہی نئی بات دیکھے گا۔
   - **Roman Urdu**: Mehfooz ho gaya. Doctor yehi nayi baat dekhega.
   - **پښتو (Pashto)**: خوندي شو. ډاکټر به همدا نوې بڼه وویني.
-
-**saveAnswers** — ⚠️ NOT reviewed
-  - **English**: Save my answers
-  - **اردو (Urdu)**: میرے جوابات محفوظ کریں
-  - **Roman Urdu**: Mere jawabat mehfooz karein
-  - **پښتو (Pashto)**: زما ځوابونه خوندي کړئ
 
 **saveChanges** — ⚠️ NOT reviewed
   - **English**: Save changes
@@ -1720,6 +1866,12 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Call chhorein
   - **پښتو (Pashto)**: کال پرېږدئ
 
+**noDevice** — ⚠️ NOT reviewed
+  - **English**: No camera or microphone was found. Check that one is connected, or choose “Audio only”.
+  - **اردو (Urdu)**: کوئی کیمرہ یا مائیکروفون نہیں ملا۔ دیکھیں کہ کوئی لگا ہے، یا ’صرف آواز‘ چنیں۔
+  - **Roman Urdu**: Koi camera ya microphone nahi mila. Dekhein ke koi laga hai, ya ‘Sirf awaz’ chunein.
+  - **پښتو (Pashto)**: هېڅ کمره یا مایکروفون ونه موندل شو. وګورئ چې یو یې لګېدلی وي، یا ’یوازې غږ‘ وټاکئ.
+
 **noMedia** — ⚠️ NOT reviewed
   - **English**: Camera or microphone access was refused.
   - **اردو (Urdu)**: کیمرے یا مائیکروفون کی اجازت نہیں ملی۔
@@ -1731,6 +1883,48 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: آپ کی صحت کی ہر چیز ایک جگہ: اپائنٹمنٹس، آپ کے بتائے ہوئے جوابات، اور ڈاکٹر کے نوٹس اور دوائیں۔
   - **Roman Urdu**: Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.
   - **پښتو (Pashto)**: ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.
+
+**recordsPassword** — ⚠️ NOT reviewed
+  - **English**: Your records open with your password. Type the password you sign in with.
+  - **اردو (Urdu)**: آپ کا ریکارڈ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
+  - **Roman Urdu**: Aap ka record aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.
+  - **پښتو (Pashto)**: ستاسو ریکارډ ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.
+
+**recordsOpen** — ⚠️ NOT reviewed
+  - **English**: Show my records
+  - **اردو (Urdu)**: میرا ریکارڈ دکھائیں
+  - **Roman Urdu**: Mera record dikhayein
+  - **پښتو (Pashto)**: زما ریکارډ وښایاست
+
+**wholeRecordTitle** — ⚠️ NOT reviewed
+  - **English**: My whole health history
+  - **اردو (Urdu)**: میرا مکمل طبی ریکارڈ
+  - **Roman Urdu**: Mera poora tibbi record
+  - **پښتو (Pashto)**: زما بشپړ روغتیايي ریکارډ
+
+**wholeRecordLead** — ⚠️ NOT reviewed
+  - **English**: Everything from the day you opened your account until today, oldest first. To see it, type the password you sign in with.
+  - **اردو (Urdu)**: اکاؤنٹ بننے کے دن سے آج تک سب کچھ، سب سے پرانا پہلے۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
+  - **Roman Urdu**: Account banne ke din se aaj tak sab kuch, sab se purana pehle. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.
+  - **پښتو (Pashto)**: د حساب جوړېدو له ورځې تر نن پورې هر څه، تر ټولو زوړ لومړی. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.
+
+**wholeRecordOpen** — ⚠️ NOT reviewed
+  - **English**: Show my whole history
+  - **اردو (Urdu)**: مکمل ریکارڈ دکھائیں
+  - **Roman Urdu**: Poora record dikhayein
+  - **پښتو (Pashto)**: بشپړ ریکارډ وښایاست
+
+**wholeRecordDays** — ⚠️ NOT reviewed
+  - **English**: From {from} to {to}
+  - **اردو (Urdu)**: {from} سے {to} تک
+  - **Roman Urdu**: {from} se {to} tak
+  - **پښتو (Pashto)**: له {from} څخه تر {to} پورې
+
+**wholeRecordConditions** — ⚠️ NOT reviewed
+  - **English**: Known health conditions
+  - **اردو (Urdu)**: پہلے سے موجود بیماریاں
+  - **Roman Urdu**: Pehle se maujood bimariyan
+  - **پښتو (Pashto)**: مخکینۍ ناروغۍ
 
 **noRecords** — ⚠️ NOT reviewed
   - **English**: Nothing here yet. Your appointments and answers will appear here.
@@ -1761,6 +1955,12 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: نسخہ
   - **Roman Urdu**: Nuskha
   - **پښتو (Pashto)**: نسخه
+
+**prescriptionWithdrawn** — ⚠️ NOT reviewed
+  - **English**: Prescription withdrawn on {date}
+  - **اردو (Urdu)**: نسخہ {date} کو واپس لیا گیا
+  - **Roman Urdu**: Nuskha {date} ko wapas liya gaya
+  - **پښتو (Pashto)**: نسخه په {date} بېرته واخیستل شوه
 
 **medicine** — ⚠️ NOT reviewed
   - **English**: Medicine
@@ -2050,11 +2250,23 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Appointment ka waqt badal gaya.
   - **پښتو (Pashto)**: د لیدنې وخت بدل شو.
 
+**notice_appointment_missed** — ⚠️ NOT reviewed
+  - **English**: Your visit was marked as missed. You can book another time.
+  - **اردو (Urdu)**: آپ کی اپائنٹمنٹ چھوٹی ہوئی لکھی گئی ہے۔ آپ دوسرا وقت بک کر سکتے ہیں۔
+  - **Roman Urdu**: Aap ki appointment chhooti hui likhi gayi hai. Aap doosra waqt book kar sakte hain.
+  - **پښتو (Pashto)**: ستاسو لیدنه د ورکې شوې په توګه لیکل شوې. تاسو بل وخت نیولای شئ.
+
 **notice_prescription_issued** — ⚠️ NOT reviewed
   - **English**: A prescription is ready in your health records.
   - **اردو (Urdu)**: نسخہ آپ کے طبی ریکارڈ میں موجود ہے۔
   - **Roman Urdu**: Nuskha aap ke tibbi record mein maujood hai.
   - **پښتو (Pashto)**: نسخه ستاسو په روغتیايي ریکارډ کې شته.
+
+**notice_prescription_withdrawn** — ⚠️ NOT reviewed
+  - **English**: A prescription in your health records was withdrawn.
+  - **اردو (Urdu)**: آپ کے طبی ریکارڈ کا ایک نسخہ واپس لے لیا گیا۔
+  - **Roman Urdu**: Aap ke tibbi record ka ek nuskha wapas le liya gaya.
+  - **پښتو (Pashto)**: ستاسو په روغتیايي ریکارډ کې یو نسخه بېرته واخیستل شوه.
 
 **notice_other** — ⚠️ NOT reviewed
   - **English**: You have a new update.
@@ -2163,6 +2375,18 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: بہت زیادہ کوششیں۔ ایک منٹ بعد دوبارہ کریں۔
   - **Roman Urdu**: Bohat zyada koshishein. Aik minute baad dobara karein.
   - **پښتو (Pashto)**: ډېرې هڅې. یوه دقیقه وروسته بیا هڅه وکړئ.
+
+**err_rate_limited_later** — ⚠️ NOT reviewed
+  - **English**: Try again in a few minutes.
+  - **اردو (Urdu)**: چند منٹ بعد دوبارہ کوشش کریں۔
+  - **Roman Urdu**: Chand minute baad dobara koshish karein.
+  - **پښتو (Pashto)**: یو څو دقیقې وروسته بیا هڅه وکړئ.
+
+**err_translation_limit** — ⚠️ NOT reviewed
+  - **English**: You have used all your translations for today. Try again tomorrow.
+  - **اردو (Urdu)**: آج کے ترجموں کی حد پوری ہو گئی ہے۔ کل دوبارہ کوشش کریں۔
+  - **Roman Urdu**: Aaj ke tarjumon ki had poori ho gayi hai. Kal dobara koshish karein.
+  - **پښتو (Pashto)**: د نن ورځې د ژباړو حد پوره شوی دی. سبا بیا هڅه وکړئ.
 
 **err_empty_description** — ⚠️ NOT reviewed
   - **English**: Type what is wrong, or press the Voice button and speak.
@@ -2289,6 +2513,18 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: کال آپ کے وقت سے دس منٹ پہلے کھلتی ہے۔
   - **Roman Urdu**: Call aap ke waqt se das minute pehle khulti hai.
   - **پښتو (Pashto)**: کال ستاسو له وخته لس دقیقې مخکې خلاصېږي.
+
+**err_visit_completed** — ⚠️ NOT reviewed
+  - **English**: This visit has ended.
+  - **اردو (Urdu)**: یہ اپائنٹمنٹ ختم ہو چکی ہے۔
+  - **Roman Urdu**: Ye appointment khatam ho chuki hai.
+  - **پښتو (Pashto)**: دا لیدنه پای ته رسېدلې ده.
+
+**err_visit_cancelled** — ⚠️ NOT reviewed
+  - **English**: This visit was cancelled.
+  - **اردو (Urdu)**: یہ اپائنٹمنٹ منسوخ ہو گئی تھی۔
+  - **Roman Urdu**: Ye appointment cancel ho gayi thi.
+  - **پښتو (Pashto)**: دا لیدنه لغوه شوې وه.
 
 **err_call_over** — ⚠️ NOT reviewed
   - **English**: The time for this call has passed.
@@ -2428,6 +2664,12 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Khulasa kholein
   - **پښتو (Pashto)**: لنډیز پرانیزئ
 
+**payTitle** — ⚠️ NOT reviewed
+  - **English**: Pay for your appointment
+  - **اردو (Urdu)**: اپنی ملاقات کی ادائیگی کریں
+  - **Roman Urdu**: Apni mulaqat ki adaigi karein
+  - **پښتو (Pashto)**: د خپلې لیدنې پیسې ورکړئ
+
 **payNow** — ⚠️ NOT reviewed
   - **English**: Pay now
   - **اردو (Urdu)**: ابھی ادائیگی کریں
@@ -2441,10 +2683,10 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **پښتو (Pashto)**: د مشورې فیس
 
 **payTestMode** — ⚠️ NOT reviewed
-  - **English**: Test mode: no real money is taken.
-  - **اردو (Urdu)**: ٹیسٹ موڈ: کوئی حقیقی رقم نہیں لی جاتی۔
-  - **Roman Urdu**: Test mode: koi haqeeqi raqam nahi li jaati.
-  - **پښتو (Pashto)**: ازمایښتي حالت: هېڅ ریښتینې پیسې نه اخیستل کیږي.
+  - **English**: Demo payment: no real money is taken.
+  - **اردو (Urdu)**: ڈیمو ادائیگی: کوئی حقیقی رقم نہیں لی جاتی۔
+  - **Roman Urdu**: Demo adaigi: koi haqeeqi raqam nahi li jaati.
+  - **پښتو (Pashto)**: ازمایښتي تادیه: هېڅ ریښتینې پیسې نه اخیستل کیږي.
 
 **payFirst** — ⚠️ NOT reviewed
   - **English**: Your doctor receives your report only after you pay.
@@ -2458,6 +2700,18 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **Roman Urdu**: Adaigi ho gayi. Aap ki report doctor ko bhej di gayi.
   - **پښتو (Pashto)**: پیسې ورکړل شوې. ستاسو راپور ډاکټر ته ولېږل شو.
 
+**processDone** — ⚠️ NOT reviewed
+  - **English**: Process completed
+  - **اردو (Urdu)**: عمل مکمل ہو گیا
+  - **Roman Urdu**: Amal mukammal ho gaya
+  - **پښتو (Pashto)**: پروسه بشپړه شوه
+
+**waitForVisit** — ⚠️ NOT reviewed
+  - **English**: Now wait for your appointment
+  - **اردو (Urdu)**: اب اپنی ملاقات کے وقت کا انتظار کریں
+  - **Roman Urdu**: Ab apni mulaqat ke waqt ka intezar karein
+  - **پښتو (Pashto)**: اوس د خپلې لیدنې وخت ته انتظار وکړئ
+
 **notice_appointment_paid** — ⚠️ NOT reviewed
   - **English**: A visit was paid for.
   - **اردو (Urdu)**: ایک ملاقات کی ادائیگی ہو گئی۔
@@ -2469,6 +2723,18 @@ These labels appear in the pre-consultation report the doctor reads and in the p
   - **اردو (Urdu)**: مریض نے ابھی ادائیگی نہیں کی۔
   - **Roman Urdu**: Mareez ne abhi adaigi nahi ki.
   - **پښتو (Pashto)**: ناروغ تر اوسه پیسې نه دي ورکړي.
+
+**err_consent_withdrawn** — ⚠️ NOT reviewed
+  - **English**: The patient took back their permission, so nothing more is sent to the translation service.
+  - **اردو (Urdu)**: مریض نے اپنی اجازت واپس لے لی ہے، اس لیے ترجمے کی سروس کو مزید کچھ نہیں بھیجا جاتا۔
+  - **Roman Urdu**: Mareez ne apni ijazat wapas le li hai, is liye tarjume ki service ko mazeed kuch nahi bheja jata.
+  - **پښتو (Pashto)**: ناروغ خپله اجازه بېرته اخیستې، ځکه د ژباړې خدمت ته نور څه نه لېږل کېږي.
+
+**err_translation_failed** — ⚠️ NOT reviewed
+  - **English**: The translation did not work now. Please try again later.
+  - **اردو (Urdu)**: ابھی ترجمہ نہیں ہو سکا۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔
+  - **Roman Urdu**: Abhi tarjuma nahi ho saka. Baraye meharbani baad mein dobara koshish karein.
+  - **پښتو (Pashto)**: اوس ژباړه ونه شوه. مهرباني وکړئ وروسته بیا هڅه وکړئ.
 
 **err_payment_failed** — ⚠️ NOT reviewed
   - **English**: The payment did not go through. Please try again.

@@ -1,6 +1,7 @@
 import {
   LOCALES,
   findUnsafeContent,
+  namesBlocked,
   questionFault,
   type Locale,
   type QuestionFault,
@@ -18,7 +19,9 @@ export function textProblem(value: unknown, locale: Locale): string | null {
   const text = typeof value === "string" ? value : "";
   const fault = questionFault(text, locale);
   if (fault) return FAULT_CODES[fault];
-  return findUnsafeContent(text) ? "question_names_illness" : null;
+  return findUnsafeContent(text) || namesBlocked(text, locale)
+    ? "question_names_illness"
+    : null;
 }
 
 /** The same for all four languages. The page asks before it saves, the server always. */

@@ -34,6 +34,7 @@ export {
   isSafePatientMessage,
   termsAdded,
 } from "./lib/guardrail";
+export { BLOCKED_NAMES, namesBlocked } from "./lib/blocked-names";
 export {
   BANK_VERSION,
   CONTENT_REVIEW,

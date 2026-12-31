@@ -390,6 +390,16 @@ describe("saving the list", () => {
       "question_names_illness",
     ],
     [
+      "an illness in Urdu only",
+      [{ text: { ...SMOKE, ur: "کیا آپ کو دمہ ہے؟" } }],
+      "question_names_illness",
+    ],
+    [
+      "an illness in Pashto only",
+      [{ text: { ...SMOKE, ps: "ایا تاسو سرطان لرئ؟" } }],
+      "question_names_illness",
+    ],
+    [
       "a medicine in one language only",
       [{ text: { ...SMOKE, roman_ur: "Kya aap insulin lete hain?" } }],
       "question_names_illness",
