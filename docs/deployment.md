@@ -184,6 +184,13 @@ stops when that database has no demo administrator. The coming visits are about 
 ahead of the day it runs; after that they are in the past. The Urdu, Roman Urdu and Pashto
 texts were not checked by a native speaker, nor the medical content by a doctor.
 
+### Open times of the demo doctors
+
+`scripts/demo-times.ts` keeps times to book open for the approved demo doctors: six on
+every one of the next 30 days that has none. The server runs it every night with
+`healthflow-demo-times.timer` (see `deploy/hostinger/README.md`). It writes only open
+times, only for accounts under `@demo.example.test`, and runs only with `DATA_MODE=demo`.
+
 While the site is in demo mode:
 
 - Every visitor sees fictional data. Real accounts do not exist there, so real users

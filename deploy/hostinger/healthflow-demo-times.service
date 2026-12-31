@@ -1,0 +1,20 @@
+[Unit]
+Description=Open times for the HealthFlow demo doctors
+After=postgresql.service
+# A release from before this script has nothing to run.
+ConditionPathExists=/srv/healthflow/current/scripts/demo-times.ts
+
+[Service]
+Type=oneshot
+User=healthflow
+Group=healthflow
+WorkingDirectory=/srv/healthflow/current
+EnvironmentFile=/etc/healthflow/env
+Environment=NODE_ENV=production
+# Skipped, not failed, when the site shows the real data.
+ExecCondition=/usr/bin/test ${DATA_MODE} = demo
+ExecStart=/usr/local/bin/node node_modules/tsx/dist/cli.mjs scripts/demo-times.ts
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

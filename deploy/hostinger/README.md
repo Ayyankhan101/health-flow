@@ -135,6 +135,19 @@ remove `NODE_ENV=production`: without it `npm run db:reset` would empty the data
 To change the data the site shows, set `DATA_MODE` to `real` or `demo` and restart.
 `curl -s http://127.0.0.1:3055/api/health` says which one is on.
 
+## Open times of the demo doctors
+
+Every night `healthflow-demo-times.timer` gives each demo doctor six times on every one of
+the next 30 days that has none, so the demo never ends in "No open times". It does nothing
+while `DATA_MODE` is `real`. A doctor who removes every time of a day finds that day filled
+again the next morning.
+
+```sh
+systemctl start healthflow-demo-times.service       # now, instead of tonight
+journalctl -u healthflow-demo-times -n 20           # what it added
+systemctl disable --now healthflow-demo-times.timer # stop it
+```
+
 ## Updates
 
 Ubuntu, PostgreSQL and Caddy security updates install by themselves. **Node does not.**
