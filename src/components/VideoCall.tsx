@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { errorText, translator } from "@/i18n/app";
@@ -8,6 +7,7 @@ import type { IceServer } from "@/lib/server/call";
 import type { Locale } from "@/packages/clinical-protocol";
 import { FINAL, mediaProblem } from "./call-end";
 import Icon from "./Icon";
+import Link from "./Link";
 import { send } from "./request";
 
 interface Signal {

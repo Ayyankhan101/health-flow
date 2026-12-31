@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // A changed picture or font needs a new file name: browsers keep the old one this long.
+        source: "/:folder(img|fonts)/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
+      },
     ];
   },
 };

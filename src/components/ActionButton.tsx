@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { errorText, translator } from "@/i18n/app";
 import type { Locale } from "@/packages/clinical-protocol";
+import { LoadingBar } from "./Link";
 import Modal from "./Modal";
 import { send } from "./request";
 
@@ -37,8 +38,12 @@ export default function ActionButton({
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loading, startLoading] = useTransition();
   const [problem, setProblem] = useState("");
   const [note, setNote] = useState("");
+
+  /** The button stays off until the page shows what was done. */
+  const reload = () => startLoading(() => router.refresh());
 
   async function act() {
     setAsking(false);
@@ -53,12 +58,12 @@ export default function ActionButton({
     if (!result.ok) {
       // The page shows an older report or doctor than the one saved: load that one to read.
       if (result.code === "report_changed" || result.code === "doctor_changed") {
-        router.refresh();
+        reload();
       }
       return setProblem(errorText(locale, result.code));
     }
     if (onDone) onDone();
-    else router.refresh();
+    else reload();
   }
 
   return (
@@ -66,11 +71,12 @@ export default function ActionButton({
       <button
         type="button"
         className={className}
-        disabled={busy || disabled}
+        disabled={busy || loading || disabled}
         onClick={() => (ask ? setAsking(true) : act())}
       >
         {children}
       </button>
+      {loading && <LoadingBar />}
       {problem && (
         <span className="error" role="alert">
           {problem}

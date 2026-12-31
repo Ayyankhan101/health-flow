@@ -19,6 +19,8 @@ export default function Menu({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  // Once opened the panel is hidden, not removed: its links still show that a page is loading.
+  const [opened, setOpened] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,13 +49,14 @@ export default function Menu({
         aria-expanded={open}
         onClick={() => {
           if (!open) onOpen?.();
+          setOpened(true);
           setOpen(!open);
         }}
       >
         {trigger}
       </button>
-      {open && (
-        <div className="dropdown" id={id} onClick={() => setOpen(false)}>
+      {opened && (
+        <div className="dropdown" id={id} hidden={!open} onClick={() => setOpen(false)}>
           {children}
         </div>
       )}

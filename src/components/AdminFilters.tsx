@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./Link";
 
 /** One value from the address, or undefined when it is missing or not on the list. */
 export function oneOf<T extends string>(

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import Avatar from "@/components/Avatar";
+import Link from "@/components/Link";
 import { doctorPatients } from "@/lib/server/dashboard";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { orNotFound } from "@/lib/server/page";

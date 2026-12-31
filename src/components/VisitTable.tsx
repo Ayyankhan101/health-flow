@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { AppointmentStatus } from "@/db/schema";
 import type { CopyKey } from "@/i18n/app";
 import type { doctorAppointments } from "@/lib/server/appointments";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
+import Link from "./Link";
 
 export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = {
   confirmed: { key: "statusConfirmed", tag: "tag" },

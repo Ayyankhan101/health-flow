@@ -1,6 +1,6 @@
-import Link from "next/link";
 import DoctorCard from "@/components/DoctorCard";
 import Icon from "@/components/Icon";
+import Link from "@/components/Link";
 import { CITIES, SPECIALTIES, translator } from "@/i18n/app";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { listDoctors } from "@/lib/server/doctors";

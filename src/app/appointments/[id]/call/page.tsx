@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import Link from "@/components/Link";
 import RefreshAt from "@/components/RefreshAt";
 import VideoCall from "@/components/VideoCall";
 import { errorText, translator } from "@/i18n/app";

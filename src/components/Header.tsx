@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Role } from "@/db/schema";
 import { LANGUAGE_NAMES, translator, type CopyKey } from "@/i18n/app";
@@ -9,9 +8,11 @@ import type { Theme } from "@/lib/theme";
 import { LOCALES, type Locale } from "@/packages/clinical-protocol";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import Link, { LoadingBar } from "./Link";
 import Logo from "./Logo";
 import Menu from "./Menu";
 import { send } from "./request";
+import { useChange } from "./useChange";
 
 export interface Notice {
   id: string;
@@ -47,9 +48,9 @@ export default function Header({
   notices: Notice[];
 }) {
   const t = translator(locale);
-  const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { loading, change } = useChange();
   // By id: the header stays on screen while new notices, or another person, come in.
   const [seen, setSeen] = useState<string[]>([]);
   useEffect(() => setOpen(false), [pathname]);
@@ -82,26 +83,11 @@ export default function Header({
   const active = (href: string) =>
     href === "/" || href === "/admin" ? pathname === href : pathname.startsWith(href);
 
-  async function choose(next: Locale) {
-    await send("/api/locale", { locale: next });
-    router.refresh();
-  }
-
-  async function toggleTheme() {
-    await send("/api/theme", { theme: theme === "dark" ? "light" : "dark" });
-    router.refresh();
-  }
-
-  async function signOut() {
-    await send("/api/auth/logout", {});
-    router.push("/");
-    router.refresh();
-  }
-
   const unread = notices.some((notice) => notice.unread && !seen.includes(notice.id));
 
   return (
     <header className="bar noprint">
+      {loading && <LoadingBar />}
       <div className={nav.length > 4 ? "wrap top full" : "wrap top"}>
         <button
           type="button"
@@ -133,7 +119,9 @@ export default function Header({
             className="circle-btn theme-toggle"
             aria-label={t(theme === "dark" ? "lightMode" : "darkMode")}
             title={t(theme === "dark" ? "lightMode" : "darkMode")}
-            onClick={toggleTheme}
+            onClick={() =>
+              change("/api/theme", { theme: theme === "dark" ? "light" : "dark" })
+            }
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
@@ -153,7 +141,7 @@ export default function Header({
                 key={entry}
                 type="button"
                 className={entry === locale ? "choice" : ""}
-                onClick={() => choose(entry)}
+                onClick={() => change("/api/locale", { locale: entry })}
               >
                 {LANGUAGE_NAMES[entry]}
                 {entry === locale && <Icon name="check" />}
@@ -205,7 +193,7 @@ export default function Header({
                   {t("navProfile")}
                 </Link>
               )}
-              <button type="button" onClick={signOut}>
+              <button type="button" onClick={() => change("/api/auth/logout", {}, "/")}>
                 <Icon name="exit" />
                 {t("signOut")}
               </button>

@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { translator, type CopyKey } from "@/i18n/app";
 import type { RecordIntake as Entry } from "@/lib/server/records";
 import { formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
+import Link from "./Link";
 
 const SHOWN_CHARS = 280;
 

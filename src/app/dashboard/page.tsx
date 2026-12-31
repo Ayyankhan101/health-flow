@@ -1,6 +1,6 @@
-import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import DoctorCall from "@/components/DoctorCall";
+import Link from "@/components/Link";
 import VisitTable from "@/components/VisitTable";
 import { verificationReason } from "@/lib/server/admin";
 import { doctorDashboard } from "@/lib/server/dashboard";
