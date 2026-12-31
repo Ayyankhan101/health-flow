@@ -70,8 +70,9 @@ for (const language of LANGUAGES) {
 
     expect(asked.filter((url) => !url.startsWith(`${ORIGIN}/`))).toEqual([]);
     const rightToLeft = language === "ur" || language === "ps";
-    expect(asked.some((url) => url.includes("/fonts/noto-naskh-arabic"))).toBe(
-      rightToLeft,
+    // The small file alone: the larger one is for letters of other languages.
+    expect(asked.filter((url) => url.includes("/fonts/noto-naskh"))).toEqual(
+      rightToLeft ? [`${ORIGIN}/fonts/noto-naskh-urdu-pashto.woff2`] : [],
     );
     expect(
       await page.evaluate(() =>
@@ -83,6 +84,41 @@ for (const language of LANGUAGES) {
   });
 }
 
+test("the Urdu font is small, and a letter of another language still gets the full one", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([{ name: "hf_lang", value: "ur", url: ORIGIN }]);
+  const sizes: Record<string, number> = {};
+  page.on("response", async (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith("/fonts/noto")) {
+      sizes[pathname] = (await response.body()).length;
+    }
+  });
+  await page.goto("/signin");
+  await page.waitForLoadState("networkidle");
+  expect(sizes["/fonts/noto-naskh-urdu-pashto.woff2"]).toBeLessThan(28_000);
+
+  // A Sindhi letter in a name.
+  await page.evaluate(() => document.querySelector("h1")!.append(" \u0684"));
+  await expect.poll(() => Object.keys(sizes)).toContain("/fonts/noto-naskh-arabic.woff2");
+});
+
+test("the Urdu font does not wait for the Latin one", async ({ page, context }) => {
+  await context.addCookies([{ name: "hf_lang", value: "ur", url: ORIGIN }]);
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route("**/fonts/dm-sans-*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const urdu = page.waitForRequest("**/fonts/noto-naskh-*", { timeout: 5000 });
+  await page.goto("/signin", { waitUntil: "domcontentloaded" });
+  await urdu;
+  arrive();
+});
+
 test("pictures and fonts are kept for a week, pages never", async ({ request }) => {
   const kept = async (path: string) =>
     (await request.get(path)).headers()["cache-control"];
@@ -91,6 +127,7 @@ test("pictures and fonts are kept for a week, pages never", async ({ request }) 
     "/img/people/doctor01.webp",
     "/fonts/dm-sans-400.woff2",
     "/fonts/noto-naskh-arabic.woff2",
+    "/fonts/noto-naskh-urdu-pashto.woff2",
   ]) {
     expect(await kept(path), path).toBe("public, max-age=604800");
   }
