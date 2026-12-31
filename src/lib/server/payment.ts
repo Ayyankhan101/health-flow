@@ -8,10 +8,11 @@ import {
   type PaymentProvider,
 } from "@/packages/payments";
 import { holdPatient } from "./accounts";
-import { findAppointment, visitEndsAt } from "./appointments";
+import { findAppointment } from "./appointments";
 import { appendAuditTx } from "./audit";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
+import { visitEndsAt } from "./visit-payment";
 
 export interface Checkout {
   reference: string;

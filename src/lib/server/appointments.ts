@@ -11,7 +11,7 @@ import {
   type Role,
 } from "@/db/schema";
 import { getTemplate, type SpecialtyName } from "@/packages/clinical-protocol";
-import { awaitsPayment, PAY_WITHIN_MS, paymentsOn } from "@/packages/payments";
+import { awaitsPayment, paymentsOn } from "@/packages/payments";
 import { holdActivePatient, holdPatient } from "./accounts";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { activeConsent, holdConsent } from "./consent";
@@ -27,6 +27,7 @@ import { LIST_LIMIT } from "./limits";
 import { notify } from "./notifications";
 import { lockReport, ownSubmission, patientReport, redFlagFor } from "./reports";
 import { assertVerified } from "./verification";
+import { paymentOptions, visitEndsAt } from "./visit-payment";
 
 const RESCHEDULE_CUTOFF_MS = 2 * 60 * 60 * 1000;
 /** The call opens a little before the booked time. */
@@ -114,6 +115,18 @@ async function releaseLapsed(
   return lapsed.id;
 }
 
+/**
+ * Asked once the visit is written into its time. A doctor who cancels the visit that was
+ * there takes the time out as well, and the write waited for that to finish.
+ */
+async function assertStillOffered(tx: Tx, slotId: string): Promise<void> {
+  const [slot] = await tx
+    .select({ id: availabilitySlot.id })
+    .from(availabilitySlot)
+    .where(eq(availabilitySlot.id, slotId));
+  if (!slot) throw new AppError("slot_not_found", 404);
+}
+
 /** Who took the time is not written here: this visit belongs to another patient. */
 async function auditLapsed(tx: Tx, lapsedId: string | null): Promise<void> {
   if (!lapsedId) return;
@@ -199,6 +212,7 @@ export async function bookAppointment(
           createdAt: now,
         })
         .returning({ id: appointment.id });
+      await assertStillOffered(tx, slot.id);
       await notify(tx, {
         userId: slot.doctorId,
         kind: "appointment_booked",
@@ -221,10 +235,6 @@ export async function bookAppointment(
 export const callOpensAt = (startsAt: Date) =>
   new Date(startsAt.getTime() - JOIN_EARLY_MS);
 
-/** When the booked time is over. The doctor can mark the visit missed from here on. */
-export const visitEndsAt = (row: { startsAt: Date; durationMinutes: number }) =>
-  new Date(row.startsAt.getTime() + row.durationMinutes * 60_000);
-
 /** The last moment of its call: a visit that nobody closed ends here at the latest. */
 export const callClosesAt = (row: { startsAt: Date; durationMinutes: number }) =>
   new Date(visitEndsAt(row).getTime() + OVERRUN_MS);
@@ -243,29 +253,6 @@ export function visitOptions(
     /** While the call is not open yet: when it will be. */
     opensAt: open && now < opensAt ? opensAt : null,
     canMove: open && untilStart >= RESCHEDULE_CUTOFF_MS,
-  };
-}
-
-/** What the patient's pages say about a fee that is not paid; the server decides again. */
-export function paymentOptions(
-  row: {
-    status: AppointmentStatus;
-    startsAt: Date;
-    durationMinutes: number;
-    paymentDue: boolean;
-    paidAt: Date | null;
-    createdAt: Date;
-  },
-  now: Date,
-) {
-  const canPay =
-    row.status === "confirmed" && awaitsPayment(row) && now < visitEndsAt(row);
-  const keptUntil = new Date(row.createdAt.getTime() + PAY_WITHIN_MS);
-  return {
-    canPay,
-    /** Nobody books a time that has begun, so one that is so near is not lost. */
-    payBy: canPay && now < keptUntil && keptUntil < row.startsAt ? keptUntil : null,
-    lapsed: canPay && now >= keptUntil && now < row.startsAt,
   };
 }
 
@@ -364,6 +351,7 @@ export async function rescheduleAppointment(
         .where(and(eq(appointment.id, row.id), eq(appointment.status, "confirmed")))
         .returning({ id: appointment.id });
       if (changed.length === 0) throw new AppError("not_confirmed", 409);
+      await assertStillOffered(tx, slot.id);
       await notify(tx, {
         userId: row.doctorId,
         kind: "appointment_rescheduled",

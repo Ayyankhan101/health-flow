@@ -12,9 +12,10 @@ import {
   paymentsOn,
   type Fee,
 } from "@/packages/payments";
-import { canAddReport, paymentOptions, visitOptions } from "./appointments";
+import { canAddReport, visitOptions } from "./appointments";
 import { isApprovedDoctor, isUuid } from "./doctors";
 import { AppError } from "./errors";
+import { paymentOptions } from "./visit-payment";
 
 export interface PatientVisit {
   id: string;

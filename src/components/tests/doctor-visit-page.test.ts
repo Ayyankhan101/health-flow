@@ -183,6 +183,36 @@ describe("the doctor's page for a visit: what a button asks", () => {
   });
 });
 
+describe("the doctor's page for a visit that is not paid", () => {
+  const SOON = "reach you as soon as they do";
+
+  it("waits for the payment until the visit is over", async () => {
+    for (const inMinutes of [60, -29]) {
+      const visit = { inMinutes, awaitsPayment: true };
+      expect(await visitPage(visit), String(inMinutes)).toContain(SOON);
+      expect(await asks(visit, "/missed"), String(inMinutes)).toEqual([]);
+    }
+  });
+
+  it("can only be closed after that, because it cannot be paid any more", async () => {
+    const visit = { inMinutes: -30, awaitsPayment: true };
+    const html = await visitPage(visit);
+    expect(html).not.toContain(SOON);
+    expect(html).toContain("The patient did not pay before this visit was over.");
+    expect(await asks(visit, "/missed")).toHaveLength(1);
+    expect(await asks(visit, "/cancel")).toHaveLength(1);
+  });
+
+  it("says so once it is cancelled, which is also where the notice leads", async () => {
+    const visit = { status: "cancelled", inMinutes: 60, awaitsPayment: true };
+    const html = await visitPage(visit);
+    expect(html).toContain("Cancelled visit");
+    expect(html).toContain("It was cancelled before the patient paid.");
+    expect(html).not.toContain(SOON);
+    expect(await asks(visit, "")).toEqual([]);
+  });
+});
+
 describe("the doctor's page for a visit: the patient's history", () => {
   it("links to it when there is something in it", async () => {
     expect(await visitPage({ history: true })).toContain("Patient history");

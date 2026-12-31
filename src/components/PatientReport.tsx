@@ -267,7 +267,7 @@ export default function PatientReport({
           </button>
         )}
         {/* Going on to pay would drop a change that is not saved. */}
-        {holder.awaitsPayment && !changed && !waiting && (
+        {holder.canPay && !changed && !waiting && (
           <Link className="btn big" href={`/appointments/${holder.appointmentId}`}>
             {t("stepPay")}
           </Link>

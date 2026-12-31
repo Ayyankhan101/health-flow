@@ -231,6 +231,7 @@ describe("the finished summary", () => {
     doctorName: null,
     sent: false,
     awaitsPayment: false,
+    canPay: false,
     reviewed: false,
   };
   const withDoctor = {
@@ -293,7 +294,7 @@ describe("the finished summary", () => {
   });
 
   it("is not called sent while the doctor cannot open it, because it is not paid", () => {
-    const html = page({ holder: { ...withDoctor, awaitsPayment: true } });
+    const html = page({ holder: { ...withDoctor, awaitsPayment: true, canPay: true } });
     expect(html).toContain(t("answersSaved"));
     expect(html).toContain("Dr. Bilal");
     expect(html).toContain(t("saveChanges"));
@@ -302,6 +303,12 @@ describe("the finished summary", () => {
     // Also after a warning, which keeps the patient here instead of on the payment page.
     expect(html).toContain('href="/appointments/visit"');
     expect(page({ holder: withDoctor })).not.toContain('href="/appointments/visit"');
+  });
+
+  it("does not offer to pay for a visit that is over", () => {
+    const html = page({ holder: { ...withDoctor, awaitsPayment: true } });
+    expect(html).toContain(t("answersSaved"));
+    expect(html).not.toContain(t("stepPay"));
   });
 
   it("can only be read once a doctor has checked it, or a newer one took its place", () => {

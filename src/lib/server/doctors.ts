@@ -7,6 +7,7 @@ import {
   inArray,
   isNull,
   lte,
+  ne,
   not,
   or,
   sql,
@@ -74,8 +75,15 @@ const bookedUnless = (excused: SQL) => sql`exists (
 /** For the doctor: an appointment is in this time, paid or not. */
 const booked = bookedUnless(sql`false`);
 
-/** For patients: they can have this time. */
-const open = (now: Date) => not(bookedUnless(paymentLapsed(now)));
+/** For patients: they can have this time. One who still has a visit in it cannot. */
+const open = (now: Date, viewerId?: string) =>
+  not(
+    bookedUnless(
+      viewerId
+        ? and(paymentLapsed(now), ne(appointment.patientId, viewerId))!
+        : paymentLapsed(now),
+    ),
+  );
 
 async function directory(filters: SQL[], now: Date): Promise<DoctorCard[]> {
   const rows = await db
@@ -157,7 +165,12 @@ export function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-export function freeSlots(doctorId: string, now: Date = new Date()): Promise<OpenSlot[]> {
+/** The times `viewerId`, or anybody, can book. */
+export function freeSlots(
+  doctorId: string,
+  now: Date = new Date(),
+  viewerId?: string,
+): Promise<OpenSlot[]> {
   return db
     .select({
       id: availabilitySlot.id,
@@ -169,7 +182,7 @@ export function freeSlots(doctorId: string, now: Date = new Date()): Promise<Ope
       and(
         eq(availabilitySlot.doctorId, doctorId),
         gt(availabilitySlot.startsAt, now),
-        open(now),
+        open(now, viewerId),
       ),
     )
     .orderBy(asc(availabilitySlot.startsAt))

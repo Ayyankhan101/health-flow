@@ -26,6 +26,7 @@ import {
   anApprovedDoctor,
   describeFor,
   overlapping,
+  stoppedAt,
 } from "./fixtures";
 
 beforeEach(async () => {
@@ -53,26 +54,6 @@ async function whileChanging<T>(
     return running;
   } finally {
     other.release();
-  }
-}
-
-/** Starts each piece of work while a lock is held that all of them need, then lets go. */
-async function stoppedAt(lock: string, id: string, works: (() => Promise<unknown>)[]) {
-  const gate = await getPool().connect();
-  try {
-    await gate.query("begin");
-    await gate.query(lock, [id]);
-    const running: Promise<unknown>[] = [];
-    for (const work of works) {
-      const one = work();
-      one.catch(() => {});
-      running.push(one);
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
-    await gate.query("commit");
-    return await Promise.allSettled(running);
-  } finally {
-    gate.release();
   }
 }
 
@@ -320,6 +301,25 @@ describe("a booking that meets a suspension or a deactivation at the same moment
       }
       expect(await statusesOf(patientId)).not.toContain("confirmed");
     }
+  });
+});
+
+describe("a booking that meets the doctor's own cancel of the visit in that time", () => {
+  it("is refused, because the time went with the visit", async () => {
+    const doctorId = await anApprovedDoctor();
+    const slot = await aSlot(doctorId);
+    const { id } = await bookAppointment(await aPatient(), { slotId: slot.id });
+    const other = await aPatient();
+    const [cancelled, booked] = await overlapping(
+      () => cancelAppointment({ id: doctorId, role: "doctor" }, id),
+      () => bookAppointment(other, { slotId: slot.id }),
+    );
+    expect(cancelled!.status).toBe("fulfilled");
+    expect(booked).toMatchObject({
+      status: "rejected",
+      reason: { code: "slot_not_found" },
+    });
+    expect(await statusesOf(other)).toEqual([]);
   });
 });
 

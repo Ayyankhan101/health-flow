@@ -24,6 +24,7 @@ import {
   aSubmittedReport,
   anApprovedDoctor,
   overlapping,
+  stoppedAt,
 } from "./fixtures";
 
 const provider = new FakePaymentProvider();
@@ -56,8 +57,8 @@ const visitOf = async (id: string) => {
 };
 const kinds = async (userId: string) =>
   (await listNotifications(userId)).map((notice) => notice.kind);
-const freeIds = async (doctorId: string, now?: Date) =>
-  (await freeSlots(doctorId, now)).map((slot) => slot.id);
+const freeIds = async (doctorId: string, now?: Date, viewerId?: string) =>
+  (await freeSlots(doctorId, now, viewerId)).map((slot) => slot.id);
 
 describe("the time of a booking that is not paid", () => {
   it("is kept for 15 minutes", async () => {
@@ -132,6 +133,13 @@ describe("the time of a booking that is not paid", () => {
       bookAppointment(await aPatient(), { slotId: slot.id }, inMinutes(61)),
     ).rejects.toMatchObject({ code: "slot_taken" });
     expect((await visitOf(id)).status).toBe("confirmed");
+  });
+
+  it("is not offered to the patient whose visit is in it", async () => {
+    const { patientId, doctorId, slot } = await anUnpaidVisit();
+    const other = await aPatient();
+    expect(await freeIds(doctorId, inMinutes(16), patientId)).toEqual([]);
+    expect(await freeIds(doctorId, inMinutes(16), other)).toEqual([slot.id]);
   });
 
   it("is not kept longer because the patient moved the visit", async () => {
@@ -297,10 +305,15 @@ describe("a time that is taken over while something else happens to it", () => {
     const [slotA, slotB] = [await aSlot(doctorId, 24), await aSlot(doctorId, 48)];
     const visitA = await bookAppointment(a, { slotId: slotA.id });
     const visitB = await bookAppointment(b, { slotId: slotB.id });
-    const results = await Promise.allSettled([
-      rescheduleAppointment(a, visitA.id, slotB.id, inMinutes(16)),
-      rescheduleAppointment(b, visitB.id, slotA.id, inMinutes(16)),
-    ]);
+    // Both stop where they have taken a time and not yet moved their own visit into it.
+    const results = await stoppedAt(
+      "select pg_advisory_xact_lock(hashtext(id)) from unnest(string_to_array($1, ',')) id",
+      `${a},${b}`,
+      [
+        () => rescheduleAppointment(a, visitA.id, slotB.id, inMinutes(16)),
+        () => rescheduleAppointment(b, visitB.id, slotA.id, inMinutes(16)),
+      ],
+    );
     // Whoever is first has the time; the other one's visit was in it and is gone.
     expect(results.map((result) => result.status).sort()).toEqual([
       "fulfilled",
@@ -327,8 +340,8 @@ describe("a time that is taken over while something else happens to it", () => {
     expect(await patientAppointments(other)).toMatchObject([{ status: "confirmed" }]);
   });
 
-  it("works while the doctor cancels the unpaid visit", async () => {
-    const { take, doctorId, id } = await aContest();
+  it("stays taken when the doctor cancels the unpaid visit just after", async () => {
+    const { take, doctorId, slot, id } = await aContest();
     const [taken, cancelled] = await overlapping(take, () =>
       cancelAppointment({ id: doctorId, role: "doctor" }, id),
     );
@@ -337,6 +350,39 @@ describe("a time that is taken over while something else happens to it", () => {
       status: "rejected",
       reason: { code: "not_confirmed" },
     });
+    expect(await ownSlots(doctorId)).toMatchObject([{ id: slot.id, booked: true }]);
+  });
+
+  it("goes to nobody when the doctor cancels the unpaid visit just before", async () => {
+    const { take, doctorId, other, id, patientId } = await aContest();
+    const [cancelled, taken] = await overlapping(
+      () => cancelAppointment({ id: doctorId, role: "doctor" }, id),
+      take,
+    );
+    expect(cancelled!.status).toBe("fulfilled");
+    expect(taken).toMatchObject({
+      status: "rejected",
+      reason: { code: "slot_not_found" },
+    });
+    expect(await ownSlots(doctorId)).toEqual([]);
+    expect(await patientAppointments(other)).toEqual([]);
+    expect(await kinds(patientId)).toEqual(["appointment_cancelled"]);
+  });
+
+  it("gets no visit moved into it when the doctor cancels just before", async () => {
+    const { doctorId, slot, other, id } = await aContest();
+    const own = await aSlot(doctorId, 48);
+    const visit = await bookAppointment(other, { slotId: own.id });
+    const [cancelled, moved] = await overlapping(
+      () => cancelAppointment({ id: doctorId, role: "doctor" }, id),
+      () => rescheduleAppointment(other, visit.id, slot.id, inMinutes(16)),
+    );
+    expect(cancelled!.status).toBe("fulfilled");
+    expect(moved).toMatchObject({
+      status: "rejected",
+      reason: { code: "slot_not_found" },
+    });
+    expect((await visitOf(visit.id)).startsAt).toEqual(own.startsAt);
   });
 });
 
