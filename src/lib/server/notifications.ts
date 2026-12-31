@@ -8,6 +8,7 @@ export type NotificationKind =
   | "appointment_booked"
   | "appointment_paid"
   | "appointment_cancelled"
+  | "appointment_lapsed"
   | "appointment_rescheduled"
   | "appointment_missed"
   | "report_attached"
@@ -50,6 +51,7 @@ export function noticeHref(
     return `/appointments/${appointmentId}`;
   if (role === "patient") {
     if (kind === "appointment_missed") return `/appointments/${appointmentId}`;
+    if (kind === "appointment_lapsed") return "/doctors";
     if (kind === "prescription_issued" || kind === "prescription_withdrawn") {
       return "/records";
     }

@@ -4,7 +4,7 @@ import { appointment, userAccount } from "@/db/schema";
 import { sameClinicDay } from "@/lib/time";
 import { awaitsPayment } from "@/packages/payments";
 import { doctorAppointments } from "./appointments";
-import { assertApprovedDoctor, freeSlots } from "./doctors";
+import { assertApprovedDoctor, ownSlots } from "./doctors";
 
 /** The doctor's working day: what is on, what is next and what was left undone. */
 export async function doctorDashboard(doctorId: string, now: Date = new Date()) {
@@ -27,7 +27,7 @@ export async function doctorDashboard(doctorId: string, now: Date = new Date()) 
     coming: coming.length,
     /** Everything the list of confirmed visits shows: the coming ones and the unclosed. */
     confirmed: open.length,
-    freeTimes: (await freeSlots(doctorId, now)).length,
+    freeTimes: (await ownSlots(doctorId, now)).filter((slot) => !slot.booked).length,
   };
 }
 

@@ -1,4 +1,17 @@
-import { and, asc, eq, gt, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   appointment,
@@ -9,6 +22,7 @@ import {
   type Gender,
 } from "@/db/schema";
 import { encryptString, isSealed } from "@/lib/crypto";
+import { PAY_WITHIN_MS, paymentsOn } from "@/packages/payments";
 import { required } from "./accounts";
 import { appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
@@ -35,13 +49,33 @@ export interface OpenSlot {
   durationMinutes: number;
 }
 
-/** A time is free unless an appointment holds it. */
-const unbooked = sql`not exists (
+/**
+ * A visit whose fee was not paid in time. It stands, and can still be paid, but its time
+ * is open to other patients: the first who books it takes it (`appointments.ts`).
+ */
+export const paymentLapsed = (now: Date): SQL =>
+  paymentsOn()
+    ? and(
+        eq(appointment.status, "confirmed"),
+        eq(appointment.paymentDue, true),
+        isNull(appointment.paidAt),
+        lte(appointment.createdAt, new Date(now.getTime() - PAY_WITHIN_MS)),
+      )!
+    : sql`false`;
+
+const bookedUnless = (excused: SQL) => sql`exists (
   select 1 from ${appointment}
   where ${appointment.doctorId} = ${availabilitySlot.doctorId}
     and ${appointment.startsAt} = ${availabilitySlot.startsAt}
     and ${appointment.status} in ('confirmed', 'completed')
+    and not (${excused})
 )`;
+
+/** For the doctor: an appointment is in this time, paid or not. */
+const booked = bookedUnless(sql`false`);
+
+/** For patients: they can have this time. */
+const open = (now: Date) => not(bookedUnless(paymentLapsed(now)));
 
 async function directory(filters: SQL[], now: Date): Promise<DoctorCard[]> {
   const rows = await db
@@ -75,7 +109,7 @@ async function directory(filters: SQL[], now: Date): Promise<DoctorCard[]> {
           rows.map((row) => row.id),
         ),
         gt(availabilitySlot.startsAt, now),
-        unbooked,
+        open(now),
       ),
     )
     .orderBy(asc(availabilitySlot.startsAt));
@@ -135,7 +169,7 @@ export function freeSlots(doctorId: string, now: Date = new Date()): Promise<Ope
       and(
         eq(availabilitySlot.doctorId, doctorId),
         gt(availabilitySlot.startsAt, now),
-        unbooked,
+        open(now),
       ),
     )
     .orderBy(asc(availabilitySlot.startsAt))
@@ -149,7 +183,7 @@ export function ownSlots(doctorId: string, now: Date = new Date()) {
       id: availabilitySlot.id,
       startsAt: availabilitySlot.startsAt,
       durationMinutes: availabilitySlot.durationMinutes,
-      booked: sql<boolean>`not ${unbooked}`,
+      booked: sql<boolean>`${booked}`,
     })
     .from(availabilitySlot)
     .where(
@@ -255,7 +289,7 @@ export async function removeSlot(doctorId: string, slotId: string): Promise<void
   );
   const removed = await db
     .delete(availabilitySlot)
-    .where(and(owned, unbooked))
+    .where(and(owned, not(booked)))
     .returning({ id: availabilitySlot.id });
   if (removed.length > 0) return;
   const exists = await db

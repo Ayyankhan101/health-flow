@@ -8,7 +8,7 @@ import {
   type PaymentProvider,
 } from "@/packages/payments";
 import { holdPatient } from "./accounts";
-import { findAppointment } from "./appointments";
+import { findAppointment, visitEndsAt } from "./appointments";
 import { appendAuditTx } from "./audit";
 import { AppError } from "./errors";
 import { notify } from "./notifications";
@@ -35,12 +35,15 @@ export async function startPayment(
   patientId: string,
   appointmentId: string,
   provider?: PaymentProvider,
+  now: Date = new Date(),
 ): Promise<Checkout> {
   const row = await ownAppointment(patientId, appointmentId);
   if (row.status !== "confirmed") throw new AppError("not_confirmed", 409);
   if (row.paidAt) throw new AppError("already_paid", 409);
   // Nothing is owed, which is every visit while payment is off.
   if (!awaitsPayment(row)) throw new AppError("payment_not_found", 404);
+  // The page may have been left open. From here on the doctor can mark the visit missed.
+  if (now >= visitEndsAt(row)) throw new AppError("call_over", 409);
 
   return db.transaction(async (tx) => {
     // Two taps on Pay wait here, and the second reads the first one's checkout.
@@ -89,7 +92,9 @@ export async function startPayment(
 
 /**
  * Asks the provider whether the checkout settled. Only a settled payment marks the
- * visit paid, which is what opens the report to the doctor.
+ * visit paid, which is what opens the report to the doctor. A visit that is gone by then,
+ * because another patient took its time or somebody cancelled it, is not marked: the
+ * payment stays on record as settled, for giving the money back.
  */
 export async function confirmPayment(
   patientId: string,
@@ -109,7 +114,7 @@ export async function confirmPayment(
       and(eq(payment.providerReference, reference), eq(appointment.patientId, patientId)),
     );
   if (!owned) throw new AppError("payment_not_found", 404);
-  if (owned.status === "succeeded") return;
+  if (owned.status === "succeeded") return assertPaid(owned.appointmentId);
 
   const outcome = await provider.confirm(reference);
   const succeeded = outcome === "succeeded";
@@ -125,15 +130,23 @@ export async function confirmPayment(
     if (!flipped[0]) return;
 
     if (succeeded) {
-      await tx
+      const paid = await tx
         .update(appointment)
         .set({ paidAt: new Date(), updatedAt: new Date() })
-        .where(eq(appointment.id, owned.appointmentId));
-      await notify(tx, {
-        userId: owned.doctorId,
-        kind: "appointment_paid",
-        appointmentId: owned.appointmentId,
-      });
+        .where(
+          and(
+            eq(appointment.id, owned.appointmentId),
+            eq(appointment.status, "confirmed"),
+          ),
+        )
+        .returning({ id: appointment.id });
+      if (paid[0]) {
+        await notify(tx, {
+          userId: owned.doctorId,
+          kind: "appointment_paid",
+          appointmentId: owned.appointmentId,
+        });
+      }
     }
     await appendAuditTx(tx, {
       actorType: "patient",
@@ -146,6 +159,12 @@ export async function confirmPayment(
   });
 
   if (!succeeded) throw new AppError("payment_failed", 402);
+  await assertPaid(owned.appointmentId);
+}
+
+async function assertPaid(appointmentId: string): Promise<void> {
+  const { paidAt } = await findAppointment(appointmentId);
+  if (!paidAt) throw new AppError("not_confirmed", 409);
 }
 
 /**
@@ -156,7 +175,8 @@ export async function payForVisit(
   patientId: string,
   appointmentId: string,
   provider?: PaymentProvider,
+  now: Date = new Date(),
 ): Promise<void> {
-  const { reference } = await startPayment(patientId, appointmentId, provider);
+  const { reference } = await startPayment(patientId, appointmentId, provider, now);
   await confirmPayment(patientId, reference, provider);
 }

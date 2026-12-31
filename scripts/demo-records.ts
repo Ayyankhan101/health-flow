@@ -223,9 +223,9 @@ async function openTime(doctorId: string, wanted: Date): Promise<OpenSlot> {
 }
 
 /** Patients pay for a visit where payment is on; the demo has no real one. */
-async function pay(patientId: string, appointmentId: string) {
+async function pay(patientId: string, appointmentId: string, now?: Date) {
   if (paymentsOn())
-    await payForVisit(patientId, appointmentId, new FakePaymentProvider());
+    await payForVisit(patientId, appointmentId, new FakePaymentProvider(), now);
 }
 
 async function finishedVisit(
@@ -246,7 +246,7 @@ async function finishedVisit(
     { slotId: slot.id, submissionId },
     booked,
   );
-  await pay(patientId, id);
+  await pay(patientId, id, booked);
   const { corrected } = visit;
   await reviewReport(
     doctorId,

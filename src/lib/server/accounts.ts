@@ -28,9 +28,11 @@ import { verificationOn } from "./verification";
 /**
  * The order of locks, wherever two of them are taken: the patient's account, the report,
  * the consent, the doctor, the patient's time, the visit. An admin's decision takes the
- * doctor first, because it learns only then whose visits it cancels. Everything that
- * writes for a patient takes the account first, since the rows it adds point at it: a
- * removal holds the account while it waits for the rest, and the two would block each other.
+ * doctor first, because it learns only then whose visits it cancels. A booking that takes
+ * another patient's unpaid time holds that account too, after the doctor and with one such
+ * booking at a time for each doctor. Everything that writes for a patient takes the
+ * account first, since the rows it adds point at it: a removal holds the account while it
+ * waits for the rest, and the two would block each other.
  */
 export async function holdPatient(tx: Tx, patientId: string): Promise<void> {
   const [account] = await tx

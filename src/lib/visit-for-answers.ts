@@ -1,4 +1,5 @@
 import { intakeTemplateFor, type Locale } from "@/packages/clinical-protocol";
+import { payByText } from "./pay-by";
 import { formatInClinicTime } from "./time";
 
 /** The visit that answers are for, as the patient's pages show it. */
@@ -10,6 +11,8 @@ export interface BookedAppointment {
   when: string;
   /** The page chose this visit; the patient did not come from it. */
   picked: boolean;
+  /** For a visit that is not paid: how long its time is kept, or that it no longer is. */
+  payBy: string | null;
 }
 
 /**
@@ -38,7 +41,14 @@ export function whyClosed(
 }
 
 export function bookedAppointment(
-  visit: { id: string; doctorName: string; specialty: string; startsAt: Date },
+  visit: {
+    id: string;
+    doctorName: string;
+    specialty: string;
+    startsAt: Date;
+    payBy: Date | null;
+    lapsed: boolean;
+  },
   picked: boolean,
   locale: Locale,
 ): BookedAppointment {
@@ -49,5 +59,6 @@ export function bookedAppointment(
     specialty: intakeTemplateFor(visit.specialty).specialty ?? visit.specialty,
     when: formatInClinicTime(visit.startsAt.toISOString(), locale),
     picked,
+    payBy: payByText(visit, locale),
   };
 }

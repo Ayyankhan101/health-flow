@@ -53,6 +53,10 @@ describe("where a notice leads", () => {
     expect(href("patient", "prescription_withdrawn")).toBe("/records");
   });
 
+  it("takes a patient whose unpaid time went to somebody else to the doctors, to book again", () => {
+    expect(href("patient", "appointment_lapsed")).toBe("/doctors");
+  });
+
   it("leaves a cancelled visit, a removed patient and a notice with no visit as plain text", () => {
     for (const role of ["patient", "doctor"] as const) {
       expect(href(role, "appointment_cancelled")).toBeNull();

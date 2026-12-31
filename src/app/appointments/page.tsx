@@ -10,6 +10,7 @@ import VisitTable, { STATUS } from "@/components/VisitTable";
 import type { AppointmentStatus } from "@/db/schema";
 import { errorText, specialtyLabel, translator } from "@/i18n/app";
 import { doctorAppointments, patientAppointments } from "@/lib/server/appointments";
+import { payByText } from "@/lib/pay-by";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { getOwnDoctorProfile } from "@/lib/server/doctors";
 import { getLocale } from "@/lib/server/locale";
@@ -129,11 +130,17 @@ async function PatientList({
               row.startsAt > new Date() && (
                 <p className="quiet">{errorText(locale, "too_late_to_add_report")}</p>
               )}
+            {payByText(row, locale) && (
+              <p className={row.lapsed ? "warn" : "quiet"}>{payByText(row, locale)}</p>
+            )}
+            {row.status === "confirmed" && row.awaitsPayment && !row.canPay && (
+              <p className="quiet">{errorText(locale, "call_over")}</p>
+            )}
             <div className="tools">
               {row.status === "confirmed" && (
                 <>
-                  {row.awaitsPayment && (
-                    <Link className="btn alt" href={`/appointments/${row.id}`}>
+                  {row.canPay && (
+                    <Link className="btn alt" href={`/appointments/${row.id}#pay`}>
                       {t("stepPay")}
                     </Link>
                   )}

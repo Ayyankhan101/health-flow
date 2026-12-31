@@ -301,6 +301,17 @@ export default function Intake({
       <b>{appointment.doctorName}</b> · {appointment.when} · {t("pakistanTime")}
     </>
   );
+  // Answering can take longer than the time is kept, so paying first is offered here.
+  const payFirst = appointment?.payBy && (
+    <p className="pay-by small">
+      {appointment.payBy}
+      {!busy && (
+        <Link className="more" href={`/appointments/${appointment.id}#pay`}>
+          {t("payNow")}
+        </Link>
+      )}
+    </p>
+  );
   return (
     <>
       <h1 ref={step === 2 ? undefined : heading} tabIndex={-1}>
@@ -326,6 +337,7 @@ export default function Intake({
             <div className="success booked-banner" role="status">
               <h2>{t("booked")}</h2>
               <p>{visit}</p>
+              {payFirst}
               {step === 1 && <p>{t("bookedNextStep")}</p>}
               <div className="tools">
                 <Link className="btn outline" href="/appointments">
@@ -345,6 +357,7 @@ export default function Intake({
               )}
             </p>
           )}
+          {!justBooked && payFirst}
           {step !== 1 && resumed && (
             <p className="small muted">
               {t("startedOn")} {initialStarted}

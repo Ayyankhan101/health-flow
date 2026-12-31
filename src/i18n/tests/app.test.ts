@@ -61,6 +61,7 @@ describe("application copy", () => {
 
   it("words a notification it does not know generically instead of failing the page", () => {
     expect(noticeKey("appointment_booked")).toBe("notice_appointment_booked");
+    expect(noticeKey("appointment_lapsed")).toBe("notice_appointment_lapsed");
     expect(noticeKey("a_kind_from_a_newer_release")).toBe("notice_other");
     for (const locale of LOCALES) {
       expect(

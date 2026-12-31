@@ -730,6 +730,68 @@ test("a payment page left open shows what has happened to the visit since", asyn
   await pay.click();
   await expect(page.getByText(t("statusCancelled"), { exact: true })).toBeVisible();
   await expect(pay).toHaveCount(0);
+
+  // Its time went by.
+  const late = await aVisit(doctor.id, WARNED, { paid: false });
+  await page.context().clearCookies();
+  await signIn(page, late.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+  await page.goto(`/appointments/${late.id}`);
+  await expect(pay).toBeVisible();
+  await db
+    .update(appointment)
+    .set({ startsAt: new Date(Date.now() - 21 * 60_000) })
+    .where(eq(appointment.id, late.id));
+  await pay.click();
+  await expect(page.getByText(errorText("en", "call_over"))).toBeVisible();
+  await expect(pay).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("processDone") })).toHaveCount(0);
+});
+
+test("a time that was booked and not paid goes to the next patient who books it", async ({
+  page,
+  browser,
+}) => {
+  const doctor = await aDoctor();
+  const unpaid = await aVisit(doctor.id, WARNED, { paid: false });
+  const visit = async (id: string) =>
+    (await db.select().from(appointment).where(eq(appointment.id, id)))[0]!;
+  const kept = t("payBy").split("{time}")[0]!;
+  await signIn(page, unpaid.email);
+  await expect(page).not.toHaveURL(/\/signin/);
+  await page.goto(`/appointments/${unpaid.id}`);
+  await expect(page.getByText(kept)).toBeVisible();
+
+  // The fifteen minutes are over: the page says so, and still takes the payment.
+  await db
+    .update(appointment)
+    .set({ createdAt: new Date(Date.now() - 16 * 60_000) })
+    .where(eq(appointment.id, unpaid.id));
+  await page.reload();
+  await expect(page.getByText(t("payLate"))).toBeVisible();
+  const pay = page.getByRole("button", { name: t("payNow") });
+  await expect(pay).toBeVisible();
+
+  const second = await (await browser.newContext({ baseURL: ORIGIN })).newPage();
+  await registerAndVerify(second);
+  const taken = await book(second, doctor.name);
+  expect((await visit(taken)).startsAt).toEqual((await visit(unpaid.id)).startsAt);
+  expect((await visit(unpaid.id)).status).toBe("cancelled");
+  // The one who has it now is told at once how long it is kept, and can pay first.
+  await expect(second.getByText(kept)).toBeVisible();
+  await second.getByRole("link", { name: t("payNow") }).click();
+  await second.getByRole("button", { name: t("payNow") }).click();
+  await expect.poll(async () => (await visit(taken)).paidAt).not.toBeNull();
+  await second.context().close();
+
+  // The first patient's page was open all the time.
+  await pay.click();
+  await expect(page.getByText(t("statusCancelled"), { exact: true })).toBeVisible();
+  expect((await visit(unpaid.id)).paidAt).toBeNull();
+  await page.goto("/appointments");
+  await page.getByRole("button", { name: new RegExp(`^${t("notifications")}`) }).click();
+  await page.getByRole("link", { name: t("notice_appointment_lapsed") }).click();
+  await expect(page).toHaveURL(/\/doctors$/);
 });
 
 test("a change that is not saved is not lost by going on to pay", async ({ page }) => {

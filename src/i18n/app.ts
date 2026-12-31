@@ -952,6 +952,12 @@ export const APP_COPY = {
     "Appointment cancel hui.",
     "یوه لیدنه لغوه شوه.",
   ),
+  notice_appointment_lapsed: c(
+    "Your visit was not paid in time, and another patient booked it. Please book another time.",
+    "آپ کی اپائنٹمنٹ کی ادائیگی وقت پر نہیں ہوئی اور وہ وقت کسی اور مریض نے بک کر لیا۔ براہ کرم دوسرا وقت بک کریں۔",
+    "Aap ki appointment ki adaigi waqt par nahi hui aur woh waqt kisi aur mareez ne book kar liya. Meharbani kar ke doosra waqt book karein.",
+    "ستاسو د لیدنې پیسې پر وخت ورنه کړل شوې او هغه وخت بل ناروغ ونیو. مهرباني وکړئ بل وخت ونیسئ.",
+  ),
   notice_appointment_rescheduled: c(
     "A visit was moved to a new time.",
     "اپائنٹمنٹ کا وقت بدل گیا۔",
@@ -1369,6 +1375,18 @@ export const APP_COPY = {
   ),
   payNow: c("Pay now", "ابھی ادائیگی کریں", "Abhi adaigi karein", "همدا اوس پیسې ورکړئ"),
   payFee: c("Consultation fee", "مشورے کی فیس", "Mashwaray ki fees", "د مشورې فیس"),
+  payBy: c(
+    "Pay by {time}, Pakistan time, to keep this time.",
+    "یہ وقت اپنے لیے رکھنے کے لیے {time} تک ادائیگی کریں، پاکستانی وقت۔",
+    "Ye waqt apne liye rakhne ke liye {time} tak adaigi karein, Pakistan ka waqt.",
+    "د دې وخت د ساتلو لپاره تر {time} پورې پیسې ورکړئ، د پاکستان وخت.",
+  ),
+  payLate: c(
+    "This visit is not paid yet, so other patients can now book its time. Pay now to keep it.",
+    "اس ملاقات کی ادائیگی ابھی نہیں ہوئی، اس لیے اب دوسرے مریض یہ وقت بک کر سکتے ہیں۔ اسے رکھنے کے لیے ابھی ادائیگی کریں۔",
+    "Is mulaqat ki adaigi abhi nahi hui, is liye ab doosre mareez ye waqt book kar sakte hain. Ise rakhne ke liye abhi adaigi karein.",
+    "د دې لیدنې پیسې لا نه دي ورکړل شوې، نو اوس نور ناروغان دا وخت نیولای شي. د ساتلو لپاره یې همدا اوس پیسې ورکړئ.",
+  ),
   payTestMode: c(
     "Demo payment: no real money is taken.",
     "ڈیمو ادائیگی: کوئی حقیقی رقم نہیں لی جاتی۔",

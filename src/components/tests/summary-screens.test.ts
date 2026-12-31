@@ -76,6 +76,7 @@ const visit = {
   specialty: "Gynecologist",
   when: "Monday",
   picked: false,
+  payBy: null,
 };
 
 const blocks = (props: Partial<Parameters<typeof DraftBlocks>[0]> = {}) =>

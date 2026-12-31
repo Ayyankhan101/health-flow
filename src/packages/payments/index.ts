@@ -1,16 +1,14 @@
 import { FakePaymentProvider } from "./lib/fake";
 import type { PaymentProvider } from "./lib/types";
 
-export type {
-  CheckoutInput,
-  ConfirmOutcome,
-  Fee,
-  PaymentProvider,
-} from "./lib/types";
+export type { CheckoutInput, ConfirmOutcome, Fee, PaymentProvider } from "./lib/types";
 export { consultationFee } from "./lib/fee";
 export { FakePaymentProvider } from "./lib/fake";
 
 type Env = Record<string, string | undefined>;
+
+/** How long a booking keeps its time without being paid, counted from the booking. */
+export const PAY_WITHIN_MS = 15 * 60 * 1000;
 
 /**
  * Payment is asked for only once PAYMENT_PROVIDER is set. Unset, empty or "off" is

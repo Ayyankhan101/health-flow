@@ -2,9 +2,9 @@
 import { eq } from "drizzle-orm";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db/client";
-import { auditEvent, userAccount } from "@/db/schema";
+import { appointment, auditEvent, userAccount } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
 import { translator } from "@/i18n/app";
 import { login } from "../accounts";
@@ -242,5 +242,66 @@ describe("the appointments page after sending", () => {
     await attachReport(patientId, visit, await aSavedReport());
     expect(await shown(visit)).toContain(message);
     expect(await shown("someone-else")).not.toContain(message);
+  });
+});
+
+describe("a booking that is not paid yet", () => {
+  beforeEach(() => {
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** The list is a component of its own that waits, which plain rendering cannot. */
+  const visitsPage = async () => {
+    const page = await import("@/app/appointments/page");
+    const list = await page.default({ searchParams: Promise.resolve({}) });
+    const List = list.type as (props: unknown) => Promise<ReactElement>;
+    return open(List(list.props));
+  };
+  const change = (id: string, values: Partial<typeof appointment.$inferInsert>) =>
+    db.update(appointment).set(values).where(eq(appointment.id, id));
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+  const kept = t("payBy").split("{time}");
+
+  it("says until when its time is kept, with the way to pay, where the questions are", async () => {
+    const id = await aVisit(24);
+    // Straight from booking, and later from the menu.
+    for (const query of [{ appointment: id }, {}]) {
+      const html = await intakePage(query);
+      for (const part of kept) expect(html).toContain(part);
+      expect(html).toContain(`href="/appointments/${id}#pay"`);
+    }
+    await change(id, { createdAt: minutesAgo(16) });
+    const late = await intakePage({ appointment: id });
+    expect(late).toContain(t("payLate"));
+    expect(late).toContain(`href="/appointments/${id}#pay"`);
+  });
+
+  it("says nothing of it where nothing is owed", async () => {
+    const id = await aVisit(24);
+    await change(id, { paidAt: new Date(), createdAt: minutesAgo(16) });
+    for (const html of [await intakePage({ appointment: id }), await visitsPage()]) {
+      expect(html).not.toContain(kept[0]);
+      expect(html).not.toContain(t("payLate"));
+      expect(html).not.toContain(`href="/appointments/${id}#pay"`);
+    }
+  });
+
+  it("says the same in the list of visits, until the visit is over", async () => {
+    const id = await aVisit(24);
+    const fresh = await visitsPage();
+    for (const part of kept) expect(fresh).toContain(part);
+    expect(fresh).toContain(`href="/appointments/${id}#pay"`);
+
+    await change(id, { createdAt: minutesAgo(16) });
+    expect(await visitsPage()).toContain(t("payLate"));
+
+    await change(id, { startsAt: minutesAgo(31), durationMinutes: 30 });
+    const over = await visitsPage();
+    expect(over).toContain(t("err_call_over"));
+    expect(over).not.toContain(`href="/appointments/${id}#pay"`);
+    expect(over).not.toContain(`href="/appointments/${id}/call"`);
   });
 });

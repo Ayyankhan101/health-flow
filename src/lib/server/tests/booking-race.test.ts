@@ -153,6 +153,18 @@ describe("work on a patient's visit or answers while their account is being remo
       const { reference } = await startPayment(patientId, id, provider);
       return { patientId, work: () => confirmPayment(patientId, reference, provider) };
     },
+    "a time taken from the patient, who had not paid": async () => {
+      vi.stubEnv("PAYMENT_PROVIDER", "fake");
+      const patientId = await aPatient();
+      const slot = await aSlot(await anApprovedDoctor());
+      await bookAppointment(patientId, { slotId: slot.id });
+      const other = await aPatient();
+      const later = new Date(Date.now() + 16 * 60_000);
+      return {
+        patientId,
+        work: () => bookAppointment(other, { slotId: slot.id }, later),
+      };
+    },
     "a suspended doctor": async () => {
       const { patientId, doctorId } = await aVisit();
       const admin = await anAdmin();
@@ -312,14 +324,16 @@ describe("a booking that meets a suspension or a deactivation at the same moment
 });
 
 describe("a review that meets the end of its visit at the same moment", () => {
-  const ends: [string, (visit: { doctorId: string; id: string; end: Date }) => Promise<void>][] =
+  const ends: [
+    string,
+    (visit: { doctorId: string; id: string; end: Date }) => Promise<void>,
+  ][] = [
     [
-      [
-        "cancelled",
-        ({ doctorId, id }) => cancelAppointment({ id: doctorId, role: "doctor" }, id),
-      ],
-      ["missed", ({ doctorId, id, end }) => markMissed(doctorId, id, end)],
-    ];
+      "cancelled",
+      ({ doctorId, id }) => cancelAppointment({ id: doctorId, role: "doctor" }, id),
+    ],
+    ["missed", ({ doctorId, id, end }) => markMissed(doctorId, id, end)],
+  ];
 
   it.each(ends)("is refused when the visit was just %s", async (status, finish) => {
     const patientId = await aPatient();
@@ -351,14 +365,16 @@ describe("a review that meets the end of its visit at the same moment", () => {
 });
 
 describe("a suspension that meets the doctor's own work on a visit", () => {
-  const works: Record<string, (doctorId: string, id: string, start: Date) => Promise<void>> =
-    {
-      "a reviewed report": (doctorId, id) => reviewReport(doctorId, id, {}),
-      "a cancelled visit": (doctorId, id) =>
-        cancelAppointment({ id: doctorId, role: "doctor" }, id),
-      "a finished visit": (doctorId, id, start) =>
-        finishConsultation(doctorId, id, { notes: "Seen." }, start),
-    };
+  const works: Record<
+    string,
+    (doctorId: string, id: string, start: Date) => Promise<void>
+  > = {
+    "a reviewed report": (doctorId, id) => reviewReport(doctorId, id, {}),
+    "a cancelled visit": (doctorId, id) =>
+      cancelAppointment({ id: doctorId, role: "doctor" }, id),
+    "a finished visit": (doctorId, id, start) =>
+      finishConsultation(doctorId, id, { notes: "Seen." }, start),
+  };
 
   /** Where both are stopped half-way, so that each holds what it took before this. */
   const stops: Record<string, string> = {
