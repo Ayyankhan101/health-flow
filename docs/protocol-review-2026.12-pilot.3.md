@@ -3,7 +3,7 @@
 **Question bank version:** 2026.12-pilot.3
 **Consent version:** mvp-2026-12-31
 **Current review state:** reviewed by `Dr. Sara Malik` at 2026-10-24, locales signed off: en, ur, roman_ur
-**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words are outside this bank: that doctor confirms the four languages, and nobody else signs them off. The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day (giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, recordsOpen) are UNREVIEWED in all four locales.
+**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words are outside this bank: that doctor confirms the four languages, and nobody else signs them off. The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day (giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, recordsOpen, reportPassword, reportOpen, err_password_needed) are UNREVIEWED in all four locales. The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) are UNREVIEWED in all four locales.
 
 > Sign-off rule (from the bank's own documentation): nothing in this sheet is cleared for live patient use until a named clinician reviews it. Fill the sign-off block at the end, then record the reviewer name, date and reviewed locales in `src/packages/clinical-protocol/lib/bank-meta.ts`.
 
@@ -1680,6 +1680,18 @@ A question that names one of these is refused, in the language it is written in.
   - **Roman Urdu**: Har line parhein. Ghalti ho to theek karein, phir bhej dein. Doctor aap ki aakhri bheji hui baat dekhega.
   - **پښتو (Pashto)**: هره کرښه ولولئ. غلطي وي نو سمه یې کړئ، بیا یې ولیږئ. ډاکټر به ستاسو وروستی لیږل شوی وویني.
 
+**reportPassword** — ⚠️ NOT reviewed
+  - **English**: Your summary opens with your password. Type the password you sign in with.
+  - **اردو (Urdu)**: آپ کا خلاصہ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
+  - **Roman Urdu**: Aap ka khulasa aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.
+  - **پښتو (Pashto)**: ستاسو لنډیز ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.
+
+**reportOpen** — ⚠️ NOT reviewed
+  - **English**: Show my summary
+  - **اردو (Urdu)**: میرا خلاصہ دکھائیں
+  - **Roman Urdu**: Mera khulasa dikhayein
+  - **پښتو (Pashto)**: زما لنډیز وښایاست
+
 **missing** — ⚠️ NOT reviewed
   - **English**: Missing
   - **اردو (Urdu)**: موجود نہیں
@@ -2250,6 +2262,12 @@ A question that names one of these is refused, in the language it is written in.
   - **Roman Urdu**: Appointment cancel hui.
   - **پښتو (Pashto)**: یوه لیدنه لغوه شوه.
 
+**notice_appointment_lapsed** — ⚠️ NOT reviewed
+  - **English**: Your visit was not paid in time, and another patient booked it. Please book another time.
+  - **اردو (Urdu)**: آپ کی اپائنٹمنٹ کی ادائیگی وقت پر نہیں ہوئی اور وہ وقت کسی اور مریض نے بک کر لیا۔ براہ کرم دوسرا وقت بک کریں۔
+  - **Roman Urdu**: Aap ki appointment ki adaigi waqt par nahi hui aur woh waqt kisi aur mareez ne book kar liya. Meharbani kar ke doosra waqt book karein.
+  - **پښتو (Pashto)**: ستاسو د لیدنې پیسې پر وخت ورنه کړل شوې او هغه وخت بل ناروغ ونیو. مهرباني وکړئ بل وخت ونیسئ.
+
 **notice_appointment_rescheduled** — ⚠️ NOT reviewed
   - **English**: A visit was moved to a new time.
   - **اردو (Urdu)**: اپائنٹمنٹ کا وقت بدل گیا۔
@@ -2327,6 +2345,12 @@ A question that names one of these is refused, in the language it is written in.
   - **اردو (Urdu)**: یہ پاس ورڈ درست نہیں۔
   - **Roman Urdu**: Ye password durust nahi.
   - **پښتو (Pashto)**: دا پټنوم سم نه دی.
+
+**err_password_needed** — ⚠️ NOT reviewed
+  - **English**: Open your summary again with your password.
+  - **اردو (Urdu)**: اپنا خلاصہ دوبارہ اپنے پاس ورڈ سے کھولیں۔
+  - **Roman Urdu**: Apna khulasa dobara apne password se kholein.
+  - **پښتو (Pashto)**: خپل لنډیز بیا په خپل پټنوم پرانیزئ.
 
 **err_account_disabled** — ⚠️ NOT reviewed
   - **English**: This account has been turned off.
@@ -2699,6 +2723,18 @@ A question that names one of these is refused, in the language it is written in.
   - **اردو (Urdu)**: مشورے کی فیس
   - **Roman Urdu**: Mashwaray ki fees
   - **پښتو (Pashto)**: د مشورې فیس
+
+**payBy** — ⚠️ NOT reviewed
+  - **English**: Pay by {time}, Pakistan time, to keep this time.
+  - **اردو (Urdu)**: یہ وقت اپنے لیے رکھنے کے لیے {time} تک ادائیگی کریں، پاکستانی وقت۔
+  - **Roman Urdu**: Ye waqt apne liye rakhne ke liye {time} tak adaigi karein, Pakistan ka waqt.
+  - **پښتو (Pashto)**: د دې وخت د ساتلو لپاره تر {time} پورې پیسې ورکړئ، د پاکستان وخت.
+
+**payLate** — ⚠️ NOT reviewed
+  - **English**: This visit is not paid yet, so other patients can now book its time. Pay now to keep it.
+  - **اردو (Urdu)**: اس ملاقات کی ادائیگی ابھی نہیں ہوئی، اس لیے اب دوسرے مریض یہ وقت بک کر سکتے ہیں۔ اسے رکھنے کے لیے ابھی ادائیگی کریں۔
+  - **Roman Urdu**: Is mulaqat ki adaigi abhi nahi hui, is liye ab doosre mareez ye waqt book kar sakte hain. Ise rakhne ke liye abhi adaigi karein.
+  - **پښتو (Pashto)**: د دې لیدنې پیسې لا نه دي ورکړل شوې، نو اوس نور ناروغان دا وخت نیولای شي. د ساتلو لپاره یې همدا اوس پیسې ورکړئ.
 
 **payTestMode** — ⚠️ NOT reviewed
   - **English**: Demo payment: no real money is taken.
