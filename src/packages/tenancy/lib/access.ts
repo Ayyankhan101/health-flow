@@ -2,7 +2,11 @@ export type Role = "patient" | "doctor" | "admin";
 
 export type Verification = "pending" | "approved" | "rejected" | "suspended";
 
-export const CONSENT_VERSION = "mvp-2026-12-26";
+/** Changes with every change of the consent text, so that each patient is asked again. */
+export const CONSENT_VERSION = "mvp-2026-12-31";
+
+/** The outside companies the consent text names, by their name in the settings. */
+export const CONSENT_COMPANIES = { azure: "Microsoft Azure", groq: "Groq" } as const;
 
 export interface Actor {
   role: Role;

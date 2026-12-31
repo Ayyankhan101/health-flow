@@ -3,10 +3,12 @@ import { wholeRecord } from "@/lib/server/records";
 
 export const dynamic = "force-dynamic";
 
-/** The patient's own whole record. A POST, so the password is never part of an address. */
+/** The patient's own record, for the profile and the health records page. A POST, so the password is never part of an address. */
 export async function POST(request: Request) {
   return userRoute(request, ["patient"], async (user) => {
     const data = await body(request);
-    return wholeRecord(user.id, text(data.password));
+    return wholeRecord(user.id, text(data.password), {
+      coming: data.coming === true,
+    });
   });
 }

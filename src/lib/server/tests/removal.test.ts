@@ -24,6 +24,7 @@ import {
   aSlot,
   aSubmittedReport,
   anApprovedDoctor,
+  stopTheClock,
 } from "./fixtures";
 
 const EMAIL = "leaving@example.test";
@@ -180,6 +181,7 @@ describe("removing a patient's account", () => {
   });
 
   it("needs the right password, and stops guessing", async () => {
+    stopTheClock();
     const patientId = await aPatient();
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await expect(removePatientAccount(patientId, "not it")).rejects.toMatchObject({

@@ -15,10 +15,13 @@ export default function LifeLog({
   record,
   locale,
   oldestFirst = false,
+  onRemoved,
 }: {
   record: PatientRecord;
   locale: Locale;
   oldestFirst?: boolean;
+  /** Told which answers the patient removed, to take them off the list. */
+  onRemoved?: (submissionId: string) => void;
 }) {
   const t = translator(locale);
   const entries = [
@@ -39,6 +42,7 @@ export default function LifeLog({
           entry={entry}
           locale={locale}
           readOnly={oldestFirst}
+          onRemoved={onRemoved}
         />
       ),
     })),

@@ -43,7 +43,12 @@ export const CONTENT_REVIEW: {
     "are outside this bank: that doctor confirms the four languages, and nobody else signs them off. " +
     "The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. " +
     "The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED " +
-    "in all four locales.",
+    "in all four locales. " +
+    "The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a " +
+    "doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. " +
+    "The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day " +
+    "(giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, " +
+    "recordsOpen) are UNREVIEWED in all four locales.",
 };
 
 interface SpecialtyReview {

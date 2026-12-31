@@ -15,6 +15,7 @@ import {
   aSlot,
   aSubmittedReport,
   anApprovedDoctor,
+  stopTheClock,
 } from "./fixtures";
 
 beforeEach(async () => {
@@ -69,7 +70,7 @@ describe("the whole record", () => {
       knownConditions: "Asthma",
     });
     const now = new Date();
-    const whole = await wholeRecord(patientId, PASSWORD, now);
+    const whole = await wholeRecord(patientId, PASSWORD, { now });
     expect(await reads(patientId)).toHaveLength(1);
 
     const all = await healthRecord(patientId);
@@ -95,9 +96,21 @@ describe("the whole record", () => {
     await cancelAppointment({ id: patientId, role: "patient" }, coming.id);
     const later = new Date(Date.now() + 73 * 60 * 60 * 1000);
     const status = async (now?: Date) =>
-      (await wholeRecord(patientId, PASSWORD, now)).appointments.map((a) => a.status);
+      (await wholeRecord(patientId, PASSWORD, { now })).appointments.map((a) => a.status);
     expect(await status()).toEqual(["completed"]);
     expect(await status(later)).toEqual(["cancelled", "completed"]);
+  });
+
+  it("holds the coming visits too when the health records page asks for them", async () => {
+    const { patientId, past, coming } = await aPatientWithVisits();
+    const { appointments } = await wholeRecord(patientId, PASSWORD, { coming: true });
+    expect(appointments.map((entry) => entry.appointmentId)).toEqual([
+      coming.id,
+      past.id,
+    ]);
+    await expect(
+      wholeRecord(patientId, "a wrong one", { coming: true }),
+    ).rejects.toMatchObject({ code: "wrong_password" });
   });
 
   it("keeps a visit the doctor completed a little before its time", async () => {
@@ -131,6 +144,7 @@ describe("the whole record", () => {
   });
 
   it("stops someone guessing the password", async () => {
+    stopTheClock();
     const patientId = await aPatient();
     for (let i = 0; i < 10; i += 1) {
       await expect(wholeRecord(patientId, `guess number ${i}`)).rejects.toMatchObject({

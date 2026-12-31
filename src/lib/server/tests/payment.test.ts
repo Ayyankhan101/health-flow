@@ -100,6 +100,30 @@ describe("paying for a visit", () => {
       code: "not_found",
     });
   });
+
+  it("cannot be confirmed by another patient who knows the reference", async () => {
+    const { patientId, id } = await aVisit();
+    const stranger = await aPatient("Stranger");
+    const { reference } = await startPayment(patientId, id, provider);
+    const asked = vi.spyOn(provider, "confirm");
+    await expect(confirmPayment(stranger, reference, provider)).rejects.toMatchObject({
+      code: "payment_not_found",
+      status: 404,
+    });
+    expect(asked).not.toHaveBeenCalled();
+    asked.mockRestore();
+
+    const [visit] = await db.select().from(appointment).where(eq(appointment.id, id));
+    expect(visit!.paidAt).toBeNull();
+    const [kept] = await db.select().from(payment);
+    expect(kept).toMatchObject({ settledAt: null });
+    expect(kept!.status).not.toBe("succeeded");
+
+    // The reference is a good one for the patient it belongs to.
+    await confirmPayment(patientId, reference, provider);
+    const [paid] = await db.select().from(appointment).where(eq(appointment.id, id));
+    expect(paid!.paidAt).not.toBeNull();
+  });
 });
 
 describe("what the doctor sees before payment", () => {
@@ -161,9 +185,13 @@ describe("with payment off", () => {
 
   it("opens the report, the review and the history without a payment", async () => {
     const { patientId, doctorId, id } = await aVisit();
-    expect((await appointmentReport(doctorId, id)).content.items.length).toBeGreaterThan(0);
+    expect((await appointmentReport(doctorId, id)).content.items.length).toBeGreaterThan(
+      0,
+    );
     await reviewReport(doctorId, id, {});
-    expect((await patientHistory(doctorId, patientId)).patient.fullName).toBe("Amina Khan");
+    expect((await patientHistory(doctorId, patientId)).patient.fullName).toBe(
+      "Amina Khan",
+    );
     expect((await doctorAppointments(doctorId))[0]).toMatchObject({
       awaitsPayment: false,
       hasReport: true,

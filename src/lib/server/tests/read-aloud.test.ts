@@ -5,7 +5,7 @@ import type { QuestionVoice } from "@/packages/speech";
 import { grantConsent } from "../consent";
 import { answerFollowUp, startIntake } from "../intake";
 import { readAloud } from "../read-aloud";
-import { aPatient } from "./fixtures";
+import { aPatient, stopTheClock } from "./fixtures";
 
 const DENTIST = SPECIALTY_QUESTIONS.find((set) => set.specialty === "Dentist")!.questions;
 
@@ -136,6 +136,7 @@ describe("reading a question aloud", () => {
   });
 
   it("stops one patient from asking without end", async () => {
+    stopTheClock();
     const patientId = await aPatient();
     const voice = aVoice();
     const hear = () => readAloud(patientId, { locale: "en" }, voice);

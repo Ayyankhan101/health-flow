@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import {
   BLOCKED_DIAGNOSES,
   BLOCKED_DRUGS,
+  BLOCKED_NAMES,
   BANK_VERSION,
   CONTENT_REVIEW,
   EMERGENCY_COPY,
@@ -218,6 +219,21 @@ parts.push(
       `**Unverified note**\n${copyPerLocale(UNVERIFIED_NOTE)}`,
       `**Refusal to answer diagnosis/medicine questions**\n${copyPerLocale(NO_DIAGNOSIS_REPLY)}`,
     ].join("\n\n"),
+  ),
+);
+
+// --- Names a question must not use --------------------------------------------
+
+parts.push(
+  section(
+    "Names a doctor's own question must not use",
+    `A question that names one of these is refused, in the language it is written in. ⚠️ NOT reviewed. ` +
+      `Please check each name as a native speaker: is it right, is a common one missing, and does any of ` +
+      `them also mean something harmless?\n\n` +
+      `| English | Urdu | Roman Urdu | Pashto |\n| --- | --- | --- | --- |\n` +
+      BLOCKED_NAMES.map((row) =>
+        `| ${[row.en, row.ur, row.roman_ur, row.ps].map((names) => md(names.join(", "))).join(" | ")} |`,
+      ).join("\n"),
   ),
 );
 

@@ -31,6 +31,21 @@ describe("what is wrong with a doctor's question", () => {
     );
   });
 
+  it("refuses an illness that is named in one language only, whichever it is", () => {
+    const named = {
+      en: "Do you have diabetes?",
+      ur: "کیا آپ کو شوگر ہے؟",
+      roman_ur: "Kya aap ko sugar hai?",
+      ps: "ایا تاسو د شکرې ناروغي لرئ؟",
+    };
+    for (const locale of ["en", "ur", "roman_ur", "ps"] as const) {
+      expect(questionProblem({ ...SMOKE, [locale]: named[locale] })).toEqual({
+        locale,
+        code: "question_names_illness",
+      });
+    }
+  });
+
   it("reads anything but a text as missing", () => {
     for (const value of [undefined, null, 5, ["a"], { a: 1 }]) {
       expect(textProblem(value, "en")).toBe("question_language_missing");

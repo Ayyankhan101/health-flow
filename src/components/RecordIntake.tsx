@@ -20,11 +20,13 @@ export default function RecordIntake({
   entry,
   locale,
   readOnly = false,
+  onRemoved,
 }: {
   entry: Entry;
   locale: Locale;
   /** All the words, and no buttons that open, continue or remove it. */
   readOnly?: boolean;
+  onRemoved?: (submissionId: string) => void;
 }) {
   const t = translator(locale);
   // Saved answers count as sent once any appointment has held them, but not while the
@@ -91,6 +93,7 @@ export default function RecordIntake({
               ask={t("removeDraftAsk")}
               className="btn danger"
               locale={locale}
+              onDone={onRemoved && (() => onRemoved(entry.submissionId))}
             >
               {t("removeDraft")}
             </ActionButton>

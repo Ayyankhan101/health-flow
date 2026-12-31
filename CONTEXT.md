@@ -84,7 +84,7 @@ _Avoid_: Revision, override
 A report item whose supporting utterance could not be confirmed. Displayed separately and never counted as reported history.
 
 **Consent record**:
-The patient's recorded permission for AI processing and for sharing their report with the doctor they book, tied to a consent text version and a time. It can be withdrawn. No utterance exists without one.
+The patient's recorded permission for AI processing by the outside companies the text names, and for sharing their report with the doctor they book, tied to a consent text version, the language they read and a time. It can be withdrawn. A new text version needs a new one. No utterance exists without one.
 _Avoid_: Agreement, opt-in
 
 **Red flag**:
@@ -119,7 +119,7 @@ Medicines a doctor writes for one appointment. Never produced or suggested by th
 _Avoid_: Recommendation
 
 **Health record**:
-The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake the patient has not removed, and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. The patient reads it newest first on the health records page. On their profile they open the whole of it by typing their password again: from the day of the account until that moment, oldest first, to read or print. A doctor sees only the completed part: their own visits with that patient, and other doctors' visits from the booking until their own appointment ends, while the patient's consent stands.
+The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake the patient has not removed, and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. The patient types their password again each time they open it. On the health records page it is newest first, with the coming visits and the buttons to continue or remove answers. On their profile it runs from the day of the account until that moment, oldest first, to read or print. A doctor sees only the completed part: their own visits with that patient, and other doctors' visits from the booking until their own appointment ends, while the patient's consent stands.
 _Avoid_: Chart, EMR, medical log
 
 **Verified contact**:

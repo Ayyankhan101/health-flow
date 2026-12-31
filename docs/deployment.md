@@ -97,7 +97,7 @@ time the service starts cold, and each needs about 4 GB of memory. That is more
 than a Hobby function has and at the edge of a Pro one, so expect timeouts or
 out-of-memory errors. With `SPEECH_PROVIDER=fake` the service can stay deployed
 and unused, and the app works normally. For real voice input without this risk
-use `SPEECH_PROVIDER=elevenlabs` with `ELEVENLABS_API_KEY`.
+use `SPEECH_PROVIDER=azure` with its key and endpoint.
 
 ## Demo data on the live site
 
@@ -183,6 +183,13 @@ It runs only with `DATA_MODE=demo`, prints the address of the demo database firs
 stops when that database has no demo administrator. The coming visits are about ten days
 ahead of the day it runs; after that they are in the past. The Urdu, Roman Urdu and Pashto
 texts were not checked by a native speaker, nor the medical content by a doctor.
+
+### Open times of the demo doctors
+
+`scripts/demo-times.ts` keeps times to book open for the approved demo doctors: six on
+every one of the next 30 days that has none. The server runs it every night with
+`healthflow-demo-times.timer` (see `deploy/hostinger/README.md`). It writes only open
+times, only for accounts under `@demo.example.test`, and runs only with `DATA_MODE=demo`.
 
 While the site is in demo mode:
 
@@ -310,11 +317,11 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `DATA_MODE` | No | `real` (default when unset) or `demo`. Any other value stops the site. On Vercel it is set by `scripts/data-mode.sh`, not by hand. |
 | `DEMO_DATABASE_URL`, `DEMO_PHONE_ENCRYPTION_KEY`, `DEMO_SESSION_SECRET` | Only for demo mode | The demo database and its own two secrets. All three are needed when `DATA_MODE=demo`. See "Demo data on the live site". |
 | `COOKIE_SECURE` | No | `0` only when serving production over plain HTTP. |
-| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. `groq` also puts the patient's words into English for the doctor; without it the doctor reads the original. |
+| `LLM_PROVIDER` | No | `fake` (default), `anthropic`, `groq`, `ollama`, or a failover list. With its `*_API_KEY`. Production refuses `anthropic`, because the consent text does not name it (ADR 0021). `groq` also puts the patient's words into English for the doctor; without it the doctor reads the original. |
 | `VERIFICATION_DELIVERY` | No | Off when unset or `off`; any other unknown value stops the build. `screen` asks every new patient for a 6-digit code and shows that code on the verify page, for testing only. A real e-mail or SMS sender is not built yet. |
 | `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the demo payment page after the patient sends their answers; no money moves and no card is asked for. Turn it off before real patients use the site. Only appointments booked while it is on need paying for. |
 | `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
-| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). Only `azure`, with an endpoint of the form `https://REGION.api.cognitive.microsoft.com`, also reads the questions aloud. `fake`, when it is set and not only the default, shows the same controls but plays about four seconds of silence, for development and tests. Otherwise the page shows no controls for that. |
+| `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). Only `azure`, with an endpoint of the form `https://REGION.api.cognitive.microsoft.com`, also reads the questions aloud. `fake`, when it is set and not only the default, shows the same controls but plays about four seconds of silence, for development and tests. Otherwise the page shows no controls for that. Production refuses `elevenlabs`, because the consent text does not name it (ADR 0021). |
 | `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
 | `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |

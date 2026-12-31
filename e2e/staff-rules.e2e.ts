@@ -11,7 +11,16 @@ import { freeSlots } from "@/lib/server/doctors";
 import { payForVisit } from "@/lib/server/payment";
 import { updatePatientProfile } from "@/lib/server/profile";
 import { reviewReport } from "@/lib/server/review";
-import { PASSWORD, aDoctor, aVisit, anAdmin, signIn, t } from "./fixtures";
+import {
+  PASSWORD,
+  aDoctor,
+  aVisit,
+  anAdmin,
+  openRecords,
+  registerAndVerify,
+  signIn,
+  t,
+} from "./fixtures";
 
 // Complete enough that the interview asks nothing more.
 const WORDS =
@@ -244,7 +253,7 @@ test("a doctor reads in English what a patient wrote in Urdu", async ({ page }) 
   await page.context().clearCookies();
   await signIn(page, visit.email);
   await expect(page).not.toHaveURL(/signin/);
-  await page.goto("/records");
+  await openRecords(page);
   await expect(page.locator("body")).toContainText(words);
   await expect(page.getByText("Stand-in translation")).toHaveCount(0);
 });
@@ -290,9 +299,72 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await page.context().clearCookies();
   await signIn(page, visit.email);
   await expect(page).not.toHaveURL(/signin/);
-  await page.goto("/records");
+  await openRecords(page);
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
+});
+
+test("the health records page shows nothing before the password", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, WORDS);
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/signin/);
+
+  // What the server sends, not only what is on the screen.
+  const sent = await (await page.request.get("/records")).text();
+  expect(sent).toContain(t("recordsPassword"));
+  for (const kept of ["ZQSYMPTOM", doctor.name, t("logAccountCreated")]) {
+    expect(sent).not.toContain(kept);
+  }
+
+  await page.goto("/records");
+  const locked = async () => {
+    await expect(page.getByLabel(t("password"))).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("ZQSYMPTOM");
+  };
+  await page.getByLabel(t("password")).fill("not-the-password");
+  await page.getByRole("button", { name: t("recordsOpen") }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    errorText("en", "wrong_password"),
+  );
+  await locked();
+
+  await openRecords(page);
+  await expect(page.getByRole("heading", { name: t("navRecords") })).toBeFocused();
+  // The visit is still to come, and is on the list all the same.
+  await expect(page.getByRole("heading", { name: doctor.name })).toBeVisible();
+  await expect(page.locator("main")).toContainText("ZQSYMPTOM");
+
+  await page.getByRole("button", { name: t("close") }).click();
+  await locked();
+
+  // Going to another page and back asks again.
+  await openRecords(page);
+  await page.getByRole("link", { name: t("openAnswers") }).click();
+  await expect(page).toHaveURL(/\/report\//);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/records$/);
+  await locked();
+});
+
+test("a patient removes a draft from the opened health records", async ({ page }) => {
+  const patientId = await registerAndVerify(page);
+  await page.goto("/intake");
+  await page.getByRole("checkbox", { name: t("consentLabel") }).check();
+  await page.getByRole("textbox", { name: t("ownWords") }).fill("ZQDRAFT cough");
+  await page.getByRole("button", { name: t("continue") }).click();
+  await expect(page.locator("#follow-up-answer")).toBeVisible();
+
+  await openRecords(page);
+  await expect(page.locator("main")).toContainText("ZQDRAFT");
+  await confirm(page, page.locator("main"), t("removeDraft"), t("removeDraftAsk"));
+  // The list stays open, without the password a second time.
+  await expect(page.locator("main")).not.toContainText("ZQDRAFT");
+  await expect(page.getByText(t("logAccountCreated"))).toBeVisible();
+  await expect(page.getByText(t("noRecords"))).toBeVisible();
+  expect(
+    await db.$count(symptomSubmission, eq(symptomSubmission.patientId, patientId)),
+  ).toBe(0);
 });
 
 test("a patient opens their whole record on their profile with their password", async ({

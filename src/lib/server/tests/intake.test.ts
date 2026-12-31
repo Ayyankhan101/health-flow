@@ -6,7 +6,7 @@ import type { LlmProvider } from "@/packages/llm";
 import { grantConsent, withdrawConsent } from "../consent";
 import { answerFollowUp, currentDraft, startIntake, transcribeClip } from "../intake";
 import { patientReport, saveReport } from "../reports";
-import { aPatient } from "./fixtures";
+import { aPatient, stopTheClock } from "./fixtures";
 
 const DESCRIPTION = "I have a headache for 3 days. I am taking Panadol.";
 
@@ -98,6 +98,58 @@ describe("voice", () => {
       vi.unstubAllEnvs();
       log.mockRestore();
     }
+  });
+
+  it("takes sixty recordings a day from one patient, then asks them to type", async () => {
+    stopTheClock();
+    const patientId = await aConsentingPatient();
+    const speech = hears("headache");
+    const midday = new Date("2027-01-05T12:00:00+05:00").getTime();
+    for (let made = 0; made < 60; made += 1) {
+      // Twenty a minute is a limit of its own.
+      vi.setSystemTime(midday + Math.floor(made / 20) * 60_000);
+      await transcribeClip(patientId, clip, speech);
+    }
+    vi.setSystemTime(midday + 10 * 60_000);
+    await expect(transcribeClip(patientId, clip, speech)).rejects.toMatchObject({
+      code: "voice_limit",
+      status: 429,
+    });
+    expect(speech.transcribe).toHaveBeenCalledTimes(60);
+    expect(await transcribeClip(await aConsentingPatient(), clip, speech)).toEqual({
+      text: "headache",
+    });
+
+    vi.setSystemTime(midday + 24 * 60 * 60_000);
+    expect(await transcribeClip(patientId, clip, speech)).toEqual({ text: "headache" });
+  });
+
+  it("does not count a recording that the company could not read", async () => {
+    stopTheClock();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const patientId = await aConsentingPatient();
+    const down = {
+      id: "down",
+      transcribe: async () => {
+        throw new Error("vendor down");
+      },
+    };
+    const midday = new Date("2027-01-05T12:00:00+05:00").getTime();
+    try {
+      for (let made = 0; made < 60; made += 1) {
+        vi.setSystemTime(midday + Math.floor(made / 20) * 60_000);
+        await expect(transcribeClip(patientId, clip, down)).rejects.toMatchObject({
+          code: "transcribe_failed",
+          status: 502,
+        });
+      }
+    } finally {
+      log.mockRestore();
+    }
+    vi.setSystemTime(midday + 10 * 60_000);
+    expect(await transcribeClip(patientId, clip, hears("headache"))).toEqual({
+      text: "headache",
+    });
   });
 
   it("says so when nothing was heard", async () => {
@@ -290,6 +342,7 @@ describe("the report", () => {
 
 describe("the limit on how often the AI is asked", () => {
   it("tells the patient to try again in a few minutes, not in a minute", async () => {
+    stopTheClock();
     const patientId = await aConsentingPatient();
     // The window is ten minutes long, and this patient has used all of it.
     const windowStart = new Date(Math.floor(Date.now() / 600_000) * 600_000);

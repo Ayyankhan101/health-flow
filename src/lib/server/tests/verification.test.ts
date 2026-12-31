@@ -9,7 +9,7 @@ import { grantConsent } from "../consent";
 import { updatePatientProfile } from "../profile";
 import { startIntake } from "../intake";
 import { confirmVerification, issueVerification, verificationOn } from "../verification";
-import { aSlot, anApprovedDoctor, PASSWORD } from "./fixtures";
+import { aSlot, anApprovedDoctor, PASSWORD, stopTheClock } from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -102,6 +102,7 @@ describe("verifying a contact", () => {
   });
 
   it("limits how many codes can be requested", async () => {
+    stopTheClock();
     const patientId = await anUnverifiedPatient();
     for (let i = 0; i < 5; i += 1) await issueVerification(patientId);
     await expect(issueVerification(patientId)).rejects.toMatchObject({

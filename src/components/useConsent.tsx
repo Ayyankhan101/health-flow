@@ -16,6 +16,7 @@ export function useConsent(
 ) {
   const [agreed, setAgreed] = useState(given);
   const [granted, setGranted] = useState(given);
+  const text = translator(locale)("consentLabel");
 
   /** Records the permission when the box is ticked. False when it is still missing. */
   async function ensure(): Promise<boolean> {
@@ -24,7 +25,7 @@ export function useConsent(
       onProblem(errorText(locale, "consent_required"));
       return false;
     }
-    const result = await send("/api/consent", {});
+    const result = await send("/api/consent", { text });
     if (result.ok) setGranted(true);
     else onProblem(errorText(locale, result.code));
     return result.ok;
@@ -44,7 +45,7 @@ export function useConsent(
         checked={agreed}
         onChange={(event) => setAgreed(event.target.checked)}
       />
-      <span>{translator(locale)("consentLabel")}</span>
+      <span>{text}</span>
     </label>
   );
 

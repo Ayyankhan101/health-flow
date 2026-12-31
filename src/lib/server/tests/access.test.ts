@@ -36,6 +36,7 @@ import * as wholeRecordRoute from "@/app/api/profile/record/route";
 import * as profileRoute from "@/app/api/profile/route";
 import * as reportRoute from "@/app/api/reports/[id]/route";
 import * as verificationRoute from "@/app/api/verification/route";
+import { errorText, translator } from "@/i18n/app";
 import { login } from "../accounts";
 import { adminAppointments, bookAppointment, doctorAppointments } from "../appointments";
 import {
@@ -506,6 +507,40 @@ describe("an administrator and clinical content", () => {
   });
 });
 
+type Page = (props: never) => Promise<unknown>;
+type Shown = { type?: unknown; props?: unknown };
+
+const loadPage = async (path: string) =>
+  (await import(/* @vite-ignore */ `../../../app/${path}page`)).default as Page;
+
+/** What a page puts on the screen for this person; it throws where the page refuses. */
+async function pageFor(token: string | null, path: string, id = "") {
+  session.token = token;
+  const page = await loadPage(path);
+  const shown = (await page({
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve({}),
+  } as never)) as Shown;
+  // One component deeper: each side of a visit is a component of its own.
+  if (typeof shown.type !== "function") return shown;
+  const inner = ["PatientVisitPage", "AwaitingPayment", "MissedVisit"];
+  if (!inner.includes(shown.type.name)) return shown;
+  return (await (shown.type as (props: unknown) => unknown)(shown.props)) as Shown;
+}
+
+/** What the page does for this person: shows itself, is not found, or redirects. */
+async function open(token: string | null, path: string, id = "") {
+  try {
+    await pageFor(token, path, id);
+    return "shown";
+  } catch (error) {
+    const digest = String((error as { digest?: string }).digest);
+    if (digest.includes("NEXT_REDIRECT")) return `to ${digest.split(";")[2]}`;
+    if (digest.includes("404")) return "not found";
+    throw error;
+  }
+}
+
 describe("a visit waiting for payment", () => {
   it("shows the doctor who and when, and no clinical content, until it is paid", async () => {
     vi.stubEnv("PAYMENT_PROVIDER", "fake");
@@ -562,6 +597,49 @@ describe("a visit waiting for payment", () => {
     await payForVisit(patient, visit.id);
     await expect(appointmentReport(doctor, visit.id)).resolves.toBeTruthy();
     await expect(patientHistory(doctor, patient)).resolves.toBeTruthy();
+  });
+
+  it("opens no page with clinical content to the doctor, and none to anybody else", async () => {
+    const world = await aWorld();
+    vi.stubEnv("PAYMENT_PROVIDER", "fake");
+    const patient = await aPatient("Patient C");
+    const { id, submissionId } = await aVisit(patient, world.doctorB, 0.1);
+    const { token } = world;
+    const own = await signIn(patient);
+    const visit = "appointments/[id]/";
+    const call = "appointments/[id]/call/";
+    const reads = () => db.$count(auditEvent);
+    const before = await reads();
+
+    const seen = JSON.stringify([
+      await pageFor(token.doctorB, visit, id),
+      await pageFor(token.doctorB, call, id),
+    ]);
+    expect(seen).toContain("Awaiting payment");
+    expect(seen).toContain(errorText("en", "payment_required"));
+    for (const hidden of ["ZQSYMPTOM", "Patient C", submissionId]) {
+      expect(seen, hidden).not.toContain(hidden);
+    }
+    expect(await open(token.doctorB, "patients/[id]/", patient)).toBe("not found");
+    // Nothing clinical was read, so there is nothing for the audit to say.
+    expect(await reads()).toBe(before);
+
+    for (const path of [visit, call]) {
+      expect(await open(token.patientB, path, id), path).toBe("not found");
+      expect(await open(token.doctorA, path, id), path).toBe("not found");
+      expect(await open(token.admin, path, id), path).toBe("to /admin");
+    }
+    expect(await open(token.patientB, "report/[id]/", submissionId)).toBe("not found");
+
+    // The person who has to pay gets the page to do it on.
+    expect(JSON.stringify(await pageFor(own, visit, id))).toContain(
+      translator("en")("payTitle"),
+    );
+
+    // The same page shows it all once the visit is paid for.
+    await payForVisit(patient, id);
+    const paid = JSON.stringify(await pageFor(token.doctorB, visit, id));
+    for (const shown of ["ZQSYMPTOM", "Patient C"]) expect(paid).toContain(shown);
   });
 });
 
@@ -742,32 +820,56 @@ describe("a report that moves to another visit", () => {
   });
 });
 
-describe("pages", () => {
-  type Page = (props: never) => Promise<unknown>;
-  const load = async (path: string) =>
-    (await import(/* @vite-ignore */ `../../../app/${path}page`)).default as Page;
+/** Every page that needs a signed-in person, and the address it is returned to. */
+const GUARDED_PAGES = [
+  "admin/",
+  "admin/appointments/",
+  "admin/doctors/",
+  "admin/patients/",
+  "appointments/",
+  "appointments/[id]/",
+  "appointments/[id]/call/",
+  "availability/",
+  "dashboard/",
+  "intake/",
+  "patients/",
+  "patients/[id]/",
+  "profile/",
+  "questions/",
+  "records/",
+  "report/[id]/",
+];
 
-  /** What the page does for this person: shows itself, is not found, or redirects. */
-  async function open(token: string, path: string, id = "") {
-    session.token = token;
-    const page = await load(path);
-    try {
-      let shown = (await page({
-        params: Promise.resolve({ id }),
-        searchParams: Promise.resolve({}),
-      } as never)) as { type?: unknown; props?: unknown };
-      // The patient's side of a visit is its own server component.
-      if (typeof shown.type === "function" && shown.type.name === "PatientVisitPage") {
-        shown = await (shown.type as (props: unknown) => Promise<never>)(shown.props);
-      }
-      return "shown";
-    } catch (error) {
-      const digest = String((error as { digest?: string }).digest);
-      if (digest.includes("NEXT_REDIRECT")) return `to ${digest.split(";")[2]}`;
-      if (digest.includes("404")) return "not found";
-      throw error;
+/** Open to anyone by design: the doctors, and the way in. */
+const PUBLIC_PAGES = [
+  "",
+  "doctors/",
+  "doctors/[id]/",
+  "join/",
+  "register/",
+  "signin/",
+  "verify/",
+];
+
+describe("pages", () => {
+  it("are all listed here, as guarded or as public", () => {
+    const found = readdirSync("src/app", { recursive: true, encoding: "utf8" })
+      .filter((file) => /(^|\/)page\.tsx$/.test(file))
+      .map((file) => file.replace(/page\.tsx$/, ""));
+    expect(found.sort()).toEqual([...GUARDED_PAGES, ...PUBLIC_PAGES].sort());
+  });
+
+  it("send a person who is not signed in to sign in, and back again afterwards", async () => {
+    const { live } = await aWorld();
+    for (const path of GUARDED_PAGES) {
+      const address = `/${path.replace("[id]", live.id).replace(/\/$/, "")}`;
+      expect(await open(null, path, live.id), path).toBe(
+        `to /signin?next=${encodeURIComponent(address)}`,
+      );
     }
-  }
+    // The code page has nothing to ask of a person it does not know.
+    expect(await open(null, "verify/")).toBe("to /signin");
+  });
 
   it("refuse the wrong person and the wrong role", async () => {
     const world = await aWorld();
@@ -800,6 +902,8 @@ describe("pages", () => {
       ["patients/", "admin", "", "to /admin", "patients"],
       ["availability/", "patientA", "", "to /", "availability"],
       ["availability/", "admin", "", "to /admin", "availability"],
+      ["questions/", "patientA", "", "to /", "questions"],
+      ["questions/", "admin", "", "to /admin", "questions"],
     ];
     for (const [path, who, id, expected] of cases) {
       expect(await open(token[who], path, id), `${who} ${path}`).toBe(expected);

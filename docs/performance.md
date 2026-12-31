@@ -21,28 +21,29 @@ What a server page lacks is an answer in the moment of the tap. Three rules cove
 
 ## Result (2026-12-31)
 
-A screen passes only when both LCP and load are under 3 s.
+A screen passes only when both LCP and load are under 3 s. The main content (LCP) shows within 1.7 s on every screen, network and language measured. Times are LCP / load in seconds, median of 3 runs.
 
-- **English:** all 23 screens measured pass on all three networks.
-- **Urdu:** the main content shows within 1.7 s everywhere. The load time fails on slow 4G for all five screens measured (3.4 to 3.6 s), and at 1 Mbps for the home page (3.4 s). What arrives last is the Urdu font. Until then the text shows in the phone's own font.
+| Screen                              | Fast 4G               | Slow 4G                   | 1 Mbps                | Downloaded |
+| ----------------------------------- | --------------------- | ------------------------- | --------------------- | ---------- |
+| Home `/`, English                   | 0.49 / 0.82           | 1.62 / 2.86               | 1.29 / 2.98           | 315 KB     |
+| Home `/`, Urdu                      | 0.51 / 0.84           | 1.62 / 2.90               | 1.30 / **3.20**       | 341 KB     |
+| `/records` and `/profile`, English  | 0.44–0.47 / 0.84–0.85 | 1.46–1.49 / **3.05–3.08** | 0.89–0.90 / 2.23–2.25 | 211–214 KB |
+| Other 19 English screens            | 0.44–0.48 / 0.74–0.80 | 1.45–1.48 / 2.57–2.76     | 0.79–0.92 / 2.03–2.24 | 197–213 KB |
+| Urdu `/doctors` and `/appointments` | 0.46–0.47 / 0.80      | 1.46–1.48 / 2.77          | 0.79–0.89 / 2.34      | 229–230 KB |
+| Urdu `/intake` and `/report/[id]`   | 0.45–0.47 / 0.85      | 1.47–1.48 / **3.07–3.08** | 0.87–0.89 / 2.41–2.46 | 237–239 KB |
 
-Times are LCP / load in seconds, median of 3 runs. The home page was measured once more after its hero picture was made smaller, with 5 runs in place of the script's 3.
+**What still fails:**
 
-| Screen                                                      | Fast 4G               | Slow 4G                   | 1 Mbps                | Downloaded |
-| ----------------------------------------------------------- | --------------------- | ------------------------- | --------------------- | ---------- |
-| Home `/`, English                                           | 0.49 / 0.83           | 1.64 / 2.80               | 1.29 / 2.56           | 311 KB     |
-| Home `/`, Urdu                                              | 0.49 / 1.00           | 1.64 / **3.61**           | 1.29 / **3.39**       | 361 KB     |
-| Other 22 English screens                                    | 0.45–0.47 / 0.75–0.80 | 1.44–1.46 / 2.59–2.74     | 0.84–0.89 / 1.97–2.15 | 193–209 KB |
-| Urdu `/doctors`, `/intake`, `/appointments`, `/report/[id]` | 0.46–0.47 / 0.91      | 1.46–1.47 / **3.35–3.39** | 0.84–0.86 / 2.38–2.49 | 249–259 KB |
+- **The screens at 3.05 to 3.08 s need one more round of script files.** The test server speaks HTTP/1.1, over which a browser fetches six files at a time. The live site speaks HTTP/2, which has no such limit. The same build behind a local HTTP/2 server, median of 5 runs: `/profile` 2.53 s, `/records` 2.49 s, Urdu `/intake` 2.67 s.
+- **The home page stays around 3 s.** Over HTTP/2 it takes 3.2 to 3.4 s on slow 4G and at 1 Mbps, in both languages, because its 14 small pictures then share the line with the scripts. That was measured with the demo doctors' photos, 340 to 366 KB in all. Most of those pictures are in the first screenful, so loading them later would only move the wait to where people look.
 
-The same screens on the same day, before the pictures and fonts were changed:
+The home page and the Urdu screens step by step, all measured on 2026-12-30 and 31:
 
-| Screen                   | Slow 4G                   | 1 Mbps                | Downloaded |
-| ------------------------ | ------------------------- | --------------------- | ---------- |
-| Home `/`, English        | **3.28 / 5.38**           | **5.16 / 5.82**       | 653 KB     |
-| Home `/`, Urdu           | **3.29 / 5.73**           | **5.69 / 6.49**       | 746 KB     |
-| Other 22 English screens | 1.46–1.56 / 2.64–2.76     | 0.82–0.92 / 2.05–2.26 | 202–219 KB |
-| Four other Urdu screens  | 1.48–1.50 / **3.92–3.94** | 0.82–0.84 / 2.91–2.97 | 302–312 KB |
+| Screen, slow 4G / 1 Mbps, load in s | Before                | Smaller pictures and fonts | Now                   |
+| ----------------------------------- | --------------------- | -------------------------- | --------------------- |
+| Home `/`, English                   | 5.38 / 5.82           | 2.80 / 2.56                | 2.86 / 2.98           |
+| Home `/`, Urdu                      | 5.73 / 6.49           | 3.61 / 3.39                | 2.90 / 3.20           |
+| Four other Urdu screens             | 3.92–3.94 / 2.91–2.97 | 3.35–3.39 / 2.38–2.49      | 2.77–3.08 / 2.34–2.46 |
 
 **The 1 Mbps passes depend on the delay assumed**, 150 ms here. With a longer delay they are narrow, and the Urdu ones may not hold.
 
@@ -61,14 +62,20 @@ Screens measured: `/`, `/doctors`, `/doctors/[id]`, `/signin`, `/register`, `/jo
 **Fonts.** Both come from our own server, so no other site learns who opens a page.
 
 - DM Sans, for Latin letters: `dm-sans-400.woff2` and `dm-sans-700.woff2`.
-- Noto Naskh Arabic, for Urdu and Pashto: one file for the weights 400 to 700, cut from Google's variable font (94 KB to 50 KB) with `pyftsubset`:
+- Noto Naskh Arabic, for Urdu and Pashto, in two files, both for the weights 400 to 700 and cut from Google's variable font (94 KB) with `pyftsubset`:
+  - `noto-naskh-urdu-pashto.woff2` (26 KB) has the letters, signs and digits of the two languages. `src/i18n/tests/font.test.ts` fails when a text of ours uses a letter it lacks.
+  - `noto-naskh-arabic.woff2` (50 KB) has the languages near them too. A browser fetches it only when such a letter is on the page, for example in a Sindhi name.
 
   ```bash
+  pyftsubset NotoNaskhArabic.ttf --flavor=woff2 --layout-features='*' --no-hinting \
+    --unicodes=U+0020,<the unicode-range of the small file in globals.css>
   pyftsubset NotoNaskhArabic.ttf --flavor=woff2 --layout-features='*' --no-hinting \
     --unicodes=U+0020-007E,U+00A0,U+00AB,U+00BB,U+0600-06FF,U+0750-077F,U+200B-200F,U+2010-2027,U+2030-203A,U+25CC,U+FDF2,U+FDFA-FDFC,U+FD3E-FD3F
   ```
 
-  It covers every letter of Urdu and Pashto. Rare letter forms that a person pastes from an old PDF show in the phone's own font.
+  Rare letter forms that a person pastes from an old PDF show in the phone's own font.
+
+**Every `@font-face` names its signs (`unicode-range`).** Without that the browser first waits for DM Sans to arrive, finds no Urdu letters in it, and only then asks for the Urdu font. That wait cost about 0.4 s on slow 4G.
 
 Starting the Urdu font earlier (`preload`) was tried and made the home page slower, because it competes with the hero picture.
 

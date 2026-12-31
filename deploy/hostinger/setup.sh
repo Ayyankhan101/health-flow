@@ -101,7 +101,8 @@ install -m 755 "$here/deploy.sh" /usr/local/sbin/healthflow-deploy
 install -m 755 "$here/backup.sh" /usr/local/sbin/healthflow-backup
 install -m 755 "$here/restore.sh" /usr/local/sbin/healthflow-restore
 install -m 644 "$here/healthflow.service" "$here/healthflow-backup.service" \
-  "$here/healthflow-backup.timer" /etc/systemd/system/
+  "$here/healthflow-backup.timer" "$here/healthflow-demo-times.service" \
+  "$here/healthflow-demo-times.timer" /etc/systemd/system/
 
 # The settings file is written once: its keys must never change under existing data.
 # NODE_ENV is in it because `npm run db:reset` empties a local database unless it is
@@ -171,7 +172,7 @@ systemctl daemon-reload
 systemctl enable healthflow.service
 # Picks up a newer Node when setup is run again.
 systemctl try-restart healthflow.service
-systemctl enable --now healthflow-backup.timer
+systemctl enable --now healthflow-backup.timer healthflow-demo-times.timer
 systemctl reload caddy
 
 echo

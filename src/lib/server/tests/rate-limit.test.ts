@@ -10,8 +10,10 @@ import {
   LOGIN_IP_LIMIT,
   takeRate,
 } from "../rate-limit";
+import { stopTheClock } from "./fixtures";
 
 beforeEach(async () => {
+  stopTheClock();
   await resetDatabase();
 });
 
