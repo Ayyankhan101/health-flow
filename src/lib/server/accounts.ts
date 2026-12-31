@@ -23,6 +23,7 @@ import {
 } from "@/packages/tenancy";
 import { appendAudit, appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
+import { clearRate, takeRate } from "./rate-limit";
 import { verificationOn } from "./verification";
 
 /**
@@ -51,6 +52,28 @@ export async function holdActivePatient(tx: Tx, patientId: string): Promise<void
     .where(eq(userAccount.id, patientId))
     .for("share");
   if (!account?.active) throw new AppError("account_disabled", 403);
+}
+
+/**
+ * A signed-in patient types their password again before their record opens. Everything
+ * that asks for it counts the wrong ones together.
+ */
+export async function assertOwnPassword(
+  patientId: string,
+  password: string,
+): Promise<void> {
+  const tries = `whole-record:${patientId}`;
+  await takeRate(tries, 10, 900);
+  const [account] = await db
+    .select({ passwordHash: userAccount.passwordHash })
+    .from(userAccount)
+    .where(and(eq(userAccount.id, patientId), eq(userAccount.role, "patient")));
+  if (!account) throw new AppError("not_found", 404);
+  if (!(await verifyPassword(password, account.passwordHash))) {
+    throw new AppError("wrong_password", 403);
+  }
+  // Opening is not remembered, so the patient may well open it many times.
+  await clearRate(tries);
 }
 
 export interface SessionUser {

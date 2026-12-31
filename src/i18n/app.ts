@@ -549,6 +549,18 @@ export const APP_COPY = {
     "Har line parhein. Ghalti ho to theek karein, phir bhej dein. Doctor aap ki aakhri bheji hui baat dekhega.",
     "هره کرښه ولولئ. غلطي وي نو سمه یې کړئ، بیا یې ولیږئ. ډاکټر به ستاسو وروستی لیږل شوی وویني.",
   ),
+  reportPassword: c(
+    "Your summary opens with your password. Type the password you sign in with.",
+    "آپ کا خلاصہ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
+    "Aap ka khulasa aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.",
+    "ستاسو لنډیز ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.",
+  ),
+  reportOpen: c(
+    "Show my summary",
+    "میرا خلاصہ دکھائیں",
+    "Mera khulasa dikhayein",
+    "زما لنډیز وښایاست",
+  ),
   missing: c("Missing", "موجود نہیں", "Maujood nahi", "نشته"),
   notSure: c(
     "Not sure, please check",
@@ -1038,6 +1050,12 @@ export const APP_COPY = {
     "یہ پاس ورڈ درست نہیں۔",
     "Ye password durust nahi.",
     "دا پټنوم سم نه دی.",
+  ),
+  err_password_needed: c(
+    "Open your summary again with your password.",
+    "اپنا خلاصہ دوبارہ اپنے پاس ورڈ سے کھولیں۔",
+    "Apna khulasa dobara apne password se kholein.",
+    "خپل لنډیز بیا په خپل پټنوم پرانیزئ.",
   ),
   err_account_disabled: c(
     "This account has been turned off.",

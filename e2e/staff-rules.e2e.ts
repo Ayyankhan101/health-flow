@@ -342,6 +342,9 @@ test("the health records page shows nothing before the password", async ({ page 
   await openRecords(page);
   await page.getByRole("link", { name: t("openAnswers") }).click();
   await expect(page).toHaveURL(/\/report\//);
+  // The password for the records does not open a summary on its own page.
+  await expect(page.getByText(t("reportPassword"))).toBeVisible();
+  await locked();
   await page.goBack();
   await expect(page).toHaveURL(/\/records$/);
   await locked();

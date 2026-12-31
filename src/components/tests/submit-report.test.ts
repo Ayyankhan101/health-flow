@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pageAfterSubmit, submitReport } from "../submit-report";
+import {
+  forgetHandedOver,
+  handedOver,
+  handOver,
+  pageAfterSubmit,
+  submitReport,
+} from "../submit-report";
 
 /** Answers each request in turn and keeps what was sent. */
 function server(...answers: { status?: number; body: unknown }[]) {
@@ -21,16 +27,23 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("saving the summary and sending it to the doctor", () => {
   it("saves it first, then gives it to the visit", async () => {
-    const calls = server({ body: { redFlag: null } }, { body: {} });
+    const calls = server({ body: { redFlag: null, pass: "next" } }, { body: {} });
     const result = await submitReport({
       submissionId: "s",
+      pass: "now",
       edits: { duration: "Two days" },
       knownWarning: null,
       appointmentId: "v",
     });
-    expect(result).toEqual({ ok: true, refused: null, warned: false });
+    expect(result).toEqual({
+      ok: true,
+      refused: null,
+      warned: false,
+      redFlag: null,
+      pass: "next",
+    });
     expect(calls).toEqual([
-      { url: "/api/reports/s", body: { edits: { duration: "Two days" } } },
+      { url: "/api/reports/s", body: { edits: { duration: "Two days" }, pass: "now" } },
       { url: "/api/appointments/v/attach", body: { submissionId: "s" } },
     ]);
   });
@@ -56,12 +69,37 @@ describe("saving the summary and sending it to the doctor", () => {
     );
     expect(
       await submitReport({ submissionId: "s", knownWarning: null, appointmentId: "v" }),
-    ).toEqual({ ok: true, refused: "too_late_to_add_report", warned: true });
+    ).toMatchObject({ ok: true, refused: "too_late_to_add_report", warned: true });
     // The one that was on the screen already is no news.
     server({ body: { redFlag: chest } }, { body: {} });
     expect(
       await submitReport({ submissionId: "s", knownWarning: chest, appointmentId: "v" }),
     ).toMatchObject({ warned: false });
+  });
+});
+
+describe("the summary that opens right after it is saved", () => {
+  const saved = { pass: "p", redFlag: chest };
+  afterEach(() => {
+    forgetHandedOver();
+    vi.useRealTimers();
+  });
+
+  it("opens without the password once, and only that one", () => {
+    handOver("s", saved);
+    expect(handedOver("other")).toBeNull();
+    // Reading it changes nothing: the page can be drawn more than once.
+    expect(handedOver("s")).toMatchObject(saved);
+    expect(handedOver("s")).toMatchObject(saved);
+    forgetHandedOver();
+    expect(handedOver("s")).toBeNull();
+  });
+
+  it("does not wait for a patient who went somewhere else", () => {
+    vi.useFakeTimers();
+    handOver("s", saved);
+    vi.advanceTimersByTime(61_000);
+    expect(handedOver("s")).toBeNull();
   });
 });
 

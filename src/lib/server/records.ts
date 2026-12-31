@@ -12,7 +12,7 @@ import {
 import { decryptString } from "@/lib/crypto";
 import type { English } from "@/lib/english";
 import { awaitsPayment } from "@/packages/payments";
-import { verifyPassword } from "@/packages/tenancy";
+import { assertOwnPassword } from "./accounts";
 import { callClosesAt } from "./appointments";
 import { appendAudit } from "./audit";
 import { activeConsent } from "./consent";
@@ -21,7 +21,6 @@ import { assertApprovedDoctor, isUuid } from "./doctors";
 import { canTranslate, englishOf } from "./english";
 import { AppError } from "./errors";
 import { getPatientProfile, type PatientProfile } from "./profile";
-import { clearRate, takeRate } from "./rate-limit";
 import { latestVersion, withoutCorrections, type ReportContent } from "./reports";
 
 export interface RecordEntry {
@@ -277,19 +276,7 @@ export async function wholeRecord(
   password: string,
   { now = new Date(), coming = false }: { now?: Date; coming?: boolean } = {},
 ): Promise<WholeRecord> {
-  const tries = `whole-record:${patientId}`;
-  await takeRate(tries, 10, 900);
-  const [account] = await db
-    .select({ passwordHash: userAccount.passwordHash })
-    .from(userAccount)
-    .where(and(eq(userAccount.id, patientId), eq(userAccount.role, "patient")));
-  if (!account) throw new AppError("not_found", 404);
-  if (!(await verifyPassword(password, account.passwordHash))) {
-    throw new AppError("wrong_password", 403);
-  }
-  // Opening is not remembered, so the patient may well open it many times.
-  await clearRate(tries);
-
+  await assertOwnPassword(patientId, password);
   const { fullName, dateOfBirth, knownConditions } = await getPatientProfile(patientId);
   const record = await healthRecord(patientId);
   return {

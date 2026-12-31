@@ -249,6 +249,8 @@ describe("the finished summary", () => {
         content: summary,
         holder: nobody,
         consented: true,
+        pass: "pass",
+        onSaved: () => {},
         locale: "en",
         ...props,
       }),

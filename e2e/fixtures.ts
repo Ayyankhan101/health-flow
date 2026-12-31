@@ -186,3 +186,11 @@ export async function openRecords(page: Page) {
   await page.getByRole("button", { name: t("recordsOpen") }).click();
   await expect(page.getByText(t("logAccountCreated"))).toBeVisible();
 }
+
+/** Types the password on the page of a saved summary, which asks each time it opens. */
+export async function openSummary(page: Page) {
+  await page.getByLabel(t("password")).fill(PASSWORD);
+  await page.getByRole("button", { name: t("reportOpen") }).click();
+  await expect(page.getByRole("heading", { name: t("summaryTitle") })).toBeFocused();
+  await expect(page.locator(".summary")).toBeVisible();
+}

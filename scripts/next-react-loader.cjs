@@ -8,7 +8,9 @@
  * are the same lines: go back to the element before looking at it again.
  *
  * A Next with another copy of React stops the build here. If e2e/react.e2e.ts passes
- * without this file, remove it together with the rule in next.config.ts.
+ * without this file, remove it together with the rule in next.config.ts. Expect that with
+ * Next 16: its default builder, Turbopack, does not use webpack rules at all, so run that
+ * test after the upgrade. After a change to this file, delete .next/cache before you build.
  */
 const AGAIN = /(resetHooksOnUnwind\((\w+)\);)(\s*default:)/g;
 

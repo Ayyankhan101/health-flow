@@ -10,7 +10,7 @@ import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import Link from "./Link";
-import { pageAfterSubmit, submitReport } from "./submit-report";
+import { pageAfterSubmit, submitReport, type Saved } from "./submit-report";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
 
@@ -30,6 +30,8 @@ export default function PatientReport({
   holder,
   sendTo = null,
   consented,
+  pass,
+  onSaved,
   locale,
 }: {
   submissionId: string;
@@ -41,6 +43,10 @@ export default function PatientReport({
   /** The visit that is waiting for this summary. */
   sendTo?: BookedAppointment | null;
   consented: boolean;
+  /** Shows that the patient gave their password for this report. */
+  pass: string;
+  /** Saved, and the patient stays here: the page has to show it as it is now. */
+  onSaved: (saved: Saved) => void;
   locale: Locale;
 }) {
   const t = translator(locale);
@@ -102,6 +108,7 @@ export default function PatientReport({
     const visit = sendTo?.id ?? null;
     const result = await submitReport({
       submissionId,
+      pass,
       edits: changes,
       knownWarning: content.redFlag,
       appointmentId: visit,
@@ -119,7 +126,7 @@ export default function PatientReport({
     if (result.refused) setProblem(errorText(locale, result.refused));
     setBusy(false);
     setSaved(true);
-    router.refresh();
+    onSaved(result);
     // The last check raised a warning. It is shown on top of this page.
     if (result.warned) window.scrollTo({ top: 0 });
   }

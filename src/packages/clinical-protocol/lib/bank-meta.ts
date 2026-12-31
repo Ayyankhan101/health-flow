@@ -48,7 +48,7 @@ export const CONTENT_REVIEW: {
     "doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. " +
     "The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day " +
     "(giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, " +
-    "recordsOpen) are UNREVIEWED in all four locales. " +
+    "recordsOpen, reportPassword, reportOpen, err_password_needed) are UNREVIEWED in all four locales. " +
     "The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) " +
     "are UNREVIEWED in all four locales.",
 };

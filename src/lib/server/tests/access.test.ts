@@ -35,6 +35,7 @@ import * as transcribeRoute from "@/app/api/intake/transcribe/route";
 import * as notificationsRoute from "@/app/api/notifications/route";
 import * as wholeRecordRoute from "@/app/api/profile/record/route";
 import * as profileRoute from "@/app/api/profile/route";
+import * as openReportRoute from "@/app/api/reports/[id]/open/route";
 import * as reportRoute from "@/app/api/reports/[id]/route";
 import * as verificationRoute from "@/app/api/verification/route";
 import { errorText, translator } from "@/i18n/app";
@@ -238,6 +239,7 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["profile", "DELETE", profileRoute.DELETE, {}, ["patient"]],
   ["profile/record", "POST", wholeRecordRoute.POST, {}, ["patient"]],
   ["reports/[id]", "POST", reportRoute.POST, {}, ["patient"]],
+  ["reports/[id]/open", "POST", openReportRoute.POST, {}, ["patient"]],
   ["verification", "POST", verificationRoute.POST, {}, ["patient"]],
 ];
 
@@ -351,6 +353,12 @@ describe("patient against patient", () => {
         },
       ),
       report: await call(stranger, reportRoute.POST, { id: live.submissionId }, {}),
+      openReport: await call(
+        stranger,
+        openReportRoute.POST,
+        { id: live.submissionId },
+        { password: PASSWORD },
+      ),
       answer: await call(
         stranger,
         answerRoute.POST,

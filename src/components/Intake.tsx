@@ -23,7 +23,7 @@ import Link, { LoadingBar } from "./Link";
 import ReadAloud, { useReadAloud } from "./ReadAloud";
 import RedFlagNotice from "./RedFlagNotice";
 import { send } from "./request";
-import { pageAfterSubmit, submitReport } from "./submit-report";
+import { handOver, pageAfterSubmit, submitReport } from "./submit-report";
 import { useChange } from "./useChange";
 import { useConsent } from "./useConsent";
 import VoiceInput, { useVoice } from "./VoiceInput";
@@ -241,7 +241,14 @@ export default function Intake({
     });
     if (result.ok) {
       // In place of this page, whose draft is closed now.
-      router.replace(pageAfterSubmit(draft.submissionId, visit, result));
+      const next = pageAfterSubmit(draft.submissionId, visit, result);
+      if (next.startsWith("/report/")) handOver(draft.submissionId, result);
+      router.replace(next);
+      return;
+    }
+    if (result.code === "password_needed") {
+      // Saved already, by an earlier try whose answer got lost or in another tab.
+      router.replace(`/report/${draft.submissionId}?appointment=${visit ?? "none"}`);
       return;
     }
     setBusy(false);
