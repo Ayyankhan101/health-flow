@@ -2,6 +2,7 @@ import { and, asc, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { callSignal, userAccount, type CallSignalKind, type Role } from "@/db/schema";
 import { awaitsPayment } from "@/packages/payments";
+import { iceServers, type IceServer } from "@/packages/relay";
 import { holdPatient } from "./accounts";
 import { callClosesAt, callOpensAt, findAppointment } from "./appointments";
 import { appendAuditTx } from "./audit";
@@ -13,34 +14,6 @@ const MAX_PAYLOAD = 64_000;
 const KINDS: readonly CallSignalKind[] = ["join", "offer", "answer", "ice", "leave"];
 
 type Actor = { id: string; role: Role };
-
-export interface IceServer {
-  urls: string[];
-  username?: string;
-  credential?: string;
-}
-
-/**
- * Without a TURN server a call only connects when both networks allow a direct
- * path, so production must set TURN_URLS.
- */
-export function iceServers(
-  env: Record<string, string | undefined> = process.env,
-): IceServer[] {
-  const list = (value?: string) =>
-    (value ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-  const stun = list(env.STUN_URLS);
-  const turn = list(env.TURN_URLS);
-  return [
-    ...(stun.length > 0 ? [{ urls: stun }] : []),
-    ...(turn.length > 0
-      ? [{ urls: turn, username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL }]
-      : []),
-  ];
-}
 
 /** Checked on joining and on every signal: two parties, at the booked time. */
 async function openCall(actor: Actor, appointmentId: string, now: Date) {
@@ -79,16 +52,16 @@ export async function callAccess(
     appointmentId: row.id,
     startsAt: row.startsAt,
     peerName: peer.fullName,
-    iceServers: iceServers(),
   };
 }
 
+/** Passes a signal on. Who joins also gets the servers for the call, with a login. */
 export async function sendSignal(
   actor: Actor,
   appointmentId: string,
   input: { kind: string; payload?: unknown },
   now: Date = new Date(),
-): Promise<{ id: number }> {
+): Promise<{ id: number; iceServers?: IceServer[] }> {
   const visit = (await openCall(actor, appointmentId, now)).row;
   const kind = input.kind as CallSignalKind;
   const payload = (input.payload ?? {}) as Record<string, unknown>;
@@ -99,8 +72,16 @@ export async function sendSignal(
   ) {
     throw new AppError("invalid_signal");
   }
-  const limit = await consumeRateLimit(`signal:${actor.id}`, 600, 60);
+  const joining = kind === "join";
+  // A join asks another company for a login, so nobody may press without end.
+  const limit = await consumeRateLimit(
+    `${joining ? "join" : "signal"}:${actor.id}`,
+    joining ? 10 : 600,
+    60,
+  );
   if (!limit.allowed) throw new AppError("rate_limited", 429);
+  // Before the transaction, which would hold the patient's row while it waits.
+  const servers = joining ? { iceServers: await iceServers() } : {};
 
   return db.transaction(async (tx) => {
     await holdPatient(tx, visit.patientId);
@@ -108,7 +89,7 @@ export async function sendSignal(
       .insert(callSignal)
       .values({ appointmentId, senderId: actor.id, kind, payload })
       .returning({ id: callSignal.id });
-    if (kind === "join") {
+    if (joining) {
       await appendAuditTx(tx, {
         actorType: actor.role,
         actorId: actor.id,
@@ -117,7 +98,7 @@ export async function sendSignal(
         subjectId: appointmentId,
       });
     }
-    return { id: row!.id };
+    return { id: row!.id, ...servers };
   });
 }
 
@@ -128,7 +109,7 @@ export async function readSignals(
   after: number,
   now: Date = new Date(),
 ) {
-  await callAccess(actor, appointmentId, now);
+  await openCall(actor, appointmentId, now);
   return db
     .select({ id: callSignal.id, kind: callSignal.kind, payload: callSignal.payload })
     .from(callSignal)

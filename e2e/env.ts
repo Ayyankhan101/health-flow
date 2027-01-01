@@ -31,6 +31,10 @@ Object.assign(process.env, {
   SPEECH_PROVIDER: "fake",
   VERIFICATION_DELIVERY: "screen",
   PAYMENT_PROVIDER: "fake",
+  // No test asks another company for anything.
+  CLOUDFLARE_TURN_KEY_ID: "",
+  CLOUDFLARE_TURN_API_TOKEN: "",
+  DEMO_CALL_ANYTIME: "",
 });
 process.env.E2E_SESSION_SECRET ??= randomBytes(48).toString("base64");
 process.env.E2E_ENCRYPTION_KEY ??= randomBytes(48).toString("base64");

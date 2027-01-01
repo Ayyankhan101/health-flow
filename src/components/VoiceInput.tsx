@@ -97,7 +97,7 @@ export function useVoice(
           },
           "POST",
           // Missing before Safari 16 and Chrome 103: those wait without a limit.
-          AbortSignal.timeout?.(MAX_TRANSCRIBE_MS),
+          { signal: AbortSignal.timeout?.(MAX_TRANSCRIBE_MS) },
         );
         if (dropped()) return;
         if (!result.ok) {

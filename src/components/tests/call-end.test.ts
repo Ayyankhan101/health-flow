@@ -44,4 +44,16 @@ describe("a camera or microphone that cannot be used", () => {
     );
     expect(mediaProblem(new Error("x"), locale)).toBe(translator(locale)("noMedia"));
   });
+
+  // The browser inside another app often has no camera access at all.
+  it.each(LOCALES)("names a browser that can make calls (%s)", (locale) => {
+    const text = mediaProblem(new TypeError("undefined is not an object"), locale);
+    expect(text).toContain("Chrome");
+    expect(text).toContain("Safari");
+  });
+
+  it.each(LOCALES)("names the button to press when a call fails (%s)", (locale) => {
+    const t = translator(locale);
+    expect(t("callFailed")).toContain(t("tryAgain"));
+  });
 });

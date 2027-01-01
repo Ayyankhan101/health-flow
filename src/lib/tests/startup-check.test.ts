@@ -50,6 +50,12 @@ describe("what production needs before it starts", () => {
     expect(problems({ SPEECH_PROVIDER: "elevenlabs" })).toContain("SPEECH_PROVIDER");
   });
 
+  it("refuses a relay for the calls that is only half set up", () => {
+    const half = { ...GOOD, CLOUDFLARE_TURN_KEY_ID: "key-1" };
+    expect(productionProblems(half)).toEqual(["CLOUDFLARE_TURN_API_TOKEN is not set"]);
+    expect(productionProblems({ ...half, CLOUDFLARE_TURN_API_TOKEN: "t" })).toEqual([]);
+  });
+
   it("refuses calls at any time outside the demo", () => {
     expect(problems({ DEMO_CALL_ANYTIME: "1" })).toContain("DEMO_CALL_ANYTIME");
     expect(problems({ DEMO_CALL_ANYTIME: "" })).toBe("");

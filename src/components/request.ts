@@ -7,14 +7,14 @@ export async function send<T = unknown>(
   url: string,
   body?: unknown,
   method: "GET" | "POST" | "PUT" | "DELETE" = "POST",
-  signal?: AbortSignal,
+  options?: Pick<RequestInit, "signal" | "keepalive">,
 ): Promise<Result<T>> {
   try {
     const response = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
+      ...options,
     });
     // Every route answers in JSON, so one that cannot be read broke off on the way.
     if (response.ok) return { ok: true, data: (await response.json()) as T };
