@@ -50,7 +50,9 @@ export const CONTENT_REVIEW: {
     "(giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, " +
     "recordsOpen, reportPassword, reportOpen, err_password_needed) are UNREVIEWED in all four locales. " +
     "The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) " +
-    "are UNREVIEWED in all four locales.",
+    "are UNREVIEWED in all four locales. " +
+    "On 2027-01-01 the product name in three strings (notEmergencyService, consentLabel, testModeNote) changed to " +
+    "Shifa Flow in all four locales. No other word of them changed.",
 };
 
 interface SpecialtyReview {

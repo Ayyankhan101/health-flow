@@ -51,10 +51,10 @@ export const APP_COPY = {
   ),
   close: c("Close", "بند کریں", "Band karein", "تړل"),
   notEmergencyService: c(
-    "HealthFlow is not an emergency service.",
-    "HealthFlow ہنگامی سروس نہیں ہے۔",
-    "HealthFlow emergency service nahi hai.",
-    "HealthFlow بیړنی خدمت نه دی.",
+    "Shifa Flow is not an emergency service.",
+    "Shifa Flow ہنگامی سروس نہیں ہے۔",
+    "Shifa Flow emergency service nahi hai.",
+    "Shifa Flow بیړنی خدمت نه دی.",
   ),
   // Shown on every page while DATA_MODE=demo.
   demoBanner: c(
@@ -360,10 +360,10 @@ export const APP_COPY = {
     "مایکروفون نشته. مهرباني وکړئ ولیکئ.",
   ),
   consentLabel: c(
-    "I agree that HealthFlow may use AI to organise what I write or say into a report and to translate it. For this, my words and voice recordings go to outside companies: Microsoft Azure and Groq. HealthFlow may share the report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
-    "میں متفق ہوں کہ HealthFlow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے اور اس کا ترجمہ کرے۔ اس کے لیے میری باتیں اور آواز کی ریکارڈنگ باہر کی کمپنیوں Microsoft Azure اور Groq کو بھیجی جاتی ہیں۔ HealthFlow وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھا سکتا ہے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھا سکتا ہے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
-    "Main razi hoon ke HealthFlow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de aur us ka tarjuma kare. Is ke liye meri baatein aur awaaz ki recordings bahar ki companies Microsoft Azure aur Groq ko bheji jati hain. HealthFlow wo report mere chune hue doctor ko dikha sakta hai, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikha sakta hai. Main apne profile se ye razamandi wapas le sakta hoon.",
-    "زه منم چې HealthFlow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي او ویې ژباړي. د دې لپاره زما خبرې او د غږ ثبتونه بهرنیو شرکتونو Microsoft Azure او Groq ته لېږل کېږي. HealthFlow کولی شي هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
+    "I agree that Shifa Flow may use AI to organise what I write or say into a report and to translate it. For this, my words and voice recordings go to outside companies: Microsoft Azure and Groq. Shifa Flow may share the report with the doctor I book, and show my earlier reports, visits, prescriptions and doctors' notes to any doctor I book later. I can withdraw this in my profile.",
+    "میں متفق ہوں کہ Shifa Flow میری لکھی یا کہی ہوئی بات کو اے آئی کی مدد سے رپورٹ میں ترتیب دے اور اس کا ترجمہ کرے۔ اس کے لیے میری باتیں اور آواز کی ریکارڈنگ باہر کی کمپنیوں Microsoft Azure اور Groq کو بھیجی جاتی ہیں۔ Shifa Flow وہ رپورٹ میرے منتخب کردہ ڈاکٹر کو دکھا سکتا ہے، اور میری پچھلی رپورٹس، ملاقاتیں، نسخے اور ڈاکٹروں کے نوٹس بعد میں میرے منتخب کردہ ڈاکٹر کو بھی دکھا سکتا ہے۔ میں اپنے پروفائل سے یہ رضامندی واپس لے سکتا ہوں۔",
+    "Main razi hoon ke Shifa Flow meri likhi ya kahi baat ko AI ki madad se report mein tarteeb de aur us ka tarjuma kare. Is ke liye meri baatein aur awaaz ki recordings bahar ki companies Microsoft Azure aur Groq ko bheji jati hain. Shifa Flow wo report mere chune hue doctor ko dikha sakta hai, aur meri pichli reports, mulaqatein, nuskhe aur doctors ke notes baad mein mere chune hue doctor ko bhi dikha sakta hai. Main apne profile se ye razamandi wapas le sakta hoon.",
+    "زه منم چې Shifa Flow زما لیکلې یا ویلې خبرې د AI په مرسته په راپور کې ترتیب کړي او ویې ژباړي. د دې لپاره زما خبرې او د غږ ثبتونه بهرنیو شرکتونو Microsoft Azure او Groq ته لېږل کېږي. Shifa Flow کولی شي هغه راپور زما ټاکلي ډاکټر ته وښيي، او زما پخواني راپورونه، لیدنې، نسخې او د ډاکټرانو یادښتونه وروسته ټاکل شوي ډاکټر ته هم وښيي. زه دا رضایت له خپل پروفایل څخه بېرته اخیستلی شم.",
   ),
   continue: c("Continue", "آگے بڑھیں", "Aage barhein", "دوام ورکړئ"),
   working: c(
@@ -1320,10 +1320,10 @@ export const APP_COPY = {
     "ازمایښتي حالت: ستاسو کوډ دی",
   ),
   testModeNote: c(
-    "While HealthFlow is being tested, codes are shown here. Later they will be sent to your e-mail or mobile.",
-    "جب تک HealthFlow کی آزمائش ہو رہی ہے، کوڈ یہیں دکھائے جاتے ہیں۔ بعد میں یہ آپ کے ای میل یا موبائل پر بھیجے جائیں گے۔",
-    "Jab tak HealthFlow ki azmaish ho rahi hai, code yahin dikhaye jaate hain. Baad mein ye aap ke email ya mobile par bheje jayenge.",
-    "ترڅو چې HealthFlow ازمول کیږي، کوډونه دلته ښودل کیږي. وروسته به ستاسو ایمیل یا موبایل ته ولیږل شي.",
+    "While Shifa Flow is being tested, codes are shown here. Later they will be sent to your e-mail or mobile.",
+    "جب تک Shifa Flow کی آزمائش ہو رہی ہے، کوڈ یہیں دکھائے جاتے ہیں۔ بعد میں یہ آپ کے ای میل یا موبائل پر بھیجے جائیں گے۔",
+    "Jab tak Shifa Flow ki azmaish ho rahi hai, code yahin dikhaye jaate hain. Baad mein ye aap ke email ya mobile par bheje jayenge.",
+    "ترڅو چې Shifa Flow ازمول کیږي، کوډونه دلته ښودل کیږي. وروسته به ستاسو ایمیل یا موبایل ته ولیږل شي.",
   ),
   err_verification_required: c(
     "Please confirm your e-mail or mobile number first.",

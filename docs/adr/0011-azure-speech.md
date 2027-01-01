@@ -23,7 +23,7 @@ Azure's "LLM Speech" mode costs the same and did better on the Pashto phrases (2
 
 ## Consequences
 
-- Warnings match exact phrases, so a misheard word can hide an emergency, above all in Pashto. The patient is asked to check the text, and the screen always says that HealthFlow is not an emergency service.
+- Warnings match exact phrases, so a misheard word can hide an emergency, above all in Pashto. The patient is asked to check the text, and the screen always says that Shifa Flow is not an emergency service.
 - Azure's documentation says fast transcription does not store audio or text. It does not say whether the data is used for training.
 - To go back, set `SPEECH_PROVIDER=groq` and redeploy. Keep `GROQ_API_KEY` set for this.
 - The consent text says that recordings go to an outside company, and there is a daily limit per patient, since 2026-12-31 (0021).

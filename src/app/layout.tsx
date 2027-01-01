@@ -15,9 +15,9 @@ import "./globals.css";
 import "./dark.css";
 
 export const metadata: Metadata = {
-  title: "HealthFlow | Find a doctor",
+  title: "Shifa Flow | Find a doctor",
   description:
-    "Describe your symptoms, book a video consultation with a verified doctor and keep your health record. HealthFlow does not diagnose or prescribe.",
+    "Describe your symptoms, book a video consultation with a verified doctor and keep your health record. Shifa Flow does not diagnose or prescribe.",
   robots: { index: false, follow: false },
 };
 

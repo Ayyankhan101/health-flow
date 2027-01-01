@@ -62,7 +62,7 @@ function listPerLocale(
 const parts: string[] = [];
 
 parts.push(
-  `# Healthflow protocol review sheet\n\n` +
+  `# Shifa Flow protocol review sheet\n\n` +
     `**Question bank version:** ${BANK_VERSION}\n` +
     `**Consent version:** ${CONSENT_VERSION}\n` +
     `**Current review state:** reviewed by \`${CONTENT_REVIEW.reviewedBy ?? "— (none — not cleared for live patients)"}\`` +

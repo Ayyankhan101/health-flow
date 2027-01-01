@@ -20,7 +20,7 @@ export default function Logo() {
         />
       </svg>
       <span>
-        Health<em>Flow</em>
+        Shifa <em>Flow</em>
       </span>
     </>
   );

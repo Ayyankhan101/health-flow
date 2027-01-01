@@ -1,4 +1,6 @@
-# Healthflow protocol review sheet
+# Shifa Flow protocol review sheet
+
+> The product was called HealthFlow when this sheet was written. The texts below are kept as they were reviewed.
 
 **Question bank version:** 2026.10-pilot.1
 **Consent version:** mvp-2026-12-17

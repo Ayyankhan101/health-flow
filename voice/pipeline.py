@@ -1,5 +1,5 @@
 """
-Healthflow voice sidecar — the self-hosted multilingual voice pipeline.
+Shifa Flow voice sidecar — the self-hosted multilingual voice pipeline.
 
 Transcribes what the patient said; never replies to them. There is no
 language model here and no conversation: questions come from the question
@@ -78,7 +78,7 @@ class TranscribeResponse(BaseModel):
     text: str
 
 
-app = FastAPI(title="Healthflow voice sidecar", version="1.0.0")
+app = FastAPI(title="Shifa Flow voice sidecar", version="1.0.0")
 
 _models: dict = {}
 

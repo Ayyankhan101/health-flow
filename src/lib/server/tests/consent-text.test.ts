@@ -76,8 +76,8 @@ describe("the consent text", () => {
     const mark = createHash("sha256").update(text).digest("hex").slice(0, 16);
     // Another mark? Raise CONSENT_VERSION too, so that everybody is asked again.
     expect({ version: CONSENT_VERSION, mark }).toEqual({
-      version: "mvp-2026-12-31",
-      mark: "cf3157f89fc35153",
+      version: "mvp-2027-01-01",
+      mark: "bdff2f8a979c1bfd",
     });
   });
 

@@ -1,4 +1,4 @@
-# Healthflow voice sidecar — CPU-only transcription (no GPU required).
+# Shifa Flow voice sidecar — CPU-only transcription (no GPU required).
 # Python 3.10+. ffmpeg comes from imageio-ffmpeg when none is on the PATH.
 --extra-index-url https://download.pytorch.org/whl/cpu
 fastapi>=0.115

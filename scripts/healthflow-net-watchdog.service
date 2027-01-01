@@ -1,5 +1,5 @@
 [Unit]
-Description=Healthflow network watchdog (reconnect if the internet is lost)
+Description=Shifa Flow network watchdog (reconnect if the internet is lost)
 After=network-online.target
 
 [Service]

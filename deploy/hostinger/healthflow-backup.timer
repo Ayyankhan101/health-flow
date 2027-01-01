@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily HealthFlow database backup
+Description=Daily Shifa Flow database backup
 
 [Timer]
 OnCalendar=daily

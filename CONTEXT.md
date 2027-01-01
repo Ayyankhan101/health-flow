@@ -1,6 +1,12 @@
-# Healthflow
+# Shifa Flow
 
-Healthflow is where a patient describes what is wrong, gets it organised into a report, books a verified doctor, has a video consultation and keeps the outcome. The AI part collects reported history only: it is not a diagnostic system.
+Shifa Flow is where a patient describes what is wrong, gets it organised into a report, books a verified doctor, has a video consultation and keeps the outcome. The AI part collects reported history only: it is not a diagnostic system.
+
+## The name
+
+**Shifa Flow**:
+The product, always as two words. Technical names such as `healthflow-deploy` and the database `healthflow` keep the old word, see [ADR-0023](./docs/adr/0023-the-product-is-called-shifa-flow.md).
+_Avoid_: HealthFlow, ShifaFlow
 
 ## Language
 

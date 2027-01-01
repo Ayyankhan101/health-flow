@@ -1,5 +1,5 @@
 /*
- * The HealthFlow design: tokens, layout and components from the approved HTML
+ * The Shifa Flow design: tokens, layout and components from the approved HTML
  * prototype. This file is the light theme; dark.css holds the dark one. DM Sans and Noto Naskh Arabic are under
  * the SIL Open Font License (the LICENSE files in public/fonts). Noto Naskh Arabic is cut into two files:
  * the letters of Urdu and Pashto, and the full one, which a browser fetches only for a letter of a language near
@@ -83,7 +83,7 @@ b,strong{font-weight:700}
 
 .top{height:80px;display:flex;align-items:center;gap:clamp(20px,5.3vw,88px)}
 
-.logo{font-size:1.66rem;font-weight:700;letter-spacing:-.065em;direction:ltr;gap:8px;color:var(--ink)!important}
+.logo{font-size:1.66rem;font-weight:700;letter-spacing:-.065em;direction:ltr;white-space:nowrap;gap:8px;color:var(--ink)!important}
 
 .logo svg{width:41px;height:41px}
 
