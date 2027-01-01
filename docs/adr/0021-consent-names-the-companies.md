@@ -1,6 +1,6 @@
 # 0021. The consent text names the companies
 
-Date: 2026-12-31. Completes 0011.
+Date: 2026-12-31. Completes 0011. The version and the product name in the text changed again with [0023](./0023-the-product-is-called-shifa-flow.md).
 
 ## Decision
 
