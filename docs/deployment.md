@@ -8,7 +8,9 @@ server. Set-up, releases, settings, backups and faults are in
 [ADR-0015](./adr/0015-hostinger-vps.md). Merging to `main` puts nothing live: a release
 is `sudo healthflow-deploy` on the server.
 
-The old address, `https://healthflow-seven.vercel.app`, only sends visitors on.
+`https://shifa-flow.vercel.app` only sends visitors on to it, and so does the older
+address, `https://healthflow-seven.vercel.app`. Both belong to the Vercel project
+`shifa-flow`, which was called `healthflow` until 1 January 2027.
 **Do not deploy the app to that Vercel project and do not run `scripts/data-mode.sh`
 against it.** A production deployment there replaces the redirect, so visitors would
 quietly be back on the old site with the old database.
@@ -235,7 +237,7 @@ the hosted server; point `POSTGRES_BIN` at them if they are not on the path.
 site or its database does not answer; GitHub then sends an e-mail. It does nothing until
 the repository variable `HEALTH_URL` holds the full address of `/api/health`. The check
 does not follow redirects and counts one as success, so give it the address of the server
-itself. While `HEALTH_URL` still names the old Vercel address, that address passes
+itself. While `HEALTH_URL` still names a Vercel address, that address passes
 `/api/health` through to the server; change the variable before Vercel is closed. GitHub may
 start a scheduled run late, and stops the schedule after 60 days without a commit.
 
