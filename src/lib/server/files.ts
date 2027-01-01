@@ -12,6 +12,7 @@ import { isOpenVisit, sharesHistory, wholeRecord, type WholeRecord } from "./rec
 import { passOpens, reportPass } from "./report-pass";
 import { readableAppointment } from "./review";
 import { readUpload } from "./uploads";
+import { assertVerified } from "./verification";
 
 /**
  * All patients together. The database shares one disk with two weeks of its backups, each
@@ -62,6 +63,7 @@ export async function addPatientFile(
   patientId: string,
   input: { filename: string; data: string },
 ): Promise<PatientFile> {
+  await assertVerified(patientId);
   await takeRate(`file:${patientId}`, 30, 3600);
   const { filename, contentType, bytes } = readUpload(input);
   return db.transaction(async (tx) => {

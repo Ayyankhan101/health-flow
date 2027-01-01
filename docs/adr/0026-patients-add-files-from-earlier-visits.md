@@ -26,7 +26,7 @@ A patient often has papers from other doctors: a laboratory report, a prescripti
 ## Consequences
 
 - **The consent text does not name files yet. That is accepted for the demo only.** It speaks of the report and earlier visits. Before real patients it needs a reviewed sentence about files that the patient adds, and a new version (0021).
-- All files together may take 200 MB in a database. The database shares one disk with about two weeks of its daily backups, each kept as a plain and an encrypted copy, so a full database takes about 6 GB there, and two full databases about 12 GB. After that a patient is told that no more can be added. Look at storage again before real patients, or when the limit comes near.
+- All files together may take 200 MB in a database. The database shares one disk with about two weeks of its daily backups, each kept as a plain and an encrypted copy, so a full database takes about 6 GB there, and two full databases about 12 GB. Every release makes one more backup that is kept as long. When the limit is reached, a patient is told that no more can be added. **Before real patients, look at storage again:** seven accounts with ten large files each can fill the limit for everybody, and an administrator has no way to free the space.
 - The doctor loses the files when the visit is completed. The page says so beside the notes.
 - Nothing checks a PDF for harmful content. It is never opened on the server. The doctor's browser shows it in its own PDF viewer.
 - A photo format that the browser cannot show, such as HEIC outside Safari, is refused with a message that says which files work.

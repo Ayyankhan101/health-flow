@@ -7,9 +7,10 @@ import { login, registerPatient, sessionUser } from "../accounts";
 import { bookAppointment } from "../appointments";
 import { grantConsent } from "../consent";
 import { updatePatientProfile } from "../profile";
+import { addPatientFile } from "../files";
 import { startIntake } from "../intake";
 import { confirmVerification, issueVerification, verificationOn } from "../verification";
-import { aSlot, anApprovedDoctor, PASSWORD, stopTheClock } from "./fixtures";
+import { aSlot, anApprovedDoctor, PASSWORD, PDF_BASE64, stopTheClock } from "./fixtures";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -112,6 +113,14 @@ describe("verifying a contact", () => {
 });
 
 describe("what an unverified patient cannot do", () => {
+  it("cannot add a file", async () => {
+    const userId = await anUnverifiedPatient();
+    await grantConsent(userId, { locale: "en" });
+    await expect(
+      addPatientFile(userId, { filename: "Blood report.pdf", data: PDF_BASE64 }),
+    ).rejects.toMatchObject({ code: "verification_required" });
+  });
+
   it("cannot book a doctor or start an intake", async () => {
     const patientId = await anUnverifiedPatient();
     const doctorId = await anApprovedDoctor();
@@ -167,7 +176,9 @@ describe("with codes off", () => {
 
   it("issues no code", async () => {
     const patientId = await anUnverifiedPatient();
-    await expect(issueVerification(patientId)).rejects.toMatchObject({ code: "not_found" });
+    await expect(issueVerification(patientId)).rejects.toMatchObject({
+      code: "not_found",
+    });
   });
 
   it("refuses a value it does not know, so a typo cannot lock patients out", () => {
@@ -182,7 +193,9 @@ describe("with codes off", () => {
 describe("changing the contact of a verified patient", () => {
   async function aVerifiedPatient() {
     const patientId = await anUnverifiedPatient();
-    await issueVerification(patientId).then(({ code }) => confirmVerification(patientId, code!));
+    await issueVerification(patientId).then(({ code }) =>
+      confirmVerification(patientId, code!),
+    );
     expect(await verifiedAt(patientId)).not.toBeNull();
     return patientId;
   }
@@ -209,7 +222,9 @@ describe("changing the contact of a verified patient", () => {
     const patientId = await aVerifiedPatient();
     await save(patientId, { mobile: "03001234567" });
     expect(await verifiedAt(patientId)).toBeNull();
-    await issueVerification(patientId).then(({ code }) => confirmVerification(patientId, code!));
+    await issueVerification(patientId).then(({ code }) =>
+      confirmVerification(patientId, code!),
+    );
     await save(patientId, { mobile: "03007654321" });
     expect(await verifiedAt(patientId)).toBeNull();
   });

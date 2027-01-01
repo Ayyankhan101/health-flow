@@ -24,12 +24,14 @@ const ABOUT_ONE_FILE = ["invalid_document", "document_too_large"];
  * Adds files to the patient's record, one after the other. `count` is how many there were
  * when the page was loaded. Kept by the page, so that what was added stays known when the
  * box is taken off the screen and comes back. Files that were chosen go on being sent when
- * the person moves to another page of the app, but not when they close it.
+ * the person moves to another page of the app, but not when they close it. `onChanged` runs
+ * once after files were added, and after one was removed.
  */
 export function useEarlierFiles(
   locale: Locale,
   count: number,
   consent: Pick<ReturnType<typeof useConsent>, "ensure" | "refused">,
+  onChanged?: () => void,
 ) {
   // Only the first one: a page that is loaded again counts what was added here as well.
   const [before] = useState(count);
@@ -54,10 +56,14 @@ export function useEarlierFiles(
     setProblems([]);
     setAdding(chosen[0]!.name);
     if (!(await consent.ensure())) return setAdding("");
+    let changed = false;
     for (const file of chosen) {
       setAdding(file.name);
       const code = await addOne(file);
-      if (!code) continue;
+      if (!code) {
+        changed = true;
+        continue;
+      }
       consent.refused(code);
       setProblems((list) => [
         ...list,
@@ -66,6 +72,12 @@ export function useEarlierFiles(
       if (!ABOUT_ONE_FILE.includes(code)) break;
     }
     setAdding("");
+    if (changed) onChanged?.();
+  }
+
+  function remove(id: string) {
+    setRemoved((list) => [...list, id]);
+    onChanged?.();
   }
 
   /** What is still there of these, with what was added here on top. */
@@ -80,7 +92,7 @@ export function useEarlierFiles(
     adding,
     problems,
     add,
-    remove: (id: string) => setRemoved((list) => [...list, id]),
+    remove,
     saved: before + added.length - removed.length,
     withAdded,
   };

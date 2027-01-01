@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { appointment, auditEvent, patientFile, rateLimit } from "@/db/schema";
 import { errorText, translator } from "@/i18n/app";
 import {
+  PASSWORD,
   aDoctor,
   aVisit,
   book,
@@ -266,6 +267,41 @@ test("the health records page names a file only in the opened record, and counts
   await expect(
     box.getByText(translator("ur")("filesSaved").replace("{n}", "2")),
   ).toBeVisible();
+});
+
+test("Back to the health records still counts what was added and removed there", async ({
+  page,
+}) => {
+  await registerAndVerify(page);
+  await page.goto("/records#files");
+  await agree(page);
+  await add(page, [await photo(page), PDF]);
+  await saved(page, 2);
+  const leaveAndComeBack = async () => {
+    await page
+      .getByRole("link", { name: t("navAppointments") })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/appointments$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/records/);
+  };
+  await leaveAndComeBack();
+  await saved(page, 2);
+  // The permission was given with the first file, and is not asked for again.
+  await expect(page.getByRole("checkbox", { name: t("consentLabel") })).toHaveCount(0);
+
+  await page.getByLabel(t("password")).fill(PASSWORD);
+  await page.getByRole("button", { name: t("recordsOpen") }).click();
+  const box = page.locator("#files");
+  await box.getByRole("button", { name: `${t("removeFile")}: nuskha.jpg` }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: t("removeFile"), exact: true })
+    .click();
+  await saved(page, 1);
+  await leaveAndComeBack();
+  await saved(page, 1);
 });
 
 test("the keyboard stays on the button while a file is on its way", async ({ page }) => {

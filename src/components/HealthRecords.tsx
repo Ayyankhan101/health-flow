@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useState } from "react";
 import { translator } from "@/i18n/app";
 import type { OwnRecord as Data } from "@/lib/server/files";
 import type { Locale } from "@/packages/clinical-protocol";
@@ -52,7 +53,12 @@ export default function HealthRecords({
   const { record, setRecord, close, heading } = useOwnRecord();
   const [problem, setProblem] = useState("");
   const consent = useConsent(locale, consented, setProblem);
-  const files = useEarlierFiles(locale, fileCount, consent);
+  const router = useRouter();
+  // The router keeps the page as it came: "back" would show the old number of files, and
+  // ask again for a permission that was given with the first one.
+  const files = useEarlierFiles(locale, fileCount, consent, () =>
+    startTransition(() => router.refresh()),
+  );
 
   /** The password is not kept to load the list again, so the entry is taken off here. */
   function removed(submissionId: string) {
