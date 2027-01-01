@@ -64,6 +64,12 @@ describe("the admin's appointments page", () => {
     return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
   }
 
+  it("names each filter on the screen, not only for a screen reader", async () => {
+    const html = await appointmentsPage([row("a", true)]);
+    expect(html).toMatch(/<label class="field">Day<input type="date"/);
+    expect(html).toMatch(/<label class="field">Status<select name="status"/);
+  });
+
   it("offers Cancel only where the server would take it", async () => {
     const html = await appointmentsPage([row("a", true), row("b", false)]);
     expect(html.match(/>Cancel<\/button>/g)).toHaveLength(1);

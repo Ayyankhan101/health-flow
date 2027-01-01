@@ -26,6 +26,8 @@ describe("the doctor's way into a call", () => {
     expect(html).not.toContain("/call");
     expect(html).toContain("The call opens at");
     expect(html).toContain("(PKT)");
+    // The button is there, switched off, so nobody looks for it in vain.
+    expect(html).toMatch(/<button[^>]* disabled=""[^>]*>.*Join the call<\/button>/);
     // 09:50 UTC is 14:50 in Pakistan.
     expect(html).toContain("14:50");
   });

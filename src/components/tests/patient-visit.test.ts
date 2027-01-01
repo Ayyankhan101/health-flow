@@ -115,6 +115,11 @@ describe("after the payment", () => {
     expect(html).not.toContain(t("payNow"));
   });
 
+  it("shows the button of the call before it opens, switched off", async () => {
+    const html = await page(paid);
+    expect(html).toMatch(new RegExp(`<button[^>]* disabled=""[^>]*>.*?${t("join")}<`));
+  });
+
   it("offers the call once it is open, instead of waiting", async () => {
     const html = await page({ ...paid, canJoin: true, opensAt: null });
     expect(html).toContain('href="/appointments/visit/call"');

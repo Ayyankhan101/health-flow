@@ -7,6 +7,7 @@ import { orNotFound } from "@/lib/server/page";
 import { patientVisit } from "@/lib/server/visit";
 import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
+import CallLater from "./CallLater";
 import Icon from "./Icon";
 import Link from "./Link";
 import PayButton from "./PayButton";
@@ -86,12 +87,12 @@ export default async function PatientVisitPage({
       )}
       {visit.opensAt && (
         <>
-          <p className="quiet">
+          <CallLater join={t("join")}>
             {t("callOpensAt").replace(
               "{time}",
               formatInClinicTime(visit.opensAt.toISOString(), locale),
             )}
-          </p>
+          </CallLater>
           <RefreshAt at={visit.opensAt.toISOString()} />
         </>
       )}

@@ -22,33 +22,40 @@ export default function AdminFilters({
   action: string;
   submit?: (form: FormData) => Promise<void>;
   search?: { label: string; value: string };
-  choice: { name: string; all: string; options: readonly string[]; value?: string };
+  choice: {
+    name: string;
+    label: string;
+    all: string;
+    options: readonly string[];
+    value?: string;
+  };
   day?: { value?: string };
 }) {
   return (
     <form className="row filters tools" action={submit ?? action}>
       {search && (
-        <input
-          type="search"
-          name="q"
-          defaultValue={search.value}
-          placeholder={search.label}
-          aria-label={search.label}
-        />
+        <label className="field">
+          {search.label}
+          <input type="search" name="q" defaultValue={search.value} />
+        </label>
       )}
-      {day && <input type="date" name="day" defaultValue={day.value} aria-label="Day" />}
-      <select
-        name={choice.name}
-        defaultValue={choice.value ?? ""}
-        aria-label={choice.all}
-      >
-        <option value="">{choice.all}</option>
-        {choice.options.map((option) => (
-          <option key={option} value={option}>
-            {option[0]!.toUpperCase() + option.slice(1)}
-          </option>
-        ))}
-      </select>
+      {day && (
+        <label className="field">
+          Day
+          <input type="date" name="day" defaultValue={day.value} />
+        </label>
+      )}
+      <label className="field">
+        {choice.label}
+        <select name={choice.name} defaultValue={choice.value ?? ""}>
+          <option value="">{choice.all}</option>
+          {choice.options.map((option) => (
+            <option key={option} value={option}>
+              {option[0]!.toUpperCase() + option.slice(1)}
+            </option>
+          ))}
+        </select>
+      </label>
       <button type="submit" className="btn">
         Filter
       </button>

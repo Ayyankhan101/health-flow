@@ -412,6 +412,13 @@ describe("a visit whose time is over", () => {
     );
     expect((await visitOf(id)).paidAt).not.toBeNull();
   });
+
+  it("is listed as paid from then on, and not before", async () => {
+    const { patientId, id } = await anUnpaidVisit();
+    expect(await patientAppointments(patientId)).toMatchObject([{ paid: false }]);
+    await payForVisit(patientId, id, provider);
+    expect(await patientAppointments(patientId)).toMatchObject([{ paid: true }]);
+  });
 });
 
 describe("what the patient's pages say about the payment", () => {

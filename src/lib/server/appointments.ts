@@ -568,6 +568,8 @@ export interface PatientAppointment {
   /** Another time can still be chosen. */
   canMove: boolean;
   canCancel: boolean;
+  /** The patient paid a fee for it. */
+  paid: boolean;
   /** True while this visit has a fee the patient has not paid. */
   awaitsPayment: boolean;
   /** It can still be paid: not once its time is over. */
@@ -626,6 +628,7 @@ export async function patientAppointments(
         ...row,
         canCancel: patientCanCancel(row, doctorApproved, now),
         reviewed: reviewedAt !== null,
+        paid: paidAt !== null,
         awaitsPayment: owed,
         canAddReport: canAddReport(row, now),
         ...options,
