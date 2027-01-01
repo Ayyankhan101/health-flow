@@ -1,5 +1,5 @@
 [Unit]
-Description=Nightly open times for the HealthFlow demo doctors
+Description=Nightly open times for the Shifa Flow demo doctors
 
 [Timer]
 OnCalendar=*-*-* 01:00:00

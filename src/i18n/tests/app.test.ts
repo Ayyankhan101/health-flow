@@ -46,7 +46,7 @@ describe("application copy", () => {
 
   it("says the service is not for emergencies in each language", () => {
     for (const locale of LOCALES) {
-      expect(translator(locale)("notEmergencyService")).toContain("HealthFlow");
+      expect(translator(locale)("notEmergencyService")).toContain("Shifa Flow");
     }
   });
 

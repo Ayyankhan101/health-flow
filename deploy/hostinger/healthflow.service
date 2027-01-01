@@ -1,5 +1,5 @@
 [Unit]
-Description=HealthFlow web app
+Description=Shifa Flow web app
 After=network-online.target postgresql.service
 Wants=network-online.target
 Wants=postgresql.service

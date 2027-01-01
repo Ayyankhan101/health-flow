@@ -1,5 +1,5 @@
 [Unit]
-Description=Healthflow voice sidecar (speech to text)
+Description=Shifa Flow voice sidecar (speech to text)
 After=network-online.target
 Wants=network-online.target
 

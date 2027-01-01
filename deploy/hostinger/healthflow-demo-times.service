@@ -1,5 +1,5 @@
 [Unit]
-Description=Open times for the HealthFlow demo doctors
+Description=Open times for the Shifa Flow demo doctors
 After=postgresql.service
 # A release from before this script has nothing to run.
 ConditionPathExists=/srv/healthflow/current/scripts/demo-times.ts

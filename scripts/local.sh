@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything needed to run Healthflow on this machine: dependencies, .env,
+# Everything needed to run Shifa Flow on this machine: dependencies, .env,
 # database, schema, demo data, dev server. Safe to run again. Needs Node and
 # either Docker or a Postgres that DATABASE_URL already points at.
 set -euo pipefail

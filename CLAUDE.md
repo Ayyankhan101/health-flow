@@ -1,4 +1,4 @@
-# Healthflow — agent notes
+# Shifa Flow — agent notes
 
 Patient intake, doctor booking and video consultation. The AI collects reported history only: it must never diagnose, name a condition, recommend or name a medicine, or state a treatment. Read [CONTEXT.md](./CONTEXT.md) before naming anything in code, UI copy or docs.
 

@@ -1,4 +1,4 @@
-# Running HealthFlow on a Hostinger VPS
+# Running Shifa Flow on a Hostinger VPS
 
 One server holds the app, PostgreSQL 18 and HTTPS (Caddy). See
 [ADR-0015](../../docs/adr/0015-hostinger-vps.md). Replace `example.com`,

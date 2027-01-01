@@ -1,4 +1,4 @@
-# Healthflow
+# Shifa Flow
 
 A patient describes their symptoms, the app turns that into a structured report,
 and the patient books a video visit with a verified doctor who reviews the
