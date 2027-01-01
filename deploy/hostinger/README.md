@@ -8,10 +8,11 @@ The server holds two databases: `healthflow` with the real data and `healthflow_
 with invented people. `DATA_MODE` in the settings file says which one the site shows.
 It starts as `demo`. Leave it there until translations and consent text are reviewed.
 
-**Not included yet:** a TURN server for video calls. On the first server the firewall
-already lets TURN through (3478, 5349, UDP 49152 to 49252), with nothing behind it;
-`setup.sh` does not open those. The scripts set up no monitoring either: GitHub asks the
-site every 30 minutes, see [Monitoring](../../docs/deployment.md#monitoring).
+**Not included:** a relay for video calls. Cloudflare's needs two settings and nothing on
+the server, see [ADR-0025](../../docs/adr/0025-cloudflare-relays-video-calls.md). On the
+first server the firewall lets TURN through (3478, 5349, UDP 49152 to 49252), with nothing
+behind it; `setup.sh` does not open those. The scripts set up no monitoring either: GitHub
+asks the site every 30 minutes, see [Monitoring](../../docs/deployment.md#monitoring).
 
 ## Before you start
 

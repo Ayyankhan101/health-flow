@@ -10,7 +10,7 @@ The product is now a direct patient-to-doctor service: patients register, run an
 - **Sessions**: end after 30 minutes without a request and after 12 hours at most (SRS NFR).
 - **Consent**: the invariant from 0003 is kept. No utterance exists without a consent record, and withdrawal blocks further AI processing.
 - **Intake**: the patient describes the problem once; every slot the description supports is extracted, and only the missing ones are asked (amends 0004, which allowed extraction only for the question just asked). The quote guard stays.
-- **Video**: WebRTC between the two browsers, with signalling stored in Postgres. A TURN server must be configured before use outside one network.
+- **Video**: WebRTC between the two browsers, with signalling stored in Postgres. A relay must be configured before use outside one network; see 0025.
 - **Data**: the pilot tables are moved to schema `legacy_mvp` by migration 0011, not dropped.
 
 ## Consequences

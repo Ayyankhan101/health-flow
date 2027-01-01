@@ -78,7 +78,7 @@ DATABASE_URL='<pooler string>' SEED_PASSWORD='<your own>' npm run db:seed
 ### Limits on Vercel
 
 - Request bodies stop at 4.5 MB, so documents and voice clips are capped at 3 MB.
-- Video calls need `TURN_URLS` on many mobile and office networks.
+- Video calls need a relay on many mobile and office networks: Cloudflare's, or a TURN server of your own (see [Environment variables](#environment-variables)).
 
 ### Voice service (optional, likely to fail on Vercel)
 
@@ -325,7 +325,9 @@ On Vercel, leave "Automatically expose System Environment Variables" on: without
 | `PAYMENT_PROVIDER` | No | Off when unset or `off`; any other unknown value stops the build. `fake` turns on the demo payment page after the patient sends their answers; no money moves and no card is asked for. Turn it off before real patients use the site. Only appointments booked while it is on need paying for. One that is not paid within 15 minutes can be taken by another patient; turning this on again applies that to older unpaid ones at once ([0022](./adr/0022-an-unpaid-visit-keeps-its-time-for-15-minutes.md)). |
 | `CONSULTATION_FEE_MINOR`, `PAYMENT_CURRENCY` | No | Used only with payment on. One fee for every doctor, in minor units (default 200000 = 2,000.00 PKR). |
 | `SPEECH_PROVIDER` | No | `fake` (default), `azure` (`AZURE_SPEECH_KEY` and `AZURE_SPEECH_ENDPOINT`), `groq` (`GROQ_API_KEY`), `elevenlabs` (`ELEVENLABS_API_KEY`) or `local` (`VOICE_SIDECAR_URL`, see `voice/README.md`). Only `azure`, with an endpoint of the form `https://REGION.api.cognitive.microsoft.com`, also reads the questions aloud. `fake`, when it is set and not only the default, shows the same controls but plays about four seconds of silence, for development and tests. Otherwise the page shows no controls for that. Production refuses `elevenlabs`, because the consent text does not name it (ADR 0021). |
-| `STUN_URLS`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` | TURN for real use | Video calls. Without TURN a call connects only when both networks allow a direct path. |
+| `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN` | a relay is needed for real use | Video calls through Cloudflare's relay when both networks refuse a direct path. Each person who joins gets a login that ends after two hours. With these, `TURN_URLS` is not used. |
+| `TURN_URLS`, `TURN_SECRET` | instead of Cloudflare | The same with a TURN server of your own that shares the secret (coturn: `use-auth-secret`). |
+| `STUN_URLS` | no | Lets two browsers find a direct path. It needs no account (`stun:stun.cloudflare.com:3478`), and alone it connects many networks, not all. Cloudflare's relay brings its own. |
 | `DATABASE_CA_CERT` | Yes in production | PEM text of the database provider's CA, used to verify the certificate. Production refuses a hosted database without it. A `sslmode=` in the URL wins: the variable is then neither required nor used. |
 | `DATABASE_POOL_MAX` | No | Connections per instance. Default 3 on Vercel, 10 elsewhere. |
 
