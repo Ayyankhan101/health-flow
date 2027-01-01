@@ -60,7 +60,6 @@ export default async function Call({ params }: { params: Promise<{ id: string }>
           <VideoCall
             appointmentId={access.appointmentId}
             peerName={access.peerName}
-            iceServers={access.iceServers}
             locale={locale}
             backHref={back}
           />

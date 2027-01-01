@@ -109,6 +109,47 @@ describe("video call", () => {
       sendSignal(patient, id, { kind: "shout", payload: {} }, at(0)),
     ).rejects.toMatchObject({ code: "invalid_signal" });
   });
+
+  it("gives a relay login on joining, and at no other time", async () => {
+    const { id, patient, doctor, doctorId, at } = await aBooking();
+    await reviewReport(doctorId, id, {});
+    const relay = [{ urls: ["turn:relay.example:1"], username: "u", credential: "c" }];
+    const fetchMock = vi.fn(async () => Response.json({ iceServers: relay }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("CLOUDFLARE_TURN_KEY_ID", "key-1");
+    vi.stubEnv("CLOUDFLARE_TURN_API_TOKEN", "token-1");
+    try {
+      const joined = await sendSignal(patient, id, { kind: "join" }, at(0));
+      expect(joined).toEqual({ id: expect.any(Number), iceServers: relay });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Looking and talking ask for none: a page looks every second and a half.
+      expect(await callAccess(doctor, id, at(0))).not.toHaveProperty("iceServers");
+      await readSignals(doctor, id, 0, at(0));
+      const sent = await sendSignal(doctor, id, { kind: "offer" }, at(0));
+      expect(sent).toEqual({ id: expect.any(Number) });
+      // Somebody who may not join costs nothing either.
+      await expect(
+        sendSignal(patient, id, { kind: "join" }, at(61)),
+      ).rejects.toMatchObject({ code: "call_over" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("lets a person join ten times a minute, whoever keeps pressing", async () => {
+    const { id, patient, at } = await aBooking();
+    for (let time = 0; time < 10; time += 1) {
+      await sendSignal(patient, id, { kind: "join" }, at(0));
+    }
+    await expect(sendSignal(patient, id, { kind: "join" }, at(0))).rejects.toMatchObject({
+      code: "rate_limited",
+    });
+    // The call that goes on is not touched by that.
+    await sendSignal(patient, id, { kind: "answer" }, at(0));
+  });
 });
 
 describe("finishing a consultation", () => {

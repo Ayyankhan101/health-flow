@@ -1,9 +1,9 @@
 /** The doctor's and the administrator's screens, and the call between two browsers. */
 import "./env";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, rateLimit, userAccount } from "@/db/schema";
+import { appointment, auditEvent, rateLimit, userAccount } from "@/db/schema";
 import { grantConsent } from "@/lib/server/consent";
 import { attachReport } from "@/lib/server/appointments";
 import { startIntake } from "@/lib/server/intake";
@@ -204,7 +204,8 @@ test("a report that arrives during the call tells the doctor to read it first", 
   await expect(unread).toBeHidden();
 });
 
-test("a call that cannot connect says so", async ({ page: patient, browser }) => {
+/** A patient and a doctor, each in front of the button that joins their call. */
+async function beforeACall(patient: Page, browser: Browser) {
   const doctor = await aDoctor();
   const patientId = await registerAndVerify(patient);
   const id = await book(patient, doctor.name);
@@ -215,19 +216,81 @@ test("a call that cannot connect says so", async ({ page: patient, browser }) =>
     .where(eq(appointment.id, id));
   const page = await another(browser);
   await signIn(page, doctor.email, "/dashboard");
-  // As when both networks refuse a direct path and there is no relay.
-  await patient.addInitScript(() =>
-    Object.defineProperty(RTCPeerConnection.prototype, "connectionState", {
-      get: () => "failed",
-    }),
-  );
+  return { id, page };
+}
+
+async function join(side: Page, id: string) {
+  await side.goto(`/appointments/${id}/call`);
+  await side.getByRole("button", { name: t("joinCall") }).click();
+}
+
+test("a call that drops comes back without anybody joining again", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  await page.addInitScript(() => {
+    const Real = RTCPeerConnection;
+    window.RTCPeerConnection = class extends Real {
+      constructor(config?: RTCConfiguration) {
+        super(config);
+        Object.assign(window, { lastPeer: this });
+      }
+    };
+  });
+  await join(patient, id);
+  await join(page, id);
   for (const side of [patient, page]) {
-    await side.goto(`/appointments/${id}/call`);
-    await side.getByRole("button", { name: t("joinCall") }).click();
+    await expect(side.getByRole("status")).toContainText(t("connected"));
   }
-  await expect(
-    patient.getByRole("alert").filter({ hasText: t("callFailed") }),
-  ).toBeVisible();
+
+  // As when a phone loses its network: the other side hears nothing any more.
+  await page.evaluate(() =>
+    (window as unknown as { lastPeer: RTCPeerConnection }).lastPeer.close(),
+  );
+  await expect(patient.getByText(t("connectingAgain"))).toBeVisible({ timeout: 40_000 });
+  await expect(patient.getByRole("status")).toContainText(t("connected"));
+  const picture = page.locator("video.big");
+  const time = () => picture.evaluate((video: HTMLVideoElement) => video.currentTime);
+  const before = await time();
+  await expect.poll(time).not.toBe(before);
+
+  const joins = await db
+    .select({ id: auditEvent.id })
+    .from(auditEvent)
+    .where(and(eq(auditEvent.subjectId, id), eq(auditEvent.action, "call.joined")));
+  expect(joins).toHaveLength(2);
+});
+
+test("a call that cannot connect says so, and can be tried again", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  // As when both networks refuse a direct path and there is no relay.
+  await patient.addInitScript(() => {
+    const real = Object.getOwnPropertyDescriptor(
+      RTCPeerConnection.prototype,
+      "connectionState",
+    )!;
+    Object.assign(window, { noWay: true });
+    Object.defineProperty(RTCPeerConnection.prototype, "connectionState", {
+      get(this: RTCPeerConnection) {
+        return "noWay" in window && window.noWay ? "failed" : real.get!.call(this);
+      },
+    });
+  });
+  await join(patient, id);
+  await join(page, id);
+  const problem = patient.getByRole("alert").filter({ hasText: t("callFailed") });
+  await expect(problem).toBeVisible();
+
+  await patient.evaluate(() => Object.assign(window, { noWay: false }));
+  await patient.getByRole("button", { name: t("tryAgain") }).click();
+  for (const side of [patient, page]) {
+    await expect(side.getByRole("status")).toContainText(t("connected"));
+  }
+  await expect(problem).toBeHidden();
 });
 
 test("an administrator finds a patient, stops the account and sees nothing clinical", async ({

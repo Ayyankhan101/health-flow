@@ -9,7 +9,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
-const ITEM = { medicine: "Test syrup", dose: "5 ml", frequency: "daily", duration: "3 days" };
+const ITEM = {
+  medicine: "Test syrup",
+  dose: "5 ml",
+  frequency: "daily",
+  duration: "3 days",
+};
 const NOTE = { notes: "Seen.", assessment: "", followUp: "" };
 
 const forms = (html: string) => html.match(/<form[ >]/g)?.length ?? 0;
@@ -108,15 +113,18 @@ describe("a withdrawn prescription on a record card", () => {
     prescription: { version: 2, issuedAt: new Date("2026-12-29T09:20:00.000Z"), items },
   });
 
-  it.each(["en", "ur", "roman_ur", "ps"] as const)("says so, not an empty table (%s)", (locale) => {
-    const html = renderToStaticMarkup(
-      createElement(RecordCard, { entry: entry([]), locale }),
-    );
-    expect(html).not.toContain("<table");
-    const said = translator(locale)("prescriptionWithdrawn").replace("{date}", "");
-    expect(html).toContain(said.split(" ")[0]!);
-    expect(html).not.toContain("{date}");
-  });
+  it.each(["en", "ur", "roman_ur", "ps"] as const)(
+    "says so, not an empty table (%s)",
+    (locale) => {
+      const html = renderToStaticMarkup(
+        createElement(RecordCard, { entry: entry([]), locale }),
+      );
+      expect(html).not.toContain("<table");
+      const said = translator(locale)("prescriptionWithdrawn").replace("{date}", "");
+      expect(html).toContain(said.split(" ")[0]!);
+      expect(html).not.toContain("{date}");
+    },
+  );
 
   it("still shows the table for a prescription with medicines", () => {
     const html = renderToStaticMarkup(

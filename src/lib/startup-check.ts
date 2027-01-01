@@ -1,5 +1,6 @@
 import { dataConfig, isLocalDatabase, type DataConfig } from "@/db/config";
 import { allowedOrigins, trustedOrigins } from "@/lib/origin";
+import { relayProblems } from "@/packages/relay";
 import { CONSENT_COMPANIES } from "@/packages/tenancy";
 
 type Env = Record<string, string | undefined>;
@@ -99,6 +100,7 @@ export function productionProblems(env: Env): string[] {
   if (data.mode === "real" && env.DEMO_CALL_ANYTIME) {
     problems.push("DEMO_CALL_ANYTIME is for the demo only");
   }
+  problems.push(...relayProblems(env));
   for (const name of ["LLM_PROVIDER", "SPEECH_PROVIDER"]) {
     if (goesToAnUnnamedCompany(env[name])) {
       problems.push(`${name} has a service that the consent text does not name`);

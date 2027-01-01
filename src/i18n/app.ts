@@ -687,11 +687,17 @@ export const APP_COPY = {
     "Camera on ya off",
     "کمره چالانه یا بنده",
   ),
+  connectingAgain: c(
+    "Connecting again. Please wait…",
+    "دوبارہ جوڑا جا رہا ہے۔ انتظار کریں…",
+    "Dobara connect ho raha hai. Intezar karein…",
+    "بیا نښلول کېږي. انتظار وکړئ…",
+  ),
   callFailed: c(
-    "The call could not connect. Check your internet, then leave the call and join again.",
-    "کال نہیں جڑ سکی۔ اپنا انٹرنیٹ دیکھیں، پھر کال چھوڑ کر دوبارہ شامل ہوں۔",
-    "Call connect nahi ho saki. Apna internet check karein, phir call chhor kar dobara shamil hon.",
-    "کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا کال پرېږدئ او له سره ورګډ شئ.",
+    "The call could not connect. Check your internet, then press “Try again”.",
+    "کال نہیں جڑ سکی۔ اپنا انٹرنیٹ دیکھیں، پھر ’دوبارہ کوشش کریں‘ دبائیں۔",
+    "Call connect nahi ho saki. Apna internet check karein, phir ‘Dobara koshish karein’ dabayein.",
+    "کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا ’بیا هڅه وکړئ‘ کېکاږئ.",
   ),
   leaveCall: c("Leave call", "کال چھوڑیں", "Call chhorein", "کال پرېږدئ"),
   noDevice: c(
@@ -699,6 +705,12 @@ export const APP_COPY = {
     "کوئی کیمرہ یا مائیکروفون نہیں ملا۔ دیکھیں کہ کوئی لگا ہے، یا ’صرف آواز‘ چنیں۔",
     "Koi camera ya microphone nahi mila. Dekhein ke koi laga hai, ya ‘Sirf awaz’ chunein.",
     "هېڅ کمره یا مایکروفون ونه موندل شو. وګورئ چې یو یې لګېدلی وي، یا ’یوازې غږ‘ وټاکئ.",
+  ),
+  noCallsHere: c(
+    "This browser cannot make video calls. Open this page in Chrome or Safari.",
+    "اس براؤزر میں ویڈیو کال نہیں ہو سکتی۔ یہ صفحہ Chrome یا Safari میں کھولیں۔",
+    "Is browser mein video call nahi ho sakti. Yeh page Chrome ya Safari mein kholein.",
+    "په دې براوزر کې ویډیو کال نه کېږي. دا پاڼه په Chrome یا Safari کې پرانیزئ.",
   ),
   noMedia: c(
     "Camera or microphone access was refused.",
