@@ -44,9 +44,10 @@ export default async function AdminPatients({
       <AdminFilters
         action="/admin/patients"
         submit={search}
-        search={{ label: "Name, e-mail or mobile", value: q }}
+        search={{ label: "Search by name, e-mail or mobile", value: q }}
         choice={{
           name: "account",
+          label: "Account",
           all: "Every account",
           options: ACCOUNT,
           value: account,

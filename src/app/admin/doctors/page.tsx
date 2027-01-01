@@ -27,9 +27,13 @@ export default async function AdminDoctors({
       </p>
       <AdminFilters
         action="/admin/doctors"
-        search={{ label: "Name, registration number, specialty or city", value: q }}
+        search={{
+          label: "Search by name, registration number, specialty or city",
+          value: q,
+        }}
         choice={{
           name: "status",
+          label: "Status",
           all: "Every status",
           options: STANDING,
           value: status,

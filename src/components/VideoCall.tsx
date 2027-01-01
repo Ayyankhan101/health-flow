@@ -45,6 +45,8 @@ export default function VideoCall({
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const [problem, setProblem] = useState("");
+  /** Why the server takes no signals at the moment, until it does again. */
+  const [refused, setRefused] = useState("");
   /** The server will not take this call any more; what to tell the person. */
   const [ended, setEnded] = useState("");
 
@@ -146,6 +148,7 @@ export default function VideoCall({
     if (!live.current) return;
     let last = after;
     if (result.ok) {
+      setRefused("");
       for (const entry of result.data.signals) {
         last = entry.id;
         await handle(entry).catch(() => setProblem(errorText(locale, "server_error")));
@@ -153,6 +156,9 @@ export default function VideoCall({
     } else if (FINAL.has(result.code)) {
       endCall(result.code);
       return;
+    } else if (result.code !== "server_error") {
+      // Without an answer there is nothing to tell: the next try may get one.
+      setRefused(errorText(locale, result.code));
     }
     if (live.current) timer.current = window.setTimeout(() => poll(last), POLL_MS);
   }
@@ -251,9 +257,9 @@ export default function VideoCall({
 
   return (
     <div className="stack">
-      {problem && (
+      {(refused || problem) && (
         <p className="error" role="alert">
-          {problem}
+          {refused || problem}
         </p>
       )}
       <div className="call-screen">

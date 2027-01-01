@@ -328,7 +328,9 @@ main:focus{outline:none}
 
 .page .panel+.panel{margin-top:16px}
 
-.filters{margin:18px 0 25px}
+.filters{margin:18px 0 25px;align-items:end}
+
+.filters .more{padding-block:13px}
 
 .filters select,.filters input{width:auto;max-width:100%;flex:0 1 auto}
 
@@ -642,7 +644,8 @@ nav{display:none}
 .section{margin-block:29px}
 .section h2{font-size:1.32rem}
 .filters{gap:8px}
-.filters select{flex:1 1 130px;font-size:.91rem}
+.filters :is(select,.field){flex:1 1 130px;font-size:.91rem}
+.filters .field:has([type=search]){flex-basis:100%}
 .modal-head{padding:13px 14px 13px 18px}
 .content{padding:19px;gap:16px}
 .modal-head h2{font-size:1.25rem}

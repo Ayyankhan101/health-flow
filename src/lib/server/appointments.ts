@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db/client";
+import { dataMode } from "@/db/config";
 import {
   appointment,
   availabilitySlot,
@@ -238,9 +239,17 @@ export async function bookAppointment(
   );
 }
 
-/** When the call and the notes of a visit open: a little before its time. */
-export const callOpensAt = (startsAt: Date) =>
-  new Date(startsAt.getTime() - JOIN_EARLY_MS);
+/**
+ * When the call and the notes of a visit open: a little before its time. A demo may
+ * open them at any time (docs/adr/0024), so a tester need not wait for the visit.
+ */
+export const callOpensAt = (
+  startsAt: Date,
+  env: Record<string, string | undefined> = process.env,
+) =>
+  env.DEMO_CALL_ANYTIME === "1" && dataMode(env) === "demo"
+    ? new Date(0)
+    : new Date(startsAt.getTime() - JOIN_EARLY_MS);
 
 /** The last moment of its call: a visit that nobody closed ends here at the latest. */
 export const callClosesAt = (row: { startsAt: Date; durationMinutes: number }) =>
@@ -568,6 +577,8 @@ export interface PatientAppointment {
   /** Another time can still be chosen. */
   canMove: boolean;
   canCancel: boolean;
+  /** The patient paid a fee for it. */
+  paid: boolean;
   /** True while this visit has a fee the patient has not paid. */
   awaitsPayment: boolean;
   /** It can still be paid: not once its time is over. */
@@ -626,6 +637,7 @@ export async function patientAppointments(
         ...row,
         canCancel: patientCanCancel(row, doctorApproved, now),
         reviewed: reviewedAt !== null,
+        paid: paidAt !== null,
         awaitsPayment: owed,
         canAddReport: canAddReport(row, now),
         ...options,

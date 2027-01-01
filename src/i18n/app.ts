@@ -1417,6 +1417,7 @@ export const APP_COPY = {
     "Adaigi ke baad hi aap ki report doctor ko milti hai.",
     "ستاسو راپور یوازې له پیسو ورکولو وروسته ډاکټر ته رسیږي.",
   ),
+  paid: c("Paid", "ادائیگی ہو گئی", "Adaigi ho gayi", "پیسې ورکړل شوې"),
   paidDone: c(
     "Paid. Your report has gone to your doctor.",
     "ادائیگی ہو گئی۔ آپ کی رپورٹ ڈاکٹر کو بھیج دی گئی۔",

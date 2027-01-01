@@ -110,22 +110,24 @@ afterEach(() => {
 describe("the doctor's page for a visit: writing the notes", () => {
   it("shows one line instead of the form until ten minutes before the visit", async () => {
     const html = await visitPage({ inMinutes: 3 * 24 * 60 });
-    expect(html).toContain("You can write notes from");
+    expect(html).toContain("You can write notes and complete the visit from");
     expect(html).toContain("(PKT)");
     expect(html).not.toContain("Complete the consultation");
     expect(html).not.toContain("Consultation notes");
   });
 
   it("shows the form from ten minutes before", async () => {
-    expect(await visitPage({ inMinutes: 11 })).toContain("You can write notes from");
+    expect(await visitPage({ inMinutes: 11 })).toContain(
+      "You can write notes and complete the visit from",
+    );
     const html = await visitPage({ inMinutes: 10 });
-    expect(html).not.toContain("You can write notes from");
+    expect(html).not.toContain("You can write notes and complete the visit from");
     expect(html).toContain("Complete the consultation");
   });
 
   it("keeps the correction forms of a completed visit", async () => {
     const html = await visitPage({ status: "completed", inMinutes: 3 * 24 * 60 });
-    expect(html).not.toContain("You can write notes from");
+    expect(html).not.toContain("You can write notes and complete the visit from");
     expect(html).toContain("Save corrected notes");
   });
 });

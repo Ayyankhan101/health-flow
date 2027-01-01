@@ -1,5 +1,6 @@
 import { visitOptions } from "@/lib/server/appointments";
 import { formatInClinicTime } from "@/lib/time";
+import CallLater from "./CallLater";
 import Icon from "./Icon";
 import Link from "./Link";
 import RefreshAt from "./RefreshAt";
@@ -22,16 +23,18 @@ export default function DoctorCall({
   if (opensAt) {
     return (
       <>
-        <span className="quiet">
+        <CallLater join="Join the call">
           The call opens at {formatInClinicTime(opensAt.toISOString())} (PKT).
-        </span>
+        </CallLater>
         <RefreshAt at={opensAt.toISOString()} />
       </>
     );
   }
   if (!canJoin) return null;
   if (unreviewed)
-    return <span className="quiet">Review the report to open the call.</span>;
+    return (
+      <CallLater join="Join the call">Review the report to open the call.</CallLater>
+    );
   return (
     <Link className="btn" href={`/appointments/${visit.id}/call`}>
       <Icon name="video" />

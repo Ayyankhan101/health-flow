@@ -34,7 +34,7 @@ async function another(browser: Browser): Promise<Page> {
 }
 
 /** The patient's report on a booked and paid visit, sent without the screens. */
-async function sendReport(patientId: string, id: string) {
+async function sendReport(patientId: string, id: string, paid = false) {
   await grantConsent(patientId, { locale: "en" });
   const { submissionId } = await startIntake(patientId, {
     description:
@@ -43,7 +43,7 @@ async function sendReport(patientId: string, id: string) {
   });
   await saveReport(patientId, submissionId, {});
   await attachReport(patientId, id, submissionId);
-  await payForVisit(patientId, id);
+  if (!paid) await payForVisit(patientId, id);
 }
 
 test("a doctor joins, is approved, and opens times a patient can see", async ({
@@ -170,6 +170,38 @@ test("a doctor reviews a report, meets the patient on a call and closes the visi
   for (const path of [`/patients/${patientId}`, `/appointments/${id}`]) {
     expect((await other.request.get(path)).status(), path).toBe(404);
   }
+});
+
+test("a report that arrives during the call tells the doctor to read it first", async ({
+  page: patient,
+  browser,
+}) => {
+  const startsAt = (when: Date) =>
+    db.update(appointment).set({ startsAt: when }).where(eq(appointment.id, id));
+  const doctor = await aDoctor();
+  const patientId = await registerAndVerify(patient);
+  const id = await book(patient, doctor.name);
+  await payForVisit(patientId, id);
+  await startsAt(new Date());
+  const page = await another(browser);
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto(`/appointments/${id}/call`);
+  await page.getByRole("button", { name: t("joinCall") }).click();
+  await expect(page.getByText(t("waitingFor"))).toBeVisible();
+
+  // As in a demo whose calls are open long before the visit (ADR-0024).
+  await startsAt(new Date(Date.now() + 3_600_000));
+  await sendReport(patientId, id, true);
+  await startsAt(new Date());
+  const unread = page
+    .getByRole("alert")
+    .filter({ hasText: t("err_report_not_reviewed") });
+  await expect(unread).toBeVisible();
+  await db
+    .update(appointment)
+    .set({ reviewedAt: new Date() })
+    .where(eq(appointment.id, id));
+  await expect(unread).toBeHidden();
 });
 
 test("a call that cannot connect says so", async ({ page: patient, browser }) => {

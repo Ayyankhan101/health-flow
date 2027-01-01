@@ -29,6 +29,7 @@ export default async function AdminAppointments({
         day={{ value: day }}
         choice={{
           name: "status",
+          label: "Status",
           all: "Every status",
           options: STATUSES,
           value: status,

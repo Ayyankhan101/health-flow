@@ -1,7 +1,6 @@
 import type { English } from "@/lib/english";
 import type { ReportContent } from "@/lib/server/reports";
 import { RED_FLAG_RULES, REPORT_DISCLAIMER } from "@/packages/clinical-protocol";
-import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
 import ReportForm from "./ReportForm";
 import ReportLines from "./ReportLines";
@@ -24,7 +23,6 @@ export default function DoctorReport({
 }) {
   const { content, original, english, reviewed, version } = report;
   const rule = RED_FLAG_RULES.find((entry) => entry.id === content.redFlag?.ruleId);
-  const reviewUrl = `/api/appointments/${appointmentId}/review`;
 
   return (
     <>
@@ -54,22 +52,12 @@ export default function DoctorReport({
           );
         }}
       />
-      {!reviewed && (
-        <div className="tools">
-          <ActionButton url={reviewUrl} body={{ edits: {}, reasons: {}, version }}>
-            Mark as reviewed
-          </ActionButton>
-        </div>
-      )}
-      <details>
-        <summary>Correct a line</summary>
-        <ReportForm
-          content={content}
-          saveUrl={reviewUrl}
-          saveLabel={reviewed ? "Save changes" : "Save and mark as reviewed"}
-          version={version}
-        />
-      </details>
+      <ReportForm
+        content={content}
+        saveUrl={`/api/appointments/${appointmentId}/review`}
+        reviewed={reviewed}
+        version={version}
+      />
       <details>
         <summary>First AI draft</summary>
         <ReportLines content={original} locale="en" />

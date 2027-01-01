@@ -140,7 +140,7 @@ describe("the summary on screen", () => {
           content,
           version: 2,
           saveUrl: "/save",
-          saveLabel: "Save",
+          reviewed: false,
         }),
       ),
     ];
@@ -372,6 +372,17 @@ describe("the summary on the doctor's page", () => {
       "<summary>First AI draft</summary>",
     ]);
     expect(html).not.toContain("<details open");
+  });
+
+  it("has one form for the review and the corrections, so none is left behind", () => {
+    const html = page();
+    const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+    expectInOrder(form, [
+      '<button type="submit"',
+      ">Mark as reviewed</button>",
+      "<summary>Correct a line</summary>",
+      "<textarea",
+    ]);
   });
 
   it("is not marked as reviewed a second time", () => {
@@ -792,7 +803,7 @@ describe("a question in the doctor's own words", () => {
         createElement(ReportForm, {
           content,
           saveUrl: "",
-          saveLabel: "Save",
+          reviewed: false,
           version: 1,
         }),
       ),

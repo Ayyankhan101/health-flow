@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import ActionButton from "@/components/ActionButton";
 import Avatar from "@/components/Avatar";
 import BookVisit from "@/components/BookVisit";
+import CallLater from "@/components/CallLater";
 import Icon from "@/components/Icon";
 import Link from "@/components/Link";
 import ListLimit from "@/components/ListLimit";
@@ -93,7 +94,12 @@ async function PatientList({
                   <span className="muted">{specialtyLabel(row.specialty, locale)}</span>
                 </span>
               </div>
-              <span className={STATUS[row.status].tag}>{t(STATUS[row.status].key)}</span>
+              <span className="row">
+                {row.paid && <span className="tag">{t("paid")}</span>}
+                <span className={STATUS[row.status].tag}>
+                  {t(STATUS[row.status].key)}
+                </span>
+              </span>
             </div>
             <p className="row">
               <Icon name="calendar" />
@@ -151,12 +157,12 @@ async function PatientList({
                     </Link>
                   )}
                   {row.opensAt && (
-                    <span className="quiet">
+                    <CallLater join={t("join")}>
                       {t("callOpensAt").replace(
                         "{time}",
                         formatInClinicTime(row.opensAt.toISOString(), locale),
                       )}
-                    </span>
+                    </CallLater>
                   )}
                   {row.canMove && (
                     <BookVisit

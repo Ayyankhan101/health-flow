@@ -246,7 +246,7 @@ test("permission is taken back and given again in the profile", async ({ page })
   await expect(takeBack).toBeVisible();
 });
 
-test("a correction being written survives the report being marked as reviewed", async ({
+test("marking a report as reviewed takes the correction being written with it", async ({
   page,
 }) => {
   const doctor = await aDoctor();
@@ -257,14 +257,26 @@ test("a correction being written survives the report being marked as reviewed", 
   await correct.locator("summary").click();
   const line = correct.getByRole("textbox").first();
   await line.fill("Dry cough, mostly at night");
-  await correct.getByLabel("Reason for this correction").fill("Said on the phone");
-  await page.getByRole("button", { name: "Mark as reviewed", exact: true }).click();
-  await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
-  await expect(line).toHaveValue("Dry cough, mostly at night");
+  // Closed again, so the reason that is missing would not be seen.
+  await correct.locator("summary").click();
+  await expect(line).toBeHidden();
 
-  await correct.getByRole("button", { name: "Save changes" }).click();
+  const review = page.getByRole("button", { name: "Mark as reviewed", exact: true });
+  await review.click();
+  const reason = correct.getByLabel("Reason for this correction");
+  await expect(reason).toBeFocused();
+  await expect(page.getByText("Not yet reviewed by doctor")).toBeVisible();
+
+  await reason.fill("Said on the phone");
+  await review.click();
+  await expect(page.getByText("Reviewed by doctor", { exact: true })).toBeVisible();
   await expect(page.getByText("Reason: Said on the phone")).toBeVisible();
   await expect(line).toHaveValue("Dry cough, mostly at night");
+  // Nothing is left to save, and the button must not say otherwise.
+  const save = correct.getByRole("button", { name: "Save changes" });
+  await expect(save).toBeDisabled();
+  await line.fill("Dry cough at night");
+  await expect(save).toBeEnabled();
 });
 
 test("a document that cannot be read says so and can be tried again", async ({

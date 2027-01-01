@@ -119,8 +119,8 @@ export default async function Consultation({
           <h2>Consultation</h2>
           {row.status === "confirmed" && notesFrom > new Date() ? (
             <p className="quiet">
-              You can write notes from {formatInClinicTime(notesFrom.toISOString())}{" "}
-              (PKT).
+              You can write notes and complete the visit from{" "}
+              {formatInClinicTime(notesFrom.toISOString())} (PKT).
             </p>
           ) : (
             <>
