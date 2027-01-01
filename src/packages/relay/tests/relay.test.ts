@@ -102,3 +102,23 @@ describe("a relay that is only half set up", () => {
     );
   });
 });
+
+describe("an address that no browser can use", () => {
+  it("is named, because the browser would refuse to make the call at all", () => {
+    expect(relayProblems({ STUN_URLS: "stun.example:3478" }).join()).toContain(
+      "STUN_URLS",
+    );
+    expect(relayProblems({ STUN_URLS: "stun:a:1,turn:b:1" }).join()).toContain(
+      "STUN_URLS",
+    );
+    const env = { TURN_URLS: "https://relay.example", TURN_SECRET: "s" };
+    expect(relayProblems(env).join()).toContain("TURN_URLS");
+    expect(
+      relayProblems({
+        STUN_URLS: " stun:a:1, stuns:b:2,",
+        TURN_URLS: "turn:a:1?transport=tcp,turns:b:2",
+        TURN_SECRET: "s",
+      }),
+    ).toEqual([]);
+  });
+});

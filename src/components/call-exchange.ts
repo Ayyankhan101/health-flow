@@ -29,7 +29,11 @@ export const TRY_MS = [20_000, 20_000, 30_000, 30_000, 60_000];
 export class Exchange {
   /** This side made the last offer, so it is the one to make the next. */
   offers = false;
+  /** This side made the offers and ran out of tries. */
+  gaveUp = false;
   private other = "";
+  /** The page that left last: what it sent just before can still arrive after that. */
+  private left = "";
   private round = "";
   private answered = false;
   private made = 0;
@@ -49,20 +53,23 @@ export class Exchange {
 
     if (kind === "join") {
       this.restart();
+      this.left = "";
       this.other = from;
       return "make offer";
     }
     if (this.other && from !== this.other) return "nothing";
     if (kind === "leave") {
       this.restart();
+      this.left = from;
       return "left";
     }
-    if (to !== this.tab || !round) return "nothing";
+    if (to !== this.tab || !round || from === this.left) return "nothing";
 
     if (kind === "offer") {
       // Both sides made one at the same moment: each must settle on the same one.
       const oursWins = this.offers && this.tab > from;
       if (oursWins || round === this.round) return "nothing";
+      this.fresh();
       this.offers = false;
       this.other = from;
       this.round = round;
@@ -71,6 +78,11 @@ export class Exchange {
     if (round !== this.round) return "nothing";
     if (kind === "ice") return "take candidate";
     if (!this.offers || this.answered) return "nothing";
+    if (this.gaveUp) {
+      // The other side was away and is back. The line of this answer is closed by now.
+      this.fresh();
+      return "make offer";
+    }
     this.answered = true;
     return "take answer";
   }
@@ -78,7 +90,10 @@ export class Exchange {
   /** Opens a new attempt and says how long to wait for it; null: tried often enough. */
   offer(): number | null {
     const wait = TRY_MS[this.tries];
-    if (wait === undefined) return null;
+    if (wait === undefined) {
+      this.gaveUp = true;
+      return null;
+    }
     this.tries += 1;
     this.made += 1;
     this.round = `${this.tab}.${this.made}`;
@@ -90,6 +105,7 @@ export class Exchange {
   /** The line is good, or the internet is back: count the tries from the beginning. */
   fresh(): void {
     this.tries = 0;
+    this.gaveUp = false;
   }
 
   /** Forgets the other side, until it joins or makes an offer. */

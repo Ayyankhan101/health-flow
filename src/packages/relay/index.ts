@@ -47,13 +47,23 @@ export async function iceServers(
   ];
 }
 
-/** Settings of which only one half is there: calls would go without a relay, unsaid. */
+/**
+ * Settings of which only one half is there: calls would go without a relay, unsaid. And
+ * addresses that a browser does not take: it would refuse to make the call at all.
+ */
 export function relayProblems(env: Env): string[] {
-  return [
+  const problems = [
     ["CLOUDFLARE_TURN_KEY_ID", "CLOUDFLARE_TURN_API_TOKEN"],
     ["TURN_URLS", "TURN_SECRET"],
   ].flatMap(([one, other]) => {
     if (Boolean(env[one!]) === Boolean(env[other!])) return [];
     return env[one!] ? [`${other} is not set`] : [`${one} is not set`];
   });
+  if (!list(env.STUN_URLS).every((url) => /^stuns?:./.test(url))) {
+    problems.push("STUN_URLS may hold only addresses that begin with stun: or stuns:");
+  }
+  if (!list(env.TURN_URLS).every((url) => /^turns?:./.test(url))) {
+    problems.push("TURN_URLS may hold only addresses that begin with turn: or turns:");
+  }
+  return problems;
 }

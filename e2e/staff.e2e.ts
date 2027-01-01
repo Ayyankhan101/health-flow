@@ -1,9 +1,9 @@
 /** The doctor's and the administrator's screens, and the call between two browsers. */
 import "./env";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { appointment, auditEvent, rateLimit, userAccount } from "@/db/schema";
+import { appointment, auditEvent, callSignal, rateLimit, userAccount } from "@/db/schema";
 import { grantConsent } from "@/lib/server/consent";
 import { attachReport } from "@/lib/server/appointments";
 import { startIntake } from "@/lib/server/intake";
@@ -224,12 +224,9 @@ async function join(side: Page, id: string) {
   await side.getByRole("button", { name: t("joinCall") }).click();
 }
 
-test("a call that drops comes back without anybody joining again", async ({
-  page: patient,
-  browser,
-}) => {
-  const { id, page } = await beforeACall(patient, browser);
-  await page.addInitScript(() => {
+/** Lets a test break this page's line, as when a phone loses its network. */
+async function holdLine(side: Page) {
+  await side.addInitScript(() => {
     const Real = RTCPeerConnection;
     window.RTCPeerConnection = class extends Real {
       constructor(config?: RTCConfiguration) {
@@ -238,6 +235,27 @@ test("a call that drops comes back without anybody joining again", async ({
       }
     };
   });
+}
+
+const cutLine = (side: Page) =>
+  side.evaluate(() =>
+    (window as unknown as { lastPeer: RTCPeerConnection }).lastPeer.close(),
+  );
+
+async function bothConnected(...sides: Page[]) {
+  for (const side of sides) {
+    await expect(side.getByRole("status")).toContainText(t("connected"), {
+      timeout: 30_000,
+    });
+  }
+}
+
+test("a call that drops comes back without anybody joining again", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  await holdLine(page);
   await join(patient, id);
   await join(page, id);
   for (const side of [patient, page]) {
@@ -245,9 +263,7 @@ test("a call that drops comes back without anybody joining again", async ({
   }
 
   // As when a phone loses its network: the other side hears nothing any more.
-  await page.evaluate(() =>
-    (window as unknown as { lastPeer: RTCPeerConnection }).lastPeer.close(),
-  );
+  await cutLine(page);
   await expect(patient.getByText(t("connectingAgain"))).toBeVisible({ timeout: 40_000 });
   await expect(patient.getByRole("status")).toContainText(t("connected"));
   const picture = page.locator("video.big");
@@ -291,6 +307,148 @@ test("a call that cannot connect says so, and can be tried again", async ({
     await expect(side.getByRole("status")).toContainText(t("connected"));
   }
   await expect(problem).toBeHidden();
+});
+
+for (const away of ["the patient", "the doctor"]) {
+  test(`a call comes back after ${away} was without internet for minutes`, async ({
+    page: patient,
+    browser,
+  }) => {
+    const { id, page } = await beforeACall(patient, browser);
+    await holdLine(page);
+    await patient.clock.install();
+    await join(patient, id);
+    await join(page, id);
+    await bothConnected(patient, page);
+
+    const side = away === "the patient" ? patient : page;
+    await side.route(`**/api/appointments/${id}/call*`, (route) => route.abort());
+    await cutLine(page);
+    await expect(patient.getByText(t("connectingAgain"))).toBeVisible({
+      timeout: 40_000,
+    });
+    // The patient's page joined first, so it makes the offers until it gives up.
+    const failed = patient.getByRole("alert").filter({ hasText: t("callFailed") });
+    await expect(async () => {
+      await patient.clock.fastForward(60_000);
+      await expect(failed).toBeVisible({ timeout: 500 });
+    }).toPass();
+
+    await side.unroute(`**/api/appointments/${id}/call*`);
+    await bothConnected(patient, page);
+    await expect(failed).toBeHidden();
+  });
+}
+
+test("a browser that refuses to make a line ends in Try again, not in waiting", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  await patient.addInitScript(() => {
+    const Real = RTCPeerConnection;
+    Object.assign(window, { refuses: true });
+    window.RTCPeerConnection = class extends Real {
+      constructor(config?: RTCConfiguration) {
+        if ("refuses" in window && window.refuses) throw new SyntaxError("no");
+        super(config);
+      }
+    };
+  });
+  await join(patient, id);
+  await join(page, id);
+  await expect(
+    patient.getByRole("alert").filter({ hasText: t("callFailed") }),
+  ).toBeVisible();
+
+  await patient.evaluate(() => Object.assign(window, { refuses: false }));
+  await patient.getByRole("button", { name: t("tryAgain") }).click();
+  await bothConnected(patient, page);
+});
+
+test("a browser without calls says which ones to use, before anybody is called", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id } = await beforeACall(patient, browser);
+  await patient.addInitScript(() => Reflect.deleteProperty(window, "RTCPeerConnection"));
+  await join(patient, id);
+  await expect(
+    patient.getByRole("alert").filter({ hasText: t("noCallsHere") }),
+  ).toBeVisible();
+  expect(await kinds(id)).toEqual([]);
+});
+
+/** What the two sides have sent each other so far. */
+async function kinds(id: string) {
+  const rows = await db
+    .select({ kind: callSignal.kind })
+    .from(callSignal)
+    .where(eq(callSignal.appointmentId, id))
+    .orderBy(asc(callSignal.id));
+  return rows.map((row) => row.kind);
+}
+
+test("whoever closes or reloads the page has left, and the other side is told", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  await join(patient, id);
+  await join(page, id);
+  await bothConnected(patient, page);
+  await patient.reload();
+  await expect(page.getByText(t("peerLeft"))).toBeVisible();
+
+  await patient.getByRole("button", { name: t("joinCall") }).click();
+  await bothConnected(patient, page);
+  await patient.close();
+  await expect(page.getByText(t("peerLeft"))).toBeVisible();
+});
+
+test("leaving while Try again is under way leaves the other side with nobody to wait for", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  await patient.addInitScript(() => {
+    Object.defineProperty(RTCPeerConnection.prototype, "connectionState", {
+      get: () => "failed",
+    });
+  });
+  await join(patient, id);
+  await join(page, id);
+  const again = patient.getByRole("button", { name: t("tryAgain") });
+  await expect(again).toBeVisible();
+
+  let letGo = () => {};
+  const held = new Promise<void>((done) => (letGo = done));
+  await patient.route(`**/api/appointments/${id}/call`, async (route) => {
+    if (route.request().postDataJSON().kind === "join") await held;
+    await route.continue();
+  });
+  await again.click();
+  await patient.getByRole("button", { name: t("leaveCall") }).click();
+  await expect(page.getByText(t("peerLeft"))).toBeVisible();
+  letGo();
+  await expect.poll(async () => (await kinds(id)).slice(-2)).toContain("join");
+  await expect.poll(async () => (await kinds(id)).at(-1)).toBe("leave");
+  await expect(page.getByText(t("peerLeft"))).toBeVisible();
+});
+
+test("a question to the server that gets no answer is asked again", async ({
+  page: patient,
+  browser,
+}) => {
+  const { id, page } = await beforeACall(patient, browser);
+  let stuck = false;
+  await patient.route(`**/api/appointments/${id}/call?after=*`, async (route) => {
+    if (stuck) return route.continue();
+    stuck = true;
+  });
+  await join(patient, id);
+  await join(page, id);
+  await bothConnected(patient, page);
 });
 
 test("an administrator finds a patient, stops the account and sees nothing clinical", async ({

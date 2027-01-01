@@ -22,6 +22,19 @@ const POLL_MS = 1500;
 const SILENT_MS = 5_000;
 /** How long the side that makes no offers waits for one, or for its answer to work. */
 const GIVE_UP_MS = 60_000;
+/** A weak line can swallow a request: without an answer by then it is made again. */
+const ANSWER_MS = 10_000;
+
+/** One request of a call under way: a GET, or a POST when there is something to say. */
+async function ask<T>(url: string, body?: unknown) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), ANSWER_MS);
+  const result = await send<T>(url, body, body === undefined ? "GET" : "POST", {
+    signal: controller.signal,
+  });
+  window.clearTimeout(timeout);
+  return result;
+}
 
 /**
  * A two-person WebRTC call. Signals pass through our own API by polling; Exchange
@@ -67,6 +80,8 @@ export default function VideoCall({
   /** Runs while the line is not good yet, or not any more. */
   const patience = useRef<number | undefined>(undefined);
   const live = useRef(false);
+  /** The server could not be reached when it was last asked. */
+  const cutOff = useRef(false);
   /** The page was left: what was still being waited for must not start the call. */
   const gone = useRef(false);
   const [joining, setJoining] = useState(false);
@@ -78,7 +93,7 @@ export default function VideoCall({
   function signal(kind: Signal["kind"], payload: unknown, wanted?: () => boolean) {
     async function post(): Promise<void> {
       if (wanted && !wanted()) return;
-      const result = await send(url, { kind, payload });
+      const result = await ask(url, { kind, payload });
       if (result.ok || !wanted?.()) return;
       if (result.code !== "server_error") {
         setRefused(errorText(locale, result.code));
@@ -88,6 +103,12 @@ export default function VideoCall({
       return post();
     }
     outbox.current = outbox.current.then(post);
+  }
+
+  /** Tells the other side at once, also while the browser is closing this page. */
+  function leave() {
+    const payload = exchange.current.address;
+    void send(url, { kind: "leave", payload }, "POST", { keepalive: true });
   }
 
   function wait(ms: number, then: () => void) {
@@ -110,7 +131,7 @@ export default function VideoCall({
   /** The line is gone. The side that made the last offer makes the next one. */
   function dropped() {
     setState("again");
-    if (exchange.current.offers) void offer();
+    if (exchange.current.offers) void offer().catch(fail);
     else wait(GIVE_UP_MS, fail);
   }
 
@@ -189,6 +210,7 @@ export default function VideoCall({
       setState("waiting");
       await offer();
     } else if (step === "make answer") {
+      setState((now) => (now === "waiting" ? now : "again"));
       await answer(description);
     } else if (step === "take answer") {
       await peer.current?.setRemoteDescription(description).catch(() => {});
@@ -202,25 +224,27 @@ export default function VideoCall({
 
   async function poll(after: number) {
     if (!live.current) return;
-    const result = await send<{ signals: Signal[] }>(
-      `${url}?after=${after}`,
-      undefined,
-      "GET",
-    );
+    const result = await ask<{ signals: Signal[] }>(`${url}?after=${after}`);
     if (!live.current) return;
     let last = after;
     if (result.ok) {
       setRefused("");
       for (const entry of result.data.signals) {
         last = entry.id;
-        await handle(entry);
+        // A browser that refuses to make the line would otherwise end the polling.
+        await handle(entry).catch(fail);
+        if (!live.current) return;
       }
+      if (cutOff.current && exchange.current.gaveUp) startAfresh();
+      cutOff.current = false;
     } else if (FINAL.has(result.code)) {
       endCall(result.code);
       return;
     } else if (result.code !== "server_error") {
-      // Without an answer there is nothing to tell: the next try may get one.
       setRefused(errorText(locale, result.code));
+    } else {
+      // Without an answer there is nothing to tell: the next try may get one.
+      cutOff.current = true;
     }
     if (live.current) timer.current = window.setTimeout(() => poll(last), POLL_MS);
   }
@@ -241,28 +265,36 @@ export default function VideoCall({
   }
 
   function stop() {
+    gone.current = true;
     release();
     if (!live.current) return;
     live.current = false;
     window.clearTimeout(timer.current);
-    signal("leave", exchange.current.address);
+    leave();
     hangUp();
   }
 
-  // Leaving the page ends this side of the call. When the internet comes back, the
-  // next try need not wait for its turn.
+  function startAfresh() {
+    exchange.current.fresh();
+    dropped();
+  }
+
+  // Leaving the page ends this side of the call, and so does closing it. When the
+  // internet comes back, the next try need not wait for its turn.
   useEffect(() => {
     gone.current = false;
     const online = () => {
       if (!live.current || !exchange.current.offers) return;
-      if (peer.current?.connectionState === "connected") return;
-      exchange.current.fresh();
-      dropped();
+      if (peer.current?.connectionState !== "connected") startAfresh();
+    };
+    const closing = () => {
+      if (live.current) leave();
     };
     window.addEventListener("online", online);
+    window.addEventListener("pagehide", closing);
     return () => {
       window.removeEventListener("online", online);
-      gone.current = true;
+      window.removeEventListener("pagehide", closing);
       stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -276,6 +308,7 @@ export default function VideoCall({
 
   async function begin() {
     setProblem("");
+    if (!("RTCPeerConnection" in window)) return setProblem(t("noCallsHere"));
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({
         audio: true,
@@ -289,11 +322,7 @@ export default function VideoCall({
     if (local.current) local.current.srcObject = stream.current;
     exchange.current = new Exchange(Math.random().toString(36).slice(2));
     const result = await enter();
-    if (gone.current) {
-      // The other side was told of a join, so tell them that nobody is here.
-      if (result.ok) signal("leave", exchange.current.address);
-      return;
-    }
+    if (gone.current) return;
     if (!result.ok) {
       release();
       setProblem(errorText(locale, result.code));
@@ -314,6 +343,8 @@ export default function VideoCall({
       payload: exchange.current.address,
     });
     if (result.ok) servers.current = result.data.iceServers;
+    // Left meanwhile: the other side was told of a join, so tell them nobody is here.
+    if (result.ok && gone.current) leave();
     return result;
   }
 

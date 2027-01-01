@@ -91,6 +91,14 @@ describe("who is talking to whom in a call", () => {
     expect(first.read(signal("join", { from: "b" }))).toBe("make offer");
   });
 
+  it("leaves alone an offer that the other side's leaving overtook", () => {
+    const { first, second } = aCall();
+    first.offer();
+    expect(second.read(signal("leave", { from: "a" }))).toBe("left");
+    expect(second.read(signal("offer", first.address))).toBe("nothing");
+    expect(second.read(signal("join", { from: "a" }))).toBe("make offer");
+  });
+
   it("gives up after a number of tries, and starts afresh after a good line", () => {
     const { first } = aCall();
     for (let tried = 1; tried < TRY_MS.length; tried += 1) {
@@ -99,6 +107,25 @@ describe("who is talking to whom in a call", () => {
     expect(first.offer()).toBeNull();
     first.fresh();
     expect(first.offer()).toBe(TRY_MS[0]);
+  });
+
+  it("starts again when an answer comes after it gave up, as from a phone that was away", () => {
+    const { first, second } = aCall();
+    while (first.offer() !== null);
+    expect(first.gaveUp).toBe(true);
+    expect(second.read(signal("offer", first.address))).toBe("make answer");
+    expect(first.read(signal("answer", second.address))).toBe("make offer");
+    expect(first.gaveUp).toBe(false);
+    expect(first.offer()).toBe(TRY_MS[0]);
+  });
+
+  it("has not given up any more once the other side makes the offers", () => {
+    const first = new Exchange("a");
+    first.read(signal("join", { from: "b" }));
+    while (first.offer() !== null);
+    const offer = { from: "b", to: "a", round: "b.1" };
+    expect(first.read(signal("offer", offer))).toBe("make answer");
+    expect(first.gaveUp).toBe(false);
   });
 
   it("does not fall over a signal without an address", () => {
