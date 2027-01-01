@@ -1,10 +1,11 @@
 "use client";
 
 import { translator } from "@/i18n/app";
-import type { WholeRecord as Data } from "@/lib/server/records";
-import { clinicDayKey, formatClinicDay } from "@/lib/time";
+import type { OwnRecord as Data } from "@/lib/server/files";
+import { clinicDayKey, formatClinicDay, formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import LifeLog from "./LifeLog";
+import Link from "./Link";
 import PrintButton from "./PrintButton";
 import { RecordPassword, useOwnRecord } from "./RecordPassword";
 
@@ -52,6 +53,25 @@ export function OpenRecord({
         </button>
       </div>
       <LifeLog record={record} locale={locale} oldestFirst />
+      {record.files.length > 0 && (
+        <div className="stack">
+          <h3>{t("filesTitle")}</h3>
+          <ul className="stack file-links">
+            {record.files.map((file) => (
+              <li key={file.id}>
+                <bdi>{file.name}</bdi>{" "}
+                <span className="small muted">
+                  {formatInClinicTime(file.uploadedAt.toISOString(), locale)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {/* Opening and removing them is in Health records, in one place. */}
+          <Link className="more noprint" href="/records#files">
+            {t("navRecords")}
+          </Link>
+        </div>
+      )}
     </>
   );
 }

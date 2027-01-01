@@ -8,6 +8,7 @@ import { patientVisit } from "@/lib/server/visit";
 import { formatInClinicTime } from "@/lib/time";
 import Avatar from "./Avatar";
 import CallLater from "./CallLater";
+import HowKept from "./HowKept";
 import Icon from "./Icon";
 import Link from "./Link";
 import PayButton from "./PayButton";
@@ -125,9 +126,14 @@ export default async function PatientVisitPage({
           {visit.opensAt && <h2>{t("waitForVisit")}</h2>}
           {appointment}
           {call}
+          <Link className="btn outline" href="/records#files">
+            <Icon name="file" />
+            {t("filesLink")}
+          </Link>
           <Link className="btn outline" href="/appointments">
             {t("navAppointments")}
           </Link>
+          <HowKept locale={locale} />
         </div>
       </div>
     );

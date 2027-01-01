@@ -27,8 +27,8 @@ import { PAY_WITHIN_MS, paymentsOn } from "@/packages/payments";
 import { required } from "./accounts";
 import { appendAuditTx, type Tx } from "./audit";
 import { AppError, uniqueViolation } from "./errors";
+import { readUpload } from "./uploads";
 
-export const MAX_DOCUMENT_BYTES = 3 * 1024 * 1024;
 export const MAX_DOCUMENTS = 6;
 
 export interface DoctorCard {
@@ -317,26 +317,11 @@ export async function removeSlot(doctorId: string, slotId: string): Promise<void
   });
 }
 
-/** The content decides the type; the name and declared type are not trusted. */
-function sniff(bytes: Buffer): string | null {
-  if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") return "application/pdf";
-  if (bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "image/jpeg";
-  if (bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])))
-    return "image/png";
-  return null;
-}
-
 export async function addDoctorDocument(
   doctorId: string,
   input: { filename: string; contentType: string; data: string },
 ): Promise<void> {
-  const bytes = Buffer.from(input.data ?? "", "base64");
-  const contentType = sniff(bytes);
-  if (!contentType) throw new AppError("invalid_document");
-  if (bytes.length > MAX_DOCUMENT_BYTES) throw new AppError("document_too_large", 413);
-  const filename = (input.filename ?? "")
-    .replace(/[^\p{L}\p{N} ._-]/gu, "")
-    .slice(0, 120);
+  const { filename, contentType, bytes } = readUpload(input);
 
   await db.transaction(async (tx) => {
     const existing = await tx
@@ -348,7 +333,7 @@ export async function addDoctorDocument(
       .insert(doctorDocument)
       .values({
         doctorId,
-        filename: filename || "document",
+        filename,
         contentType,
         sizeBytes: bytes.length,
         contentCipher: encryptString(bytes.toString("base64")),

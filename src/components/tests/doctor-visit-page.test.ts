@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PatientFile } from "@/lib/server/files";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -23,6 +24,8 @@ interface Visit {
   knownConditions?: string | null;
   prescription?: { items: unknown[]; issuedAt: Date } | null;
   awaitsPayment?: boolean;
+  /** Null while the patient's files are closed to this doctor. */
+  files?: PatientFile[] | null;
 }
 
 /** The doctor's page for one visit, with every server read replaced. */
@@ -34,6 +37,7 @@ async function visitElement({
   knownConditions = "",
   prescription = null,
   awaitsPayment = false,
+  files = [],
 }: Visit) {
   vi.resetModules();
   const row = {
@@ -70,6 +74,7 @@ async function visitElement({
       knownConditions,
     }),
   }));
+  vi.doMock("@/lib/server/files", () => ({ filesForDoctor: async () => files }));
   vi.doMock("@/lib/server/demo-photos", () => ({ demoPhotos: async () => ({}) }));
   vi.doMock("@/lib/server/consultation", () => ({
     latestNote: async () => null,
@@ -145,6 +150,51 @@ describe("the doctor's page for a visit: known conditions", () => {
   it("says why they are gone once it has ended, not that none were given", async () => {
     const html = await visitPage({ status: "completed", knownConditions: null });
     expect(html).toMatch(new RegExp(`Known conditions</dt><dd[^>]*>${CLOSED}`));
+  });
+});
+
+describe("the doctor's page for a visit: files from earlier visits", () => {
+  const CLOSED = "Shown only while this appointment is open and the patient allows it.";
+  const COPY = "Copy what you need into your notes";
+  const files = [
+    {
+      id: "f1",
+      name: "نسخہ.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 9,
+      uploadedAt: new Date("2026-12-29T07:30:00.000Z"),
+    },
+  ];
+
+  it("links each to a page of its own, with the day it was added", async () => {
+    const html = await visitPage({ files });
+    const link = /<a[^>]*href="\/api\/appointments\/visit\/files\/f1"[^>]*>.*?<\/a>/.exec(
+      html,
+    );
+    expect(link?.[0]).toContain('target="_blank"');
+    expect(link?.[0]).toContain("<bdi>نسخہ.pdf</bdi>");
+    expect(html).toContain("29 Dec 2026, 12:30");
+  });
+
+  it("says when the patient has added none", async () => {
+    const html = await visitPage({});
+    expect(html).toContain("Files from earlier visits");
+    expect(html).toContain("The patient has not added any.");
+  });
+
+  it("says why they are closed, not that there are none", async () => {
+    const html = await visitPage({ status: "completed", files: null });
+    expect(html).toMatch(new RegExp(`Files from earlier visits</h2><p[^>]*>${CLOSED}`));
+    expect(html).not.toContain("The patient has not added any.");
+  });
+
+  it("reminds the doctor of them before the visit is completed", async () => {
+    const html = await visitPage({ files });
+    expect(html).toContain(COPY);
+    expect(html).toContain("at the latest 30 minutes after its time");
+    expect(await visitPage({})).not.toContain(COPY);
+    expect(await visitPage({ files, inMinutes: 60 })).not.toContain(COPY);
+    expect(await visitPage({ files, status: "completed" })).not.toContain(COPY);
   });
 });
 

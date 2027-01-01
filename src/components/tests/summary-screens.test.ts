@@ -282,6 +282,13 @@ describe("the finished summary", () => {
     expect(page({ status: "discarded" })).not.toContain(t("submitted"));
   });
 
+  it("leads to the files from earlier visits while it can still be changed", () => {
+    expect(page()).toContain('href="/records#files"');
+    expect(page({ holder: withDoctor })).toContain(t("filesLink"));
+    const reviewed = page({ holder: { ...withDoctor, reviewed: true } });
+    expect(reviewed).not.toContain("#files");
+  });
+
   it("does not go back to the questions, which are closed once it is saved", () => {
     expect(page() + page({ sendTo: visit })).not.toContain('href="/intake');
   });
@@ -597,6 +604,19 @@ describe("the three windows of the intake", () => {
       question: false,
       summary: true,
     });
+  });
+
+  it("takes files from earlier visits below the summary, and only there", () => {
+    const html = intake({ initial: ready, fileCount: 2 });
+    expectInOrder(html, [
+      'class="summary"',
+      t("filesTitle"),
+      t("filesSaved").replace("{n}", "2"),
+      t("approveAndSave"),
+    ]);
+    for (const initial of [null, draft]) {
+      expect(intake({ initial })).not.toContain('type="file"');
+    }
   });
 
   it("sends an approved summary to the doctor, by name and time, or only saves it", () => {

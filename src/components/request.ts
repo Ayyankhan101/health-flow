@@ -7,7 +7,13 @@ export async function send<T = unknown>(
   url: string,
   body?: unknown,
   method: "GET" | "POST" | "PUT" | "DELETE" = "POST",
-  options?: Pick<RequestInit, "signal" | "keepalive">,
+  {
+    read = (response) => response.json(),
+    ...options
+  }: Pick<RequestInit, "signal" | "keepalive"> & {
+    /** How to take the answer, when it is not JSON. */
+    read?: (response: Response) => Promise<unknown>;
+  } = {},
 ): Promise<Result<T>> {
   try {
     const response = await fetch(url, {
@@ -16,8 +22,8 @@ export async function send<T = unknown>(
       body: body === undefined ? undefined : JSON.stringify(body),
       ...options,
     });
-    // Every route answers in JSON, so one that cannot be read broke off on the way.
-    if (response.ok) return { ok: true, data: (await response.json()) as T };
+    // An answer that cannot be read broke off on the way.
+    if (response.ok) return { ok: true, data: (await read(response)) as T };
     const refusal = (await response.json().catch(() => ({}))) as { error?: string };
     const code = refusal.error ?? "server_error";
     // A doctor who was suspended meanwhile still sees buttons that will all fail:

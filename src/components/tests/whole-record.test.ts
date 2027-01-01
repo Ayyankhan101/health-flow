@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { translator } from "@/i18n/app";
-import type { WholeRecord as Data } from "@/lib/server/records";
+import type { OwnRecord as Data } from "@/lib/server/files";
 import { LOCALES } from "@/packages/clinical-protocol";
 import HealthRecords, { OpenRecords } from "../HealthRecords";
 import { withDates } from "../RecordPassword";
@@ -78,6 +78,16 @@ const record: Data = {
       reviewed: false,
     },
   ],
+  files: [
+    {
+      id: "file",
+      name: "ZQPAPER.pdf",
+      contentType: "application/pdf",
+      sizeBytes: 9,
+      uploadedAt: day("2026-02-01"),
+    },
+  ],
+  filesPass: "pass",
 };
 
 const opened = (data: Data) =>
@@ -117,6 +127,7 @@ describe("the whole record on the profile", () => {
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(html).toContain("From January 5, 2026 to December 30, 2026");
+    expect(html).toContain("ZQPAPER.pdf");
     expect(html).not.toContain(t("removeDraft"));
     expect(html).not.toContain(t("continueAnswers"));
     // The whole of it, where the health records page shortens long words.
@@ -131,7 +142,9 @@ describe("the whole record on the profile", () => {
 describe("the health records page", () => {
   it("asks for the password first, and shows none of the record", () => {
     for (const locale of LOCALES) {
-      const html = renderToStaticMarkup(createElement(HealthRecords, { locale }));
+      const html = renderToStaticMarkup(
+        createElement(HealthRecords, { locale, consented: true, fileCount: 1 }),
+      );
       const say = translator(locale);
       expect(html).toContain(`>${say("navRecords")}</h1>`);
       expect(html).toContain(say("recordsPassword"));
@@ -143,6 +156,8 @@ describe("the health records page", () => {
       // An empty record is not given away either.
       expect(html).not.toContain(say("noRecords"));
       expect(html).not.toContain(say("print"));
+      // Files can be added without the password; only their number is shown.
+      expect(html).toContain(say("filesSaved").replace("{n}", "1"));
     }
   });
 

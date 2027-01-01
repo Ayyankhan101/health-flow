@@ -9,6 +9,7 @@ import { callOpensAt } from "@/lib/server/appointments";
 import { latestNote, latestPrescription } from "@/lib/server/consultation";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { AppError } from "@/lib/server/errors";
+import { filesForDoctor } from "@/lib/server/files";
 import { orNotFound } from "@/lib/server/page";
 import { canReadHistory, hasHistory, patientForDoctor } from "@/lib/server/records";
 import {
@@ -51,7 +52,8 @@ export default async function Consultation({
     (await hasHistory(user.id, row.patientId));
   const photos = await demoPhotos([row.patientId]);
   const patient = await patientForDoctor(user.id, row.patientId);
-  const [note, prescription] = await Promise.all([
+  const [files, note, prescription] = await Promise.all([
+    filesForDoctor(user.id, row.id),
     latestNote(row.id),
     latestPrescription(row.id),
   ]);
@@ -114,6 +116,36 @@ export default async function Consultation({
         )}
       </section>
 
+      <section className="panel stack">
+        <h2>Files from earlier visits</h2>
+        {files === null ? (
+          <p className="quiet">
+            Shown only while this appointment is open and the patient allows it.
+          </p>
+        ) : files.length === 0 ? (
+          <p className="quiet">The patient has not added any.</p>
+        ) : (
+          <ul className="stack file-links">
+            {files.map((file) => (
+              <li key={file.id}>
+                {/* Not our Link: it must not fetch a file before the doctor opens it. */}
+                <a
+                  className="teal"
+                  href={`/api/appointments/${row.id}/files/${file.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <bdi>{file.name}</bdi>
+                </a>{" "}
+                <span className="small muted">
+                  added {formatInClinicTime(file.uploadedAt.toISOString())} (PKT)
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {(row.status === "confirmed" || row.status === "completed") && (
         <div className="panel stack">
           <h2>Consultation</h2>
@@ -127,6 +159,12 @@ export default async function Consultation({
               {row.status === "confirmed" && report && !report.reviewed && (
                 <p className="warn">
                   Review the report before completing the consultation.
+                </p>
+              )}
+              {row.status === "confirmed" && files && files.length > 0 && (
+                <p className="quiet">
+                  The patient&apos;s files close when you complete the visit, and at the
+                  latest 30 minutes after its time. Copy what you need into your notes.
                 </p>
               )}
               {prescription && prescription.items.length === 0 && (

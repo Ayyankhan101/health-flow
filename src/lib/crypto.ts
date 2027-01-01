@@ -9,6 +9,9 @@ import {
 import { dataConfig } from "@/db/config";
 
 const VERSION = "v1";
+const BYTES_VERSION = 1;
+const IV_BYTES = 12;
+const TAG_BYTES = 16;
 
 let derived: { secret: string; key: Buffer } | undefined;
 
@@ -29,11 +32,23 @@ function secret(): string {
   return value;
 }
 
-export function encryptString(plain: string): string {
-  const iv = randomBytes(12);
+function seal(plain: Buffer) {
+  const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", keyFrom(secret()), iv);
-  const ciphertext = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
+  const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return { iv, tag: cipher.getAuthTag(), ciphertext };
+}
+
+function unseal(iv: Buffer, tag: Buffer, ciphertext: Buffer): Buffer {
+  const decipher = createDecipheriv("aes-256-gcm", keyFrom(secret()), iv, {
+    authTagLength: TAG_BYTES,
+  });
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+}
+
+export function encryptString(plain: string): string {
+  const { iv, tag, ciphertext } = seal(Buffer.from(plain, "utf8"));
   return [
     VERSION,
     iv.toString("base64url"),
@@ -49,16 +64,28 @@ export function decryptString(payload: string): string {
     throw new Error("Unsupported encrypted payload");
   }
 
-  const decipher = createDecipheriv(
-    "aes-256-gcm",
-    keyFrom(secret()),
+  return unseal(
     Buffer.from(ivPart, "base64url"),
+    Buffer.from(tagPart, "base64url"),
+    Buffer.from(cipherPart, "base64url"),
+  ).toString("utf8");
+}
+
+/** A file's content, sealed as bytes: as text it would take three quarters more room. */
+export function encryptBytes(plain: Buffer): Buffer {
+  const { iv, tag, ciphertext } = seal(plain);
+  return Buffer.concat([Buffer.from([BYTES_VERSION]), iv, tag, ciphertext]);
+}
+
+export function decryptBytes(stored: Buffer): Buffer {
+  if (stored[0] !== BYTES_VERSION) throw new Error("Unsupported encrypted payload");
+  const tagAt = 1 + IV_BYTES;
+  const textAt = tagAt + TAG_BYTES;
+  return unseal(
+    stored.subarray(1, tagAt),
+    stored.subarray(tagAt, textAt),
+    stored.subarray(textAt),
   );
-  decipher.setAuthTag(Buffer.from(tagPart, "base64url"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(cipherPart, "base64url")),
-    decipher.final(),
-  ]).toString("utf8");
 }
 
 /** The shape `encryptString` writes: also a pattern Postgres understands. */

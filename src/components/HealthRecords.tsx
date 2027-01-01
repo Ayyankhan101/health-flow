@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { translator } from "@/i18n/app";
-import type { WholeRecord as Data } from "@/lib/server/records";
+import type { OwnRecord as Data } from "@/lib/server/files";
 import type { Locale } from "@/packages/clinical-protocol";
+import EarlierFiles, { useEarlierFiles } from "./EarlierFiles";
 import LifeLog from "./LifeLog";
 import PrintButton from "./PrintButton";
 import { RecordPassword, useOwnRecord } from "./RecordPassword";
+import { useConsent } from "./useConsent";
 
 /** The opened log, newest first, with the buttons that continue, open or remove answers. */
 export function OpenRecords({
@@ -36,9 +39,20 @@ export function OpenRecords({
 }
 
 /** The health records page. Nothing of the record is on it before the password. */
-export default function HealthRecords({ locale }: { locale: Locale }) {
+export default function HealthRecords({
+  locale,
+  consented,
+  fileCount,
+}: {
+  locale: Locale;
+  consented: boolean;
+  fileCount: number;
+}) {
   const t = translator(locale);
   const { record, setRecord, close, heading } = useOwnRecord();
+  const [problem, setProblem] = useState("");
+  const consent = useConsent(locale, consented, setProblem);
+  const files = useEarlierFiles(locale, fileCount, consent);
 
   /** The password is not kept to load the list again, so the entry is taken off here. */
   function removed(submissionId: string) {
@@ -77,6 +91,15 @@ export default function HealthRecords({ locale }: { locale: Locale }) {
           </div>
         </div>
       )}
+      <br />
+      <EarlierFiles files={files} opened={record} locale={locale}>
+        {consent.box}
+        {consent.box && problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
+      </EarlierFiles>
     </>
   );
 }

@@ -293,6 +293,12 @@ export default function PatientReport({
             {t("navAppointments")}
           </Link>
         )}
+        {/* It would drop a change that is not saved, like the link to pay. */}
+        {!readOnly && !changed && !waiting && (
+          <Link className="btn outline" href="/records#files">
+            {t("filesLink")}
+          </Link>
+        )}
         {unsent && (!sendTo || sendTo.picked) && (
           <Link className="btn alt" href="/doctors">
             {t("findDoctorWithReport")}

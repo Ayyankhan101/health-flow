@@ -1112,6 +1112,16 @@ th{font-size:.85rem;color:var(--muted);font-weight:700}
 .call-screen{height:min(62vh,470px)}
 .call-screen .waiting{position:relative;z-index:1;padding:20px}
 .file-input{padding:9px}
+/* The file box lies unseen over the whole button, so that a tap, a drop and the keyboard all reach it. */
+.file-btn{position:relative;display:inline-flex;gap:8px;align-items:center;justify-content:center;cursor:pointer}
+.file-btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:inherit;font-size:0}
+.file-btn:focus-within{outline:3px solid #16a79b;outline-offset:4px}
+.file-btn.off{opacity:.49;cursor:default}
+.earlier-files{scroll-margin-top:20px}
+.earlier-files .line-item{overflow-wrap:anywhere}
+.how-kept ul{margin:0;padding-inline-start:20px;display:grid;gap:8px}
+.file-links{list-style:none;margin:0;padding:0;gap:10px;overflow-wrap:anywhere}
+.file-photo{display:block;max-width:100%;height:auto;margin-inline:auto}
 .citybtn{display:inline-flex;align-items:center}
 .citybtn select{border:0;background-color:transparent;box-shadow:none!important;font-weight:700;padding:0 22px 0 0;background-position:right center;width:auto}
 [dir=rtl] .citybtn select{padding:0 0 0 22px;background-position:left center}

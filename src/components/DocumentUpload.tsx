@@ -3,9 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { errorText } from "@/i18n/app";
+import { MAX_FILE_BYTES } from "@/lib/file-limits";
 import { fileToBase64, send } from "./request";
-
-const MAX_BYTES = 3 * 1024 * 1024;
 
 export default function DocumentUpload() {
   const router = useRouter();
@@ -17,7 +16,9 @@ export default function DocumentUpload() {
     const form = event.currentTarget;
     const file = new FormData(form).get("file");
     if (!(file instanceof File) || !file.size) return;
-    if (file.size > MAX_BYTES) return setProblem(errorText("en", "document_too_large"));
+    if (file.size > MAX_FILE_BYTES) {
+      return setProblem(errorText("en", "document_too_large"));
+    }
     setBusy(true);
     setProblem("");
     const result = await send("/api/doctor/documents", {

@@ -17,6 +17,7 @@ export default function ActionButton({
   ask,
   noteLabel,
   className = "btn",
+  label,
   disabled = false,
   onDone,
   children,
@@ -29,6 +30,8 @@ export default function ActionButton({
   /** Adds an optional text box to the question, sent as `note`. Needs `ask`. */
   noteLabel?: string;
   className?: string;
+  /** Read out in place of the text on the button, when that does not say what it is for. */
+  label?: string;
   disabled?: boolean;
   /** For a page that keeps its own state: runs in place of loading the page again. */
   onDone?: () => void;
@@ -71,6 +74,7 @@ export default function ActionButton({
       <button
         type="button"
         className={className}
+        aria-label={label}
         disabled={busy || loading || disabled}
         onClick={() => (ask ? setAsking(true) : act())}
       >

@@ -164,6 +164,10 @@ async function PatientList({
                       )}
                     </CallLater>
                   )}
+                  <Link className="btn outline" href="/records#files">
+                    <Icon name="file" />
+                    {t("filesLink")}
+                  </Link>
                   {row.canMove && (
                     <BookVisit
                       doctorId={row.doctorId}

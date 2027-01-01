@@ -12,7 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { DoctorQuestion } from "@/packages/clinical-protocol";
-import { openedText, sealedJson, sealedText } from "./sealed";
+import { openedText, sealedBytes, sealedJson, sealedText } from "./sealed";
 
 /** Mirrors migrations/0011_srs_mvp.sql; the SQL owns constraints and indexes. */
 
@@ -94,6 +94,17 @@ export const doctorDocument = pgTable("doctor_document", {
   contentType: text("content_type").notNull(),
   sizeBytes: integer("size_bytes").notNull(),
   contentCipher: text("content_cipher").notNull(),
+  uploadedAt: at("uploaded_at").notNull().defaultNow(),
+});
+
+/** A paper from an earlier doctor visit, added by the patient. Lists leave `content` out. */
+export const patientFile = pgTable("patient_file", {
+  id: id(),
+  patientId: uuid("patient_id").notNull(),
+  name: sealedText("name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  content: sealedBytes("content").notNull(),
   uploadedAt: at("uploaded_at").notNull().defaultNow(),
 });
 

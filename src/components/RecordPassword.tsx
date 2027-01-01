@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { errorText, translator } from "@/i18n/app";
-import type { WholeRecord as Data } from "@/lib/server/records";
+import type { OwnRecord as Data } from "@/lib/server/files";
 import type { Locale } from "@/packages/clinical-protocol";
 import { send } from "./request";
 
@@ -36,6 +36,7 @@ export function withDates(sent: Sent<Data>): Data {
       startedAt: new Date(entry.startedAt),
       submittedAt: entry.submittedAt ? new Date(entry.submittedAt) : null,
     })),
+    files: sent.files.map((file) => ({ ...file, uploadedAt: new Date(file.uploadedAt) })),
   };
 }
 

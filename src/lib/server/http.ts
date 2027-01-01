@@ -10,6 +10,18 @@ export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: NO_STORE });
 }
 
+/** A stored file, shown by the browser itself. Nothing on the way may keep a copy. */
+export function fileResponse(file: { name: string; contentType: string; bytes: Buffer }) {
+  return new Response(new Uint8Array(file.bytes), {
+    headers: {
+      ...NO_STORE,
+      "cross-origin-resource-policy": "same-origin",
+      "content-type": file.contentType,
+      "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    },
+  });
+}
+
 export function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0]?.trim() ?? "unknown";

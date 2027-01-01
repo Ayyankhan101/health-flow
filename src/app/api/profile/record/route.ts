@@ -1,5 +1,5 @@
 import { body, text, userRoute } from "@/lib/server/api";
-import { wholeRecord } from "@/lib/server/records";
+import { openOwnRecord } from "@/lib/server/files";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   return userRoute(request, ["patient"], async (user) => {
     const data = await body(request);
-    return wholeRecord(user.id, text(data.password), {
+    return openOwnRecord(user.id, text(data.password), {
       coming: data.coming === true,
     });
   });

@@ -389,10 +389,10 @@ export const APP_COPY = {
   ),
   // Names the Change button, so keep the two the same.
   checkLead: c(
-    "Read each line. “Change” asks that question again and deletes the old answer. No doctor sees anything until you approve it.",
-    "ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔",
-    "Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.",
-    "هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.",
+    "Read each line. “Change” asks that question again and deletes the old answer. No doctor sees these answers until you approve them.",
+    "ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر یہ جوابات نہیں دیکھتا۔",
+    "Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor ye jawabat nahi dekhta.",
+    "هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر دا ځوابونه نه ویني.",
   ),
   otherFieldAnswered: c(
     "You answered the questions for: {answered}. This appointment is with: {booked}. To get the questions for this doctor, press “{button}”.",
@@ -732,6 +732,88 @@ export const APP_COPY = {
     "Aap ka record aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.",
     "ستاسو ریکارډ ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.",
   ),
+  // Files from earlier doctor visits
+  filesTitle: c(
+    "Files from earlier doctor visits",
+    "ڈاکٹر کی پچھلی ملاقاتوں کی فائلیں",
+    "Doctor ki pichli mulaqaton ki files",
+    "د ډاکټر د پخوانیو لیدنو فایلونه",
+  ),
+  filesLead: c(
+    "Add reports, prescriptions or test results that you already have. Take a photo of the paper, or choose a PDF, JPG or PNG file.",
+    "جو رپورٹس، نسخے یا ٹیسٹ کے نتائج آپ کے پاس پہلے سے ہیں، وہ یہاں شامل کریں۔ کاغذ کی تصویر لیں، یا PDF، JPG یا PNG فائل چنیں۔",
+    "Jo reports, nuskhe ya test ke nataij aap ke paas pehle se hain, wo yahan shamil karein. Kaghaz ki tasveer lein, ya PDF, JPG ya PNG file chunein.",
+    "هغه راپورونه، نسخې یا د ټېسټ پایلې چې له مخکې یې لرئ، دلته ورزیات کړئ. د کاغذ انځور واخلئ، یا PDF، JPG یا PNG فایل وټاکئ.",
+  ),
+  filesAtOnce: c(
+    "A file is saved as soon as you add it. Every doctor you have a coming appointment with can open it, until that appointment ends.",
+    "فائل شامل کرتے ہی محفوظ ہو جاتی ہے۔ جس ڈاکٹر کے ساتھ آپ کی آنے والی اپائنٹمنٹ ہے، وہ اپائنٹمنٹ ختم ہونے تک اسے کھول سکتا ہے۔",
+    "File shamil karte hi mehfooz ho jati hai. Jis doctor ke sath aap ki aane wali appointment hai, wo appointment khatam hone tak use khol sakta hai.",
+    "فایل چې ورزیات کړئ سمدستي خوندي کېږي. هر ډاکټر چې تاسو ورسره راتلونکې لیدنه لرئ، د هغې لیدنې تر پایه یې پرانیستلی شي.",
+  ),
+  /** On other pages, to the box in Health records. */
+  filesLink: c(
+    "Add files from earlier visits",
+    "پچھلی ملاقاتوں کی فائلیں شامل کریں",
+    "Pichli mulaqaton ki files shamil karein",
+    "د پخوانیو لیدنو فایلونه ورزیات کړئ",
+  ),
+  filesAdd: c("Add a file", "فائل شامل کریں", "File shamil karein", "فایل ورزیات کړئ"),
+  filesAdding: c(
+    "Adding {name}…",
+    "{name} شامل ہو رہی ہے…",
+    "{name} shamil ho rahi hai…",
+    "{name} ورزیاتېږي…",
+  ),
+  filesSaved: c(
+    "Saved files: {n}",
+    "محفوظ فائلیں: {n}",
+    "Mehfooz files: {n}",
+    "خوندي فایلونه: {n}",
+  ),
+  removeFile: c("Remove", "ہٹائیں", "Hatayein", "لرې یې کړئ"),
+  removeFileAsk: c(
+    "Remove {name}? It is deleted for good, and no doctor can open it any more.",
+    "{name} ہٹائیں؟ یہ ہمیشہ کے لیے مٹ جائے گی، اور کوئی ڈاکٹر اسے نہیں کھول سکے گا۔",
+    "{name} hatayein? Ye hamesha ke liye mit jayegi, aur koi doctor use nahi khol sakega.",
+    "{name} لرې کړئ؟ دا به د تل لپاره ړنګ شي، او هېڅ ډاکټر به یې نه شي پرانیستلی.",
+  ),
+  howKeptTitle: c(
+    "How your records are kept and shared",
+    "آپ کا ریکارڈ کیسے محفوظ ہوتا اور ڈاکٹر تک پہنچتا ہے",
+    "Aap ka record kaise mehfooz hota aur doctor tak pohanchta hai",
+    "ستاسو ریکارډ څنګه خوندي کېږي او ډاکټر ته رسېږي",
+  ),
+  howKeptSaved: c(
+    "Your summary goes to the doctor of your appointment when you approve it. A file is saved as soon as you add it.",
+    "آپ کا خلاصہ آپ کی منظوری پر آپ کی اپائنٹمنٹ والے ڈاکٹر کو جاتا ہے۔ فائل شامل کرتے ہی محفوظ ہو جاتی ہے۔",
+    "Aap ka khulasa aap ki manzoori par aap ki appointment wale doctor ko jata hai. File shamil karte hi mehfooz ho jati hai.",
+    "ستاسو لنډیز ستاسو په تایید سره د لیدنې ډاکټر ته ځي. فایل چې ورزیات کړئ سمدستي خوندي کېږي.",
+  ),
+  howKeptLink: c(
+    "There is no link to copy or send. The doctor signs in to their own Shifa Flow account and finds your summary and files inside your appointment.",
+    "کوئی لنک کاپی کرنے یا بھیجنے کی ضرورت نہیں۔ ڈاکٹر اپنے Shifa Flow اکاؤنٹ میں سائن ان کرتا ہے اور آپ کی اپائنٹمنٹ کے اندر آپ کا خلاصہ اور فائلیں دیکھتا ہے۔",
+    "Koi link copy karne ya bhejne ki zaroorat nahi. Doctor apne Shifa Flow account mein sign in karta hai aur aap ki appointment ke andar aap ka khulasa aur files dekhta hai.",
+    "د کوم لینک کاپي کولو یا لېږلو ته اړتیا نشته. ډاکټر خپل Shifa Flow حساب ته ننوځي او ستاسو د لیدنې دننه ستاسو لنډیز او فایلونه ویني.",
+  ),
+  howKeptPaid: c(
+    "If the appointment has a fee, the doctor sees them after you pay.",
+    "اگر اپائنٹمنٹ کی فیس ہے تو ڈاکٹر ادائیگی کے بعد یہ دیکھتا ہے۔",
+    "Agar appointment ki fees hai to doctor adaigi ke baad ye dekhta hai.",
+    "که لیدنه فیس لري، نو ډاکټر یې له پیسو ورکولو وروسته ویني.",
+  ),
+  howKeptDoctors: c(
+    "A doctor you have a coming appointment with also sees your earlier visits. This closes when the appointment ends. Each doctor keeps only their own visits with you.",
+    "جس ڈاکٹر کے ساتھ آپ کی آنے والی اپائنٹمنٹ ہے وہ آپ کی پچھلی ملاقاتیں بھی دیکھتا ہے۔ اپائنٹمنٹ ختم ہونے پر یہ بند ہو جاتا ہے۔ ہر ڈاکٹر کے پاس صرف آپ کے ساتھ اپنی ملاقاتیں رہتی ہیں۔",
+    "Jis doctor ke sath aap ki aane wali appointment hai wo aap ki pichli mulaqatein bhi dekhta hai. Appointment khatam hone par ye band ho jata hai. Har doctor ke paas sirf aap ke sath apni mulaqatein rehti hain.",
+    "هر ډاکټر چې تاسو ورسره راتلونکې لیدنه لرئ، ستاسو پخوانۍ لیدنې هم ویني. د لیدنې په پای کې دا بندېږي. له هر ډاکټر سره یوازې له تاسو سره خپلې لیدنې پاتې کېږي.",
+  ),
+  howKeptYou: c(
+    "You can open everything at any time in Health records, with your password. There you can also remove a file.",
+    "آپ سب کچھ کسی بھی وقت ”طبی ریکارڈ“ میں اپنے پاس ورڈ سے کھول سکتے ہیں۔ وہاں آپ فائل ہٹا بھی سکتے ہیں۔",
+    "Aap sab kuch kisi bhi waqt “Tibbi record” mein apne password se khol sakte hain. Wahan aap file hata bhi sakte hain.",
+    "تاسو هر څه هر وخت په «روغتیايي ریکارډ» کې په خپل پټنوم پرانیستلی شئ. هلته فایل لرې کولی هم شئ.",
+  ),
   recordsOpen: c(
     "Show my records",
     "میرا ریکارڈ دکھائیں",
@@ -933,10 +1015,10 @@ export const APP_COPY = {
     "زما حساب ړنګ کړئ",
   ),
   removeAccountBody: c(
-    "This deletes your profile, answers, reports, visits, doctors' notes and prescriptions for good. Coming visits are cancelled and the doctor is told. You cannot undo this. Print anything you want to keep first.",
-    "اس سے آپ کا پروفائل، جوابات، رپورٹس، اپائنٹمنٹس، ڈاکٹروں کے نوٹس اور نسخے ہمیشہ کے لیے مٹ جائیں گے۔ آنے والی اپائنٹمنٹس منسوخ ہوں گی اور ڈاکٹر کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ جو رکھنا چاہیں پہلے پرنٹ کر لیں۔",
-    "Is se aap ka profile, jawabat, reports, appointments, doctors ke notes aur nuskhe hamesha ke liye mit jayenge. Aane wali appointments cancel hongi aur doctor ko bata diya jayega. Ye wapas nahi ho sakta. Jo rakhna chahein pehle print kar lein.",
-    "دا به ستاسو پروفایل، ځوابونه، راپورونه، لیدنې، د ډاکټرانو یادښتونه او نسخې د تل لپاره ړنګې کړي. راتلونکې لیدنې به لغوه شي او ډاکټر ته به وویل شي. دا بېرته نه شي کېدای. هغه څه چې ساتل یې غواړئ لومړی چاپ کړئ.",
+    "This deletes your profile, answers, reports, files, visits, doctors' notes and prescriptions for good. Coming visits are cancelled and the doctor is told. You cannot undo this. Print anything you want to keep first.",
+    "اس سے آپ کا پروفائل، جوابات، رپورٹس، فائلیں، اپائنٹمنٹس، ڈاکٹروں کے نوٹس اور نسخے ہمیشہ کے لیے مٹ جائیں گے۔ آنے والی اپائنٹمنٹس منسوخ ہوں گی اور ڈاکٹر کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ جو رکھنا چاہیں پہلے پرنٹ کر لیں۔",
+    "Is se aap ka profile, jawabat, reports, files, appointments, doctors ke notes aur nuskhe hamesha ke liye mit jayenge. Aane wali appointments cancel hongi aur doctor ko bata diya jayega. Ye wapas nahi ho sakta. Jo rakhna chahein pehle print kar lein.",
+    "دا به ستاسو پروفایل، ځوابونه، راپورونه، فایلونه، لیدنې، د ډاکټرانو یادښتونه او نسخې د تل لپاره ړنګې کړي. راتلونکې لیدنې به لغوه شي او ډاکټر ته به وویل شي. دا بېرته نه شي کېدای. هغه څه چې ساتل یې غواړئ لومړی چاپ کړئ.",
   ),
   accountRemoved: c(
     "Your account and everything in it was deleted.",
@@ -1033,6 +1115,30 @@ export const APP_COPY = {
   ),
 
   // Refused requests
+  err_invalid_document: c(
+    "This file could not be read. Choose a PDF, JPG or PNG file, or take a photo of the paper.",
+    "یہ فائل نہیں پڑھی جا سکی۔ PDF، JPG یا PNG فائل چنیں، یا کاغذ کی تصویر لیں۔",
+    "Ye file nahi parhi ja saki. PDF, JPG ya PNG file chunein, ya kaghaz ki tasveer lein.",
+    "دا فایل ونه لوستل شو. PDF، JPG یا PNG فایل وټاکئ، یا د کاغذ انځور واخلئ.",
+  ),
+  err_document_too_large: c(
+    "This file is larger than 3 MB. Choose a smaller one, or take a photo of each page.",
+    "یہ فائل 3 MB سے بڑی ہے۔ چھوٹی فائل چنیں، یا ہر صفحے کی تصویر لیں۔",
+    "Ye file 3 MB se bari hai. Chhoti file chunein, ya har safhe ki tasveer lein.",
+    "دا فایل له 3 MB لوی دی. کوچنی فایل وټاکئ، یا د هرې پاڼې انځور واخلئ.",
+  ),
+  err_too_many_files: c(
+    "You can keep 10 files. To add another, remove one in Health records first.",
+    "آپ 10 فائلیں رکھ سکتے ہیں۔ نئی فائل شامل کرنے کے لیے پہلے ”طبی ریکارڈ“ میں ایک ہٹائیں۔",
+    "Aap 10 files rakh sakte hain. Nayi file shamil karne ke liye pehle “Tibbi record” mein aik hatayein.",
+    "تاسو 10 فایلونه ساتلی شئ. د نوي فایل لپاره لومړی په «روغتیايي ریکارډ» کې یو لرې کړئ.",
+  ),
+  err_files_full: c(
+    "No more files can be saved at the moment. Show the paper to the doctor during your call.",
+    "اس وقت مزید فائلیں محفوظ نہیں ہو سکتیں۔ کاغذ کال کے دوران ڈاکٹر کو دکھائیں۔",
+    "Is waqt mazeed files mehfooz nahi ho saktin. Kaghaz call ke dauran doctor ko dikhayein.",
+    "اوس نور فایلونه نه شي خوندي کېدای. کاغذ د کال پر مهال ډاکټر ته وښایاست.",
+  ),
   err_server_error: c(
     "Something went wrong. Please try again.",
     "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔",
@@ -1573,8 +1679,6 @@ const STAFF_ERRORS: Record<string, string> = {
   invalid_count: "Add 1 to 16 slots at a time.",
   slot_overlap: "That overlaps a time you already opened.",
   slot_booked: "A patient has booked that time.",
-  invalid_document: "Upload a PDF, JPG or PNG file.",
-  document_too_large: "The file must be 3 MB or smaller.",
   too_many_documents: "No more documents can be added.",
   verified_field_locked: "Verified details cannot be changed. Contact the administrator.",
   documents_required: "The doctor has not uploaded a document yet.",

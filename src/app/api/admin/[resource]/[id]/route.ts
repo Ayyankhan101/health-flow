@@ -1,7 +1,7 @@
 import { decideDoctor, readDoctorDocument, setPatientActive } from "@/lib/server/admin";
 import { body, text, userRoute } from "@/lib/server/api";
 import { AppError } from "@/lib/server/errors";
-import { NO_STORE } from "@/lib/server/http";
+import { fileResponse } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +13,7 @@ export async function GET(request: Request, context: Context) {
   return userRoute(request, ["admin"], async (user) => {
     if (resource !== "documents") throw new AppError("not_found", 404);
     const file = await readDoctorDocument(user.id, id);
-    return new Response(new Uint8Array(file.bytes), {
-      headers: {
-        ...NO_STORE,
-        "content-type": file.contentType,
-        "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.filename)}`,
-      },
-    });
+    return fileResponse({ ...file, name: file.filename });
   });
 }
 

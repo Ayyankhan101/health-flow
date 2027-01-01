@@ -20,6 +20,7 @@ import {
 } from "@/packages/clinical-protocol";
 import ActionButton from "./ActionButton";
 import DraftBlocks from "./DraftBlocks";
+import EarlierFiles, { useEarlierFiles } from "./EarlierFiles";
 import Link, { LoadingBar } from "./Link";
 import ReadAloud, { useReadAloud } from "./ReadAloud";
 import RedFlagNotice from "./RedFlagNotice";
@@ -81,6 +82,7 @@ export default function Intake({
   closed = null,
   saved = null,
   readsAloud = false,
+  fileCount = 0,
 }: {
   locale: Locale;
   initial: Draft | null;
@@ -95,6 +97,8 @@ export default function Intake({
   saved?: SavedReport | null;
   /** Whether there is a voice service that can read the questions. */
   readsAloud?: boolean;
+  /** How many files from earlier visits the patient has saved. */
+  fileCount?: number;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -109,6 +113,7 @@ export default function Intake({
   // Saved, with a warning that the patient has to see before the next page.
   const [next, setNext] = useState<Next | null>(null);
   const consent = useConsent(locale, consented, setProblem);
+  const files = useEarlierFiles(locale, fileCount, consent);
   const voice = useVoice(
     locale,
     () => {
@@ -589,7 +594,8 @@ export default function Intake({
                 locale={locale}
                 action={next ? undefined : lineAction}
               />
-              {!next && consent.box}
+              {consent.box}
+              <EarlierFiles files={files} locale={locale} disabled={busy || listening} />
             </>
           )}
 
@@ -669,7 +675,8 @@ export default function Intake({
               <button
                 type="button"
                 className="btn big"
-                disabled={busy || listening}
+                // The next page would take the file that is on its way with it.
+                disabled={busy || listening || files.adding !== ""}
                 onClick={next ? () => leave(next) : submit}
               >
                 {busy
