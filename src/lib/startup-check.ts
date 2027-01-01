@@ -95,6 +95,10 @@ export function productionProblems(env: Env): string[] {
   if (env.VERCEL && env.COOKIE_SECURE === "0") {
     problems.push("COOKIE_SECURE must not be 0 on Vercel");
   }
+  // It has no effect on real data (ADR-0024), so there it can only be a mistake.
+  if (data.mode === "real" && env.DEMO_CALL_ANYTIME) {
+    problems.push("DEMO_CALL_ANYTIME is for the demo only");
+  }
   for (const name of ["LLM_PROVIDER", "SPEECH_PROVIDER"]) {
     if (goesToAnUnnamedCompany(env[name])) {
       problems.push(`${name} has a service that the consent text does not name`);

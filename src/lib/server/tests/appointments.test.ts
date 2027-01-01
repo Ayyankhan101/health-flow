@@ -12,6 +12,7 @@ import {
   bookAppointment,
   cancelAppointment,
   doctorAppointments,
+  callOpensAt,
   JOIN_EARLY_MS,
   markMissed,
   OVERRUN_MS,
@@ -236,6 +237,23 @@ describe("changing an appointment", () => {
     expect((await patientAppointments(patientId, opensAt))[0]!.opensAt).toBeNull();
     await cancelAppointment({ id: patientId, role: "patient" }, id, early);
     expect((await patientAppointments(patientId, early))[0]!.opensAt).toBeNull();
+  });
+
+  it("opens any time in a demo that asks for it, and never for real patients", () => {
+    const startsAt = new Date("2027-03-01T09:00:00Z");
+    const tenMinutesEarly = new Date("2027-03-01T08:50:00Z");
+    const longBefore = new Date("2027-01-01T00:00:00Z");
+    const demo = { DATA_MODE: "demo", DEMO_CALL_ANYTIME: "1" };
+    expect(callOpensAt(startsAt, demo) <= longBefore).toBe(true);
+    for (const env of [
+      {},
+      { DATA_MODE: "demo" },
+      { DATA_MODE: "demo", DEMO_CALL_ANYTIME: "0" },
+      { DATA_MODE: "real", DEMO_CALL_ANYTIME: "1" },
+      { DEMO_CALL_ANYTIME: "1" },
+    ]) {
+      expect(callOpensAt(startsAt, env), JSON.stringify(env)).toEqual(tenMinutesEarly);
+    }
   });
 
   it("is no longer the admin's to cancel once it has begun, as for the patient", async () => {

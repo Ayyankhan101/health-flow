@@ -50,6 +50,18 @@ describe("what production needs before it starts", () => {
     expect(problems({ SPEECH_PROVIDER: "elevenlabs" })).toContain("SPEECH_PROVIDER");
   });
 
+  it("refuses calls at any time outside the demo", () => {
+    expect(problems({ DEMO_CALL_ANYTIME: "1" })).toContain("DEMO_CALL_ANYTIME");
+    expect(problems({ DEMO_CALL_ANYTIME: "" })).toBe("");
+    const demo = {
+      DATA_MODE: "demo",
+      DEMO_DATABASE_URL: `${HOSTED}_demo`,
+      DEMO_SESSION_SECRET: "d".repeat(32),
+      DEMO_PHONE_ENCRYPTION_KEY: "d".repeat(32),
+    };
+    expect(problems({ ...demo, DEMO_CALL_ANYTIME: "1" })).toBe("");
+  });
+
   it("names every problem at once, and never a value", () => {
     const found = productionProblems({ NODE_ENV: "production", DATABASE_URL: HOSTED });
     expect(found).toHaveLength(4);
