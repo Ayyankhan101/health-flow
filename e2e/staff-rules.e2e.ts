@@ -5,9 +5,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { appointment, rateLimit, symptomSubmission } from "@/db/schema";
 import { errorText } from "@/i18n/app";
-import { bookAppointment } from "@/lib/server/appointments";
+import { bookAppointment, cancelAppointment } from "@/lib/server/appointments";
 import { finishConsultation } from "@/lib/server/consultation";
 import { freeSlots } from "@/lib/server/doctors";
+import { startIntake } from "@/lib/server/intake";
 import { payForVisit } from "@/lib/server/payment";
 import { updatePatientProfile } from "@/lib/server/profile";
 import { reviewReport } from "@/lib/server/review";
@@ -16,7 +17,9 @@ import {
   aDoctor,
   aVisit,
   anAdmin,
+  bookVisit,
   openRecords,
+  openVisit,
   registerAndVerify,
   signIn,
   t,
@@ -25,6 +28,9 @@ import {
 // Complete enough that the interview asks nothing more.
 const WORDS =
   "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
+
+/** The same words with another marker, to tell one visit from another on a page. */
+const saying = (marker: string) => WORDS.replace("ZQSYMPTOM", marker);
 
 test.beforeEach(async () => {
   await db.delete(rateLimit);
@@ -283,6 +289,10 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await page.getByRole("link", { name: "Patient history" }).click();
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText(/close when your appointment ends/)).toBeVisible();
+  // The facts on top of the history are shown as well, while the appointment is open.
+  await expect(
+    page.locator("dl.person-facts").getByText("ZQKNOWN since childhood"),
+  ).toBeVisible();
 
   await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, id));
   await page.goto(`/appointments/${id}`);
@@ -295,11 +305,20 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
   await expect(page.getByText(/Only your own completed visits are shown/)).toBeVisible();
   await expect(page.locator("body")).not.toContainText("ZQFIRST");
+  // Said first, so that the absence below is not only a page that has not loaded.
+  await expect(
+    page.locator("dl.person-facts").getByText("Shown only until the appointment ends."),
+  ).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("ZQKNOWN");
 
   await page.context().clearCookies();
   await signIn(page, visit.email);
   await expect(page).not.toHaveURL(/signin/);
   await openRecords(page);
+  // Both visits began at the same time, so either one can be the open one.
+  await expect(page.locator("details.visit-row[open]")).toHaveCount(1);
+  await openVisit(page, "ZQFIRST notes.");
+  await openVisit(page, "ZQSECOND notes.");
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText("ZQSECOND notes.")).toBeVisible();
 });
@@ -370,6 +389,89 @@ test("a patient removes a draft from the opened health records", async ({ page }
   ).toBe(0);
 });
 
+test("a patient finds each visit and answer in its group on the health records", async ({
+  page,
+}) => {
+  const past = await aDoctor();
+  const gone = await aDoctor();
+  const coming = await aDoctor();
+  const visit = await aVisit(past.id, saying("ZQPAST"));
+  const now = new Date();
+  await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, visit.id));
+  await reviewReport(past.id, visit.id, {});
+  await finishConsultation(past.id, visit.id, { notes: "ZQPAST notes." }, now);
+  // The cancelled visit goes first: the booked one takes the same time of day.
+  const cancelled = await bookVisit(visit.patientId, gone.id);
+  await cancelAppointment({ id: visit.patientId, role: "patient" }, cancelled.id);
+  await bookVisit(visit.patientId, coming.id, saying("ZQCOMING"));
+  // Last, because a new draft replaces the one before it.
+  await startIntake(visit.patientId, { description: saying("ZQDRAFT"), locale: "en" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, visit.email);
+  await expect(page).not.toHaveURL(/signin/);
+  await openRecords(page);
+  const main = page.locator("main");
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth);
+
+  // One of each, in this order. Answers inside a booked visit or the closed list are
+  // not a group of their own.
+  const kinds = ["booked-row", "answers-row", "visit-row", "other-entries"];
+  const order = await main
+    .locator(
+      "article.booked-row, article.answers-row, details.visit-row, details.other-entries",
+    )
+    .evaluateAll(
+      (rows, names) =>
+        rows
+          .filter(
+            (row) =>
+              !row.parentElement?.closest("article.booked-row, details.other-entries"),
+          )
+          .map((row) => names.find((name) => row.classList.contains(name))),
+      kinds,
+    );
+  expect(order).toEqual(kinds);
+
+  // The titles and what belongs under them come in the same order.
+  const text = (await main.innerText()).toLowerCase();
+  const places = [
+    t("bookedVisits"),
+    coming.name,
+    t("unsentAnswers"),
+    "ZQDRAFT",
+    t("pastVisits"),
+    "ZQPAST notes.",
+    t("otherEntries"),
+  ].map((part) => text.indexOf(part.toLowerCase()));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+
+  const booked = main.locator("article.booked-row");
+  await expect(booked.getByRole("heading", { name: coming.name })).toBeVisible();
+  await expect(
+    booked.getByRole("link", { name: t("openAnswers"), exact: true }),
+  ).toHaveAttribute("href", /^\/report\/[\w-]+$/);
+  const draft = main.locator("article.answers-row", { hasText: "ZQDRAFT" });
+  await expect(
+    draft.getByRole("link", { name: t("continueAnswers"), exact: true }),
+  ).toBeVisible();
+  await expect(
+    draft.getByRole("button", { name: t("removeDraft"), exact: true }),
+  ).toBeVisible();
+
+  // The cancelled visit waits in the closed list until it is pressed.
+  const others = main.locator("details.other-entries");
+  const summary = others.locator(":scope > summary");
+  await expect(summary).toContainText(t("otherEntries"));
+  await expect(main.getByText(gone.name).filter({ visible: true })).toHaveCount(0);
+  expect(await sideways()).toBeLessThanOrEqual(390);
+  await summary.click();
+  await expect(others.getByText(gone.name).first()).toBeVisible();
+  await expect(others.getByText(t("statusCancelled"), { exact: true })).toBeVisible();
+  expect(await sideways()).toBeLessThanOrEqual(390);
+});
+
 test("a patient opens their whole record on their profile with their password", async ({
   page,
 }) => {
@@ -379,6 +481,19 @@ test("a patient opens their whole record on their profile with their password", 
   await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, visit.id));
   await reviewReport(doctor.id, visit.id, {});
   await finishConsultation(doctor.id, visit.id, { notes: "ZQWHOLE notes." }, now);
+  // A visit the day before, so that the record has two and the older one stands first.
+  const before = new Date(now.getTime() - 24 * 60 * 60_000);
+  const { id: earlier } = await bookVisit(visit.patientId, doctor.id);
+  await db
+    .update(appointment)
+    .set({ startsAt: before })
+    .where(eq(appointment.id, earlier));
+  await finishConsultation(
+    doctor.id,
+    earlier,
+    { notes: "ZQWHOLE earlier notes." },
+    before,
+  );
 
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, visit.email);
@@ -408,12 +523,20 @@ test("a patient opens their whole record on their profile with their password", 
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
 
+  // Read from the start: the older visit stands first, and only the newest is open.
+  const visits = box.locator("details.visit-row");
+  await expect(visits).toHaveCount(2);
+  await expect(visits.nth(0)).toContainText("ZQWHOLE earlier notes.");
+  await expect(visits.nth(1)).toContainText("ZQWHOLE notes.");
+  await expect(box.getByText("ZQWHOLE earlier notes.")).toBeHidden();
+
   // On paper only the record, with its closed reports opened, not the forms around it.
   await expect(box.locator("details:not([open])")).not.toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
   await expect(box.locator("details:not([open])")).toHaveCount(0);
   await page.emulateMedia({ media: "print" });
   await expect(box.getByText("ZQWHOLE notes.")).toBeVisible();
+  await expect(box.getByText("ZQWHOLE earlier notes.")).toBeVisible();
   await expect(page.getByLabel(t("fullName"))).toBeHidden();
   await expect(page.getByText(t("consentTitle"))).toBeHidden();
   await page.emulateMedia({ media: "screen" });
@@ -445,6 +568,66 @@ test("a patient opens their whole record on their profile with their password", 
   await inPashto.locator("button[type=submit]").click();
   await expect(inPashto.getByText("ZQWHOLE notes.")).toBeVisible();
   await expect(inPashto).not.toContainText(/\bM\d\d\b/);
+});
+
+test("a doctor opens a patient's past visits one row at a time", async ({ page }) => {
+  const doctor = await aDoctor();
+  const visit = await aVisit(doctor.id, saying("ZQOLDER"));
+  const now = new Date();
+  const earlier = new Date(now.getTime() - 24 * 60 * 60_000);
+  await db
+    .update(appointment)
+    .set({ startsAt: earlier })
+    .where(eq(appointment.id, visit.id));
+  await reviewReport(doctor.id, visit.id, {});
+  const prescription = [
+    { medicine: "ZQMEDICINE", dose: "1", frequency: "daily", duration: "2 days" },
+  ];
+  await finishConsultation(
+    doctor.id,
+    visit.id,
+    { notes: "ZQOLDNOTES.", prescription },
+    earlier,
+  );
+  // Without a report, so that only the older row has a complaint to show when closed.
+  const { id } = await bookVisit(visit.patientId, doctor.id);
+  await db.update(appointment).set({ startsAt: now }).where(eq(appointment.id, id));
+  await finishConsultation(doctor.id, id, { notes: "ZQNEWNOTES." }, now);
+
+  await signIn(page, doctor.email, "/dashboard");
+  await page.goto(`/patients/${visit.patientId}`);
+  await expect(page.locator("details.visit-row")).toHaveCount(2);
+  const open = page.locator("details.visit-row[open]");
+  await expect(open).toHaveCount(1);
+  await expect(open.getByText("ZQNEWNOTES.")).toBeVisible();
+
+  // Closed, a row says what the patient came for and how many medicines, not which.
+  const older = page.locator("details.visit-row:not([open])");
+  await expect(older).toHaveCount(1);
+  const summary = older.locator(":scope > summary");
+  await expect(summary.getByText(/ZQOLDER/)).toBeVisible();
+  await expect(
+    summary.getByText(t("medicineCount").replace("{count}", "1")),
+  ).toBeVisible();
+  await expect(summary).not.toContainText("ZQMEDICINE");
+  await expect(older.getByText("ZQOLDNOTES.")).toBeHidden();
+
+  // The keyboard opens it as well as a press.
+  await summary.focus();
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(open).toHaveCount(2);
+  await expect(older).toHaveCount(0);
+  const opened = page.locator("details.visit-row", { hasText: "ZQOLDNOTES." });
+  await expect(opened.getByText("ZQOLDNOTES.")).toBeVisible();
+  await expect(opened.getByText("ZQMEDICINE")).toBeVisible();
+
+  // On paper every part is open. The page listens once it is ready, so ask until then.
+  await expect(page.locator("details:not([open])")).not.toHaveCount(0);
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    await expect(page.locator("details:not([open])")).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test("the call stays shut until the report is reviewed", async ({ page }) => {
@@ -522,7 +705,9 @@ test("an administrator manages visits and accounts without clinical content", as
   const doctor = await aDoctor();
   const visit = await aVisit(doctor.id, WORDS);
   await signIn(page, (await anAdmin()).email, "/admin");
-  await expect(page.getByRole("link", { name: /^\d+\s*Confirmed visits$/ })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^\d+\s*Confirmed visits$/ }),
+  ).toBeVisible();
 
   for (const path of ["/admin", "/admin/doctors", "/admin/patients"]) {
     const sent = await (await page.request.get(path)).text();
