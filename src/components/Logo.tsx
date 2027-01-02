@@ -15,9 +15,12 @@ export default function Logo() {
 export function RoundLogo({
   className = "round-logo",
   alt = "Shifa Flow",
+  loading,
 }: {
   className?: string;
   alt?: string;
+  /** "lazy" where it is not on the first screen: fetched when a person comes near it. */
+  loading?: "lazy";
 }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -27,6 +30,7 @@ export function RoundLogo({
       width={336}
       height={336}
       alt={alt}
+      loading={loading}
     />
   );
 }

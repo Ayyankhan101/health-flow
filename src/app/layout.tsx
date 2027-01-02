@@ -81,12 +81,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }
           notices={notices}
         />
-        <RoundLogo className="print-logo" alt="" />
+        <RoundLogo className="print-logo" alt="" loading="lazy" />
         <main>{children}</main>
         <footer className="noprint">
           <div className="wrap spread">
             <div className="row">
-              <RoundLogo alt="" />
+              <RoundLogo alt="" loading="lazy" />
               <span>{t("notEmergencyService")}</span>
             </div>
             {!user && <Link href="/join">{t("joinDoctor")}</Link>}

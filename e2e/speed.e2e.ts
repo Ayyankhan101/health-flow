@@ -26,6 +26,7 @@ test("the home page sends a phone small pictures", async ({ browser }) => {
   });
   await page.goto("/");
   await page.locator(".specialty").last().scrollIntoViewIfNeeded();
+  await page.locator("footer").scrollIntoViewIfNeeded();
   await page.waitForLoadState("networkidle");
 
   const isLogo = (path: string) => path.startsWith("/img/logo-");
