@@ -115,6 +115,16 @@ describe("after the payment", () => {
     expect(html).not.toContain(t("payNow"));
   });
 
+  it("leads to the files from earlier visits, and says how the doctor gets everything", async () => {
+    for (const locale of LOCALES) {
+      const say = translator(locale);
+      const html = await page(paid, locale);
+      expect(html).toContain('href="/records#files"');
+      expect(html).toContain(say("filesLink"));
+      expect(html).toContain(say("howKeptLink"));
+    }
+  });
+
   it("shows the button of the call before it opens, switched off", async () => {
     const html = await page(paid);
     expect(html).toMatch(new RegExp(`<button[^>]* disabled=""[^>]*>.*?${t("join")}<`));

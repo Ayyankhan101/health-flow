@@ -155,6 +155,10 @@ export async function book(page: Page, doctorName: string) {
   return new URL(page.url()).searchParams.get("appointment")!;
 }
 
+/** What the call says about itself: the page has other status lines, such as the files box. */
+export const callStatus = (page: Page) =>
+  page.locator(".call-screen").getByRole("status");
+
 /** The button under the finished summary. With a visit it names the doctor. */
 export const approveButton = (page: Page, doctorName?: string) =>
   page.getByRole("button", {

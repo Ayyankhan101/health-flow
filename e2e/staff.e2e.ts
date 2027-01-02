@@ -14,6 +14,7 @@ import {
   aDoctor,
   anAdmin,
   book,
+  callStatus,
   chooseTime,
   registerAndVerify,
   signIn,
@@ -134,7 +135,7 @@ test("a doctor reviews a report, meets the patient on a call and closes the visi
   await page.getByRole("link", { name: "Join the call" }).click();
   await page.getByRole("button", { name: t("joinCall") }).click();
   for (const side of [patient, page]) {
-    await expect(side.getByRole("status")).toContainText(t("connected"));
+    await expect(callStatus(side)).toContainText(t("connected"));
     // The other person's picture arrives and moves.
     await expect
       .poll(() =>
@@ -244,7 +245,7 @@ const cutLine = (side: Page) =>
 
 async function bothConnected(...sides: Page[]) {
   for (const side of sides) {
-    await expect(side.getByRole("status")).toContainText(t("connected"), {
+    await expect(callStatus(side)).toContainText(t("connected"), {
       timeout: 30_000,
     });
   }
@@ -259,13 +260,13 @@ test("a call that drops comes back without anybody joining again", async ({
   await join(patient, id);
   await join(page, id);
   for (const side of [patient, page]) {
-    await expect(side.getByRole("status")).toContainText(t("connected"));
+    await expect(callStatus(side)).toContainText(t("connected"));
   }
 
   // As when a phone loses its network: the other side hears nothing any more.
   await cutLine(page);
   await expect(patient.getByText(t("connectingAgain"))).toBeVisible({ timeout: 40_000 });
-  await expect(patient.getByRole("status")).toContainText(t("connected"));
+  await expect(callStatus(patient)).toContainText(t("connected"));
   const picture = page.locator("video.big");
   const time = () => picture.evaluate((video: HTMLVideoElement) => video.currentTime);
   const before = await time();
@@ -304,7 +305,7 @@ test("a call that cannot connect says so, and can be tried again", async ({
   await patient.evaluate(() => Object.assign(window, { noWay: false }));
   await patient.getByRole("button", { name: t("tryAgain") }).click();
   for (const side of [patient, page]) {
-    await expect(side.getByRole("status")).toContainText(t("connected"));
+    await expect(callStatus(side)).toContainText(t("connected"));
   }
   await expect(problem).toBeHidden();
 });

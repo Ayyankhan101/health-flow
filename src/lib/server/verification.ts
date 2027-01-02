@@ -127,7 +127,10 @@ export async function confirmVerification(
   });
 }
 
-/** With codes on, booking and intake need a verified contact; doctors and admins are never asked. */
+/**
+ * With codes on, booking, intake and adding a file need a verified contact; doctors and
+ * admins are never asked.
+ */
 export async function assertVerified(userId: string): Promise<void> {
   if (!verificationOn()) return;
   const [row] = await db

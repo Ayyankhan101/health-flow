@@ -129,8 +129,12 @@ Medicines a doctor writes for one appointment. Never produced or suggested by th
 _Avoid_: Recommendation
 
 **Health record**:
-The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake the patient has not removed, and for a completed appointment the reviewed report, consultation note and prescription. It stays for the life of the account. The patient types their password again each time they open it, and so for one saved summary on its own page, except right after they saved it. On the health records page it is newest first, with the coming visits and the buttons to continue or remove answers. On their profile it runs from the day of the account until that moment, oldest first, to read or print. A doctor sees only the completed part: their own visits with that patient, and other doctors' visits from the booking until their own appointment ends, while the patient's consent stands.
+The patient's lifelong log, starting the day the account is created: every appointment whatever its status, every intake the patient has not removed, and for a completed appointment the reviewed report, consultation note and prescription, and every earlier file the patient has not removed. It stays for the life of the account. The patient types their password again each time they open it, and so for one saved summary on its own page, except right after they saved it. On the health records page it is newest first, with the coming visits and the buttons to continue or remove answers. On their profile it runs from the day of the account until that moment, oldest first, to read or print. A doctor sees only the completed part: their own visits with that patient, and other doctors' visits from the booking until their own appointment ends, and the earlier files for that same time, while the patient's consent stands.
 _Avoid_: Chart, EMR, medical log
+
+**Earlier file**:
+A paper from an earlier doctor visit, such as a report or a prescription, that the patient adds to their health record as a photo or PDF. A booked doctor sees it inside the appointment until that appointment ends, while the patient's consent stands. The app does not read it, and no outside company gets it. The interface says "files from earlier doctor visits".
+_Avoid_: Document (that is a doctor's licence or certificate), attachment, upload
 
 **Verified contact**:
 A patient has confirmed, with a 6-digit code, the e-mail address or mobile number they registered with. Needed before booking or an intake once `VERIFICATION_DELIVERY` is set; off by default.

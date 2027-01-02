@@ -324,10 +324,13 @@ export async function canReadHistory(
 }
 
 /** From the booking until the visit is completed, or its call has closed. */
+export const isOpenVisit = (
+  row: { status: string } & Parameters<typeof callClosesAt>[0],
+  now: Date,
+) => row.status === "confirmed" && now <= callClosesAt(row);
+
 async function hasOpenVisit(doctorId: string, patientId: string, now: Date) {
-  return (await visitsHeld(doctorId, patientId)).some(
-    (row) => row.status === "confirmed" && now <= callClosesAt(row),
-  );
+  return (await visitsHeld(doctorId, patientId)).some((row) => isOpenVisit(row, now));
 }
 
 /**

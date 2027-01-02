@@ -1,5 +1,11 @@
 import { customType } from "drizzle-orm/pg-core";
-import { decryptString, encryptString, isSealed } from "@/lib/crypto";
+import {
+  decryptBytes,
+  decryptString,
+  encryptBytes,
+  encryptString,
+  isSealed,
+} from "@/lib/crypto";
 
 /**
  * Encryption keeps the length of a text, and a gender or a red flag rule can be told by
@@ -29,6 +35,13 @@ export const sealedText = customType<{ data: string; driverData: string }>({
 export const openedText = customType<{ data: string; driverData: string }>({
   dataType: () => "text",
   fromDriver: open,
+});
+
+/** The content of a file, encrypted. */
+export const sealedBytes = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+  toDriver: encryptBytes,
+  fromDriver: decryptBytes,
 });
 
 /** An object kept in a jsonb column as one encrypted JSON string. */

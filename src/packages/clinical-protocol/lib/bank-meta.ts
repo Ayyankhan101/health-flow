@@ -52,7 +52,10 @@ export const CONTENT_REVIEW: {
     "The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) " +
     "are UNREVIEWED in all four locales. " +
     "On 2027-01-01 the product name in three strings (notEmergencyService, consentLabel, testModeNote) changed to " +
-    "Shifa Flow in all four locales. No other word of them changed.",
+    "Shifa Flow in all four locales. No other word of them changed. " +
+    "The strings for files from earlier doctor visits and for how records are kept and shared (files*, howKept*, " +
+    "removeFile, removeFileAsk, err_invalid_document, err_document_too_large, err_too_many_files, err_files_full, " +
+    "added 2027-01-02) are UNREVIEWED in all four locales, and so are the changed checkLead and removeAccountBody.",
 };
 
 interface SpecialtyReview {

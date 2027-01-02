@@ -12,6 +12,7 @@ import {
   availabilitySlot,
   consultationNote,
   doctorDocument,
+  patientFile,
   prescription,
   reportVersion,
   symptomSubmission,
@@ -21,6 +22,7 @@ import { resetDatabase } from "@/db/testing";
 import * as adminDecisionRoute from "@/app/api/admin/[resource]/[id]/route";
 import * as actionRoute from "@/app/api/appointments/[id]/[action]/route";
 import * as callRoute from "@/app/api/appointments/[id]/call/route";
+import * as visitFileRoute from "@/app/api/appointments/[id]/files/[fileId]/route";
 import * as bookingRoute from "@/app/api/appointments/route";
 import * as consentRoute from "@/app/api/consent/route";
 import * as questionsRoute from "@/app/api/doctor/questions/route";
@@ -28,6 +30,9 @@ import * as translateQuestionRoute from "@/app/api/doctor/questions/translate/ro
 import * as doctorSlotRoute from "@/app/api/doctor/slots/[id]/route";
 import * as doctorRoute from "@/app/api/doctor/[resource]/route";
 import * as freeTimesRoute from "@/app/api/doctors/[id]/slots/route";
+import * as openFileRoute from "@/app/api/files/[id]/open/route";
+import * as ownFileRoute from "@/app/api/files/[id]/route";
+import * as addFileRoute from "@/app/api/files/route";
 import * as answerRoute from "@/app/api/intake/[id]/route";
 import * as intakeRoute from "@/app/api/intake/route";
 import * as speechRoute from "@/app/api/intake/speech/route";
@@ -51,6 +56,7 @@ import {
 import { grantConsent, withdrawConsent } from "../consent";
 import { addDoctorDocument } from "../doctors";
 import { finishConsultation } from "../consultation";
+import { addPatientFile, filesForDoctor } from "../files";
 import { startIntake } from "../intake";
 import { payForVisit } from "../payment";
 import { updatePatientProfile } from "../profile";
@@ -73,6 +79,11 @@ const SYMPTOMS =
   "I have a ZQSYMPTOM cough for 2 days, it is 3/10. I am taking nothing new. No allergies. I have not seen a doctor.";
 /** Nothing with one of these may reach the wrong person. */
 const MARKERS = ["ZQSYMPTOM", "ZQCONDITION", "ZQNOTE", "ZQMEDICINE", "ZQREASON"];
+/** The same for a file, whose name and content are both the patient's. */
+const FILE = {
+  filename: "ZQPAPER.pdf",
+  data: Buffer.from("%PDF-1.4 ZQSCAN").toString("base64"),
+};
 
 type Role = "patient" | "doctor" | "admin";
 
@@ -128,6 +139,7 @@ async function aWorld() {
     past.startsAt,
   );
   const live = await aVisit(patientA, doctorA, 0.1);
+  const fileA = (await addPatientFile(patientA, FILE)).id;
   const freeOfA = await aSlot(doctorA, 48);
   const draftA = await startIntake(patientA, { description: "a cough", locale: "en" });
   return {
@@ -138,6 +150,7 @@ async function aWorld() {
     admin,
     past,
     live,
+    fileA,
     freeOfA,
     draftA: draftA.submissionId,
     token: {
@@ -221,6 +234,13 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ),
   ["appointments/[id]/call", "GET", callRoute.GET, {}, ["patient", "doctor"]],
   ["appointments/[id]/call", "POST", callRoute.POST, {}, ["patient", "doctor"]],
+  [
+    "appointments/[id]/files/[fileId]",
+    "GET",
+    visitFileRoute.GET,
+    { fileId: "00000000-0000-4000-8000-000000000000" },
+    ["doctor"],
+  ],
   ["appointments", "POST", bookingRoute.POST, {}, ["patient"]],
   ["consent", "POST", consentRoute.POST, {}, ["patient"]],
   ["consent", "DELETE", consentRoute.DELETE, {}, ["patient"]],
@@ -229,6 +249,9 @@ const GUARDED: [string, string, unknown, Record<string, string>, Role[]][] = [
   ["doctor/questions/translate", "POST", translateQuestionRoute.POST, {}, ["doctor"]],
   ["doctor/slots/[id]", "DELETE", doctorSlotRoute.DELETE, {}, ["doctor"]],
   ["doctor/[resource]", "POST", doctorRoute.POST, { resource: "profile" }, ["doctor"]],
+  ["files", "POST", addFileRoute.POST, {}, ["patient"]],
+  ["files/[id]", "DELETE", ownFileRoute.DELETE, {}, ["patient"]],
+  ["files/[id]/open", "POST", openFileRoute.POST, {}, ["patient"]],
   ["intake/[id]", "POST", answerRoute.POST, {}, ["patient"]],
   ["intake/[id]", "DELETE", answerRoute.DELETE, {}, ["patient"]],
   ["intake", "POST", intakeRoute.POST, {}, ["patient"]],
@@ -319,8 +342,18 @@ async function state() {
     versions: await db.select().from(reportVersion).orderBy(reportVersion.id),
     notes: await db.select().from(consultationNote).orderBy(consultationNote.id),
     prescriptions: await db.select().from(prescription).orderBy(prescription.id),
+    files: await db.select().from(patientFile).orderBy(patientFile.id),
   };
 }
+
+/** The pass that a patient gets for their own files, with their record. */
+async function filesPass(token: string) {
+  const { text } = await call(token, wholeRecordRoute.POST, {}, { password: PASSWORD });
+  return (JSON.parse(text) as { filesPass: string }).filesPass;
+}
+
+const visitFile = (token: string, id: string, fileId: string) =>
+  call(token, visitFileRoute.GET, { id, fileId }, undefined, "GET");
 
 const action = (world: World, token: string, id: string, name: string, body = {}) =>
   call(token, actionRoute.POST, { id, action: name }, body);
@@ -380,6 +413,19 @@ describe("patient against patient", () => {
       ),
       callRead: await call(stranger, callRoute.GET, { id: live.id }, undefined, "GET"),
       callSend: await call(stranger, callRoute.POST, { id: live.id }, { kind: "join" }),
+      openFile: await call(
+        stranger,
+        openFileRoute.POST,
+        { id: world.fileA },
+        { pass: await filesPass(stranger) },
+      ),
+      removeFile: await call(
+        stranger,
+        ownFileRoute.DELETE,
+        { id: world.fileA },
+        {},
+        "DELETE",
+      ),
     };
     for (const [name, result] of Object.entries(attempts)) {
       expect(result, name).toEqual(notFound);
@@ -388,6 +434,12 @@ describe("patient against patient", () => {
 
     // The same requests are good ones from the person they belong to.
     const owner = world.token.patientA;
+    const pass = await filesPass(owner);
+    const opened = await call(owner, openFileRoute.POST, { id: world.fileA }, { pass });
+    expect(opened).toEqual({ status: 200, text: "%PDF-1.4 ZQSCAN" });
+    expect(
+      (await call(owner, ownFileRoute.DELETE, { id: world.fileA }, {}, "DELETE")).status,
+    ).toBe(200);
     expect(
       (await call(owner, callRoute.POST, { id: live.id }, { kind: "join" })).status,
     ).toBe(200);
@@ -433,6 +485,7 @@ describe("doctor against doctor", () => {
         {},
         "DELETE",
       ),
+      file: await visitFile(other, live.id, world.fileA),
     };
     for (const [name, result] of Object.entries(attempts)) {
       expect(result, name).toEqual(notFound);
@@ -443,6 +496,10 @@ describe("doctor against doctor", () => {
     });
 
     const owner = world.token.doctorA;
+    expect(await visitFile(owner, live.id, world.fileA)).toEqual({
+      status: 200,
+      text: "%PDF-1.4 ZQSCAN",
+    });
     const { version } = await appointmentReport(world.doctorA, live.id);
     expect((await action(world, owner, live.id, "review", { version })).status).toBe(200);
     expect((await action(world, owner, past.id, "note", { notes: "y" })).status).toBe(
@@ -515,9 +572,13 @@ describe("an administrator and clinical content", () => {
     const treating = JSON.stringify([
       await patientHistory(world.doctorA, world.patientA),
       await appointmentReport(world.doctorA, world.past.id),
+      await filesForDoctor(world.doctorA, world.live.id),
+      (await visitFile(world.token.doctorA, world.live.id, world.fileA)).text,
     ]);
-    for (const marker of MARKERS) expect(treating).toContain(marker);
-    for (const marker of MARKERS) expect(seen.join()).not.toContain(marker);
+    for (const marker of [...MARKERS, "ZQPAPER", "ZQSCAN"]) {
+      expect(treating).toContain(marker);
+      expect(seen.join()).not.toContain(marker);
+    }
     expect(Object.keys(patients[0]!).sort()).toEqual([
       "active",
       "createdAt",
@@ -617,6 +678,8 @@ describe("a visit waiting for payment", () => {
     }
     expect(await call(token, callRoute.POST, at, { kind: "join" })).toEqual(refused);
     expect(await call(token, callRoute.GET, at, undefined, "GET")).toEqual(refused);
+    const file = await addPatientFile(patient, FILE);
+    expect(await visitFile(token, visit.id, file.id)).toEqual(refused);
     await expect(appointmentReport(doctor, visit.id)).rejects.toMatchObject({
       code: "payment_required",
     });
@@ -626,6 +689,7 @@ describe("a visit waiting for payment", () => {
 
     await payForVisit(patient, visit.id);
     await expect(appointmentReport(doctor, visit.id)).resolves.toBeTruthy();
+    expect((await visitFile(token, visit.id, file.id)).status).toBe(200);
     await expect(patientHistory(doctor, patient)).resolves.toBeTruthy();
   });
 
@@ -634,6 +698,7 @@ describe("a visit waiting for payment", () => {
     vi.stubEnv("PAYMENT_PROVIDER", "fake");
     const patient = await aPatient("Patient C");
     const { id, submissionId } = await aVisit(patient, world.doctorB, 0.1);
+    await addPatientFile(patient, FILE);
     const { token } = world;
     const own = await signIn(patient);
     const visit = "appointments/[id]/";
@@ -647,7 +712,7 @@ describe("a visit waiting for payment", () => {
     ]);
     expect(seen).toContain("Awaiting payment");
     expect(seen).toContain(errorText("en", "payment_required"));
-    for (const hidden of ["ZQSYMPTOM", "Patient C", submissionId]) {
+    for (const hidden of ["ZQSYMPTOM", "ZQPAPER", "Patient C", submissionId]) {
       expect(seen, hidden).not.toContain(hidden);
     }
     expect(await open(token.doctorB, "patients/[id]/", patient)).toBe("not found");
@@ -669,7 +734,12 @@ describe("a visit waiting for payment", () => {
     // The same page shows it all once the visit is paid for.
     await payForVisit(patient, id);
     const paid = JSON.stringify(await pageFor(token.doctorB, visit, id));
-    for (const shown of ["ZQSYMPTOM", "Patient C"]) expect(paid).toContain(shown);
+    for (const shown of ["ZQSYMPTOM", "ZQPAPER", "Patient C"]) {
+      expect(paid).toContain(shown);
+    }
+    // The list of files is on the page, and reading it opens none of them.
+    const opened = eq(auditEvent.action, "file.viewed");
+    expect(await db.$count(auditEvent, opened)).toBe(0);
   });
 });
 
@@ -734,6 +804,7 @@ describe("a suspended doctor and clinical content", () => {
       }),
       callRead: await call(token, callRoute.GET, { id: live.id }, undefined, "GET"),
       callSend: await call(token, callRoute.POST, { id: live.id }, { kind: "join" }),
+      file: await visitFile(token, live.id, world.fileA),
     };
     for (const [name, result] of Object.entries(writes)) {
       expect(result, name).toEqual(refused);

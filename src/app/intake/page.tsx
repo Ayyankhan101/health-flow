@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Intake from "@/components/Intake";
 import { patientAppointments, savedReportPreview } from "@/lib/server/appointments";
 import { activeConsent } from "@/lib/server/consent";
+import { countPatientFiles } from "@/lib/server/files";
 import { currentDraft } from "@/lib/server/intake";
 import { getLocale } from "@/lib/server/locale";
 import { queryUuid } from "@/lib/server/page";
@@ -26,9 +27,10 @@ export default async function IntakePage({
     requested ? `/intake?appointment=${requested}` : "/intake",
   );
   const locale = await getLocale();
-  const [draft, consent, visits] = await Promise.all([
+  const [draft, consent, fileCount, visits] = await Promise.all([
     currentDraft(user.id),
     activeConsent(user.id),
+    countPatientFiles(user.id),
     requested || appointment === undefined ? patientAppointments(user.id) : [],
   ]);
   const asked = visits.find((visit) => visit.id === requested);
@@ -56,6 +58,7 @@ export default async function IntakePage({
         initialStarted={draft ? formatInClinicTime(draft.startedAt, locale) : null}
         consented={Boolean(consent)}
         readsAloud={canReadAloud()}
+        fileCount={fileCount}
         appointment={target ? bookedAppointment(target, !requested, locale) : null}
         closed={closed}
         saved={

@@ -84,6 +84,17 @@ describe("the patient's list of appointments", () => {
     expect(html).not.toContain("/call");
   });
 
+  it("leads to the files from earlier visits, while the visit is still to come", async () => {
+    for (const locale of LOCALES) {
+      const html = await list(paid, locale);
+      expect(html).toContain('href="/records#files"');
+      expect(html).toContain(translator(locale)("filesLink"));
+    }
+    for (const status of ["completed", "cancelled", "missed"] as const) {
+      expect(await list({ ...paid, status }), status).not.toContain("#files");
+    }
+  });
+
   it("offers the call itself once it is open", async () => {
     const html = await list({ ...paid, canJoin: true, opensAt: null });
     expect(html).toContain('href="/appointments/visit/call"');
