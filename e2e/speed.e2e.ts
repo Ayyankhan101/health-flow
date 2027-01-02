@@ -28,10 +28,16 @@ test("the home page sends a phone small pictures", async ({ browser }) => {
   await page.locator(".specialty").last().scrollIntoViewIfNeeded();
   await page.waitForLoadState("networkidle");
 
-  expect(Object.keys(sizes)).toHaveLength(12);
-  expect(Object.keys(sizes)).toContain("/img/hero-560.webp");
-  const total = Object.values(sizes).reduce((sum, size) => sum + size, 0);
-  expect(total).toBeLessThan(120_000);
+  const isLogo = (path: string) => path.startsWith("/img/logo-");
+  const weight = (paths: string[]) => paths.reduce((sum, path) => sum + sizes[path], 0);
+  const logos = Object.keys(sizes).filter(isLogo);
+  const pictures = Object.keys(sizes).filter((path) => !isLogo(path));
+  expect(pictures).toHaveLength(12);
+  expect(pictures).toContain("/img/hero-560.webp");
+  expect(weight(pictures)).toBeLessThan(120_000);
+  // Every page carries these two: the sign in the header, the whole logo in the footer.
+  expect(logos.sort()).toEqual(["/img/logo-round.webp", "/img/logo-sign.webp"]);
+  expect(weight(logos)).toBeLessThan(20_000);
   for (const image of await page.locator(".model, .service img, .specpic img").all()) {
     expect(
       await image.evaluate((img: HTMLImageElement) => img.naturalWidth),

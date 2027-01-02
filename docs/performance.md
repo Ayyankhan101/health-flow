@@ -1,3 +1,5 @@
+<p align="center"><img src="../public/img/logo-round.webp" alt="Shifa Flow" width="200"></p>
+
 # Screen load times (NFR-01, NFR-15)
 
 Target: each screen in under 3 s on 4G and on 1 Mbps.
@@ -57,7 +59,7 @@ Screens measured: `/`, `/doctors`, `/doctors/[id]`, `/signin`, `/register`, `/jo
 
 **A changed picture or font needs a new file name.** Browsers keep everything under `/img` and `/fonts` for a week (`next.config.ts`), so the old one would stay on people's phones. Pages are never kept.
 
-**Pictures.** The 12 home pictures weigh about 105 KB on a phone, down from about 440 KB. Most of the old weight was invisible noise in the see-through part. To prepare a new one: set alpha up to 12 to 0 and from 243 to 255, stretch what lies between, and save as WebP at quality 86 (method 6, alpha quality 90). The hero has a second, smaller file for phones, `hero-560.webp` (quality 72, alpha quality 70).
+**Pictures.** The 12 home pictures weigh about 105 KB on a phone, down from about 440 KB. The logo adds 19 KB on the first page that a person opens: 5 KB for the sign in the header and 14 KB for the whole logo in the footer and on paper. On slow 4G and at 1 Mbps the main content shows as early as without it, and the full load of `/` and `/signin` ends 0.1 to 0.2 s later (median of 7 runs, 2027-01-02). The table below is from before the logo. Most of the old weight was invisible noise in the see-through part. To prepare a new one: set alpha up to 12 to 0 and from 243 to 255, stretch what lies between, and save as WebP at quality 86 (method 6, alpha quality 90). The hero has a second, smaller file for phones, `hero-560.webp` (quality 72, alpha quality 70).
 
 **Fonts.** Both come from our own server, so no other site learns who opens a page.
 

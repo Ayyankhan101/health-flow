@@ -2,8 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import Header, { type Notice } from "@/components/Header";
 import Link from "@/components/Link";
+import { RoundLogo } from "@/components/Logo";
 import { dataMode } from "@/db/config";
 import { noticeKey, translator } from "@/i18n/app";
+import { canonicalOrigin, trustedOrigins } from "@/lib/origin";
 import { demoPhoto } from "@/lib/server/demo-photos";
 import { getLocale } from "@/lib/server/locale";
 import { listNotifications, noticeHref } from "@/lib/server/notifications";
@@ -15,6 +17,11 @@ import "./globals.css";
 import "./dark.css";
 
 export const metadata: Metadata = {
+  // Apps that show a shared link fetch its picture from outside, so they need the whole address.
+  metadataBase: new URL(
+    canonicalOrigin(trustedOrigins(process.env), "http://localhost:3055"),
+  ),
+  openGraph: { siteName: "Shifa Flow", type: "website" },
   title: "Shifa Flow | Find a doctor",
   description:
     "Describe your symptoms, book a video consultation with a verified doctor and keep your health record. Shifa Flow does not diagnose or prescribe.",
@@ -74,10 +81,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }
           notices={notices}
         />
+        <RoundLogo className="print-logo" alt="" />
         <main>{children}</main>
         <footer className="noprint">
           <div className="wrap spread">
-            <span>{t("notEmergencyService")}</span>
+            <div className="row">
+              <RoundLogo alt="" />
+              <span>{t("notEmergencyService")}</span>
+            </div>
             {!user && <Link href="/join">{t("joinDoctor")}</Link>}
           </div>
         </footer>

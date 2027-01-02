@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/AuthForm";
+import { RoundLogo } from "@/components/Logo";
 import { translator } from "@/i18n/app";
 import { safeNext } from "@/lib/next-path";
 import { getLocale } from "@/lib/server/locale";
@@ -22,6 +23,7 @@ export default async function SignIn({
 
   return (
     <div className="wrap page narrow">
+      <RoundLogo />
       <h1>{t("signIn")}</h1>
       <br />
       {query.removed && (
