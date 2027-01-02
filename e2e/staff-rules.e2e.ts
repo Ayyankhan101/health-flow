@@ -289,6 +289,11 @@ test("a doctor sees other doctors' visits until the appointment ends, the patien
   await page.getByRole("link", { name: "Patient history" }).click();
   await expect(page.getByText("ZQFIRST notes.")).toBeVisible();
   await expect(page.getByText(/close when your appointment ends/)).toBeVisible();
+  // How to reach the patient is not the doctor's to see, nowhere in what the page sends.
+  const sentPage = await page.request.get(`/patients/${visit.patientId}`);
+  const source = await sentPage.text();
+  expect(source).toContain("ZQFIRST notes.");
+  expect(source).not.toContain(visit.email);
   // The facts on top of the history are shown as well, while the appointment is open.
   await expect(
     page.locator("dl.person-facts").getByText("ZQKNOWN since childhood"),
@@ -414,8 +419,7 @@ test("a patient finds each visit and answer in its group on the health records",
   const main = page.locator("main");
   const sideways = () => page.evaluate(() => document.documentElement.scrollWidth);
 
-  // One of each, in this order. Answers inside a booked visit or the closed list are
-  // not a group of their own.
+  // One of each, in this order. Answers inside a booked visit are not a group of their own.
   const kinds = ["booked-row", "answers-row", "visit-row", "other-entries"];
   const order = await main
     .locator(
@@ -424,10 +428,7 @@ test("a patient finds each visit and answer in its group on the health records",
     .evaluateAll(
       (rows, names) =>
         rows
-          .filter(
-            (row) =>
-              !row.parentElement?.closest("article.booked-row, details.other-entries"),
-          )
+          .filter((row) => !row.parentElement?.closest("article.booked-row"))
           .map((row) => names.find((name) => row.classList.contains(name))),
       kinds,
     );
@@ -468,6 +469,8 @@ test("a patient finds each visit and answer in its group on the health records",
   expect(await sideways()).toBeLessThanOrEqual(390);
   await summary.click();
   await expect(others.getByText(gone.name).first()).toBeVisible();
+  // Only the cancelled visit: the answers a visit shows do not stand here as well.
+  await expect(others.locator("article")).toHaveCount(1);
   await expect(others.getByText(t("statusCancelled"), { exact: true })).toBeVisible();
   expect(await sideways()).toBeLessThanOrEqual(390);
 });

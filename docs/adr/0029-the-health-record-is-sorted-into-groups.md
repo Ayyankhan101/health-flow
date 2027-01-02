@@ -12,13 +12,13 @@ The log was one list of equal cards. An appointment, an intake and a finished vi
 - **A past visit is a closed row.** It shows the day and time, why the patient came, the doctor and field, and how many medicines, or that the prescription was withdrawn. The newest row is open from the start. Pressing a row shows who wrote it, what the doctor found, what to do next, the prescription, the doctor's notes and, in a second closed part, the patient's report.
 - **The person box** comes first: name, date of birth and the conditions the patient wrote in their own words. A doctor sees the conditions only as long as 0020 allows.
 - **Answers are folded into the appointment that holds them.** An intake has no card of its own while a booked appointment on the page holds it, or a completed one shows its report. Only what no appointment shows stays in the lists, so no entry disappears. An intake held by two appointments is shown in both.
-- **The profile lists the booked appointments too.** It left them out before, as not yet history. The answers already sent to one would then stand in the closed list, as if nobody had them.
+- **The profile lists the booked appointments too.** It left them out before, as not yet history. The answers already sent to one would then stand in the closed list, as if nobody had them. So an appointment for a later day that was cancelled is there too, in the closed list. The days named at the top of the profile are the days the account has existed, not the days of the appointments.
 - **The doctor gets the same layout.** The same person box and the same closed rows, in English, newest first. It arranges the same data. There is no new query and no migration.
 
 ## Left out on purpose
 
 - **No allergy box.** Allergies have not been asked since 2026-12-29 (0016). The box would be empty or incomplete, and an empty box can be read as "none".
-- **No medicine names and no piece of the doctor's assessment in a closed row.** An old medicine without its dose reads as "takes now". A cut sentence can change its meaning. A closed row says only how many medicines there are.
+- **No names of prescribed medicines and no piece of the doctor's assessment in a closed row.** An old medicine without its dose reads as "takes now". A cut sentence can change its meaning. A closed row says only how many medicines there are.
 
 ## What does not change
 

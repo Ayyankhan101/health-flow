@@ -88,7 +88,16 @@ export default function LifeLog({
             locale={locale}
             heading={row}
           >
-            {answers && answersRow(answers, inRow)}
+            {/* Two visits can hold the same answers: each says how far its own doctor is. */}
+            {answers &&
+              answersRow(
+                {
+                  ...answers,
+                  reviewed: visit.reviewed,
+                  awaitsPayment: visit.awaitsPayment,
+                },
+                inRow,
+              )}
           </RecordAppointment>
         )),
       )}

@@ -157,16 +157,19 @@ describe("who has the summary", () => {
     vi.stubEnv("PAYMENT_PROVIDER", "fake");
     const { patientId, submissionId, id } = await aSentReport();
     const inTheRecord = async () => (await healthRecord(patientId)).intakes[0];
+    const theVisit = async () => (await healthRecord(patientId)).appointments[0];
     expect(await reportHolder(patientId, submissionId)).toMatchObject({
       doctorName: "Dr Bilal",
       awaitsPayment: true,
     });
     expect(await inTheRecord()).toMatchObject({ sent: true, awaitsPayment: true });
+    expect(await theVisit()).toMatchObject({ hasReport: true, awaitsPayment: true });
     await payFor(patientId, id);
     expect(await reportHolder(patientId, submissionId)).toMatchObject({
       awaitsPayment: false,
     });
     expect(await inTheRecord()).toMatchObject({ sent: true, awaitsPayment: false });
+    expect(await theVisit()).toMatchObject({ hasReport: true, awaitsPayment: false });
   });
 
   it("offers to pay for that visit only until its time is over", async () => {

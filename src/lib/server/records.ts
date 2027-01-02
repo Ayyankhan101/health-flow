@@ -103,6 +103,8 @@ export interface RecordAppointment extends RecordEntry {
   submissionId: string | null;
   status: AppointmentStatus;
   hasReport: boolean;
+  /** Its doctor cannot open the answers before the visit is paid. */
+  awaitsPayment: boolean;
   reviewed: boolean;
 }
 
@@ -143,6 +145,8 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
       status: appointment.status,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
       registrationNumber: doctorProfile.registrationNumber,
@@ -154,12 +158,13 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
     .orderBy(desc(appointment.startsAt), desc(appointment.id));
 
   return Promise.all(
-    rows.map(async ({ reviewedAt, ...row }) => {
+    rows.map(async ({ reviewedAt, paymentDue, paidAt, ...row }) => {
       const completed = row.status === "completed";
       return {
         ...row,
         patientName: patient.fullName,
         hasReport: row.submissionId !== null,
+        awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
         reviewed: reviewedAt !== null,
         report:
           row.submissionId && reviewedAt ? await recordedReport(row.submissionId) : null,

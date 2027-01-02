@@ -42,6 +42,7 @@ export default function RecordCard({
     prescription?.items.length === 0 &&
     t("prescriptionWithdrawn").replace("{date}", issued!);
   const field = specialtyLabel(entry.specialty, locale);
+  const [beforeName, afterName] = t("writtenBy").split("{doctor}");
 
   return (
     <details className="visit-row" open={open}>
@@ -75,7 +76,11 @@ export default function RecordCard({
 
       <div className="visit-body">
         {(note || prescription) && (
-          <p className="muted">{t("writtenBy").replace("{doctor}", entry.doctorName)}</p>
+          <p className="muted">
+            {beforeName}
+            <bdi>{entry.doctorName}</bdi>
+            {afterName}
+          </p>
         )}
         <dl>
           {note?.assessment && (
@@ -150,6 +155,7 @@ export default function RecordCard({
           <details className="told">
             <summary>{label("reportTitle")}</summary>
             <DraftBlocks
+              heading={Heading === "h3" ? "h4" : "h5"}
               content={report}
               locale={locale}
               viewer={audience}

@@ -32,6 +32,7 @@ function visit(
     prescription: null,
     status: "confirmed",
     hasReport: false,
+    awaitsPayment: false,
     reviewed: false,
     submissionId: null,
     ...over,
@@ -217,7 +218,6 @@ describe("sorting the patient's record into groups", () => {
   });
 
   it("keeps answers a live appointment holds in the closed list when that appointment is not on the page", () => {
-    // The profile leaves coming visits out.
     const groups = sortRecord({
       appointments: [],
       intakes: [intake("s-away", 4, { live: true })],

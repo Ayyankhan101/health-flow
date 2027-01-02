@@ -9,6 +9,9 @@ import Link from "./Link";
 
 const SHOWN_CHARS = 280;
 
+/** The parts of the summary stand one step below the title of the answers. */
+const BELOW = { h3: "h4", h4: "h5", h5: "h6" } as const;
+
 const STATUS: Record<Entry["status"], { key: CopyKey; tag: string }> = {
   in_progress: { key: "answersNotFinished", tag: "tag pending" },
   ready: { key: "answersNotSent", tag: "tag pending" },
@@ -86,7 +89,7 @@ export default function RecordIntake({
       {summary && (
         <details className="told">
           <summary>{t("summaryTitle")}</summary>
-          <DraftBlocks content={summary} locale={locale} />
+          <DraftBlocks heading={BELOW[Heading]} content={summary} locale={locale} />
         </details>
       )}
       {!readOnly && (

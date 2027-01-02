@@ -58,7 +58,7 @@ export const CONTENT_REVIEW: {
     "added 2027-01-02) are UNREVIEWED in all four locales, and so are the changed checkLead and removeAccountBody. " +
     "The strings for the groups of the health record (bookedVisits, unsentAnswers, pastVisits, pastVisitsLead, " +
     "otherEntries, writtenBy, medicineCount, conditionsYours, conditionsNone, added 2027-01-02, src/i18n/app.ts) " +
-    "are UNREVIEWED in all four locales.",
+    "are UNREVIEWED in all four locales, and so is wholeRecordLead, changed the same day.",
 };
 
 interface SpecialtyReview {

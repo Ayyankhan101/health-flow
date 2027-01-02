@@ -59,10 +59,7 @@ export function sortRecord({
     ),
   );
   const unfolded = intakes.filter((entry) => !folded.has(entry.submissionId));
-  const isUnsent = (entry: RecordIntake) =>
-    entry.status === "in_progress" ||
-    entry.status === "ready" ||
-    (entry.status === "submitted" && !entry.sent);
+  const isUnsent = (entry: RecordIntake) => !entry.sent && entry.status !== "discarded";
 
   const others: OtherEntry[] = [
     ...appointments

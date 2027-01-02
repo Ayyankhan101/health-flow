@@ -84,7 +84,7 @@
 :root[data-theme=dark] .step .subtle{background:var(--lite)}
 :root[data-theme=dark] .summary mark{background:#4a3a12;color:#ffe5a3}
 :root[data-theme=dark] .summary .complaint{background:#2a2416}
-:root[data-theme=dark] .summary .complaint h3{color:#f5d38f}
+:root[data-theme=dark] .summary .complaint :is(h3,h4,h5,h6){color:#f5d38f}
 :root[data-theme=dark] .told .summary .complaint{background:none}
 :root[data-theme=dark] .told .spoken mark{background:none;color:inherit}
 :root[data-theme=dark] .answers-row .btn.danger{background:none}

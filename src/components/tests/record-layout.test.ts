@@ -56,6 +56,7 @@ const visit = (
   patientName: "Amina Khan",
   status: "completed",
   hasReport: false,
+  awaitsPayment: false,
   reviewed: false,
   report: null,
   note: {
@@ -203,6 +204,76 @@ describe("the groups of the health record", () => {
   });
 });
 
+describe("answers that two booked visits hold", () => {
+  const shared = (more: Partial<RecordAppointment>) =>
+    log({
+      appointments: [
+        visit("Two", "2027-02-02", {
+          status: "confirmed",
+          note: null,
+          submissionId: "held",
+          hasReport: true,
+          ...more,
+        }),
+        visit("One", "2027-02-01", {
+          status: "confirmed",
+          note: null,
+          submissionId: "held",
+          hasReport: true,
+        }),
+      ],
+      // What the answers say of themselves can only be true of one of the two.
+      intakes: [answers("held", { live: true, reviewed: true, awaitsPayment: true })],
+    });
+  const rowOf = (html: string, doctor: string) =>
+    html.split('<article class="booked-row">').find((row) => row.includes(doctor))!;
+
+  it("says in each visit whether its own doctor has checked them", () => {
+    const html = shared({ reviewed: true });
+    expect(rowOf(html, "Dr Two")).toContain(`>${t("reviewed")}<`);
+    expect(rowOf(html, "Dr One")).toContain(`>${t("notReviewed")}<`);
+    expect(rowOf(html, "Dr One")).not.toContain(`>${t("reviewed")}<`);
+  });
+
+  it("says in each visit whether its own doctor has them, or payment is still missing", () => {
+    const html = shared({ awaitsPayment: true });
+    expect(rowOf(html, "Dr Two")).toContain(`>${t("answersSaved")}<`);
+    expect(rowOf(html, "Dr One")).toContain(`>${t("answersSent")}<`);
+  });
+});
+
+describe("the titles of the health record", () => {
+  /** The level of every title, in the order of the page. */
+  const levels = (html: string) =>
+    [...html.matchAll(/<h([1-6])/g)].map(([, level]) => Number(level));
+  const withReports: Partial<PatientRecord> = {
+    ...full,
+    appointments: full.appointments!.map((entry) => ({
+      ...entry,
+      report: entry.status === "completed" ? report("ZQCOUGH") : null,
+    })),
+  };
+
+  it.each([
+    { page: "the health records page", oldestFirst: false, group: 2 },
+    { page: "the profile", oldestFirst: true, group: 3 },
+  ])("go down one step at a time on $page", ({ oldestFirst, group }) => {
+    const found = levels(log(withReports, { oldestFirst }));
+    expect(found[0]).toBe(group);
+    expect(Math.min(...found)).toBe(group);
+    found.slice(1).forEach((level, index) => {
+      expect(level).toBeLessThanOrEqual(found[index]! + 1);
+    });
+    // The parts of a report stand under the row they belong to, never beside it.
+    const html = log(withReports, { oldestFirst });
+    for (const row of html.split(/<details class="visit-row"/).slice(1)) {
+      const [title, ...parts] = levels(row.split("</details></div></details>")[0]!);
+      expect(parts.length).toBeGreaterThan(0);
+      expect(parts.every((level) => level === title! + 1)).toBe(true);
+    }
+  });
+});
+
 describe("a past visit as a row", () => {
   it("opens the newest one only, in both directions", () => {
     expect(rows(log(full)).map((row) => row.open)).toEqual([true, false]);
@@ -260,11 +331,19 @@ describe("a past visit as a row", () => {
     const html = log({ appointments: [visit("One", "2026-11-01")] });
     inOrder(html, [
       "</summary>",
-      "Written by Dr One",
+      "Written by <bdi>Dr One</bdi>",
       "ZQFOUND-One",
       "ZQNEXT-One",
       "ZQNOTES-One",
     ]);
+  });
+
+  it("keeps the doctor's name in one piece where the language runs the other way", () => {
+    for (const locale of LOCALES) {
+      const html = log({ appointments: [visit("One", "2026-11-01")] }, { locale });
+      const [before, after] = translator(locale)("writtenBy").split("{doctor}");
+      expect(html).toContain(`<p class="muted">${before}<bdi>Dr One</bdi>${after}</p>`);
+    }
   });
 
   it("has its texts in every language", () => {

@@ -104,6 +104,7 @@ describe("what a printed record does not carry", () => {
           submissionId: null,
           status: "confirmed",
           hasReport: false,
+          awaitsPayment: false,
           reviewed: false,
         },
       }),

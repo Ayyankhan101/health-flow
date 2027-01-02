@@ -877,10 +877,10 @@ export const APP_COPY = {
     "زما بشپړ روغتیايي ریکارډ",
   ),
   wholeRecordLead: c(
-    "Everything from the day you opened your account until today, oldest first. To see it, type the password you sign in with.",
-    "اکاؤنٹ بننے کے دن سے آج تک سب کچھ، سب سے پرانا پہلے۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
-    "Account banne ke din se aaj tak sab kuch, sab se purana pehle. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.",
-    "د حساب جوړېدو له ورځې تر نن پورې هر څه، تر ټولو زوړ لومړی. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.",
+    "Everything from the day you opened your account until today, and your booked appointments. To see it, type the password you sign in with.",
+    "اکاؤنٹ بننے کے دن سے آج تک سب کچھ، اور آپ کی بک کی ہوئی اپائنٹمنٹس۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
+    "Account banne ke din se aaj tak sab kuch, aur aap ki book ki hui appointments. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.",
+    "د حساب جوړېدو له ورځې تر نن پورې هر څه، او ستاسو ټاکل شوې لیدنې. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.",
   ),
   wholeRecordOpen: c(
     "Show my whole history",

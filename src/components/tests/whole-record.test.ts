@@ -22,6 +22,7 @@ const visit = {
   patientName: "Amina Khan",
   report: null,
   hasReport: false,
+  awaitsPayment: false,
   reviewed: false,
 };
 

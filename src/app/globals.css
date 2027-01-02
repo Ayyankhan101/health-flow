@@ -871,15 +871,15 @@ button:focus:not(:focus-visible){outline:none}
 
 .summary>section + section{border-top:1px solid var(--line)}
 
-.summary h3{font-size:1.08rem;letter-spacing:-.02em}
+.summary :is(h3,h4,h5,h6){margin:0;font-size:1.08rem;letter-spacing:-.02em}
 
-.summary h3 + .muted{margin-top:-8px}
+.summary :is(h3,h4,h5,h6) + .muted{margin-top:-8px}
 
 .summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
 .summary .complaint{background:#fffdf7;justify-items:start}
 
-.summary .complaint h3{font-size:.89rem;letter-spacing:0;color:#7a5410}
+.summary .complaint :is(h3,h4,h5,h6){font-size:.89rem;letter-spacing:0;color:#7a5410}
 
 .summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
@@ -1158,7 +1158,7 @@ nav.open a.active:after{display:none}
 .person-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px}
 .person-facts .wide{grid-column:1/-1}
 .person-facts .wide dd{font-weight:400;line-height:1.6;max-width:72ch}
-.page .panel:has(>.person-facts){margin-top:18px}
+.page .panel:not(.whole-record):has(>.person-facts){margin-top:18px}
 .panel-list>*+*,.page>.record-group{margin-top:32px}
 .page .panel-list{margin-top:28px}
 .record-group>:is(h2,h3),.other-entries :is(h2,h3){font-size:1.3rem;letter-spacing:-.02em}
@@ -1166,7 +1166,7 @@ nav.open a.active:after{display:none}
 .page .panel.record-rows{padding-block:4px}
 .record-rows>*{margin:0;border-radius:0;border:0}
 .record-rows>*+*{border-top:1px solid var(--line)}
-.record-rows :is(h3,h4,h5){margin:0;font-size:1.12rem;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
+.record-rows :is(h3,h4,h5,h6){margin:0;font-size:1.12rem;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
 .record-rows .when,.first-day .when{display:block;font-size:.89rem;color:var(--muted)}
 .record-rows p{line-height:1.6;max-width:72ch}
 .record-rows .tags{flex:none;flex-wrap:wrap;gap:6px;max-width:100%}
@@ -1213,9 +1213,9 @@ details.told>summary{margin-bottom:0;padding-block:9px;color:var(--teal);width:f
 .told .summary{border-radius:13px}
 .told .summary .complaint{background:none}
 .told .summary .complaint mark{font-size:1.12rem;padding:2px 6px}
-/* Whole answers are marked: a line under them says so without a page of yellow. */
 /* One edge for every quote, whichever way its language runs. */
 .told .spoken blockquote{justify-self:stretch}
+/* Whole answers are marked: a line under them says so without a page of yellow. */
 .told .spoken mark{padding:0;background:none;color:inherit;text-decoration:underline 2px #d9a521;text-underline-offset:4px}
 .other-entries>summary{display:flex;align-items:center;gap:10px}
 .other-entries>summary::after{margin-inline-start:auto;flex:none}
