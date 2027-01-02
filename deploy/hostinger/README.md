@@ -151,6 +151,47 @@ journalctl -u healthflow-demo-times -n 20           # what it added
 systemctl disable --now healthflow-demo-times.timer # stop it
 ```
 
+## The check of the audit log
+
+The audit log keeps who opened or changed something. The database refuses to change or
+delete its entries. Every night `healthflow-audit-check.timer` also reads the whole log,
+of the real and of the demo data, and fails when an entry was changed or removed, or when
+the end of the log is gone. The administrator's overview then says so, and also when the
+check has not run for two days.
+
+```sh
+systemctl start healthflow-audit-check.service       # now, instead of tonight
+journalctl -u healthflow-audit-check -n 20           # what it found
+```
+
+Each line names the database, the number of entries, and the number and hash of the last
+one. `/var/lib/healthflow-audit` keeps that last one for the next night.
+
+**When it reports a break**, the log is no longer what the app wrote. First find out why:
+compare the entries around that number with a backup from before. Do not repair the log.
+Once the reason is known, tell the check to take the log as it is now, with the name of
+the database in the first line:
+
+```sh
+touch /var/lib/healthflow-audit/healthflow_demo.accept
+systemctl start healthflow-audit-check.service
+```
+
+It then stays quiet about that break and still reports the next one. The same is needed
+after a backup was restored under a name that was used before. A new name starts as a
+first check.
+
+On a server that was set up before this check existed, install it without running
+`setup.sh` again:
+
+```sh
+cd /srv/healthflow/current/deploy/hostinger
+install -m 644 healthflow-audit-check.service healthflow-audit-check.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now healthflow-audit-check.timer
+systemctl start healthflow-audit-check.service
+```
+
 ## Updates
 
 Ubuntu, PostgreSQL and Caddy security updates install by themselves. **Node does not.**

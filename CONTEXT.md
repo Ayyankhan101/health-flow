@@ -168,4 +168,4 @@ An intake the patient deleted before any appointment held it. The words, answers
 _Avoid_: Discarded, archived
 
 **Audit event**:
-An append-only record of access to, or change of, clinical content, consent or an account's standing.
+An append-only record of access to, or change of, clinical content, consent or an account's standing. All of them together are the audit log. The database refuses to change or delete one, and a nightly check looks for a break in the chain that links them.

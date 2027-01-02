@@ -29,7 +29,7 @@
 .overview .ahead{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .overview .tasks{display:grid;gap:16px}
 .overview .task{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;transition:border-color .18s}
-.overview .task:is(:hover,:focus-visible){border-color:var(--teal)}
+.overview a.task:is(:hover,:focus-visible){border-color:var(--teal)}
 .overview .task .ic{width:48px;height:48px;padding:12px;border-radius:50%;background:var(--mist);color:var(--deep)}
 .overview .task .ic.due{background:var(--teal);color:#fff}
 .overview .task .ic.theirs{background:#fff2d4;color:#8d5409}

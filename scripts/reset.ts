@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { Client } from "pg";
 import { isLocalDatabase } from "../src/db/config";
+import { emptying } from "../src/db/testing";
 
 /** Empties every table of the current product. Migration history and legacy_mvp stay. */
 async function main() {
@@ -19,7 +20,7 @@ async function main() {
       "select tablename from pg_tables where schemaname = 'public' and tablename <> 'schema_migrations'",
     );
     const tables = rows.map((row) => `"${row.tablename}"`).join(", ");
-    if (tables) await client.query(`truncate ${tables} restart identity cascade`);
+    if (tables) await client.query(emptying(tables));
     console.log("database cleared");
   } finally {
     await client.end();
