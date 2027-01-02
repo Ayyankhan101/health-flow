@@ -724,9 +724,21 @@ export async function doctorAppointments(
   return shown;
 }
 
+export const clinicDayStart = (day: string) => new Date(`${day}T00:00:00+05:00`);
+
+/**
+ * Past visits that no doctor completed or marked as missed. One that may still be
+ * running, because calls run late, is not among them yet.
+ */
+export const notClosed = (now: Date) =>
+  and(
+    eq(appointment.status, "confirmed"),
+    sql`${appointment.startsAt} + ${appointment.durationMinutes} * interval '1 minute' <= ${new Date(now.getTime() - OVERRUN_MS).toISOString()}::timestamptz`,
+  );
+
 /** Appointments that start on this day in Pakistan. */
 export function onClinicDay(day: string) {
-  const start = new Date(`${day}T00:00:00+05:00`);
+  const start = clinicDayStart(day);
   return and(
     gte(appointment.startsAt, start),
     lt(appointment.startsAt, new Date(start.getTime() + 24 * 60 * 60_000)),
@@ -735,7 +747,7 @@ export function onClinicDay(day: string) {
 
 /** Who and when, for the person running the service: no clinical content. */
 export async function adminAppointments(
-  filter: { status?: AppointmentStatus; day?: string } = {},
+  filter: { status?: AppointmentStatus | "not closed"; day?: string } = {},
   now: Date = new Date(),
 ) {
   const patient = alias(userAccount, "patient");
@@ -756,7 +768,9 @@ export async function adminAppointments(
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(
       and(
-        filter.status ? eq(appointment.status, filter.status) : undefined,
+        filter.status === "not closed"
+          ? notClosed(now)
+          : filter.status && eq(appointment.status, filter.status),
         filter.day ? onClinicDay(filter.day) : undefined,
       ),
     )

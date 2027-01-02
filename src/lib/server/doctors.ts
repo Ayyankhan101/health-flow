@@ -76,7 +76,7 @@ const bookedUnless = (excused: SQL) => sql`exists (
 const booked = bookedUnless(sql`false`);
 
 /** For patients: they can have this time. One who still has a visit in it cannot. */
-const open = (now: Date, viewerId?: string) =>
+export const openTime = (now: Date, viewerId?: string) =>
   not(
     bookedUnless(
       viewerId
@@ -117,7 +117,7 @@ async function directory(filters: SQL[], now: Date): Promise<DoctorCard[]> {
           rows.map((row) => row.id),
         ),
         gt(availabilitySlot.startsAt, now),
-        open(now),
+        openTime(now),
       ),
     )
     .orderBy(asc(availabilitySlot.startsAt));
@@ -182,7 +182,7 @@ export function freeSlots(
       and(
         eq(availabilitySlot.doctorId, doctorId),
         gt(availabilitySlot.startsAt, now),
-        open(now, viewerId),
+        openTime(now, viewerId),
       ),
     )
     .orderBy(asc(availabilitySlot.startsAt))

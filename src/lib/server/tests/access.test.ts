@@ -45,6 +45,7 @@ import * as reportRoute from "@/app/api/reports/[id]/route";
 import * as verificationRoute from "@/app/api/verification/route";
 import { errorText, translator } from "@/i18n/app";
 import { login } from "../accounts";
+import { adminOverview } from "../admin-dashboard";
 import { adminAppointments, bookAppointment, doctorAppointments } from "../appointments";
 import {
   activityCounts,
@@ -566,6 +567,7 @@ describe("an administrator and clinical content", () => {
         visits,
         await listDoctorApplications(),
         await activityCounts(),
+        await adminOverview(84),
       ]),
       document.text,
     );

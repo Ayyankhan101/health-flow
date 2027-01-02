@@ -522,11 +522,12 @@ test("an administrator manages visits and accounts without clinical content", as
   const doctor = await aDoctor();
   const visit = await aVisit(doctor.id, WORDS);
   await signIn(page, (await anAdmin()).email, "/admin");
-  await expect(page.getByRole("link", { name: /^\d+\s*Confirmed$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^\d+\s*Confirmed visits$/ })).toBeVisible();
 
   for (const path of ["/admin", "/admin/doctors", "/admin/patients"]) {
     const sent = await (await page.request.get(path)).text();
     expect(sent, path).not.toContain("ZQSYMPTOM");
+    if (path === "/admin") expect(sent, "the overview").not.toContain(visit.name);
   }
   const listed = await (await page.request.get("/admin/appointments")).text();
   expect(listed).toContain(visit.name);

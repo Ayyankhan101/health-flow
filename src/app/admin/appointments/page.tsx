@@ -7,7 +7,7 @@ import { clinicDay, formatInClinicTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["confirmed", "completed", "cancelled", "missed"] as const;
+const STATUSES = ["confirmed", "not closed", "completed", "cancelled", "missed"] as const;
 
 export default async function AdminAppointments({
   searchParams,
