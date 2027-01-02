@@ -10,16 +10,20 @@ server. Set-up, releases, settings, backups and faults are in
 [ADR-0015](./adr/0015-hostinger-vps.md). Merging to `main` puts nothing live: a release
 is `sudo healthflow-deploy` on the server.
 
-`https://shifa-flow.vercel.app` only sends visitors on to it, and so does the older
-address, `https://healthflow-seven.vercel.app`. Both belong to the Vercel project
-`shifa-flow`, which was called `healthflow` until 1 January 2027.
-**Do not deploy the app to that Vercel project and do not run `scripts/data-mode.sh`
-against it.** A production deployment there replaces the redirect, so visitors would
-quietly be back on the old site with the old database.
+`https://shifa-flow.vercel.app` only sends visitors on to `https://shifaflow.tech`, and so
+does the older address, `https://healthflow-seven.vercel.app`. Both belong to the Vercel
+project `shifa-flow`, which was called `healthflow` until 1 January 2027. One routing rule
+of that project does it ("Send visitors to shifaflow.tech", see `vercel routes list`), and
+it comes before everything that is deployed there.
+**Do not make any production deployment on that Vercel project and do not run
+`scripts/data-mode.sh` against it.** Our plan can go back by one deployment only, so a new
+one would take the way back below away.
 
-The old site and its databases stay until about 12 January 2027. The way back is
-Vercel's Instant Rollback to the last deployment of the app. Whatever was entered on the
-new server since the switch is not in the old database.
+The old site and its databases stay until about 12 January 2027. The way back has two
+steps, in this order. First switch the routing rule off, because it also covers the old
+site: `vercel routes disable "Send visitors to shifaflow.tech"`, then
+`vercel routes publish`. Then use Vercel's Instant Rollback to the last deployment of the
+app. Whatever was entered on the new server since the switch is not in the old database.
 
 ## Vercel + Supabase (for a separate test site)
 
@@ -239,8 +243,8 @@ the hosted server; point `POSTGRES_BIN` at them if they are not on the path.
 site or its database does not answer; GitHub then sends an e-mail. It does nothing until
 the repository variable `HEALTH_URL` holds the full address of `/api/health`. The check
 does not follow redirects and counts one as success, so give it the address of the server
-itself. While `HEALTH_URL` still names a Vercel address, that address passes
-`/api/health` through to the server; change the variable before Vercel is closed. GitHub may
+itself: `https://shifaflow.tech/api/health` since 2 January 2027. The two Vercel addresses
+only redirect, so a check on them would always pass. GitHub may
 start a scheduled run late, and stops the schedule after 60 days without a commit.
 
 ## Sealing the rows of an earlier release
