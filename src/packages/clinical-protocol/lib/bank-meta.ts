@@ -55,7 +55,10 @@ export const CONTENT_REVIEW: {
     "Shifa Flow in all four locales. No other word of them changed. " +
     "The strings for files from earlier doctor visits and for how records are kept and shared (files*, howKept*, " +
     "removeFile, removeFileAsk, err_invalid_document, err_document_too_large, err_too_many_files, err_files_full, " +
-    "added 2027-01-02) are UNREVIEWED in all four locales, and so are the changed checkLead and removeAccountBody.",
+    "added 2027-01-02) are UNREVIEWED in all four locales, and so are the changed checkLead and removeAccountBody. " +
+    "The strings for the groups of the health record (bookedVisits, unsentAnswers, pastVisits, pastVisitsLead, " +
+    "otherEntries, writtenBy, medicineCount, conditionsYours, conditionsNone, added 2027-01-02, src/i18n/app.ts) " +
+    "are UNREVIEWED in all four locales.",
 };
 
 interface SpecialtyReview {

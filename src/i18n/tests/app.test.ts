@@ -84,6 +84,15 @@ describe("application copy", () => {
     });
   });
 
+  it("keeps the doctor's name and the medicine count in the health record row texts", () => {
+    for (const locale of LOCALES) {
+      expect(APP_COPY.writtenBy[locale], `writtenBy.${locale}`).toContain("{doctor}");
+      expect(APP_COPY.medicineCount[locale], `medicineCount.${locale}`).toContain(
+        "{count}",
+      );
+    }
+  });
+
   it("explains each refusal the booking flow can give, not with the generic error", () => {
     for (const code of ["too_late_to_add_report", "appointment_has_report"]) {
       for (const locale of LOCALES) {
