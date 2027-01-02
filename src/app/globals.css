@@ -1169,6 +1169,8 @@ nav.open a.active:after{display:none}
 .record-rows :is(h3,h4,h5,h6){margin:0;font-size:1.12rem;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
 /* Joined letters keep their place, and Urdu needs more height. */
 [dir=rtl] :is(.record-group,.other-entries) :is(h2,h3,h4,h5,h6){letter-spacing:0;line-height:1.55}
+/* A title in the patient's own words can begin with a small letter. */
+:is(.visit-row>summary,.answers-row>.spread) :is(h3,h4,h5)::first-letter{text-transform:uppercase}
 .record-rows .when,.first-day .when{display:block;font-size:.89rem;color:var(--muted)}
 .record-rows p{line-height:1.6;max-width:72ch}
 .record-rows .tags{flex:none;flex-wrap:wrap;gap:6px;max-width:100%}

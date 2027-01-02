@@ -72,6 +72,9 @@ export default function RecordCard({
           )}
         </span>
         <EnglishNote made={complaint?.english ?? null} />
+        {complaint && !complaint.confirmed && (
+          <span className="tag pending">{t("notSure")}</span>
+        )}
       </summary>
 
       <div className="visit-body">

@@ -48,6 +48,10 @@ export default async function PatientHistory({
       ) : (
         <section className="record-group">
           <h2>Past visits</h2>
+          <p className="muted noprint">
+            The title of a visit is the patient&apos;s complaint, where there is a report.
+            Press a visit to read what the doctor wrote.
+          </p>
           <div className="panel record-rows">
             {records.map((entry, index) => (
               <RecordCard

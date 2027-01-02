@@ -370,6 +370,44 @@ describe("a past visit as a row", () => {
   });
 });
 
+describe("a complaint that could not be traced to what the patient said", () => {
+  const untraced = (): ReportContent => {
+    const content = report("ZQGUESS");
+    return {
+      ...content,
+      items: content.items.map((item) => ({ ...item, verified: false })),
+    };
+  };
+  const mark = `>${t("notSure")}<`;
+
+  it.each(["patient", "doctor"] as const)(
+    "is marked in the closed row that a %s reads",
+    (audience) => {
+      const closed = (content: ReportContent) =>
+        rows(
+          renderToStaticMarkup(
+            createElement(RecordCard, {
+              entry: { ...visit("One", "2026-11-01"), report: content },
+              locale: "en",
+              audience,
+            }),
+          ),
+        )[0]!.html;
+      expect(closed(untraced())).toContain(mark);
+      expect(closed(report("ZQSURE"))).not.toContain(mark);
+    },
+  );
+
+  it("is marked beside the title of the answers, before the summary is opened", () => {
+    const shown = (content: ReportContent) =>
+      log({
+        intakes: [answers("draft", { status: "ready", sent: false, report: content })],
+      }).split("<details")[0]!;
+    expect(shown(untraced())).toContain(mark);
+    expect(shown(report("ZQSURE"))).not.toContain(mark);
+  });
+});
+
 describe("a past visit as a doctor reads it", () => {
   const words = "mujhe pet mein dard hai";
   const card = (english: Record<string, string>) =>

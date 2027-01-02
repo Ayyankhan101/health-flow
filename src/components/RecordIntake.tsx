@@ -70,6 +70,9 @@ export default function RecordIntake({
           </p>
         </div>
         <span className="row tags">
+          {complaint && !complaint.confirmed && (
+            <span className="tag pending">{t("notSure")}</span>
+          )}
           <span className={status.tag}>{t(status.key)}</span>
           {/* A doctor can only have checked it, or be about to, while an appointment holds it. */}
           {sent && (entry.live || entry.reviewed) && (
