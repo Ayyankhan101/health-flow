@@ -111,6 +111,10 @@ _Avoid_: Slot (on its own), schedule entry
 A booked consultation between one patient and one doctor: confirmed, completed, cancelled or missed. Booking leads straight to the intake; the report can be attached to the appointment until the call opens.
 _Avoid_: Booking, visit
 
+**Not closed**:
+An appointment that is still confirmed 30 minutes after its end, because the doctor neither completed it nor marked it as missed.
+_Avoid_: Open, overdue
+
 **Lapsed appointment**:
 A confirmed appointment whose fee was not paid within 15 minutes of booking. It stands and can still be paid, but its time is open to other patients. The first who books that time takes it, and the lapsed appointment is then cancelled.
 _Avoid_: Expired
