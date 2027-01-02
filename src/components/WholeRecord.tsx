@@ -6,6 +6,7 @@ import { clinicDayKey, formatClinicDay, formatInClinicTime } from "@/lib/time";
 import type { Locale } from "@/packages/clinical-protocol";
 import LifeLog from "./LifeLog";
 import Link from "./Link";
+import PersonFacts from "./PersonFacts";
 import PrintButton from "./PrintButton";
 import { RecordPassword, useOwnRecord } from "./RecordPassword";
 
@@ -26,26 +27,17 @@ export function OpenRecord({
 
   return (
     <>
-      <div>
-        <p>
-          <strong dir="auto">{fullName}</strong>
-        </p>
-        {dateOfBirth && (
-          <p>
-            {t("dateOfBirth")}: {day(dateOfBirth)}
-          </p>
-        )}
-        {knownConditions && (
-          <p>
-            {t("wholeRecordConditions")}: <span dir="auto">{knownConditions}</span>
-          </p>
-        )}
-        <p className="muted">
-          {t("wholeRecordDays")
-            .replace("{from}", day(clinicDayKey(record.joinedAt)))
-            .replace("{to}", day(clinicDayKey(record.until)))}
-        </p>
-      </div>
+      <PersonFacts
+        name={fullName}
+        dateOfBirth={dateOfBirth}
+        knownConditions={knownConditions}
+        locale={locale}
+      />
+      <p className="muted">
+        {t("wholeRecordDays")
+          .replace("{from}", day(clinicDayKey(record.joinedAt)))
+          .replace("{to}", day(clinicDayKey(record.until)))}
+      </p>
       <div className="tools noprint">
         <PrintButton label={t("print")} />
         <button type="button" className="btn outline" onClick={onClose}>

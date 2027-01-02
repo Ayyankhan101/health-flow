@@ -6,7 +6,7 @@ import type { ReportContent } from "@/lib/server/reports";
 import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 
 /** For a doctor: that a computer made the English, or that there is none yet. */
-function EnglishNote({ made }: { made: InEnglish | null }) {
+export function EnglishNote({ made }: { made: InEnglish | null }) {
   if (!made) return null;
   if (made.text === null) return <span className="tag pending">Not in English yet</span>;
   return (

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AppointmentStatus } from "@/db/schema";
 import { specialtyLabel, translator, type CopyKey } from "@/i18n/app";
 import type { RecordAppointment as Entry } from "@/lib/server/records";
@@ -16,29 +17,36 @@ export const STATUS: Record<AppointmentStatus, { key: CopyKey; tag: string }> = 
 export default function RecordAppointment({
   entry,
   locale,
+  heading: Heading = "h3",
+  children,
 }: {
   entry: Entry;
   locale: Locale;
+  heading?: "h3" | "h4";
+  /** The answers this appointment holds. They say themselves whether a doctor saw them. */
+  children?: ReactNode;
 }) {
   const t = translator(locale);
+  const booked = entry.status === "confirmed";
   return (
-    <article className="panel stack">
+    <article className={booked ? "booked-row" : "entry-row"}>
       <div className="spread">
         <div>
-          <h2>{entry.doctorName}</h2>
-          <p className="muted">
-            {specialtyLabel(entry.specialty, locale)} ·{" "}
+          <span className="when">
             {formatInClinicTime(entry.startsAt.toISOString(), locale)}
-          </p>
+          </span>
+          <Heading>{entry.doctorName}</Heading>
+          <p className="muted">{specialtyLabel(entry.specialty, locale)}</p>
         </div>
         <span className={STATUS[entry.status].tag}>{t(STATUS[entry.status].key)}</span>
       </div>
-      {entry.hasReport && entry.status === "confirmed" && (
+      {!children && entry.hasReport && booked && (
         <span className={entry.reviewed ? "tag" : "tag pending"}>
           {entry.reviewed ? t("reviewed") : t("notReviewed")}
         </span>
       )}
-      {entry.status === "confirmed" && (
+      {children}
+      {booked && (
         <Link className="more noprint" href="/appointments">
           {t("navAppointments")}
         </Link>

@@ -31,7 +31,7 @@ export function openSummariesWhilePrinting(events: Events, root: ParentNode) {
   };
 }
 
-export default function PrintButton({ label }: { label: string }) {
+function usePrinting() {
   const printing = useRef<ReturnType<typeof openSummariesWhilePrinting> | null>(null);
   // Also covers the browser's own print command, which never goes through the button.
   useEffect(() => {
@@ -41,7 +41,17 @@ export default function PrintButton({ label }: { label: string }) {
     if (logo) logo.loading = "eager";
     return () => printing.current?.stop();
   }, []);
+  return printing;
+}
 
+/** For a page with closed parts and no button of its own to print it. */
+export function OpenWhilePrinting() {
+  usePrinting();
+  return null;
+}
+
+export default function PrintButton({ label }: { label: string }) {
+  const printing = usePrinting();
   return (
     <button
       type="button"
