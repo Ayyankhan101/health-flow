@@ -13,6 +13,16 @@ export interface Remembered {
   known: string[];
 }
 
+/** Whether the database itself still refuses to change an entry (migration 0019). */
+export async function refusesChanges(database: Db): Promise<boolean> {
+  const { rows } = await database.execute(
+    sql`select 1 from pg_trigger
+        where tgrelid = 'audit_event'::regclass
+          and tgname = 'audit_event_append_only' and tgenabled = 'A'`,
+  );
+  return rows.length === 1;
+}
+
 export interface LogBreak {
   seq: number;
   /** `end_missing`: the entry that was the last one is gone or is another one now. */
@@ -65,6 +75,7 @@ export async function checkAuditLog(
   }
   if (!endSeen) breaks.push({ seq: remembered!.seq, reason: "end_missing" });
 
+  const end = { seq: last?.seq ?? 0, hash: last?.hash ?? null };
   return {
     entries,
     /** Breaks that are not new. */
@@ -72,18 +83,22 @@ export async function checkAuditLog(
     /** The new ones. */
     breaks,
     /** For the next check, once a person knows of every break or there is none. */
-    remember: {
-      seq: last?.seq ?? 0,
-      hash: last?.hash ?? null,
-      known: found,
-    } satisfies Remembered,
+    remember: { ...end, known: found } satisfies Remembered,
+    /**
+     * For the next check while a break waits for a person: the new end, so that what was
+     * added since is covered too. Not after the end went missing: that has to be reported
+     * until somebody accepts it.
+     */
+    meanwhile: endSeen
+      ? ({ ...end, known: remembered?.known ?? [] } satisfies Remembered)
+      : undefined,
   };
 }
 
 /** Writes into the log that it was checked. The administrator's overview reads it. */
 export function recordAuditCheck(
   database: Db,
-  metadata: { entries: number; breaks: number; known: number },
+  metadata: { entries: number; breaks: number; known: number; protected: boolean },
 ) {
   return database.transaction((tx) =>
     appendAuditTx(tx, {
@@ -101,7 +116,7 @@ export function recordAuditCheck(
 const LATE_MS = 2 * 24 * 60 * 60 * 1000;
 
 export type AuditLogState =
-  { state: "never" } | { state: "fine" | "late" | "broken"; checkedAt: Date };
+  { state: "never" } | { state: "fine" | "late" | "open" | "broken"; checkedAt: Date };
 
 /** What the last nightly check said about the log of the data on show. */
 export async function auditLogState(now: Date = new Date()): Promise<AuditLogState> {
@@ -114,6 +129,7 @@ export async function auditLogState(now: Date = new Date()): Promise<AuditLogSta
   if (!check) return { state: "never" };
   const { checkedAt, metadata } = check;
   if (metadata.breaks !== 0) return { state: "broken", checkedAt };
+  if (!metadata.protected) return { state: "open", checkedAt };
   const late = now.getTime() - checkedAt.getTime() > LATE_MS;
   return { state: late ? "late" : "fine", checkedAt };
 }

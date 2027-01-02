@@ -141,14 +141,14 @@ describe("the nightly check", () => {
   });
   afterEach(() => rmSync(folder, { recursive: true }));
 
-  const night = () => {
-    const { DATABASE_URL, DEMO_DATABASE_URL: _none, ...rest } = process.env;
-    return spawnSync("npx", ["tsx", "scripts/check-audit.ts"], {
+  const { DATABASE_URL } = process.env;
+  // The demo database, while the site shows the real data: both are checked. Empty and not
+  // left out, because the script would then read the developer's own address from .env.
+  const night = (urls = { DATABASE_URL: "", DEMO_DATABASE_URL: DATABASE_URL }) =>
+    spawnSync("npx", ["tsx", "scripts/check-audit.ts"], {
       encoding: "utf8",
-      // The demo database, while the site shows the real data: both are checked.
-      env: { ...rest, DEMO_DATABASE_URL: DATABASE_URL, STATE_DIRECTORY: folder },
+      env: { ...process.env, ...urls, STATE_DIRECTORY: folder },
     });
-  };
   const memory = () => readFileSync(join(folder, `${name}.json`), "utf8");
 
   it("remembers the end of the log, and writes down that it looked", async () => {
@@ -180,7 +180,7 @@ describe("the nightly check", () => {
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(`${name}: BREAK at entry 1 (hash_mismatch)`);
       expect(result.stdout + result.stderr).not.toContain("secret");
-      expect(memory()).toBe(before);
+      expect(JSON.parse(memory())).toMatchObject({ known: [] });
     }
     expect(await auditLogState()).toMatchObject({ state: "broken" });
 
@@ -195,19 +195,55 @@ describe("the nightly check", () => {
   }, 60_000);
 
   it("fails when a database cannot be checked", () => {
-    const { DATABASE_URL, ...rest } = process.env;
-    const result = spawnSync("npx", ["tsx", "scripts/check-audit.ts"], {
-      encoding: "utf8",
-      env: {
-        ...rest,
-        DATABASE_URL: DATABASE_URL!.replace(/[^/]+$/, "no_such_database"),
-        DEMO_DATABASE_URL: DATABASE_URL,
-        STATE_DIRECTORY: folder,
-      },
-    });
+    const missing = DATABASE_URL!.replace(/[^/]+$/, "no_such_database");
+    const result = night({ DATABASE_URL: missing, DEMO_DATABASE_URL: DATABASE_URL });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("no_such_database");
     // The other one was still checked.
     expect(result.stdout).toContain(`${name}: 2 entries`);
   }, 30_000);
+
+  it("uses up an acceptance even when the check then fails", () => {
+    const accept = join(folder, "no_such_database.accept");
+    writeFileSync(accept, "");
+    const missing = DATABASE_URL!.replace(/[^/]+$/, "no_such_database");
+    expect(night({ DATABASE_URL: "", DEMO_DATABASE_URL: missing }).status).toBe(1);
+    // Left behind, it would silently accept whatever the next night finds.
+    expect(existsSync(accept)).toBe(false);
+  }, 30_000);
+
+  it("fails when the database no longer refuses changes", async () => {
+    await getPool().query(
+      "alter table audit_event disable trigger audit_event_append_only",
+    );
+    try {
+      const result = night();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`${name}: the database does not refuse changes`);
+      expect(await auditLogState()).toMatchObject({ state: "open" });
+      // Nothing to accept here: the rule has to come back.
+      writeFileSync(join(folder, `${name}.accept`), "");
+      expect(night().status).toBe(1);
+    } finally {
+      await getPool().query(
+        "alter table audit_event enable always trigger audit_event_append_only",
+      );
+    }
+    expect(night().status).toBe(0);
+    expect(await auditLogState()).toMatchObject({ state: "fine" });
+  }, 60_000);
+
+  it("goes on remembering the end while a break waits for a person", async () => {
+    await tamper("update audit_event set action = 'x' where seq = 1");
+    expect(night().status).toBe(1);
+    await write("later");
+    expect(night().status).toBe(1);
+    const { seq } = JSON.parse(memory());
+    await tamper(`delete from audit_event where seq >= ${seq}`);
+    const cut = night();
+    expect(cut.stderr).toContain(`${name}: BREAK at entry 1 (hash_mismatch)`);
+    expect(cut.stderr).toContain(`${name}: BREAK at entry ${seq} (end_missing)`);
+    // And this one stays, although the log has a new end now.
+    expect(night().stderr).toContain(`BREAK at entry ${seq} (end_missing)`);
+  }, 60_000);
 });

@@ -213,6 +213,7 @@ describe("the admin's overview", () => {
 
   it.each<[AuditLogState, string]>([
     [{ state: "broken", checkedAt }, "Entries of the audit log were changed or removed"],
+    [{ state: "open", checkedAt }, "The database does not protect the audit log"],
     [{ state: "late", checkedAt }, "The audit log was last checked on 1 January"],
     [{ state: "never" }, "The audit log has not been checked yet"],
   ])("says so when the audit log is not in order: %o", async (log, sentence) => {

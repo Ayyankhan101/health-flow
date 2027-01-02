@@ -4,8 +4,9 @@
 -- switches off ordinary triggers during a copy does not switch off this one.
 --
 -- The role that owns the table can still remove the trigger. It stops mistakes and
--- faults in the app, not somebody who controls the server: for that there is the
--- nightly check of the chain.
+-- faults in the app. The nightly check of the chain notices when it is gone. Neither
+-- stops somebody who controls the server.
+--
 -- A release migrates while the one before it still serves people, and everything they do
 -- writes to this table. Rather than make them wait for a long time, give up.
 set local lock_timeout = '5s';

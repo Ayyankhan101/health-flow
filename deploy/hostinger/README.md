@@ -127,6 +127,16 @@ To use it, change the database name in `DATABASE_URL` (or `DEMO_DATABASE_URL`) i
 `/etc/healthflow/env` and run `sudo systemctl restart healthflow`. Later backups follow
 that name. For an `.age` copy, decrypt it first with `age -d -i healthflow-backup.key`.
 
+A backup from an older release also needs the migrations since then. Run them before the
+restart, as root, for the real data as it stands here or with `"$DEMO_DATABASE_URL"`:
+
+```sh
+cd /srv/healthflow/current
+set -a; . /etc/healthflow/env; set +a
+DATABASE_URL="$DATABASE_URL" \
+  runuser -u healthflow -- env HOME=/var/lib/healthflow npm run db:migrate
+```
+
 ## Settings
 
 Edit `/etc/healthflow/env` as root, one `NAME=value` per line, without quotes or
@@ -156,8 +166,9 @@ systemctl disable --now healthflow-demo-times.timer # stop it
 The audit log keeps who opened or changed something. The database refuses to change or
 delete its entries. Every night `healthflow-audit-check.timer` also reads the whole log,
 of the real and of the demo data, and fails when an entry was changed or removed, or when
-the end of the log is gone. The administrator's overview then says so, and also when the
-check has not run for two days.
+the end of the log is gone. It fails as well when the database no longer refuses changes.
+The administrator's overview then says so, and also when the check has not run for two
+days.
 
 ```sh
 systemctl start healthflow-audit-check.service       # now, instead of tonight
@@ -177,15 +188,24 @@ touch /var/lib/healthflow-audit/healthflow_demo.accept
 systemctl start healthflow-audit-check.service
 ```
 
-It then stays quiet about that break and still reports the next one. The same is needed
+That one run takes everything it finds, and prints it, so read its lines. If it fails, for
+example because the database is down, create the file again. Afterwards the check stays
+quiet about that break and still reports the next one. The same is needed
 after a backup was restored under a name that was used before. A new name starts as a
 first check.
 
+**When it says that the database does not refuse changes**, the database most likely comes
+from an older backup: run the migrations, as described under Backups.
+
 On a server that was set up before this check existed, install it without running
-`setup.sh` again:
+`setup.sh` again. Copy the two files from your own computer: the app's user can write in
+`/srv/healthflow`, so root takes nothing from there.
 
 ```sh
-cd /srv/healthflow/current/deploy/hostinger
+ssh root@SERVER_IP mkdir -p -m 700 /root/setup/hostinger
+scp deploy/hostinger/healthflow-audit-check.* root@SERVER_IP:/root/setup/hostinger/
+ssh root@SERVER_IP
+cd /root/setup/hostinger
 install -m 644 healthflow-audit-check.service healthflow-audit-check.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now healthflow-audit-check.timer

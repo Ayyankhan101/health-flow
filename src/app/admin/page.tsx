@@ -277,6 +277,7 @@ function about(perDay: number): string {
 function logInWords(log: AuditLogState): string {
   if (log.state === "never") return "The audit log has not been checked yet";
   if (log.state === "broken") return "Entries of the audit log were changed or removed";
+  if (log.state === "open") return "The database does not protect the audit log";
   const day = formatClinicDay(clinicDayKey(log.checkedAt), "en-GB", {
     day: "numeric",
     month: "long",
