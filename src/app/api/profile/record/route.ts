@@ -7,8 +7,6 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   return userRoute(request, ["patient"], async (user) => {
     const data = await body(request);
-    return openOwnRecord(user.id, text(data.password), {
-      coming: data.coming === true,
-    });
+    return openOwnRecord(user.id, text(data.password));
   });
 }

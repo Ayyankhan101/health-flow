@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
 import { appointment, auditEvent } from "@/db/schema";
 import { resetDatabase } from "@/db/testing";
-import { bookAppointment, cancelAppointment } from "../appointments";
+import { bookAppointment } from "../appointments";
 import { finishConsultation } from "../consultation";
 import { updatePatientProfile } from "../profile";
 import { healthRecord, wholeRecord } from "../records";
@@ -35,19 +35,21 @@ async function aPatientWithVisits() {
   const patientId = await aPatient();
   const doctorId = await anApprovedDoctor();
   const slot = await aSlot(doctorId, 1);
+  const pastAnswers = await aSubmittedReport(patientId);
   const past = await bookAppointment(patientId, {
     slotId: slot.id,
-    submissionId: await aSubmittedReport(patientId),
+    submissionId: pastAnswers,
   });
   await reviewReport(doctorId, past.id, {});
   await finishConsultation(doctorId, past.id, { notes: "Rest." }, slot.startsAt);
   const startsAt = new Date(Date.now() - 60_000);
   await db.update(appointment).set({ startsAt }).where(eq(appointment.id, past.id));
+  const comingAnswers = await aSubmittedReport(patientId);
   const coming = await bookAppointment(patientId, {
     slotId: (await aSlot(doctorId, 72)).id,
-    submissionId: await aSubmittedReport(patientId),
+    submissionId: comingAnswers,
   });
-  return { patientId, doctorId, past, coming };
+  return { patientId, doctorId, past, coming, pastAnswers, comingAnswers };
 }
 
 describe("the whole record", () => {
@@ -63,14 +65,14 @@ describe("the whole record", () => {
   });
 
   it("holds everything from the day of the account until now, and is audited", async () => {
-    const { patientId, past } = await aPatientWithVisits();
+    const { patientId, past, coming } = await aPatientWithVisits();
     await updatePatientProfile(patientId, {
       fullName: "Amina Khan",
       dateOfBirth: "1990-05-01",
       knownConditions: "Asthma",
     });
     const now = new Date();
-    const whole = await wholeRecord(patientId, PASSWORD, { now });
+    const whole = await wholeRecord(patientId, PASSWORD, now);
     expect(await reads(patientId)).toHaveLength(1);
 
     const all = await healthRecord(patientId);
@@ -83,42 +85,25 @@ describe("the whole record", () => {
     });
     expect(whole.intakes).toEqual(all.intakes);
     expect(whole.intakes).toHaveLength(2);
-    // The visit still to come is not history yet.
-    expect(all.appointments).toHaveLength(2);
-    expect(whole.appointments).toEqual(
-      all.appointments.filter((entry) => entry.appointmentId === past.id),
-    );
-    expect(whole.appointments[0]!.note?.notes).toBe("Rest.");
-  });
-
-  it("takes a visit in once its time has come, whatever became of it", async () => {
-    const { patientId, coming } = await aPatientWithVisits();
-    await cancelAppointment({ id: patientId, role: "patient" }, coming.id);
-    const later = new Date(Date.now() + 73 * 60 * 60 * 1000);
-    const status = async (now?: Date) =>
-      (await wholeRecord(patientId, PASSWORD, { now })).appointments.map((a) => a.status);
-    expect(await status()).toEqual(["completed"]);
-    expect(await status(later)).toEqual(["cancelled", "completed"]);
-  });
-
-  it("holds the coming visits too when the health records page asks for them", async () => {
-    const { patientId, past, coming } = await aPatientWithVisits();
-    const { appointments } = await wholeRecord(patientId, PASSWORD, { coming: true });
-    expect(appointments.map((entry) => entry.appointmentId)).toEqual([
+    // With the booked visit: without it the answers sent to it would have no place.
+    expect(whole.appointments).toEqual(all.appointments);
+    expect(whole.appointments.map((entry) => entry.appointmentId)).toEqual([
       coming.id,
       past.id,
     ]);
-    await expect(
-      wholeRecord(patientId, "a wrong one", { coming: true }),
-    ).rejects.toMatchObject({ code: "wrong_password" });
+    expect(whole.appointments[1]!.note?.notes).toBe("Rest.");
   });
 
-  it("keeps a visit the doctor completed a little before its time", async () => {
-    const { patientId, past } = await aPatientWithVisits();
-    const startsAt = new Date(Date.now() + 5 * 60_000);
-    await db.update(appointment).set({ startsAt }).where(eq(appointment.id, past.id));
+  it("says which answers each appointment held", async () => {
+    const { patientId, past, coming, pastAnswers, comingAnswers } =
+      await aPatientWithVisits();
     const { appointments } = await wholeRecord(patientId, PASSWORD);
-    expect(appointments.map((entry) => entry.appointmentId)).toEqual([past.id]);
+    expect(
+      appointments.map((entry) => [entry.appointmentId, entry.submissionId]),
+    ).toEqual([
+      [coming.id, comingAnswers],
+      [past.id, pastAnswers],
+    ]);
   });
 
   it("holds nothing of another patient, and opens for no doctor", async () => {

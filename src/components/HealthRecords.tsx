@@ -7,11 +7,12 @@ import type { OwnRecord as Data } from "@/lib/server/files";
 import type { Locale } from "@/packages/clinical-protocol";
 import EarlierFiles, { useEarlierFiles } from "./EarlierFiles";
 import LifeLog from "./LifeLog";
+import PersonFacts from "./PersonFacts";
 import PrintButton from "./PrintButton";
 import { RecordPassword, useOwnRecord } from "./RecordPassword";
 import { useConsent } from "./useConsent";
 
-/** The opened log, newest first, with the buttons that continue, open or remove answers. */
+/** The opened record: who it is about, then the log with what comes next on top, with the buttons that continue, open or remove answers. */
 export function OpenRecords({
   record,
   locale,
@@ -33,6 +34,14 @@ export function OpenRecords({
         <button type="button" className="btn outline" onClick={onClose}>
           {t("close")}
         </button>
+      </div>
+      <div className="panel">
+        <PersonFacts
+          name={record.patient.fullName}
+          dateOfBirth={record.patient.dateOfBirth}
+          knownConditions={record.patient.knownConditions}
+          locale={locale}
+        />
       </div>
       <LifeLog record={record} locale={locale} onRemoved={onRemoved} />
     </>
@@ -91,7 +100,6 @@ export default function HealthRecords({
             <RecordPassword
               locale={locale}
               openLabel={t("recordsOpen")}
-              coming
               onOpen={setRecord}
             />
           </div>
