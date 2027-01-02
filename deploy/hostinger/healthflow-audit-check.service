@@ -1,0 +1,24 @@
+[Unit]
+Description=Check that the Shifa Flow audit log was only added to
+After=postgresql.service
+# A release from before this script has nothing to run.
+ConditionPathExists=/srv/healthflow/current/scripts/check-audit.ts
+
+[Service]
+Type=oneshot
+User=healthflow
+Group=healthflow
+WorkingDirectory=/srv/healthflow/current
+EnvironmentFile=/etc/healthflow/env
+Environment=NODE_ENV=production
+# Keeps the end of each log, outside the database.
+StateDirectory=healthflow-audit
+StateDirectoryMode=0700
+ExecStart=/usr/local/bin/node node_modules/tsx/dist/cli.mjs scripts/check-audit.ts
+# A job like this one has no time limit of its own.
+TimeoutStartSec=10min
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { noVisits, type Counts } from "@/lib/admin-overview";
 import type { AdminOverview } from "@/lib/server/admin-dashboard";
+import type { AuditLogState } from "@/lib/server/audit-check";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
@@ -120,7 +121,13 @@ describe("the admin's overview", () => {
   };
 
   const asked: number[] = [];
-  async function overviewPage(overview: AdminOverview, days?: string) {
+  const checkedAt = new Date("2027-01-01T07:00:00+05:00");
+  async function overviewPage(
+    overview: AdminOverview,
+    days?: string,
+    log: AuditLogState = { state: "fine", checkedAt },
+  ) {
+    vi.doMock("@/lib/server/audit-check", () => ({ auditLogState: async () => log }));
     vi.doMock("@/lib/server/admin", () => ({
       activityCounts: async () => ({
         patients: 121,
@@ -204,8 +211,26 @@ describe("the admin's overview", () => {
     expect(alone).not.toContain("Waiting on");
   });
 
+  it.each<[AuditLogState, string]>([
+    [{ state: "broken", checkedAt }, "Entries of the audit log were changed or removed"],
+    [{ state: "open", checkedAt }, "The database does not protect the audit log"],
+    [{ state: "late", checkedAt }, "The audit log was last checked on 1 January"],
+    [{ state: "never" }, "The audit log has not been checked yet"],
+  ])("says so when the audit log is not in order: %o", async (log, sentence) => {
+    const text = words(await overviewPage(quiet, undefined, log));
+    expect(text).toContain(sentence);
+    expect(text).toContain("Tell the person who runs the server.");
+    expect(text).toContain("The audit log needs a look");
+    expect(text).not.toContain("Nothing needs you now");
+    // Their own work comes first in the heading.
+    expect(await overviewPage(busy, undefined, log)).toMatch(
+      /<h1[^>]*>1 doctor is ready to be checked<\/h1>/,
+    );
+  });
+
   it("is calm when nothing has happened", async () => {
     const text = words(await overviewPage(quiet));
+    expect(text).not.toContain("audit log");
     expect(text).toContain("Nothing needs you now");
     expect(text).toContain("No doctor is waiting for verification");
     expect(text).toContain("Every past visit is closed");

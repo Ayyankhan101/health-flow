@@ -19,7 +19,7 @@ Answers, reports, notes, prescriptions and doctors' documents were already encry
 - **Encryption at rest protects a stolen database or backup.** It does not protect against somebody who holds the key or controls the server.
 - **An admin's search for a patient is encrypted in the page address,** because an address reaches the browser history and the host's request log.
 - **Sign-in attempts are counted under a keyed hash of the contact** and forgotten after a day, so a removed patient leaves nothing there either.
-- **Audit events written before this release still name the red flag rule.** Events are chained by hash, so they cannot be edited.
+- **Audit events written before this release still name the red flag rule.** They stay as they were written. Until 2 January 2027 this record said that the chain of hashes makes editing them impossible, which was wrong: the chain only shows that an entry was edited. Since [0028](./0028-the-audit-log-only-grows.md) the database refuses the change and a nightly check looks at the chain.
 - **Removal deletes the doctor's notes and prescriptions too.** Doctors may have a legal duty to keep records. Get advice on that before real patients use the site.
 - **A patient who forgot their password cannot remove the account,** because there is no password reset until an e-mail or SMS sender exists.
 - **Backups made before a removal still hold the removed person,** encrypted. Delete old backups on a schedule.

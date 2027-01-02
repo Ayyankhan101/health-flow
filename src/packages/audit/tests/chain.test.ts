@@ -53,6 +53,33 @@ describe("audit chain", () => {
     expect(verifyChain(swapped).valid).toBe(false);
   });
 
+  it("goes on after a break, so that a second one is found as well", () => {
+    const chain = buildChain();
+    chain[0] = { ...chain[0], action: "changed" };
+    chain[2] = { ...chain[2], action: "changed" };
+    expect(verifyChain(chain).breaks.map(({ id, reason }) => [id, reason])).toEqual([
+      ["evt-0", "hash_mismatch"],
+      ["evt-2", "hash_mismatch"],
+    ]);
+  });
+
+  it("checks a part of the log from the hash before it", () => {
+    const [first, ...rest] = buildChain();
+    expect(verifyChain(rest, first.hash).valid).toBe(true);
+    expect(verifyChain(rest).reason).toBe("link_mismatch");
+  });
+
+  it("marks a break by what stands there, so that a further change is a new one", () => {
+    const mark = (chain: ReturnType<typeof buildChain>) =>
+      verifyChain(chain).breaks[0].fingerprint;
+    const whole = buildChain();
+    const edited = (action: string) => [whole[0], { ...whole[1], action }, whole[2]];
+    expect(mark(edited("a"))).toBe(mark(edited("a")));
+    expect(mark(edited("a"))).not.toBe(mark(edited("b")));
+    // The entry after a gap looks the same when the gap grows.
+    expect(mark([whole[0], whole[2]])).not.toBe(mark([whole[2]]));
+  });
+
   it("hashes independently of object key order", () => {
     const first = computeHash(null, {
       ...base("viewed", 0),

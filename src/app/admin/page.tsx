@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin-overview";
 import { activityCounts } from "@/lib/server/admin";
 import { adminOverview } from "@/lib/server/admin-dashboard";
+import { auditLogState, type AuditLogState } from "@/lib/server/audit-check";
 import { requirePage } from "@/lib/server/session";
 import { clinicClock, clinicDayKey, formatClinicDay } from "@/lib/time";
 import "./overview.css";
@@ -40,9 +41,10 @@ export default async function Overview({
   const asked = (await searchParams).days;
   const range = RANGES.find((days) => String(days) === asked) ?? 28;
   const now = new Date();
-  const [counts, overview] = await Promise.all([
+  const [counts, overview, log] = await Promise.all([
     activityCounts(now),
     adminOverview(range, now),
+    auditLogState(now),
   ]);
   const { today, pending, notClosed, visits, before, newPatients, week } = overview;
   const day = clinicDayKey(now);
@@ -78,7 +80,7 @@ export default async function Overview({
               year: "numeric",
             })}
           </p>
-          <h1>{heading(pending.ready, mine)}</h1>
+          <h1>{heading(pending.ready, mine, log.state)}</h1>
           <p>
             Accounts and appointment times only. Clinical content is never shown to an
             administrator.
@@ -138,6 +140,18 @@ export default async function Overview({
               </small>
             </span>
           </Link>
+          {log.state !== "fine" && (
+            <div className="panel task">
+              <Icon name="shield" className="theirs" />
+              <span>
+                <strong>{logInWords(log)}</strong>
+                <small>
+                  It keeps who opened or changed something, and the server checks it every
+                  night. Tell the person who runs the server.
+                </small>
+              </span>
+            </div>
+          )}
         </div>
         <WeekAhead week={week} />
       </div>
@@ -260,13 +274,24 @@ function about(perDay: number): string {
 }
 
 /** What the administrator has to do, in one line. */
-function heading(ready: number, visits: number): string {
+function logInWords(log: AuditLogState): string {
+  if (log.state === "never") return "The audit log has not been checked yet";
+  if (log.state === "broken") return "Entries of the audit log were changed or removed";
+  if (log.state === "open") return "The database does not protect the audit log";
+  const day = formatClinicDay(clinicDayKey(log.checkedAt), "en-GB", {
+    day: "numeric",
+    month: "long",
+  });
+  return `The audit log was last checked on ${day}`;
+}
+
+function heading(ready: number, visits: number, log: AuditLogState["state"]): string {
   if (ready > 0 && visits > 0)
     return `${plural(ready, "doctor")} and ${plural(visits, "past visit")} need you`;
   if (ready > 0)
     return `${plural(ready, "doctor is", "doctors are")} ready to be checked`;
   if (visits > 0) return `${plural(visits, "past visit needs", "past visits need")} you`;
-  return "Nothing needs you now";
+  return log === "fine" ? "Nothing needs you now" : "The audit log needs a look";
 }
 
 function todayInWords({

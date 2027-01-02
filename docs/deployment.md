@@ -247,6 +247,10 @@ itself: `https://shifaflow.tech/api/health` since 2 January 2027. The two Vercel
 only redirect, so a check on them would always pass. GitHub may
 start a scheduled run late, and stops the schedule after 60 days without a commit.
 
+Every night the server checks that nobody changed or removed an entry of the audit log
+(`healthflow-audit-check.timer`). A break shows on the administrator's overview and in
+the journal. What to do then is in `deploy/hostinger/README.md`.
+
 ## Sealing the rows of an earlier release
 
 [ADR-0013](./adr/0013-sealed-details-and-account-removal.md) encrypts names and contacts.

@@ -39,18 +39,38 @@ export function computeHash(prevHash: string | null, event: AuditEventInput): st
     .digest("hex");
 }
 
-export interface ChainVerification {
-  valid: boolean;
-  brokenAtId: string | null;
-  reason: "hash_mismatch" | "link_mismatch" | null;
+export interface ChainBreak {
+  id: string;
+  reason: "hash_mismatch" | "link_mismatch";
+  /** Of this entry and its place, as both stand now. Any further change gives another. */
+  fingerprint: string;
 }
 
-/** Recomputes the whole chain; use it in a nightly check and before exporting. */
-export function verifyChain(records: readonly AuditEventRecord[]): ChainVerification {
-  let prevHash: string | null = null;
+export interface ChainVerification {
+  valid: boolean;
+  /** The first break; `breaks` has them all. */
+  brokenAtId: string | null;
+  reason: ChainBreak["reason"] | null;
+  breaks: ChainBreak[];
+}
+
+/**
+ * Recomputes the chain, or the part of it after the entry with `prevHash`. After a break
+ * it goes on from what that entry says, so that one break does not hide the next.
+ *
+ * The chain holds no secret. It shows an entry that was changed, removed or moved, but not
+ * that the end was cut off or that everything was computed again: for that, compare the
+ * last hash with one kept elsewhere.
+ */
+export function verifyChain(
+  records: readonly AuditEventRecord[],
+  prevHash: string | null = null,
+): ChainVerification {
+  const breaks: ChainBreak[] = [];
+  let previous = prevHash;
 
   for (const record of records) {
-    const expected = computeHash(prevHash, {
+    const expected = computeHash(previous, {
       action: record.action,
       actorType: record.actorType,
       actorId: record.actorId,
@@ -60,14 +80,23 @@ export function verifyChain(records: readonly AuditEventRecord[]): ChainVerifica
       createdAt: record.createdAt,
     });
 
-    if (record.prevHash !== prevHash) {
-      return { valid: false, brokenAtId: record.id, reason: "link_mismatch" };
+    if (record.prevHash !== previous || record.hash !== expected) {
+      breaks.push({
+        id: record.id,
+        reason: record.prevHash !== previous ? "link_mismatch" : "hash_mismatch",
+        fingerprint: createHash("sha256")
+          .update([expected, record.prevHash, record.hash].join("\n"), "utf8")
+          .digest("hex"),
+      });
     }
-    if (expected !== record.hash) {
-      return { valid: false, brokenAtId: record.id, reason: "hash_mismatch" };
-    }
-    prevHash = record.hash;
+    previous = record.hash;
   }
 
-  return { valid: true, brokenAtId: null, reason: null };
+  const first = breaks[0];
+  return {
+    valid: !first,
+    brokenAtId: first?.id ?? null,
+    reason: first?.reason ?? null,
+    breaks,
+  };
 }
