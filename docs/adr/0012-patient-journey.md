@@ -1,6 +1,6 @@
 # 0012. The patient journey: verified contact, book first, pay, lifelong log
 
-Date: 2026-12-18, changed 2026-12-26 when it was merged. Amends 0010 (verification and prepayment). Amended by [0020](./0020-shared-history-ends-with-the-visit.md) (how long a doctor sees other doctors' visits), [0021](./0021-consent-names-the-companies.md) (the consent text) and [0022](./0022-an-unpaid-visit-keeps-its-time-for-15-minutes.md) (how long an unpaid visit keeps its time).
+Date: 2026-12-18, changed 2026-12-26 when it was merged. Amends 0010 (verification and prepayment). Amended by [0020](./0020-shared-history-ends-with-the-visit.md) (how long a doctor sees other doctors' visits), [0021](./0021-consent-names-the-companies.md) (the consent text), [0022](./0022-an-unpaid-visit-keeps-its-time-for-15-minutes.md) (how long an unpaid visit keeps its time) and [0029](./0029-the-health-record-is-sorted-into-groups.md) (how the log is laid out).
 
 ## Decision
 
