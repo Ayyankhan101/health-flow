@@ -79,7 +79,8 @@ async function entries(
         shared ? undefined : eq(appointment.doctorId, doctorId),
       ),
     )
-    .orderBy(desc(appointment.startsAt));
+    // The id settles visits at one time, so the order stays the same between reads.
+    .orderBy(desc(appointment.startsAt), desc(appointment.id));
 
   const open = rows.filter((row) => !awaitsPayment(row));
   return Promise.all(
@@ -98,8 +99,12 @@ async function entries(
 
 /** One appointment on the patient's own record, whatever became of it. */
 export interface RecordAppointment extends RecordEntry {
+  /** The answers it holds. The patient's own record only: a doctor is not told which. */
+  submissionId: string | null;
   status: AppointmentStatus;
   hasReport: boolean;
+  /** Its doctor cannot open the answers before the visit is paid. */
+  awaitsPayment: boolean;
   reviewed: boolean;
 }
 
@@ -140,6 +145,8 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
       status: appointment.status,
       submissionId: appointment.submissionId,
       reviewedAt: appointment.reviewedAt,
+      paymentDue: appointment.paymentDue,
+      paidAt: appointment.paidAt,
       doctorName: userAccount.fullName,
       specialty: doctorProfile.specialty,
       registrationNumber: doctorProfile.registrationNumber,
@@ -148,17 +155,19 @@ async function appointmentList(patientId: string): Promise<RecordAppointment[]> 
     .innerJoin(userAccount, eq(userAccount.id, appointment.doctorId))
     .innerJoin(doctorProfile, eq(doctorProfile.userId, appointment.doctorId))
     .where(eq(appointment.patientId, patientId))
-    .orderBy(desc(appointment.startsAt));
+    .orderBy(desc(appointment.startsAt), desc(appointment.id));
 
   return Promise.all(
-    rows.map(async ({ submissionId, reviewedAt, ...row }) => {
+    rows.map(async ({ reviewedAt, paymentDue, paidAt, ...row }) => {
       const completed = row.status === "completed";
       return {
         ...row,
         patientName: patient.fullName,
-        hasReport: submissionId !== null,
+        hasReport: row.submissionId !== null,
+        awaitsPayment: awaitsPayment({ paymentDue, paidAt }),
         reviewed: reviewedAt !== null,
-        report: submissionId && reviewedAt ? await recordedReport(submissionId) : null,
+        report:
+          row.submissionId && reviewedAt ? await recordedReport(row.submissionId) : null,
         note: completed ? await latestNote(row.appointmentId) : null,
         prescription: completed ? await latestPrescription(row.appointmentId) : null,
       };
@@ -268,25 +277,19 @@ export interface WholeRecord extends PatientRecord {
 
 /**
  * The patient's record from the day of the account until now, for the patient who gives
- * their password again. A visit still to come is not part of the history yet; the health
- * records page lists it all the same, with `coming`.
+ * their password again. Booked visits are part of it: they hold answers already sent.
  */
 export async function wholeRecord(
   patientId: string,
   password: string,
-  { now = new Date(), coming = false }: { now?: Date; coming?: boolean } = {},
+  now = new Date(),
 ): Promise<WholeRecord> {
   await assertOwnPassword(patientId, password);
   const { fullName, dateOfBirth, knownConditions } = await getPatientProfile(patientId);
-  const record = await healthRecord(patientId);
   return {
-    ...record,
+    ...(await healthRecord(patientId)),
     until: now,
     patient: { fullName, dateOfBirth, knownConditions },
-    // A doctor can complete a visit a little before its time.
-    appointments: record.appointments.filter(
-      (entry) => coming || entry.status === "completed" || entry.startsAt <= now,
-    ),
   };
 }
 

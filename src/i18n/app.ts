@@ -726,6 +726,56 @@ export const APP_COPY = {
     "Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.",
     "ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.",
   ),
+  // The groups of the health record (added 2027-01-02)
+  bookedVisits: c(
+    "Booked appointments",
+    "بک کی ہوئی اپائنٹمنٹس",
+    "Book ki hui appointments",
+    "ټاکل شوې لیدنې",
+  ),
+  unsentAnswers: c(
+    "Answers you have not sent yet",
+    "جوابات جو آپ نے ابھی نہیں بھیجے",
+    "Jawabat jo aap ne abhi nahi bheje",
+    "هغه ځوابونه چې تاسو لا نه دي لیږلي",
+  ),
+  pastVisits: c("Past visits", "پچھلی ملاقاتیں", "Pichli mulaqatein", "تېرې لیدنې"),
+  pastVisitsLead: c(
+    "Press a visit to read what the doctor wrote.",
+    "ڈاکٹر نے جو لکھا، وہ پڑھنے کے لیے ملاقات کو دبائیں۔",
+    "Doctor ne jo likha, wo parhne ke liye mulaqat ko dabayein.",
+    "د ډاکټر د لیکنې د لوستلو لپاره لیدنه کېکاږئ.",
+  ),
+  otherEntries: c(
+    "Cancelled and missed visits, and other answers",
+    "منسوخ یا رہ جانے والی ملاقاتیں اور دوسرے جوابات",
+    "Mansookh ya reh jane wali mulaqatein aur doosre jawabat",
+    "لغوه یا پاتې شوې لیدنې او نور ځوابونه",
+  ),
+  writtenBy: c(
+    "Written by {doctor}",
+    "{doctor} نے لکھا",
+    "{doctor} ne likha",
+    "{doctor} لیکلي",
+  ),
+  medicineCount: c(
+    "Medicines: {count}",
+    "دوائیں: {count}",
+    "Dawaein: {count}",
+    "درمل: {count}",
+  ),
+  conditionsYours: c(
+    "In your own words, from your profile",
+    "آپ کے اپنے الفاظ میں، آپ کے پروفائل سے",
+    "Aap ke apne alfaaz mein, aap ke profile se",
+    "ستاسو په خپلو ټکو کې، ستاسو له پروفایل څخه",
+  ),
+  conditionsNone: c(
+    "Nothing written in your profile.",
+    "آپ کے پروفائل میں کچھ نہیں لکھا۔",
+    "Aap ke profile mein kuch nahi likha.",
+    "ستاسو په پروفایل کې هېڅ نه دي لیکل شوي.",
+  ),
   recordsPassword: c(
     "Your records open with your password. Type the password you sign in with.",
     "آپ کا ریکارڈ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
@@ -827,10 +877,10 @@ export const APP_COPY = {
     "زما بشپړ روغتیايي ریکارډ",
   ),
   wholeRecordLead: c(
-    "Everything from the day you opened your account until today, oldest first. To see it, type the password you sign in with.",
-    "اکاؤنٹ بننے کے دن سے آج تک سب کچھ، سب سے پرانا پہلے۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
-    "Account banne ke din se aaj tak sab kuch, sab se purana pehle. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.",
-    "د حساب جوړېدو له ورځې تر نن پورې هر څه، تر ټولو زوړ لومړی. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.",
+    "Everything from the day you opened your account until today, and your booked appointments. To see it, type the password you sign in with.",
+    "اکاؤنٹ بننے کے دن سے آج تک سب کچھ، اور آپ کی بک کی ہوئی اپائنٹمنٹس۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔",
+    "Account banne ke din se aaj tak sab kuch, aur aap ki book ki hui appointments. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.",
+    "د حساب جوړېدو له ورځې تر نن پورې هر څه، او ستاسو ټاکل شوې لیدنې. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.",
   ),
   wholeRecordOpen: c(
     "Show my whole history",

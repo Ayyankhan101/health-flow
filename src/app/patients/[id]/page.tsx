@@ -1,4 +1,6 @@
 import Avatar from "@/components/Avatar";
+import PersonFacts from "@/components/PersonFacts";
+import { OpenWhilePrinting } from "@/components/PrintButton";
 import RecordCard from "@/components/RecordCard";
 import { demoPhotos } from "@/lib/server/demo-photos";
 import { orNotFound } from "@/lib/server/page";
@@ -32,21 +34,39 @@ export default async function PatientHistory({
             ? "Only your own completed visits are shown. Other doctors' visits are open from the booking (and its payment, if one is due) until your appointment ends, at the latest 30 minutes after its planned time."
             : "There is no permission from the patient now to share earlier visits. Only your own completed visits with them are shown."}
       </p>
-      <div className="stack">
-        {records.length === 0 ? (
-          <div className="empty">No completed visits yet.</div>
-        ) : (
-          records.map((entry) => (
-            <RecordCard
-              key={entry.appointmentId}
-              entry={entry}
-              locale="en"
-              audience="doctor"
-              canTranslate={canTranslate}
-            />
-          ))
-        )}
+      {/* Only these facts go to the page: the profile also holds the email and mobile. */}
+      <div className="panel">
+        <PersonFacts
+          dateOfBirth={patient.dateOfBirth}
+          knownConditions={patient.knownConditions}
+          locale="en"
+          audience="doctor"
+        />
       </div>
+      {records.length === 0 ? (
+        <div className="empty">No completed visits yet.</div>
+      ) : (
+        <section className="record-group">
+          <h2>Past visits</h2>
+          <p className="muted noprint">
+            The title of a visit is the patient&apos;s complaint, where there is a report.
+            Press a visit to read what the doctor wrote.
+          </p>
+          <div className="panel record-rows">
+            {records.map((entry, index) => (
+              <RecordCard
+                key={entry.appointmentId}
+                entry={entry}
+                locale="en"
+                audience="doctor"
+                canTranslate={canTranslate}
+                open={index === 0}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+      <OpenWhilePrinting />
     </div>
   );
 }

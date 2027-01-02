@@ -131,9 +131,8 @@ export interface OwnRecord extends WholeRecord {
 export async function openOwnRecord(
   patientId: string,
   password: string,
-  options?: Parameters<typeof wholeRecord>[2],
 ): Promise<OwnRecord> {
-  const record = await wholeRecord(patientId, password, options);
+  const record = await wholeRecord(patientId, password);
   return {
     ...record,
     files: await listFiles(patientId),

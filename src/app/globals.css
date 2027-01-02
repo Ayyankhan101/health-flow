@@ -871,15 +871,15 @@ button:focus:not(:focus-visible){outline:none}
 
 .summary>section + section{border-top:1px solid var(--line)}
 
-.summary h3{font-size:1.08rem;letter-spacing:-.02em}
+.summary :is(h3,h4,h5,h6){margin:0;font-size:1.08rem;letter-spacing:-.02em}
 
-.summary h3 + .muted{margin-top:-8px}
+.summary :is(h3,h4,h5,h6) + .muted{margin-top:-8px}
 
 .summary mark{background:#fff1c4;color:#614306;border-radius:5px;padding:1px 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
 .summary .complaint{background:#fffdf7;justify-items:start}
 
-.summary .complaint h3{font-size:.89rem;letter-spacing:0;color:#7a5410}
+.summary .complaint :is(h3,h4,h5,h6){font-size:.89rem;letter-spacing:0;color:#7a5410}
 
 .summary .complaint mark{font-size:1.4rem;font-weight:700;line-height:1.6;padding:4px 10px}
 
@@ -1154,7 +1154,85 @@ nav.open a.active:after{display:none}
 .rx td:before{content:attr(data-label) ":";flex:none;color:var(--muted);font-weight:700}
 .rx td:empty{display:none}
 }
+/* The health record: one person, then groups of rows. A past visit is a row that opens. */
+.person-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px}
+.person-facts .wide{grid-column:1/-1}
+.person-facts .wide dd{font-weight:400;line-height:1.6;max-width:72ch}
+.page .panel:not(.whole-record):has(>.person-facts){margin-top:18px}
+.panel-list>*+*,.page>.record-group{margin-top:32px}
+.page .panel-list{margin-top:28px}
+.record-group>:is(h2,h3),.other-entries :is(h2,h3){font-size:1.3rem;letter-spacing:-.02em}
+.record-group>.record-rows{margin-top:12px}
+.page .panel.record-rows{padding-block:4px}
+.record-rows>*{margin:0;border-radius:0;border:0}
+.record-rows>*+*{border-top:1px solid var(--line)}
+.record-rows :is(h3,h4,h5,h6){margin:0;font-size:1.12rem;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
+/* Joined letters keep their place, and Urdu needs more height. */
+[dir=rtl] :is(.record-group,.other-entries) :is(h2,h3,h4,h5,h6){letter-spacing:0;line-height:1.55}
+/* A title in the patient's own words can begin with a small letter. */
+:is(.visit-row>summary,.answers-row>.spread) :is(h3,h4,h5)::first-letter{text-transform:uppercase}
+.record-rows .when,.first-day .when{display:block;font-size:.89rem;color:var(--muted)}
+.record-rows p{line-height:1.6;max-width:72ch}
+.record-rows .tags{flex:none;flex-wrap:wrap;gap:6px;max-width:100%}
+.answers-row>.spread>div{flex:1 1 min(320px,55%)}
+.visit-row{padding:0}
+.visit-row>summary,.other-entries>summary{list-style:none}
+:is(.visit-row,.other-entries)>summary::-webkit-details-marker{display:none}
+.visit-row>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 18px;padding:16px 0;font-weight:400}
+.visit-row>summary>*{grid-column:1;justify-self:start}
+.visit-row>summary .facts{display:flex;flex-wrap:wrap;gap:2px 20px;color:var(--muted);font-size:.95rem}
+.visit-row>summary>:is(.tag,.warn){margin-top:6px}
+.visit-row>summary:hover :is(h3,h4){color:var(--teal)}
+/* The arrow is drawn, so it turns and sits at the end of the row in both directions. */
+:is(.visit-row,.other-entries)>summary::after{content:"";width:9px;height:9px;margin:0 5px;border:solid var(--teal);border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+:is(.visit-row,.other-entries)[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.visit-row>summary::after{grid-column:2;grid-row:1/span 3;align-self:center}
+.visit-row[open]>summary{margin-bottom:0;padding-bottom:12px}
+.visit-body{padding-bottom:20px}
+.visit-body>dl{display:grid;gap:18px;margin-top:14px}
+.visit-body>dl>div{display:grid;grid-template-columns:170px minmax(0,1fr);gap:4px 24px}
+.visit-body>dl>div>dt{font-size:.95rem;font-weight:700;color:var(--ink);line-height:1.6}
+.visit-body>dl>div>dd{margin:0;font-weight:400;line-height:1.6;max-width:72ch}
+.visit-body dd:has(.rx){white-space:normal;max-width:none}
+.visit-body .rx th{white-space:nowrap}
+/* A short column takes the width of its words: "tablet" does not break. */
+.visit-body .rx :is(th,td){overflow-wrap:break-word}
+.visit-body .rx :is(th,td):first-child{padding-inline-start:0}
+/* A text in the other direction keeps its own order, but not the other side of the page. */
+.visit-body dd,.person-facts dd,.answers-row .quote{text-align:left}
+[dir=rtl] :is(.visit-body dd,.person-facts dd,.answers-row .quote){text-align:right}
+[dir=ltr] :is(.visit-body dd,.person-facts dd,.answers-row .quote){text-align:left}
+.booked-row,.entry-row,.answers-row{display:grid;gap:12px;padding:16px 0}
+:is(.booked-row,.entry-row,.answers-row)>*{min-width:0}
+:is(.booked-row,.entry-row,.answers-row) .spread{align-items:flex-start}
+:is(.booked-row,.entry-row,.answers-row) .spread .muted{margin-top:3px;font-size:.95rem}
+.booked-row .answers-row{border-top:1px solid var(--line);padding:14px 0 0}
+.answers-row .quote{white-space:pre-wrap;overflow-wrap:anywhere}
+.answers-row .btn.danger{background:none}
+.answers-row .btn.danger:hover{background:#ffeded}
+details.told{border:0;padding:0}
+.visit-body>.told{margin-top:16px}
+details.told>summary{margin-bottom:0;padding-block:9px;color:var(--teal);width:fit-content}
+.told[open]>summary{margin-bottom:8px}
+.told .summary{border-radius:13px}
+.told .summary .complaint{background:none}
+.told .summary .complaint mark{font-size:1.12rem;padding:2px 6px}
+/* One edge for every quote, whichever way its language runs. */
+.told .spoken blockquote{justify-self:stretch}
+/* Whole answers are marked: a line under them says so without a page of yellow. */
+.told .spoken mark{padding:0;background:none;color:inherit;text-decoration:underline 2px #d9a521;text-underline-offset:4px}
+.other-entries>summary{display:flex;align-items:center;gap:10px}
+.other-entries>summary::after{margin-inline-start:auto;flex:none}
+.other-entries[open]>summary{margin-bottom:8px}
+.page .first-day{margin-top:24px;line-height:1.6}
+/* On the profile the record already stands in a box of its own. */
+.whole-record .panel-list .panel{border:0;border-radius:0;background:none;padding-inline:0}
+.whole-record .panel-list .other-entries{padding-block:0}
+@media(max-width:700px){.visit-body>dl>div{grid-template-columns:minmax(0,1fr)}
+.record-group>:is(h2,h3),.other-entries :is(h2,h3){font-size:1.2rem}}
 @media print{.noprint{display:none!important}
+:is(.visit-row,.other-entries)>summary::after{display:none}
+.visit-row>summary{break-after:avoid}
 /* The opened record prints alone, without the profile forms around it. Its frame goes too:
    a grid around the grid of cards makes lines overlap where a page ends. */
 .page:has(>.whole-record.open)>:not(.whole-record){display:none!important}

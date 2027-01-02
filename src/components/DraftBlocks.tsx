@@ -6,7 +6,7 @@ import type { ReportContent } from "@/lib/server/reports";
 import type { Locale, SlotKey } from "@/packages/clinical-protocol";
 
 /** For a doctor: that a computer made the English, or that there is none yet. */
-function EnglishNote({ made }: { made: InEnglish | null }) {
+export function EnglishNote({ made }: { made: InEnglish | null }) {
   if (!made) return null;
   if (made.text === null) return <span className="tag pending">Not in English yet</span>;
   return (
@@ -34,6 +34,7 @@ export default function DraftBlocks({
   translate,
   unfinished = false,
   action,
+  heading: Heading = "h3",
 }: {
   content: ReportContent;
   locale: Locale;
@@ -46,6 +47,8 @@ export default function DraftBlocks({
   unfinished?: boolean;
   /** What can be done with a line, shown beside it. Without it the view only reads. */
   action?: (line: { slot: SlotKey; label: string }, missing: boolean) => ReactNode;
+  /** One step below the title the summary stands under. */
+  heading?: "h3" | "h4" | "h5" | "h6";
 }) {
   const t = translator(locale);
   // A doctor reads about the patient, so the titles speak of "the patient".
@@ -59,7 +62,7 @@ export default function DraftBlocks({
     <div className="summary">
       {complaint && (
         <section className="stack complaint">
-          <h3>{complaint.label}</h3>
+          <Heading>{complaint.label}</Heading>
           <p dir="auto">
             <mark>{complaint.text}</mark>
           </p>
@@ -76,7 +79,7 @@ export default function DraftBlocks({
 
       {(answers.length > 0 || missed.length > 0 || notAsked.length > 0) && (
         <section className="stack">
-          <h3>{doctor ? "Questions and answers" : t("blockAnswersTitle")}</h3>
+          <Heading>{doctor ? "Questions and answers" : t("blockAnswersTitle")}</Heading>
           <p className="muted small">
             {doctor
               ? "Only what the patient reported. Nothing here is a diagnosis."
@@ -131,7 +134,7 @@ export default function DraftBlocks({
       )}
 
       <section className="stack">
-        <h3>{doctor ? "The patient's own words" : t("blockWordsTitle")}</h3>
+        <Heading>{doctor ? "The patient's own words" : t("blockWordsTitle")}</Heading>
         <p className="muted small">
           {doctor
             ? `Exactly as the patient wrote or said them. The marked parts are used above.${

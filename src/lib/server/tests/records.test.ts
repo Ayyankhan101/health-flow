@@ -36,6 +36,30 @@ async function aBooking(patientId: string, doctorId: string, hours = 24) {
   return { slot, ...(await bookAppointment(patientId, { slotId: slot.id })) };
 }
 
+/** One booked visit each with `count` doctors, a day apart. */
+async function visitsWithDoctors(patientId: string, count: number) {
+  const visits = [];
+  for (let i = 0; i < count; i += 1) {
+    const doctorId = await anApprovedDoctor();
+    visits.push({ doctorId, ...(await aBooking(patientId, doctorId, 24 * (i + 1))) });
+  }
+  return visits;
+}
+
+/**
+ * Moves the visits to one moment, in id order: without a second sort key the database
+ * would hand them back that way, which is the reverse of what the lists promise. A
+ * doctor cannot have two visits at one time, hence a doctor for each.
+ */
+async function toOneMoment(ids: string[]) {
+  const startsAt = hoursFromNow(200);
+  for (const id of [...ids].sort()) {
+    await db.update(appointment).set({ startsAt }).where(eq(appointment.id, id));
+  }
+}
+
+const idsDescending = (ids: string[]) => [...ids].sort().reverse();
+
 describe("the patient's health record", () => {
   it("keeps every appointment, whatever became of it, newest first", async () => {
     const patientId = await aPatient();
@@ -48,6 +72,37 @@ describe("the patient's health record", () => {
     expect(appointments.map((entry) => [entry.appointmentId, entry.status])).toEqual([
       [live.id, "confirmed"],
       [cancelled.id, "cancelled"],
+    ]);
+  });
+
+  it("keeps visits at the same time in one order, by id", async () => {
+    const patientId = await aPatient();
+    const visits = await visitsWithDoctors(patientId, 4);
+    // A patient has one confirmed visit at a time, so the others are cancelled.
+    for (const visit of visits.slice(1)) {
+      await cancelAppointment({ id: patientId, role: "patient" }, visit.id);
+    }
+    const ids = visits.map((visit) => visit.id);
+    await toOneMoment(ids);
+
+    const { appointments } = await healthRecord(patientId);
+    expect(appointments.map((entry) => entry.appointmentId)).toEqual(idsDescending(ids));
+  });
+
+  it("names the answers each appointment holds, and none for one without", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const bare = await aBooking(patientId, doctorId, 24);
+    const held = await aBooking(patientId, doctorId, 48);
+    const submissionId = await anIntake(patientId, FULL, true);
+    await attachReport(patientId, held.id, submissionId);
+
+    const { appointments } = await healthRecord(patientId);
+    expect(
+      appointments.map((entry) => [entry.appointmentId, entry.submissionId]),
+    ).toEqual([
+      [held.id, submissionId],
+      [bare.id, null],
     ]);
   });
 
@@ -170,6 +225,48 @@ describe("the patient's health record", () => {
 });
 
 describe("what a doctor sees of a patient's past", () => {
+  it("keeps completed visits at the same time in one order, by id", async () => {
+    const patientId = await aPatient();
+    const visits = await visitsWithDoctors(patientId, 3);
+    for (const visit of visits) {
+      await finishConsultation(
+        visit.doctorId,
+        visit.id,
+        { notes: "Seen." },
+        visit.slot.startsAt,
+      );
+    }
+    const ids = visits.map((visit) => visit.id);
+    await toOneMoment(ids);
+    // A doctor with a visit still to come reads the visits with the others too.
+    const reader = await anApprovedDoctor();
+    await aBooking(patientId, reader, 120);
+    await grantConsent(patientId, { locale: "en" });
+
+    const { records, shared } = await patientHistory(reader, patientId);
+    expect(shared).toBe(true);
+    expect(records.map((entry) => entry.appointmentId)).toEqual(idsDescending(ids));
+  });
+
+  it("does not say which answers a visit held", async () => {
+    const patientId = await aPatient();
+    const doctorId = await anApprovedDoctor();
+    const booking = await aBooking(patientId, doctorId, 48);
+    await attachReport(patientId, booking.id, await anIntake(patientId, FULL, true));
+    await reviewReport(doctorId, booking.id, {});
+    await finishConsultation(
+      doctorId,
+      booking.id,
+      { notes: "Seen." },
+      booking.slot.startsAt,
+    );
+
+    const { records } = await patientHistory(doctorId, patientId);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.report).not.toBeNull();
+    expect(Object.keys(records[0]!)).not.toContain("submissionId");
+  });
+
   it("never includes drafts, cancelled appointments or reports nobody has checked", async () => {
     const patientId = await aPatient();
     const doctorId = await anApprovedDoctor();

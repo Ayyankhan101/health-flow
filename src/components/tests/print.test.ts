@@ -99,7 +99,14 @@ describe("what a printed record does not carry", () => {
     const html = renderToStaticMarkup(
       createElement(RecordAppointment, {
         locale: "en",
-        entry: { ...entry, status: "confirmed", hasReport: false, reviewed: false },
+        entry: {
+          ...entry,
+          submissionId: null,
+          status: "confirmed",
+          hasReport: false,
+          awaitsPayment: false,
+          reviewed: false,
+        },
       }),
     );
     expect(html).toMatch(/<a class="more noprint" href="\/appointments">/);

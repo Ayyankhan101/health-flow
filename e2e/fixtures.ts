@@ -3,7 +3,7 @@
  * screens have their own suite. Each test makes its own people.
  */
 import "./env";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -82,15 +82,32 @@ export async function aVisit(doctorId: string, words: string, { paid = true } = 
     .set({ verifiedAt: new Date() })
     .where(eq(userAccount.id, patientId));
   await grantConsent(patientId, { locale: "en" });
-  const { submissionId } = await startIntake(patientId, {
-    description: words,
-    locale: "en",
-  });
-  await saveReport(patientId, submissionId, {});
+  const { id } = await bookVisit(patientId, doctorId, words, { paid });
+  return { id, patientId, name, email };
+}
+
+/**
+ * Books the doctor's first free time for a patient who has agreed to the consent. With
+ * `words` the saved report goes with the visit; without them the visit has no answers.
+ */
+export async function bookVisit(
+  patientId: string,
+  doctorId: string,
+  words?: string,
+  { paid = true } = {},
+) {
+  let submissionId: string | undefined;
+  if (words) {
+    ({ submissionId } = await startIntake(patientId, {
+      description: words,
+      locale: "en",
+    }));
+    await saveReport(patientId, submissionId, {});
+  }
   const [slot] = await freeSlots(doctorId);
   const { id } = await bookAppointment(patientId, { slotId: slot!.id, submissionId });
   if (paid) await payForVisit(patientId, id);
-  return { id, patientId, name, email };
+  return { id };
 }
 
 /** Signs in through the form. With `home`, waits for the page that role lands on. */
@@ -189,6 +206,19 @@ export async function openRecords(page: Page) {
   await page.getByLabel(t("password")).fill(PASSWORD);
   await page.getByRole("button", { name: t("recordsOpen") }).click();
   await expect(page.getByText(t("logAccountCreated"))).toBeVisible();
+}
+
+/**
+ * Opens the past visit that holds this text, by pressing its row, if it is closed. Only
+ * the newest visit starts open, and two visits at the same time have no fixed newest.
+ */
+export async function openVisit(scope: Page | Locator, text: string) {
+  const row = scope.locator("details.visit-row", { hasText: text });
+  if ((await row.getAttribute("open")) === null) {
+    await row.locator(":scope > summary").click();
+  }
+  await expect(row).toHaveAttribute("open", "");
+  return row;
 }
 
 /** Types the password on the page of a saved summary, which asks each time it opens. */

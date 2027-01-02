@@ -16,11 +16,13 @@ const t = translator("en");
 const day = (value: string) => new Date(`${value}T09:00:00.000Z`);
 
 const visit = {
+  submissionId: null,
   specialty: "Cardiologist",
   registrationNumber: "PMC-1",
   patientName: "Amina Khan",
   report: null,
   hasReport: false,
+  awaitsPayment: false,
   reviewed: false,
 };
 
@@ -161,13 +163,14 @@ describe("the health records page", () => {
     }
   });
 
-  it("opens newest first, with its buttons", () => {
+  it("opens with what waits for the patient, then past visits, with its buttons", () => {
     const html = opened(record);
     const places = order(html, [
       t("recordsLead"),
-      "Dr Late",
+      "ZQASTHMA",
       "ZQWORDS",
       "Dr Early",
+      "Dr Late",
       t("logAccountCreated"),
     ]);
     expect(places).not.toContain(-1);

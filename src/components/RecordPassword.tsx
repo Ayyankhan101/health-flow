@@ -124,17 +124,14 @@ export function PasswordForm({
 export function RecordPassword({
   locale,
   openLabel,
-  coming = false,
   onOpen,
 }: {
   locale: Locale;
   openLabel: string;
-  /** Visits still to come are wanted too. */
-  coming?: boolean;
   onOpen: (record: Data) => void;
 }) {
   async function open(password: string) {
-    const result = await send<Sent<Data>>("/api/profile/record", { password, coming });
+    const result = await send<Sent<Data>>("/api/profile/record", { password });
     if (!result.ok) return result.code;
     onOpen(withDates(result.data));
     return null;

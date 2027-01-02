@@ -124,6 +124,16 @@ describe("the patient's lifelong log", () => {
       sent: false,
     });
   });
+
+  it("says which answers a finished visit held, so that they show inside it", async () => {
+    const { patientId, first } = await aPatientWithTwoDoctors();
+    await aFinishedVisit(patientId, first, FIRST_VISIT);
+
+    const log = await healthRecord(patientId);
+    expect(log.intakes).toHaveLength(1);
+    expect(log.appointments[0]!.submissionId).toBe(log.intakes[0]!.submissionId);
+    expect(log.appointments[0]!.report).not.toBeNull();
+  });
 });
 
 describe("what a second doctor sees", () => {
@@ -144,6 +154,17 @@ describe("what a second doctor sees", () => {
       },
     ]);
     expect(records[0]!.report?.originalWords[0]).toContain("cough");
+  });
+
+  it("does not tell the second doctor which answers the earlier visit held", async () => {
+    const { patientId, first, second } = await aPatientWithTwoDoctors();
+    await aFinishedVisit(patientId, first, FIRST_VISIT);
+    await bookAppointment(patientId, { slotId: (await aSlot(second, 48)).id });
+
+    const { records } = await patientHistory(second, patientId);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.report).not.toBeNull();
+    expect(Object.keys(records[0]!)).not.toContain("submissionId");
   });
 
   it("limits the doctor to their own visits once consent is withdrawn", async () => {
