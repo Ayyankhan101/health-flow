@@ -3,7 +3,7 @@
 **Question bank version:** 2026.12-pilot.3
 **Consent version:** mvp-2027-01-01
 **Current review state:** reviewed by `Dr. Sara Malik` at 2026-10-24, locales signed off: en, ur, roman_ur
-**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words are outside this bank: that doctor confirms the four languages, and nobody else signs them off. The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day (giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, recordsOpen, reportPassword, reportOpen, err_password_needed) are UNREVIEWED in all four locales. The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) are UNREVIEWED in all four locales. On 2027-01-01 the product name in three strings (notEmergencyService, consentLabel, testModeNote) changed to Shifa Flow in all four locales. No other word of them changed.
+**Review note:** English, Roman Urdu and Urdu question and safety copy signed off by the reviewer above for this bank version. Pashto still needs a native-speaker review. The intake template (added 2026-12-17) reuses general-bank questions, but the set and its use for every patient have no clinical sign-off. Every interface string in src/i18n/app.ts (added 2026-12-17) is UNREVIEWED in all four locales, including the consent wording. The patient-journey strings (added 2026-12-18) and the rewritten consent sentence (2026-12-18, shortened 2026-12-26) are UNREVIEWED in all four locales; the consent wording needs a human reviewer before real patients use it. Patient-screen wording was rewritten in plain words on 2026-12-24 (src/i18n/app.ts only) and is still UNREVIEWED; that rewrite did not touch the question bank or the red-flag copy. The account-removal and call-failure strings (added 2026-12-27) are UNREVIEWED in all four locales. The questions by doctor's field (added 2026-12-28) are samples and are UNREVIEWED in all four locales; SPECIALTY_REVIEW records the sign-off for each field. The strings for changing an answer, recording again, removing a draft and sending changes (added 2026-12-28, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-29 a patient is asked only the five questions for the doctor's field. How long, how bad, medicines, allergies and earlier doctor visits are filed when the patient mentions them and are not asked. The product owner decided this; no clinician has signed off that medicines and allergies are not asked. The strings for reading a question aloud (added 2026-12-29, src/i18n/app.ts) are UNREVIEWED in all four locales. Since 2026-12-30 a doctor can replace the five questions for their own patients. Questions in a doctor's own words are outside this bank: that doctor confirms the four languages, and nobody else signs them off. The strings for the three intake windows (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The strings for the demo payment page and the completed page (added 2026-12-30, src/i18n/app.ts) are UNREVIEWED in all four locales. The names of illnesses and medicines in Urdu, Roman Urdu and Pashto (added 2026-12-31, blocked-names.ts), which a doctor's own question must not use, are UNREVIEWED: a native speaker has to check them. The consent text was rewritten on 2026-12-31 to name Microsoft Azure and Groq. It and the strings added that day (giveConsent, consentNotGiven, err_consent_changed, err_consent_withdrawn, err_voice_limit, recordsPassword, recordsOpen, reportPassword, reportOpen, err_password_needed) are UNREVIEWED in all four locales. The strings for a visit that is not paid in time (payBy, payLate, notice_appointment_lapsed, added 2026-12-31) are UNREVIEWED in all four locales. On 2027-01-01 the product name in three strings (notEmergencyService, consentLabel, testModeNote) changed to Shifa Flow in all four locales. No other word of them changed. The strings for files from earlier doctor visits and for how records are kept and shared (files*, howKept*, removeFile, removeFileAsk, err_invalid_document, err_document_too_large, err_too_many_files, err_files_full, added 2027-01-02) are UNREVIEWED in all four locales, and so are the changed checkLead and removeAccountBody. The strings for the groups of the health record (bookedVisits, unsentAnswers, pastVisits, pastVisitsLead, otherEntries, writtenBy, medicineCount, conditionsYours, conditionsNone, added 2027-01-02, src/i18n/app.ts) are UNREVIEWED in all four locales, and so is wholeRecordLead, changed the same day.
 
 > Sign-off rule (from the bank's own documentation): nothing in this sheet is cleared for live patient use until a named clinician reviews it. Fill the sign-off block at the end, then record the reviewer name, date and reviewed locales in `src/packages/clinical-protocol/lib/bank-meta.ts`.
 
@@ -1483,10 +1483,10 @@ A question that names one of these is refused, in the language it is written in.
   - **پښتو (Pashto)**: خپل لنډیز وګورئ
 
 **checkLead** — ⚠️ NOT reviewed
-  - **English**: Read each line. “Change” asks that question again and deletes the old answer. No doctor sees anything until you approve it.
-  - **اردو (Urdu)**: ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر کچھ نہیں دیکھتا۔
-  - **Roman Urdu**: Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor kuch nahi dekhta.
-  - **پښتو (Pashto)**: هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر څه نه ویني.
+  - **English**: Read each line. “Change” asks that question again and deletes the old answer. No doctor sees these answers until you approve them.
+  - **اردو (Urdu)**: ہر لائن پڑھیں۔ ”بدلیں“ دبانے سے وہ سوال دوبارہ پوچھا جاتا ہے اور پرانا جواب مٹ جاتا ہے۔ آپ کی منظوری سے پہلے کوئی ڈاکٹر یہ جوابات نہیں دیکھتا۔
+  - **Roman Urdu**: Har line parhein. “Badlein” dabane se wo sawal dobara poocha jata hai aur purana jawab mit jata hai. Aap ki manzoori se pehle koi doctor ye jawabat nahi dekhta.
+  - **پښتو (Pashto)**: هره کرښه ولولئ. د «بدل یې کړئ» په کېکاږلو هغه پوښتنه بیا کېږي او زوړ ځواب ړنګېږي. ستاسو له تایید مخکې هېڅ ډاکټر دا ځوابونه نه ویني.
 
 **otherFieldAnswered** — ⚠️ NOT reviewed
   - **English**: You answered the questions for: {answered}. This appointment is with: {booked}. To get the questions for this doctor, press “{button}”.
@@ -1866,11 +1866,17 @@ A question that names one of these is refused, in the language it is written in.
   - **Roman Urdu**: Camera on ya off
   - **پښتو (Pashto)**: کمره چالانه یا بنده
 
+**connectingAgain** — ⚠️ NOT reviewed
+  - **English**: Connecting again. Please wait…
+  - **اردو (Urdu)**: دوبارہ جوڑا جا رہا ہے۔ انتظار کریں…
+  - **Roman Urdu**: Dobara connect ho raha hai. Intezar karein…
+  - **پښتو (Pashto)**: بیا نښلول کېږي. انتظار وکړئ…
+
 **callFailed** — ⚠️ NOT reviewed
-  - **English**: The call could not connect. Check your internet, then leave the call and join again.
-  - **اردو (Urdu)**: کال نہیں جڑ سکی۔ اپنا انٹرنیٹ دیکھیں، پھر کال چھوڑ کر دوبارہ شامل ہوں۔
-  - **Roman Urdu**: Call connect nahi ho saki. Apna internet check karein, phir call chhor kar dobara shamil hon.
-  - **پښتو (Pashto)**: کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا کال پرېږدئ او له سره ورګډ شئ.
+  - **English**: The call could not connect. Check your internet, then press “Try again”.
+  - **اردو (Urdu)**: کال نہیں جڑ سکی۔ اپنا انٹرنیٹ دیکھیں، پھر ’دوبارہ کوشش کریں‘ دبائیں۔
+  - **Roman Urdu**: Call connect nahi ho saki. Apna internet check karein, phir ‘Dobara koshish karein’ dabayein.
+  - **پښتو (Pashto)**: کال ونه نښلېده. خپل انټرنېټ وګورئ، بیا ’بیا هڅه وکړئ‘ کېکاږئ.
 
 **leaveCall** — ⚠️ NOT reviewed
   - **English**: Leave call
@@ -1884,6 +1890,12 @@ A question that names one of these is refused, in the language it is written in.
   - **Roman Urdu**: Koi camera ya microphone nahi mila. Dekhein ke koi laga hai, ya ‘Sirf awaz’ chunein.
   - **پښتو (Pashto)**: هېڅ کمره یا مایکروفون ونه موندل شو. وګورئ چې یو یې لګېدلی وي، یا ’یوازې غږ‘ وټاکئ.
 
+**noCallsHere** — ⚠️ NOT reviewed
+  - **English**: This browser cannot make video calls. Open this page in Chrome or Safari.
+  - **اردو (Urdu)**: اس براؤزر میں ویڈیو کال نہیں ہو سکتی۔ یہ صفحہ Chrome یا Safari میں کھولیں۔
+  - **Roman Urdu**: Is browser mein video call nahi ho sakti. Yeh page Chrome ya Safari mein kholein.
+  - **پښتو (Pashto)**: په دې براوزر کې ویډیو کال نه کېږي. دا پاڼه په Chrome یا Safari کې پرانیزئ.
+
 **noMedia** — ⚠️ NOT reviewed
   - **English**: Camera or microphone access was refused.
   - **اردو (Urdu)**: کیمرے یا مائیکروفون کی اجازت نہیں ملی۔
@@ -1896,11 +1908,155 @@ A question that names one of these is refused, in the language it is written in.
   - **Roman Urdu**: Aap ki sehat ki har cheez aik jagah: appointments, aap ke bataye hue jawabat, aur doctor ke notes aur dawaein.
   - **پښتو (Pashto)**: ستاسو د روغتیا هر څه یو ځای: لیدنې، ستاسو ځوابونه، او د ډاکټر یادښتونه او درمل.
 
+**bookedVisits** — ⚠️ NOT reviewed
+  - **English**: Booked appointments
+  - **اردو (Urdu)**: بک کی ہوئی اپائنٹمنٹس
+  - **Roman Urdu**: Book ki hui appointments
+  - **پښتو (Pashto)**: ټاکل شوې لیدنې
+
+**unsentAnswers** — ⚠️ NOT reviewed
+  - **English**: Answers you have not sent yet
+  - **اردو (Urdu)**: جوابات جو آپ نے ابھی نہیں بھیجے
+  - **Roman Urdu**: Jawabat jo aap ne abhi nahi bheje
+  - **پښتو (Pashto)**: هغه ځوابونه چې تاسو لا نه دي لیږلي
+
+**pastVisits** — ⚠️ NOT reviewed
+  - **English**: Past visits
+  - **اردو (Urdu)**: پچھلی ملاقاتیں
+  - **Roman Urdu**: Pichli mulaqatein
+  - **پښتو (Pashto)**: تېرې لیدنې
+
+**pastVisitsLead** — ⚠️ NOT reviewed
+  - **English**: Press a visit to read what the doctor wrote.
+  - **اردو (Urdu)**: ڈاکٹر نے جو لکھا، وہ پڑھنے کے لیے ملاقات کو دبائیں۔
+  - **Roman Urdu**: Doctor ne jo likha, wo parhne ke liye mulaqat ko dabayein.
+  - **پښتو (Pashto)**: د ډاکټر د لیکنې د لوستلو لپاره لیدنه کېکاږئ.
+
+**otherEntries** — ⚠️ NOT reviewed
+  - **English**: Cancelled and missed visits, and other answers
+  - **اردو (Urdu)**: منسوخ یا رہ جانے والی ملاقاتیں اور دوسرے جوابات
+  - **Roman Urdu**: Mansookh ya reh jane wali mulaqatein aur doosre jawabat
+  - **پښتو (Pashto)**: لغوه یا پاتې شوې لیدنې او نور ځوابونه
+
+**writtenBy** — ⚠️ NOT reviewed
+  - **English**: Written by {doctor}
+  - **اردو (Urdu)**: {doctor} نے لکھا
+  - **Roman Urdu**: {doctor} ne likha
+  - **پښتو (Pashto)**: {doctor} لیکلي
+
+**medicineCount** — ⚠️ NOT reviewed
+  - **English**: Medicines: {count}
+  - **اردو (Urdu)**: دوائیں: {count}
+  - **Roman Urdu**: Dawaein: {count}
+  - **پښتو (Pashto)**: درمل: {count}
+
+**conditionsYours** — ⚠️ NOT reviewed
+  - **English**: In your own words, from your profile
+  - **اردو (Urdu)**: آپ کے اپنے الفاظ میں، آپ کے پروفائل سے
+  - **Roman Urdu**: Aap ke apne alfaaz mein, aap ke profile se
+  - **پښتو (Pashto)**: ستاسو په خپلو ټکو کې، ستاسو له پروفایل څخه
+
+**conditionsNone** — ⚠️ NOT reviewed
+  - **English**: Nothing written in your profile.
+  - **اردو (Urdu)**: آپ کے پروفائل میں کچھ نہیں لکھا۔
+  - **Roman Urdu**: Aap ke profile mein kuch nahi likha.
+  - **پښتو (Pashto)**: ستاسو په پروفایل کې هېڅ نه دي لیکل شوي.
+
 **recordsPassword** — ⚠️ NOT reviewed
   - **English**: Your records open with your password. Type the password you sign in with.
   - **اردو (Urdu)**: آپ کا ریکارڈ آپ کے پاس ورڈ سے کھلتا ہے۔ وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
   - **Roman Urdu**: Aap ka record aap ke password se khulta hai. Wahi password likhein jis se aap sign in karte hain.
   - **پښتو (Pashto)**: ستاسو ریکارډ ستاسو په پټنوم پرانیستل کېږي. هغه پټنوم ولیکئ چې پرې ننوځئ.
+
+**filesTitle** — ⚠️ NOT reviewed
+  - **English**: Files from earlier doctor visits
+  - **اردو (Urdu)**: ڈاکٹر کی پچھلی ملاقاتوں کی فائلیں
+  - **Roman Urdu**: Doctor ki pichli mulaqaton ki files
+  - **پښتو (Pashto)**: د ډاکټر د پخوانیو لیدنو فایلونه
+
+**filesLead** — ⚠️ NOT reviewed
+  - **English**: Add reports, prescriptions or test results that you already have. Take a photo of the paper, or choose a PDF, JPG or PNG file.
+  - **اردو (Urdu)**: جو رپورٹس، نسخے یا ٹیسٹ کے نتائج آپ کے پاس پہلے سے ہیں، وہ یہاں شامل کریں۔ کاغذ کی تصویر لیں، یا PDF، JPG یا PNG فائل چنیں۔
+  - **Roman Urdu**: Jo reports, nuskhe ya test ke nataij aap ke paas pehle se hain, wo yahan shamil karein. Kaghaz ki tasveer lein, ya PDF, JPG ya PNG file chunein.
+  - **پښتو (Pashto)**: هغه راپورونه، نسخې یا د ټېسټ پایلې چې له مخکې یې لرئ، دلته ورزیات کړئ. د کاغذ انځور واخلئ، یا PDF، JPG یا PNG فایل وټاکئ.
+
+**filesAtOnce** — ⚠️ NOT reviewed
+  - **English**: A file is saved as soon as you add it. Every doctor you have a coming appointment with can open it, until that appointment ends.
+  - **اردو (Urdu)**: فائل شامل کرتے ہی محفوظ ہو جاتی ہے۔ جس ڈاکٹر کے ساتھ آپ کی آنے والی اپائنٹمنٹ ہے، وہ اپائنٹمنٹ ختم ہونے تک اسے کھول سکتا ہے۔
+  - **Roman Urdu**: File shamil karte hi mehfooz ho jati hai. Jis doctor ke sath aap ki aane wali appointment hai, wo appointment khatam hone tak use khol sakta hai.
+  - **پښتو (Pashto)**: فایل چې ورزیات کړئ سمدستي خوندي کېږي. هر ډاکټر چې تاسو ورسره راتلونکې لیدنه لرئ، د هغې لیدنې تر پایه یې پرانیستلی شي.
+
+**filesLink** — ⚠️ NOT reviewed
+  - **English**: Add files from earlier visits
+  - **اردو (Urdu)**: پچھلی ملاقاتوں کی فائلیں شامل کریں
+  - **Roman Urdu**: Pichli mulaqaton ki files shamil karein
+  - **پښتو (Pashto)**: د پخوانیو لیدنو فایلونه ورزیات کړئ
+
+**filesAdd** — ⚠️ NOT reviewed
+  - **English**: Add a file
+  - **اردو (Urdu)**: فائل شامل کریں
+  - **Roman Urdu**: File shamil karein
+  - **پښتو (Pashto)**: فایل ورزیات کړئ
+
+**filesAdding** — ⚠️ NOT reviewed
+  - **English**: Adding {name}…
+  - **اردو (Urdu)**: {name} شامل ہو رہی ہے…
+  - **Roman Urdu**: {name} shamil ho rahi hai…
+  - **پښتو (Pashto)**: {name} ورزیاتېږي…
+
+**filesSaved** — ⚠️ NOT reviewed
+  - **English**: Saved files: {n}
+  - **اردو (Urdu)**: محفوظ فائلیں: {n}
+  - **Roman Urdu**: Mehfooz files: {n}
+  - **پښتو (Pashto)**: خوندي فایلونه: {n}
+
+**removeFile** — ⚠️ NOT reviewed
+  - **English**: Remove
+  - **اردو (Urdu)**: ہٹائیں
+  - **Roman Urdu**: Hatayein
+  - **پښتو (Pashto)**: لرې یې کړئ
+
+**removeFileAsk** — ⚠️ NOT reviewed
+  - **English**: Remove {name}? It is deleted for good, and no doctor can open it any more.
+  - **اردو (Urdu)**: {name} ہٹائیں؟ یہ ہمیشہ کے لیے مٹ جائے گی، اور کوئی ڈاکٹر اسے نہیں کھول سکے گا۔
+  - **Roman Urdu**: {name} hatayein? Ye hamesha ke liye mit jayegi, aur koi doctor use nahi khol sakega.
+  - **پښتو (Pashto)**: {name} لرې کړئ؟ دا به د تل لپاره ړنګ شي، او هېڅ ډاکټر به یې نه شي پرانیستلی.
+
+**howKeptTitle** — ⚠️ NOT reviewed
+  - **English**: How your records are kept and shared
+  - **اردو (Urdu)**: آپ کا ریکارڈ کیسے محفوظ ہوتا اور ڈاکٹر تک پہنچتا ہے
+  - **Roman Urdu**: Aap ka record kaise mehfooz hota aur doctor tak pohanchta hai
+  - **پښتو (Pashto)**: ستاسو ریکارډ څنګه خوندي کېږي او ډاکټر ته رسېږي
+
+**howKeptSaved** — ⚠️ NOT reviewed
+  - **English**: Your summary goes to the doctor of your appointment when you approve it. A file is saved as soon as you add it.
+  - **اردو (Urdu)**: آپ کا خلاصہ آپ کی منظوری پر آپ کی اپائنٹمنٹ والے ڈاکٹر کو جاتا ہے۔ فائل شامل کرتے ہی محفوظ ہو جاتی ہے۔
+  - **Roman Urdu**: Aap ka khulasa aap ki manzoori par aap ki appointment wale doctor ko jata hai. File shamil karte hi mehfooz ho jati hai.
+  - **پښتو (Pashto)**: ستاسو لنډیز ستاسو په تایید سره د لیدنې ډاکټر ته ځي. فایل چې ورزیات کړئ سمدستي خوندي کېږي.
+
+**howKeptLink** — ⚠️ NOT reviewed
+  - **English**: There is no link to copy or send. The doctor signs in to their own Shifa Flow account and finds your summary and files inside your appointment.
+  - **اردو (Urdu)**: کوئی لنک کاپی کرنے یا بھیجنے کی ضرورت نہیں۔ ڈاکٹر اپنے Shifa Flow اکاؤنٹ میں سائن ان کرتا ہے اور آپ کی اپائنٹمنٹ کے اندر آپ کا خلاصہ اور فائلیں دیکھتا ہے۔
+  - **Roman Urdu**: Koi link copy karne ya bhejne ki zaroorat nahi. Doctor apne Shifa Flow account mein sign in karta hai aur aap ki appointment ke andar aap ka khulasa aur files dekhta hai.
+  - **پښتو (Pashto)**: د کوم لینک کاپي کولو یا لېږلو ته اړتیا نشته. ډاکټر خپل Shifa Flow حساب ته ننوځي او ستاسو د لیدنې دننه ستاسو لنډیز او فایلونه ویني.
+
+**howKeptPaid** — ⚠️ NOT reviewed
+  - **English**: If the appointment has a fee, the doctor sees them after you pay.
+  - **اردو (Urdu)**: اگر اپائنٹمنٹ کی فیس ہے تو ڈاکٹر ادائیگی کے بعد یہ دیکھتا ہے۔
+  - **Roman Urdu**: Agar appointment ki fees hai to doctor adaigi ke baad ye dekhta hai.
+  - **پښتو (Pashto)**: که لیدنه فیس لري، نو ډاکټر یې له پیسو ورکولو وروسته ویني.
+
+**howKeptDoctors** — ⚠️ NOT reviewed
+  - **English**: A doctor you have a coming appointment with also sees your earlier visits. This closes when the appointment ends. Each doctor keeps only their own visits with you.
+  - **اردو (Urdu)**: جس ڈاکٹر کے ساتھ آپ کی آنے والی اپائنٹمنٹ ہے وہ آپ کی پچھلی ملاقاتیں بھی دیکھتا ہے۔ اپائنٹمنٹ ختم ہونے پر یہ بند ہو جاتا ہے۔ ہر ڈاکٹر کے پاس صرف آپ کے ساتھ اپنی ملاقاتیں رہتی ہیں۔
+  - **Roman Urdu**: Jis doctor ke sath aap ki aane wali appointment hai wo aap ki pichli mulaqatein bhi dekhta hai. Appointment khatam hone par ye band ho jata hai. Har doctor ke paas sirf aap ke sath apni mulaqatein rehti hain.
+  - **پښتو (Pashto)**: هر ډاکټر چې تاسو ورسره راتلونکې لیدنه لرئ، ستاسو پخوانۍ لیدنې هم ویني. د لیدنې په پای کې دا بندېږي. له هر ډاکټر سره یوازې له تاسو سره خپلې لیدنې پاتې کېږي.
+
+**howKeptYou** — ⚠️ NOT reviewed
+  - **English**: You can open everything at any time in Health records, with your password. There you can also remove a file.
+  - **اردو (Urdu)**: آپ سب کچھ کسی بھی وقت ”طبی ریکارڈ“ میں اپنے پاس ورڈ سے کھول سکتے ہیں۔ وہاں آپ فائل ہٹا بھی سکتے ہیں۔
+  - **Roman Urdu**: Aap sab kuch kisi bhi waqt “Tibbi record” mein apne password se khol sakte hain. Wahan aap file hata bhi sakte hain.
+  - **پښتو (Pashto)**: تاسو هر څه هر وخت په «روغتیايي ریکارډ» کې په خپل پټنوم پرانیستلی شئ. هلته فایل لرې کولی هم شئ.
 
 **recordsOpen** — ⚠️ NOT reviewed
   - **English**: Show my records
@@ -1915,10 +2071,10 @@ A question that names one of these is refused, in the language it is written in.
   - **پښتو (Pashto)**: زما بشپړ روغتیايي ریکارډ
 
 **wholeRecordLead** — ⚠️ NOT reviewed
-  - **English**: Everything from the day you opened your account until today, oldest first. To see it, type the password you sign in with.
-  - **اردو (Urdu)**: اکاؤنٹ بننے کے دن سے آج تک سب کچھ، سب سے پرانا پہلے۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
-  - **Roman Urdu**: Account banne ke din se aaj tak sab kuch, sab se purana pehle. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.
-  - **پښتو (Pashto)**: د حساب جوړېدو له ورځې تر نن پورې هر څه، تر ټولو زوړ لومړی. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.
+  - **English**: Everything from the day you opened your account until today, and your booked appointments. To see it, type the password you sign in with.
+  - **اردو (Urdu)**: اکاؤنٹ بننے کے دن سے آج تک سب کچھ، اور آپ کی بک کی ہوئی اپائنٹمنٹس۔ دیکھنے کے لیے وہی پاس ورڈ لکھیں جس سے آپ سائن ان کرتے ہیں۔
+  - **Roman Urdu**: Account banne ke din se aaj tak sab kuch, aur aap ki book ki hui appointments. Dekhne ke liye wahi password likhein jis se aap sign in karte hain.
+  - **پښتو (Pashto)**: د حساب جوړېدو له ورځې تر نن پورې هر څه، او ستاسو ټاکل شوې لیدنې. د لیدلو لپاره هغه پټنوم ولیکئ چې پرې ننوځئ.
 
 **wholeRecordOpen** — ⚠️ NOT reviewed
   - **English**: Show my whole history
@@ -2221,10 +2377,10 @@ A question that names one of these is refused, in the language it is written in.
   - **پښتو (Pashto)**: زما حساب ړنګ کړئ
 
 **removeAccountBody** — ⚠️ NOT reviewed
-  - **English**: This deletes your profile, answers, reports, visits, doctors' notes and prescriptions for good. Coming visits are cancelled and the doctor is told. You cannot undo this. Print anything you want to keep first.
-  - **اردو (Urdu)**: اس سے آپ کا پروفائل، جوابات، رپورٹس، اپائنٹمنٹس، ڈاکٹروں کے نوٹس اور نسخے ہمیشہ کے لیے مٹ جائیں گے۔ آنے والی اپائنٹمنٹس منسوخ ہوں گی اور ڈاکٹر کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ جو رکھنا چاہیں پہلے پرنٹ کر لیں۔
-  - **Roman Urdu**: Is se aap ka profile, jawabat, reports, appointments, doctors ke notes aur nuskhe hamesha ke liye mit jayenge. Aane wali appointments cancel hongi aur doctor ko bata diya jayega. Ye wapas nahi ho sakta. Jo rakhna chahein pehle print kar lein.
-  - **پښتو (Pashto)**: دا به ستاسو پروفایل، ځوابونه، راپورونه، لیدنې، د ډاکټرانو یادښتونه او نسخې د تل لپاره ړنګې کړي. راتلونکې لیدنې به لغوه شي او ډاکټر ته به وویل شي. دا بېرته نه شي کېدای. هغه څه چې ساتل یې غواړئ لومړی چاپ کړئ.
+  - **English**: This deletes your profile, answers, reports, files, visits, doctors' notes and prescriptions for good. Coming visits are cancelled and the doctor is told. You cannot undo this. Print anything you want to keep first.
+  - **اردو (Urdu)**: اس سے آپ کا پروفائل، جوابات، رپورٹس، فائلیں، اپائنٹمنٹس، ڈاکٹروں کے نوٹس اور نسخے ہمیشہ کے لیے مٹ جائیں گے۔ آنے والی اپائنٹمنٹس منسوخ ہوں گی اور ڈاکٹر کو بتا دیا جائے گا۔ یہ واپس نہیں ہو سکتا۔ جو رکھنا چاہیں پہلے پرنٹ کر لیں۔
+  - **Roman Urdu**: Is se aap ka profile, jawabat, reports, files, appointments, doctors ke notes aur nuskhe hamesha ke liye mit jayenge. Aane wali appointments cancel hongi aur doctor ko bata diya jayega. Ye wapas nahi ho sakta. Jo rakhna chahein pehle print kar lein.
+  - **پښتو (Pashto)**: دا به ستاسو پروفایل، ځوابونه، راپورونه، فایلونه، لیدنې، د ډاکټرانو یادښتونه او نسخې د تل لپاره ړنګې کړي. راتلونکې لیدنې به لغوه شي او ډاکټر ته به وویل شي. دا بېرته نه شي کېدای. هغه څه چې ساتل یې غواړئ لومړی چاپ کړئ.
 
 **accountRemoved** — ⚠️ NOT reviewed
   - **English**: Your account and everything in it was deleted.
@@ -2315,6 +2471,30 @@ A question that names one of these is refused, in the language it is written in.
   - **اردو (Urdu)**: آپ کا ڈاکٹر اکاؤنٹ معطل ہے۔
   - **Roman Urdu**: Aap ka doctor account muattal hai.
   - **پښتو (Pashto)**: ستاسو د ډاکټر حساب ځنډول شوی.
+
+**err_invalid_document** — ⚠️ NOT reviewed
+  - **English**: This file could not be read. Choose a PDF, JPG or PNG file, or take a photo of the paper.
+  - **اردو (Urdu)**: یہ فائل نہیں پڑھی جا سکی۔ PDF، JPG یا PNG فائل چنیں، یا کاغذ کی تصویر لیں۔
+  - **Roman Urdu**: Ye file nahi parhi ja saki. PDF, JPG ya PNG file chunein, ya kaghaz ki tasveer lein.
+  - **پښتو (Pashto)**: دا فایل ونه لوستل شو. PDF، JPG یا PNG فایل وټاکئ، یا د کاغذ انځور واخلئ.
+
+**err_document_too_large** — ⚠️ NOT reviewed
+  - **English**: This file is larger than 3 MB. Choose a smaller one, or take a photo of each page.
+  - **اردو (Urdu)**: یہ فائل 3 MB سے بڑی ہے۔ چھوٹی فائل چنیں، یا ہر صفحے کی تصویر لیں۔
+  - **Roman Urdu**: Ye file 3 MB se bari hai. Chhoti file chunein, ya har safhe ki tasveer lein.
+  - **پښتو (Pashto)**: دا فایل له 3 MB لوی دی. کوچنی فایل وټاکئ، یا د هرې پاڼې انځور واخلئ.
+
+**err_too_many_files** — ⚠️ NOT reviewed
+  - **English**: You can keep 10 files. To add another, remove one in Health records first.
+  - **اردو (Urdu)**: آپ 10 فائلیں رکھ سکتے ہیں۔ نئی فائل شامل کرنے کے لیے پہلے ”طبی ریکارڈ“ میں ایک ہٹائیں۔
+  - **Roman Urdu**: Aap 10 files rakh sakte hain. Nayi file shamil karne ke liye pehle “Tibbi record” mein aik hatayein.
+  - **پښتو (Pashto)**: تاسو 10 فایلونه ساتلی شئ. د نوي فایل لپاره لومړی په «روغتیايي ریکارډ» کې یو لرې کړئ.
+
+**err_files_full** — ⚠️ NOT reviewed
+  - **English**: No more files can be saved at the moment. Show the paper to the doctor during your call.
+  - **اردو (Urdu)**: اس وقت مزید فائلیں محفوظ نہیں ہو سکتیں۔ کاغذ کال کے دوران ڈاکٹر کو دکھائیں۔
+  - **Roman Urdu**: Is waqt mazeed files mehfooz nahi ho saktin. Kaghaz call ke dauran doctor ko dikhayein.
+  - **پښتو (Pashto)**: اوس نور فایلونه نه شي خوندي کېدای. کاغذ د کال پر مهال ډاکټر ته وښایاست.
 
 **err_server_error** — ⚠️ NOT reviewed
   - **English**: Something went wrong. Please try again.
@@ -2747,6 +2927,12 @@ A question that names one of these is refused, in the language it is written in.
   - **اردو (Urdu)**: ادائیگی کے بعد ہی آپ کی رپورٹ ڈاکٹر کو ملتی ہے۔
   - **Roman Urdu**: Adaigi ke baad hi aap ki report doctor ko milti hai.
   - **پښتو (Pashto)**: ستاسو راپور یوازې له پیسو ورکولو وروسته ډاکټر ته رسیږي.
+
+**paid** — ⚠️ NOT reviewed
+  - **English**: Paid
+  - **اردو (Urdu)**: ادائیگی ہو گئی
+  - **Roman Urdu**: Adaigi ho gayi
+  - **پښتو (Pashto)**: پیسې ورکړل شوې
 
 **paidDone** — ⚠️ NOT reviewed
   - **English**: Paid. Your report has gone to your doctor.

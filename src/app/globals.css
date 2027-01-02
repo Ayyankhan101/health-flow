@@ -1167,6 +1167,8 @@ nav.open a.active:after{display:none}
 .record-rows>*{margin:0;border-radius:0;border:0}
 .record-rows>*+*{border-top:1px solid var(--line)}
 .record-rows :is(h3,h4,h5,h6){margin:0;font-size:1.12rem;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere}
+/* Joined letters keep their place, and Urdu needs more height. */
+[dir=rtl] :is(.record-group,.other-entries) :is(h2,h3,h4,h5,h6){letter-spacing:0;line-height:1.55}
 .record-rows .when,.first-day .when{display:block;font-size:.89rem;color:var(--muted)}
 .record-rows p{line-height:1.6;max-width:72ch}
 .record-rows .tags{flex:none;flex-wrap:wrap;gap:6px;max-width:100%}

@@ -741,10 +741,10 @@ export const APP_COPY = {
   ),
   pastVisits: c("Past visits", "پچھلی ملاقاتیں", "Pichli mulaqatein", "تېرې لیدنې"),
   pastVisitsLead: c(
-    "Each visit starts with what you said was wrong. Press a visit to read what the doctor wrote.",
-    "ہر ملاقات کے شروع میں آپ کی بتائی ہوئی تکلیف ہے۔ ڈاکٹر نے جو لکھا، وہ پڑھنے کے لیے ملاقات کو دبائیں۔",
-    "Har mulaqat ke shuru mein aap ki batayi hui takleef hai. Doctor ne jo likha, wo parhne ke liye mulaqat ko dabayein.",
-    "د هرې لیدنې په سر کې هغه ستونزه ده چې تاسو ویلې. د ډاکټر د لیکنې د لوستلو لپاره لیدنه کېکاږئ.",
+    "Press a visit to read what the doctor wrote.",
+    "ڈاکٹر نے جو لکھا، وہ پڑھنے کے لیے ملاقات کو دبائیں۔",
+    "Doctor ne jo likha, wo parhne ke liye mulaqat ko dabayein.",
+    "د ډاکټر د لیکنې د لوستلو لپاره لیدنه کېکاږئ.",
   ),
   otherEntries: c(
     "Cancelled and missed visits, and other answers",
