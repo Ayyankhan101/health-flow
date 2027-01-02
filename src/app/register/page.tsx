@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/AuthForm";
+import { RoundLogo } from "@/components/Logo";
 import { translator } from "@/i18n/app";
 import { safeNext } from "@/lib/next-path";
 import { getLocale } from "@/lib/server/locale";
@@ -21,6 +22,7 @@ export default async function Register({
 
   return (
     <div className="wrap page narrow">
+      <RoundLogo />
       <h1>{t("register")}</h1>
       <br />
       <AuthForm mode="register" locale={locale} next={next} />

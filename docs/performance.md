@@ -1,3 +1,5 @@
+<p align="center"><img src="../public/img/logo-round.webp" alt="Shifa Flow" width="200"></p>
+
 # Screen load times (NFR-01, NFR-15)
 
 Target: each screen in under 3 s on 4G and on 1 Mbps.
@@ -57,7 +59,12 @@ Screens measured: `/`, `/doctors`, `/doctors/[id]`, `/signin`, `/register`, `/jo
 
 **A changed picture or font needs a new file name.** Browsers keep everything under `/img` and `/fonts` for a week (`next.config.ts`), so the old one would stay on people's phones. Pages are never kept.
 
-**Pictures.** The 12 home pictures weigh about 105 KB on a phone, down from about 440 KB. Most of the old weight was invisible noise in the see-through part. To prepare a new one: set alpha up to 12 to 0 and from 243 to 255, stretch what lies between, and save as WebP at quality 86 (method 6, alpha quality 90). The hero has a second, smaller file for phones, `hero-560.webp` (quality 72, alpha quality 70).
+**Pictures.** The 12 home pictures weigh about 105 KB on a phone, down from about 440 KB. The logo is two files: 5 KB for the sign in the header, and 14 KB for the whole logo, which is fetched on the pages that open with it, near the bottom of the others, and where a page can be printed (see "The logo's cost"). Most of the old weight was invisible noise in the see-through part. To prepare a new one: set alpha up to 12 to 0 and from 243 to 255, stretch what lies between, and save as WebP at quality 86 (method 6, alpha quality 90). The hero has a second, smaller file for phones, `hero-560.webp` (quality 72, alpha quality 70).
+
+**The logo's cost.** All tables in this file are from before the logo. Measured with and without it on 2027-01-02, slow 4G and 1 Mbps, English and Urdu home page and `/signin`, median of 7 runs:
+
+- Over HTTP/2, as on the live site, the main content shows 0.03 to 0.16 s later and the full load ends 0.1 to 0.2 s later. The home page was over 3 s before (see "What still fails") and stays there.
+- Over HTTP/1.1, as on the test server, the main content shows within 0.1 s of before. The full load of the Urdu home page on slow 4G ends 1 s later (3.9 s), because a 13th picture needs one more round of six files.
 
 **Fonts.** Both come from our own server, so no other site learns who opens a page.
 

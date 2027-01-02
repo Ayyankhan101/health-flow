@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { RoundLogo } from "@/components/Logo";
 import VerifyForm from "@/components/VerifyForm";
 import { translator } from "@/i18n/app";
 import { safeNext, signInPath } from "@/lib/next-path";
@@ -23,6 +24,7 @@ export default async function Verify({
 
   return (
     <div className="wrap page narrow">
+      <RoundLogo />
       <h1>{t("verifyTitle")}</h1>
       <p className="muted">{t("verifyLead")}</p>
       <br />

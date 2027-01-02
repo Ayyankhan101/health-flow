@@ -36,6 +36,9 @@ export default function PrintButton({ label }: { label: string }) {
   // Also covers the browser's own print command, which never goes through the button.
   useEffect(() => {
     printing.current = openSummariesWhilePrinting(window, document);
+    // The logo on paper is hidden on screen, so nothing else fetches it before the print starts.
+    const logo = document.querySelector<HTMLImageElement>(".print-logo");
+    if (logo) logo.loading = "eager";
     return () => printing.current?.stop();
   }, []);
 

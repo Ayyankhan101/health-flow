@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import Logo from "@/components/Logo";
+import Logo, { RoundLogo } from "@/components/Logo";
 import { LOCALES } from "@/packages/clinical-protocol";
 import { APP_COPY } from "../app";
 
@@ -25,6 +25,10 @@ describe("the name of the product", () => {
   it("is in the logo", () => {
     const text = renderToStaticMarkup(createElement(Logo)).replace(/<[^>]+>/g, "");
     expect(text).toBe(NAME);
+  });
+
+  it("is what a screen reader says for the round logo", () => {
+    expect(renderToStaticMarkup(createElement(RoundLogo))).toContain(`alt="${NAME}"`);
   });
 
   it("is in the title and the description of the site", () => {

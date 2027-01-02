@@ -17,7 +17,9 @@ export function allowedOrigins(configured: string | undefined): string[] {
     const trimmed = entry.trim();
     if (!trimmed) continue;
     try {
-      origins.push(new URL(trimmed).origin);
+      const { origin } = new URL(trimmed);
+      // "clinic.example:3055" parses too, with the origin "null": its scheme is missing.
+      if (/^https?:/.test(origin)) origins.push(origin);
     } catch {
       // not an address: skip it
     }

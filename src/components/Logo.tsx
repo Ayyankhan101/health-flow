@@ -1,27 +1,36 @@
+/** Small places: the sign alone, cut from the logo, because its words cannot be read there. */
 export default function Logo() {
   return (
     <>
-      <svg viewBox="0 0 44 44" aria-hidden="true">
-        <path
-          fill="#00a28e"
-          d="M14 6a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v8h8a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-8v8a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5v-8H6a5 5 0 0 1-5-5v-6a5 5 0 0 1 5-5h8z"
-        />
-        <path
-          fill="#008777"
-          d="M1 23h13l4-7 6 13 4-7h15v3a5 5 0 0 1-5 5h-8v8a5 5 0 0 1-5 5h-6a5 5 0 0 1-5-5v-8H6a5 5 0 0 1-5-5z"
-        />
-        <path
-          fill="none"
-          stroke="#fff"
-          strokeWidth="3"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          d="M6 23h8l4.2-8.1 6.1 14.6L29 20l2 3h7"
-        />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/img/logo-sign.webp" width={156} height={122} alt="" />
       <span>
         Shifa <em>Flow</em>
       </span>
     </>
+  );
+}
+
+/** The whole logo. Pass an empty `alt` where the name already stands beside it. */
+export function RoundLogo({
+  className = "round-logo",
+  alt = "Shifa Flow",
+  loading,
+}: {
+  className?: string;
+  alt?: string;
+  /** "lazy" where it is not on the first screen: fetched when a person comes near it. */
+  loading?: "lazy";
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={className}
+      src="/img/logo-round.webp"
+      width={336}
+      height={336}
+      alt={alt}
+      loading={loading}
+    />
   );
 }

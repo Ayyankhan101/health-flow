@@ -1,3 +1,5 @@
+<p align="center"><img src="../../public/img/logo-round.webp" alt="Shifa Flow" width="200"></p>
+
 # Running Shifa Flow on a Hostinger VPS
 
 One server holds the app, PostgreSQL 18 and HTTPS (Caddy). See

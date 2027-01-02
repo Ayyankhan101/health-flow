@@ -39,6 +39,15 @@ describe("canonicalOrigin", () => {
       "http://127.0.0.1:3000",
     );
   });
+
+  it("skips an address that has no http or https in front", () => {
+    // "clinic.example:3055" is a valid URL with the scheme "clinic.example:" and the origin "null".
+    expect(allowedOrigins("clinic.example:3055,file:///x")).toEqual([]);
+    expect(
+      canonicalOrigin("clinic.example:3055,https://clinic.example", "http://x"),
+    ).toBe("https://clinic.example");
+    expect(originAllowed("file:///y", "localhost:3055")).toBe(false);
+  });
 });
 
 describe("originAllowed", () => {

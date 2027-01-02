@@ -1,3 +1,5 @@
+<p align="center"><img src="../public/img/logo-round.webp" alt="Shifa Flow" width="200"></p>
+
 # Deployment notes
 
 ## Where the live site runs
